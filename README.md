@@ -22,11 +22,11 @@ Suco is a plugin for three agents. It gives them every ability as an MCP tool, a
 a skill that says when to look for one. [Bun](https://bun.sh) 1.5 or later must be
 on your `PATH`, and Git must have access to this repository.
 
-| Agent       | Install                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------- |
-| Claude Code | `claude plugin marketplace add aiconsultancy/suco`, then `claude plugin install suco@aiconsultancy` |
-| Codex       | `codex plugin marketplace add aiconsultancy/suco`, then `codex plugin add suco@aiconsultancy`       |
-| OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                     |
+| Agent       | Install                                                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Claude Code | `claude plugin marketplace add aiconsultancy/suco`, then `claude plugin install suco@aiconsultancy`              |
+| Codex       | `codex plugin marketplace add git@github.com:aiconsultancy/suco.git`, then `codex plugin add suco@aiconsultancy` |
+| OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                                  |
 
 The first start installs the locked dependencies, which takes a few seconds.
 

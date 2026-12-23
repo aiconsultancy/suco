@@ -59,6 +59,8 @@ file.
   not ask for approval: the calling agent's harness decides from the label.
 - **State.** Keep in-process state in a `Ref` in `live.ts`. If state has rules
   or history, model it as a Domain aggregate in its own slice, as `src/runs` does.
+  `src/storage` keeps Domain models on disk, and several processes can use the same
+  file. So put each rule in the model, and keep nothing about it in memory.
 
 ## Effect 4 & Folder-Structure Rules
 
@@ -94,9 +96,10 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   non-blank lines), complexity `<= 15`, nesting depth `<= 3`.
 - **Testing:** Use `bun:test` returning `Effect.runPromise(...)`, fresh Layers
   per test, `Layer.mock` for partial fakes, `TestClock` from `effect/testing`,
-  and real temp SQLite/FS fixtures. Zero `mock.module` and zero production test
-  flags (`allow*ForTest`). Keep `tests/architecture.test.ts` and
-  `tests/effect-fence.test.ts` green.
+  and real temp SQLite/FS fixtures. Set `SUCO_DATA` to `memory` or a temporary
+  directory, so that a test does not write in the user's run history. Zero
+  `mock.module` and zero production test flags (`allow*ForTest`). Keep
+  `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.
 
 ## Commits & Branches
 
