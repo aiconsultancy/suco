@@ -28,6 +28,24 @@ const Request = Schema.Struct({
   variables: Schema.Record(Schema.String, Schema.Unknown),
 });
 
+const hasStateFilter = Schema.is(
+  Schema.Struct({ state: Schema.Struct({ type: Schema.Unknown }) }),
+);
+
+/** Linear filters by `state.type`. The emulator has that filter in `state`. */
+const forEmulator = ({ query, variables }: typeof Request.Type) => {
+  const { filter } = variables;
+  return hasStateFilter(filter)
+    ? {
+        query,
+        variables: {
+          ...variables,
+          filter: { ...filter, state: filter.state.type },
+        },
+      }
+    : { query, variables };
+};
+
 /** A reply in the form that Linear uses for errors. */
 export const refusal = (status: number, code: string, message: string) =>
   Response.json({ errors: [{ message, extensions: { code } }] }, { status });
@@ -79,11 +97,14 @@ export const linearWorkspace = Effect.gen(function* () {
     if (request.headers.get("authorization") !== API_KEY) {
       return refusal(401, "AUTHENTICATION_ERROR", "Authentication required");
     }
-    const problem = problemIn(
-      Schema.decodeUnknownSync(Request)(await request.clone().json()),
-    );
+    const asked = Schema.decodeUnknownSync(Request)(await request.json());
+    const problem = problemIn(asked);
     return problem === undefined
-      ? await app.fetch(request)
+      ? await app.request(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: JSON.stringify(forEmulator(asked)),
+        })
       : refusal(400, "GRAPHQL_VALIDATION_FAILED", problem.message);
   });
 

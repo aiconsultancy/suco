@@ -20,6 +20,8 @@ const FIND_ISSUES = `
   }
 `;
 
+const OPEN = { type: { nin: ["completed", "canceled", "duplicate"] } };
+
 const Found = Schema.Struct({
   teams: Schema.Struct({
     nodes: Schema.Array(
@@ -40,9 +42,11 @@ export const FindLinearIssuesLive = FindLinearIssues.live(
   Effect.gen(function* () {
     const linear = yield* Linear;
 
-    return Effect.fn(function* ({ team, title, ...page }) {
-      const filter =
-        title === undefined ? {} : { title: { eqIgnoreCase: title } };
+    return Effect.fn(function* ({ team, title, openOnly = false, ...page }) {
+      const filter = {
+        ...(title === undefined ? {} : { title: { eqIgnoreCase: title } }),
+        ...(openOnly ? { state: OPEN } : {}),
+      };
       const { teams } = yield* linear.request(
         FIND_ISSUES,
         { team, filter, ...page },

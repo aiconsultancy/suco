@@ -50,11 +50,17 @@ input TeamFilter {
 }
 
 input IssueFilter {
+  state: WorkflowStateFilter
   title: StringComparator
+}
+
+input WorkflowStateFilter {
+  type: StringComparator
 }
 
 input StringComparator {
   eqIgnoreCase: String
+  nin: [String!]
 }
 
 input IssueCreateInput {

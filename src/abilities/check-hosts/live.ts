@@ -4,7 +4,11 @@ import { ConfigInvalid, ValidateConfig } from "../validate-config/contract.ts";
 import { WriteFile } from "../write-file/contract.ts";
 import { CheckHosts, HostList, HostReport } from "./contract.ts";
 
-const PING_CONCURRENCY = 8;
+/**
+ * The 2 seconds of a ping include the start of its process. With more at once, a
+ * slow machine reports hosts that answer as not reachable.
+ */
+const PING_CONCURRENCY = 16;
 
 const HOST_LIST_JSON_SCHEMA = {
   type: "object",

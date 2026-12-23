@@ -2,7 +2,11 @@ import { Effect } from "effect";
 import { PingHost } from "../ping-host/contract.ts";
 import { WatchHosts } from "./contract.ts";
 
-const PING_CONCURRENCY = 8;
+/**
+ * The 2 seconds of a ping include the start of its process. With more at once, a
+ * slow machine reports hosts that answer as not reachable.
+ */
+const PING_CONCURRENCY = 16;
 
 export const WatchHostsLive = WatchHosts.live(
   Effect.gen(function* () {

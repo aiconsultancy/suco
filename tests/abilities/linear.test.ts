@@ -100,6 +100,10 @@ test("an issue on the second page is found", () =>
           issues: [open],
           next: null,
         });
+        expect(yield* findIssues({ ...input, openOnly: true })).toEqual({
+          issues: [open],
+          next: null,
+        });
         expect(yield* ensureIssue(input)).toEqual({
           issue: open,
           created: false,
