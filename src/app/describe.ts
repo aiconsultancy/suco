@@ -1,11 +1,18 @@
-import { Option } from "effect";
-import { Tool } from "effect/ai";
+import { Option, Schema } from "effect";
 import type { AbilityContract } from "../ability/index.ts";
 
 export interface AbilityGraph {
   readonly ability: string;
   readonly uses: ReadonlyArray<AbilityGraph>;
 }
+
+const jsonSchemaOf = (schema: Schema.Top) => {
+  const document = Schema.toJsonSchemaDocument(schema);
+  if (Object.keys(document.definitions).length > 0) {
+    return { ...document.schema, $defs: document.definitions };
+  }
+  return document.schema;
+};
 
 const graphOf = ({ name, uses }: AbilityContract): AbilityGraph => ({
   ability: name,
@@ -26,13 +33,13 @@ export const errorNamesOf = ({ errors }: AbilityContract) =>
 export const contractOf = (contract: AbilityContract) => ({
   ...summaryOf(contract),
   uses: contract.uses.map(graphOf),
-  input: Tool.getJsonSchemaFromSchema(contract.input),
-  output: Tool.getJsonSchemaFromSchema(contract.output),
-  errors: contract.errors.map((error) => Tool.getJsonSchemaFromSchema(error)),
+  input: jsonSchemaOf(contract.input),
+  output: jsonSchemaOf(contract.output),
+  errors: contract.errors.map(jsonSchemaOf),
   ...Option.match(contract.state, {
     onNone: () => ({}),
     onSome: ({ schema, scope }) => ({
-      state: { scope, schema: Tool.getJsonSchemaFromSchema(schema) },
+      state: { scope, schema: jsonSchemaOf(schema) },
     }),
   }),
 });

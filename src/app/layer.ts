@@ -1,5 +1,5 @@
 import * as Domain from "@alchemy.run/domain";
-import { BunServices } from "@effect/platform-bun";
+import * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, Layer, Logger, Option, References } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";

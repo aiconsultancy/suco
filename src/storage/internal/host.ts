@@ -43,7 +43,7 @@ const PREPARATION = "5 seconds";
 const EXIT_PATIENCE = "5 seconds";
 
 /** How long an object that nothing uses stays in memory. */
-const IDLE = "10 seconds";
+const IDLE = "1 second";
 
 /**
  * A job this late has no process that runs it. In milliseconds. If two processes

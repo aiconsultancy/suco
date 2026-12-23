@@ -2,7 +2,6 @@ import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "../catalogue/index.ts";
 import { contractOf, summaryOf } from "./describe.ts";
-import { mcpServer } from "./mcp.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
 
@@ -121,7 +120,11 @@ const state = Command.make(
   ),
 ).pipe(Command.withDescription("Show or clear what an ability remembers here"));
 
-const mcp = Command.make("mcp", {}, () => mcpServer).pipe(
+const mcp = Command.make("mcp", {}, () =>
+  Effect.promise(() => import("./mcp.ts")).pipe(
+    Effect.flatMap(({ mcpServer }) => mcpServer),
+  ),
+).pipe(
   Command.withDescription("Serve every ability to an agent over MCP (stdio)"),
 );
 

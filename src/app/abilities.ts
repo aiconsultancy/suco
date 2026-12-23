@@ -1,4 +1,4 @@
-import type { BunServices } from "@effect/platform-bun";
+import type * as BunServices from "@effect/platform-bun/BunServices";
 import { CheckHostsLive } from "../abilities/check-hosts/live.ts";
 import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
 import { CreateLinearIssueLive } from "../abilities/create-linear-issue/live.ts";

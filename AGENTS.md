@@ -57,6 +57,9 @@ file.
 - **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A
   composite inherits the most severe label of the abilities it uses. Suco does
   not ask for approval: the calling agent's harness decides from the label.
+- **Start time.** Each command loads all modules that `src/main.ts` imports, and that is
+  most of its time. Import `@effect/platform-bun/BunServices`, not the package. Load
+  what one command needs with `import()`, as `src/app/cli.ts` does for the MCP server.
 - **State.** To remember something between calls, declare `state` in the contract
   and add `StateUnavailable` to `errors`. Only the ability's own handler gets it, as
   its second argument: `state.get` and `state.modify`. `watch-hosts` is the example.
