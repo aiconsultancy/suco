@@ -100,3 +100,7 @@ composite.
 `make check` runs the typecheck, lint, format check and tests. `make hooks-install`
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).
 An invalid value stops startup. Logs go to stderr.
+
+`make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
+commands in random orders. If it finds a bug, it prints the shortest steps and a
+command that repeats them.

@@ -42,6 +42,8 @@ jobs:
         run: mise run typecheck-tsc
       - name: Run full test suite
         run: mise run test
+      - name: Drive real processes in random orders
+        run: mise run e2e
 
   flag-red-main:
     name: Flag red main
