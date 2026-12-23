@@ -30,11 +30,16 @@ on your `PATH`, and Git must have access to this repository.
 
 The first start installs the locked dependencies, which takes a few seconds.
 
-For any other agent, `bun src/main.ts mcp` is the MCP server, over stdio:
+For any other agent, `src/main.ts mcp` is the MCP server, over stdio:
 
 ```json
-{ "command": "bun", "args": ["/path/to/suco/src/main.ts", "mcp"] }
+{ "command": "/path/to/suco/src/main.ts", "args": ["mcp"] }
 ```
+
+In a folder that is not Suco's own, start `/path/to/suco/src/main.ts` like this, and
+not with `bun`. Bun reads `.env`, `bunfig.toml` and `tsconfig.json` from the folder
+that it starts in, so a project could run its own code in Suco or change where your
+keys go. The first line of `src/main.ts` prevents that, and so do the plugins.
 
 Each tool carries read-only and destructive hints. Suco does not block or ask
 for approval, so set the approval rules in your agent.

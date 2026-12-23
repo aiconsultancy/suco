@@ -7,7 +7,12 @@
   "mcpServers": {
     "suco": {
       "command": "bun",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/plugins/start.ts"]
+      "args": [
+        "--no-env-file",
+        "--config=${CLAUDE_PLUGIN_ROOT}/bunfig.toml",
+        "--tsconfig-override=${CLAUDE_PLUGIN_ROOT}/tsconfig.json",
+        "${CLAUDE_PLUGIN_ROOT}/plugins/start.ts"
+      ]
     }
   }
 }

@@ -31,7 +31,16 @@ const setup = Effect.fn("setup")(function* ({ mcp, skill }: Context) {
     mcp.transform((editor) => {
       editor.set("suco", {
         type: "local",
-        command: ["bun", pathOf("src/main.ts"), "mcp"],
+        // Bun reads settings from the folder that it starts in, which is the
+        // user's project. A project must not run code in Suco or change it.
+        command: [
+          "bun",
+          "--no-env-file",
+          `--config=${pathOf("bunfig.toml")}`,
+          `--tsconfig-override=${pathOf("tsconfig.json")}`,
+          pathOf("src/main.ts"),
+          "mcp",
+        ],
       });
     }),
   );
