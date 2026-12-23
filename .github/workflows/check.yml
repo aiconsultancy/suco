@@ -1,0 +1,113 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Quality checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install pinned tools
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - name: Install locked dependencies
+        run: mise run deps
+      - name: Prepare isolated test temp dir
+        shell: bash
+        run: |
+          test_tmp=$(mktemp -d "$RUNNER_TEMP/suco-tests.XXXXXX")
+          printf 'TMPDIR=%s\n' "$test_tmp" >> "$GITHUB_ENV"
+      - name: Run pre-commit hooks (hygiene, gitleaks, workflow-check, check)
+        env:
+          # This job also runs on main, after a merge.
+          PREK_SKIP: no-commit-to-branch
+        run: mise run hooks
+      - name: Verify Go-native TypeScript 7 parity
+        run: mise run typecheck-tsc
+      - name: Run full test suite
+        run: mise run test
+
+  flag-red-main:
+    name: Flag red main
+    needs: quality
+    if: >-
+      always() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.quality.result == 'failure' || needs.quality.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Flag broken main or close recovery issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.sha }}
+          PUSH_ACTOR: ${{ github.actor }}
+          RUN_ID: ${{ github.run_id }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+        run: |
+          set -euo pipefail
+          current_main=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [ "$current_main" != "$HEAD_SHA" ]; then
+            exit 0
+          fi
+
+          short_sha="${HEAD_SHA:0:8}"
+          run_url="https://github.com/$GH_REPO/actions/runs/$RUN_ID"
+          commit_url="https://github.com/$GH_REPO/commit/$HEAD_SHA"
+          open_issues=$(gh api --paginate "repos/$GH_REPO/issues?state=open&labels=red-main&per_page=100" \
+            --jq '.[] | select(.pull_request == null) | .number')
+
+          if [ "$QUALITY_RESULT" = "success" ]; then
+            while IFS= read -r num; do
+              [ -n "$num" ] || continue
+              gh issue close "$num" --repo "$GH_REPO" --comment "main is green again on [\`$short_sha\`]($commit_url) ([Quality checks]($run_url))."
+            done <<< "$open_issues"
+            exit 0
+          fi
+
+          gh label create red-main --repo "$GH_REPO" --color b60205 \
+            --description "main broke Quality checks; fix in a follow-up PR" \
+            --force >/dev/null 2>&1 || true
+
+          body=$(cat <<EOF
+          \`main\` went red on commit [\`$short_sha\`]($commit_url). Open a follow-up PR to fix it.
+
+          | Field | Value |
+          | --- | --- |
+          | Commit | [\`$HEAD_SHA\`]($commit_url) |
+          | Pushed by | @$PUSH_ACTOR |
+          | Failing run | [Quality checks]($run_url) |
+          EOF
+          )
+
+          first_open=$(printf '%s\n' "$open_issues" | head -n 1)
+          if [ -n "$first_open" ]; then
+            gh issue comment "$first_open" --repo "$GH_REPO" --body "$body"
+          else
+            gh issue create --repo "$GH_REPO" --label red-main \
+              --title "Red main: $short_sha broke Quality checks" \
+              --body "$body"
+          fi

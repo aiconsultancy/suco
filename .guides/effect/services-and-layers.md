@@ -1,0 +1,14 @@
+# Services and layers
+
+`src/runs/service.ts` is the reference example.
+
+- Define one `Context.Service` class per capability. Use the key `"suco/<slice>/<Name>"`.
+- Attach `static readonly layer`. Add `layerTest` only when tests need a separate fake.
+- Yield dependencies while the layer is built. Methods must have `R = never`.
+- Build the implementation with `Name.of({ ... })`. Write methods with `Effect.fn("Name.method")`.
+- Expose an operation without arguments as a `readonly` Effect property.
+- Keep in-memory state in a `Ref` that the layer creates.
+- Compose slice layers only in `src/app/layer.ts`. Build a parameterised layer once and bind it to a constant.
+
+To add a slice, create the four root files, then declare the slice and its
+`neighbours` in `tests/architecture-policy.json`.

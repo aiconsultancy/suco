@@ -40,7 +40,7 @@ for approval, so set the approval rules in your agent.
 
 Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
 aggregate held in memory. `inspect-runs` shows them, and they are lost when the
-process exits. To keep them, replace `Domain.InMemory` in `src/app/layer.ts`.
+process exits. There is no setting to keep them yet.
 
 ## Add an ability
 

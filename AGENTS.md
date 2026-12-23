@@ -1,0 +1,157 @@
+# suco Agent Instructions
+
+## Commands
+
+`mise.toml` owns system tool pins (`bun`, `prek`, `gitleaks`, `arbitre`,
+`shellcheck`) and task orchestration. `package.json` owns exact JS/TS package
+pins and Bun scripts (running via `bun x --bun --no-install` so Node is not
+required). `Makefile` is strictly a thin forwarding wrapper.
+
+```sh
+mise install
+make deps
+make check
+make typecheck-tsc
+make format
+make hooks-install
+make hooks
+mise run effect-source
+```
+
+- On a brand-new greenfield checkout before `bun.lock` exists, run
+  `mise exec -- bun install` once and track `bun.lock`; thereafter use
+  `make deps` (`bun install --frozen-lockfile`).
+- `make check` runs `effect-tsgo tsrs --noEmit` (across `tsconfig.json` and
+  `tsconfig.tools.json`), `effect-tsgo oxlint` (with `effecttsgo/*`, verified
+  built-in Oxlint rules, `tools/oxlint/architecture-overrides.ts`, and
+  `tools/oxlint/effect-af.ts`), `oxfmt --check`, and `bun test` (including
+  `tests/architecture.test.ts` and `tests/effect-fence.test.ts`).
+- `make typecheck-tsc` runs the fallback Go-native TypeScript 7 compiler.
+- `mise run effect-source` clones `Effect-TS/effect` at the exact installed
+  version into `.local/effect` (Git-ignored, read-only reference; never import).
+- Never bypass hooks (`--no-verify`) or weaken type/lint/architecture rules to
+  pass a gate.
+
+## Abilities
+
+An ability is a capability with a Schema for its input, output and errors. Use
+this word in code and docs. Do not call it a skill: a skill is a `SKILL.md`
+file.
+
+- **Reuse first.** Before you write a script or a shell command, run
+  `bun src/main.ts list <words>`. Use `show <name>` to read a contract and
+  `run <name> --input '<json>'` to run it.
+- **Compose next.** If two or more abilities do the job together, add a
+  composite. `src/abilities/check-hosts` is the example.
+- **Create last.** Scaffold with `create-ability`, then add its `Live` to the
+  list in `src/app/abilities.ts`. The catalogue works out the start order. A test
+  fails if you do not register it.
+- **One folder per ability.** `contract.ts` says what the ability does.
+  `live.ts` holds its behaviour. Import other abilities only by `contract.ts`;
+  lint fails if you import another ability's `live.ts`.
+- **Errors are part of the contract.** Declare each expected failure in
+  `errors`. A composite also declares the sub-ability failures it passes on.
+- **`uses` must match the code.** The typecheck fails if `live.ts` calls an
+  ability that `uses` does not list, or if `uses` lists one it does not need. At
+  run time an ability can reach only the abilities in its `uses`.
+- **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A
+  composite inherits the most severe label of the abilities it uses. Suco does
+  not ask for approval: the calling agent's harness decides from the label.
+- **State.** Keep in-process state in a `Ref` in `live.ts`. If state has rules
+  or history, model it as a Domain aggregate in its own slice, as `src/runs` does.
+
+## Effect 4 & Folder-Structure Rules
+
+Read `node_modules/effect/AGENTS.md` and `.guides/effect/README.md` before
+writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
+
+- **Vertical-slice folders (no top-level mechanism folders):** Never create top-level `src/services/`, `src/schemas/`, `src/layers/`, or `src/errors/`.
+  Each domain slice lives in `src/<slice>/` with root files restricted to
+  `index.ts`, `service.ts`, `errors.ts`, `schemas.ts` and private helpers under
+  `internal/`.
+- **Layer order:** `lib -> shared -> contracts -> config -> slices -> abilities -> app`.
+  Dependencies point downward only: the optional `contracts` layer holds shared
+  transport/wire schemas and errors depending only on `lib` and `shared` (never
+  slice implementations). Cross-slice imports require both target `public`
+  membership (`index.ts` or `service.ts`) and source `neighbours` declaration
+  in `tests/architecture-policy.json`, which drives both Oxlint overrides and
+  `tests/architecture.test.ts`.
+- **Services & Layers:** Define one `Context.Service` class per capability in
+  its owner slice (`"suco/<slice>/<Name>"`) with `static readonly layer`
+  (and `layerTest`), `R = never` methods, and `Ref` for in-memory state. Never
+  use `AsyncLocalStorage`, manual `deps` bags, or module-level mutable state.
+- **Single composition root & entrypoint:** Only `src/app/` composes cross-slice
+  Layers. Only `src/main.ts` (plus any explicitly policy-declared `hostBridges`,
+  and `tests/**`) invokes `Effect.run*` or `Layer.launch`.
+- **Boundaries & errors:** Decode every external input with Effect `Schema`
+  (`Schema.decodeUnknownEffect`; no `as` casts or `JSON.parse`). Model expected
+  failures with `Schema.TaggedError` and recover via `Effect.catchTag`. At outer
+  fault barriers, prefer `Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), ...)`
+  so fiber interruption is never swallowed. Use `effect/http` instead of raw
+  `fetch()`, `Config` + `ConfigProvider` instead of `process.env`, and
+  `Effect.acquireRelease` + `Scope` for every resource.
+- **File size & complexity:** Keep `src/` files `<= 500` lines (hard cap `1,000`
+  non-blank lines), complexity `<= 15`, nesting depth `<= 3`.
+- **Testing:** Use `bun:test` returning `Effect.runPromise(...)`, fresh Layers
+  per test, `Layer.mock` for partial fakes, `TestClock` from `effect/testing`,
+  and real temp SQLite/FS fixtures. Zero `mock.module` and zero production test
+  flags (`allow*ForTest`). Keep `tests/architecture.test.ts` and
+  `tests/effect-fence.test.ts` green.
+
+## Commits & Branches
+
+- Use Conventional Commits (`type(scope)!: summary`), one logical change per
+  commit. The commit-msg hook checks the title. Mark a breaking change with `!`
+  and a `BREAKING CHANGE:` footer.
+- Never commit to `main`. Work on a short-lived branch, such as
+  `feat/share-abilities`.
+- Install the hooks with `make hooks-install` before the first commit in a
+  clone. Never use `--no-verify`. Review the staged diff before you commit.
+- Keep changes small and merge them often. Aim for 600 changed lines or fewer,
+  without tests, generated files and lockfiles. Aim for 400 or fewer for
+  concurrency, access control, credentials or stored data. Split larger work
+  into PRs that each leave `main` working.
+- After a review has started, bring the branch up to date by merging `main` into
+  it. Do not rebase, squash or amend it. The exception is a secret: remove it
+  from the branch history, then review the branch again.
+
+## Pull Request Reviews
+
+Run an independent
+[thermo-nuclear code quality review](.agents/skills/thermo-nuclear-code-quality-review/SKILL.md)
+on each PR's final diff before merging. This policy authorises agents to run it
+without a separate request.
+
+- **Independent reviewer:** a different GitHub identity, or a fresh agent
+  session under the same identity.
+- **Attestation:** record in the PR the reviewed head commit (full SHA), the
+  reviewer or session with its model, the findings, and how you resolved them.
+- **Advisory reviews:** other reviews, including `CHANGES_REQUESTED`, never block
+  a merge.
+- **After an update from `main`:** if the diff changed, review again and record a
+  new attestation. If it did not, confirm in the PR that the last one applies.
+- **Documentation-only PRs** need no review. Record `N/A (documentation only)`.
+
+## Merging
+
+This repository uses trunk-based development with optimistic merging: small PRs
+merge often, each on the strength of its own checks, and a break on `main` is
+fixed forward. No merge queue tests a PR against the latest `main` first. We
+accept a small chance that two merges race and turn `main` red as the price of
+speed.
+
+- **Green on its own.** A PR merges when its review attestation is recorded and
+  **Quality checks** and **PR title** have passed for its current head. A failed,
+  cancelled, pending or missing check has not passed. Do not update a branch only
+  to run checks against the latest `main`, and do not wait for other PRs.
+- **How.** Squash merge with
+  `gh pr merge --squash --match-head-commit <full-sha>`. First confirm that the PR
+  is not a draft and that `gh pr view --json mergeable` says `MERGEABLE`.
+- **Red `main`.** **Quality checks** also run on `main` after each merge. A
+  failure opens an issue with the `red-main` label, and the next green run closes
+  it. The author of the latest merge fixes it first: fix forward with a small PR,
+  or revert if there is no fix within about an hour. Other PRs keep merging,
+  unless they touch the failing area. Never release from a red commit.
+- **Rules of the repository.** Put changes to agent instructions, hooks,
+  workflows and task runners in their own PR. A maintainer must read it before it
+  merges.

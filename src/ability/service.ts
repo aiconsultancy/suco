@@ -1,0 +1,246 @@
+import { Context, Effect, Layer, Schema } from "effect";
+import { RunLog } from "../runs/index.ts";
+import {
+  AbilityContractViolation,
+  AbilityFailed,
+  InvalidAbilityInput,
+} from "./errors.ts";
+import type { AbilityEffect } from "./schemas.ts";
+
+type Fields = Schema.Struct.Fields;
+type PureFields = Readonly<Record<string, Schema.Codec<unknown, unknown>>>;
+/** A `Schema.TaggedError` class. Its identifier names the error to callers. */
+type TaggedError = Schema.Codec<{ readonly _tag: string }, unknown> & {
+  readonly identifier: string;
+};
+
+/** Identifies an ability in the requirements of an Effect or a Layer. */
+export interface AbilityKey<Name extends string> {
+  readonly "~suco/Ability": Name;
+}
+
+/** What an ability takes, what it returns, how it fails and what it calls. */
+export interface AbilityContract<Name extends string = string> {
+  readonly name: Name;
+  /** Unique to this contract, so another with the same name cannot replace it. */
+  readonly key: string;
+  readonly description: string;
+  /** The most severe effect of this ability and of the abilities it uses. */
+  readonly effect: AbilityEffect;
+  readonly uses: ReadonlyArray<AbilityContract>;
+  readonly input: Schema.Top;
+  readonly output: Schema.Top;
+  readonly errors: ReadonlyArray<Schema.Top & { readonly identifier: string }>;
+}
+
+export interface AnyAbility {
+  readonly contract: AbilityContract;
+}
+
+/** An ability joined to its implementation, callable with JSON. */
+export interface BoundAbility extends AnyAbility {
+  readonly invoke: (
+    input: unknown,
+  ) => Effect.Effect<Schema.Json, InvalidAbilityInput | AbilityFailed>;
+}
+
+/** What `live` returns, and what the catalogue registers. */
+export interface AbilityImplementation<Err, R> extends AnyAbility {
+  readonly layer: Layer.Layer<never, Err, R>;
+  readonly bound: Effect.Effect<BoundAbility, never, AbilityKey<string>>;
+}
+
+export type AbilityHandler<
+  I extends Fields,
+  O extends Fields,
+  E extends ReadonlyArray<Schema.Top>,
+> = (
+  input: Schema.Struct<I>["Type"],
+) => Effect.Effect<Schema.Struct<O>["Type"], E[number]["Type"]>;
+
+const KEY_PREFIX = "suco/abilities/";
+
+/** Hide every ability in the context, except `visible`. */
+const showOnly =
+  (visible: ReadonlyArray<AbilityContract>) =>
+  <A, E, R>(effect: Effect.Effect<A, E, R>) => {
+    const keys = new Set(visible.map(({ key }) => key));
+    return effect.pipe(
+      Effect.updateContext((context: Context.Context<R>) =>
+        Context.makeUnsafe<R>(
+          new Map(
+            [...context.mapUnsafe].filter(
+              ([key]) => !key.startsWith(KEY_PREFIX) || keys.has(key),
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
+/** `Schema.Struct({})` accepts any value, so no fields means a closed object. */
+function structOf<F extends PureFields>(
+  fields: F,
+): Schema.Codec<Schema.Struct<F>["Type"], Schema.Struct<F>["Encoded"]>;
+function structOf(fields: PureFields): Schema.Top {
+  return Object.keys(fields).length === 0
+    ? Schema.Record(Schema.String, Schema.Never)
+    : Schema.Struct(fields);
+}
+
+type AbilityNamesIn<R> = R extends AbilityKey<infer Name> ? Name : never;
+
+/**
+ * Resolves to an unsatisfiable type that names each ability `uses` gets wrong.
+ * `live` enforces the same rule at run time.
+ */
+type MatchesUses<
+  R,
+  Uses extends ReadonlyArray<AnyAbility>,
+  Used = AbilityNamesIn<R>,
+  Declared = Uses[number]["contract"]["name"],
+> = [Used, Declared] extends [Declared, Used]
+  ? unknown
+  : {
+      readonly "add to `uses`": Exclude<Used, Declared>;
+      readonly "remove from `uses`": Exclude<Declared, Used>;
+    };
+
+const SEVERITY: Readonly<Record<AbilityEffect, number>> = {
+  reads: 0,
+  writes: 1,
+  destroys: 2,
+};
+
+const strongest = (
+  own: AbilityEffect,
+  uses: ReadonlyArray<AbilityContract>,
+): AbilityEffect =>
+  uses.reduce<AbilityEffect>(
+    (worst, { effect }) =>
+      SEVERITY[effect] > SEVERITY[worst] ? effect : worst,
+    own,
+  );
+
+/**
+ * Declare an ability: a capability with a Schema for what it takes, what it
+ * returns and how it fails. `live` implements it. An ability that calls other
+ * abilities resolves them with `yield*` in `live`, and lists them in `uses`.
+ */
+export const Ability = <
+  const Name extends string,
+  const I extends PureFields,
+  const O extends PureFields,
+  const E extends ReadonlyArray<TaggedError> = readonly [],
+  const Uses extends ReadonlyArray<AnyAbility> = readonly [],
+>(
+  name: Name,
+  options: {
+    readonly description: string;
+    readonly effect: AbilityEffect;
+    readonly input: I;
+    readonly output: O;
+    readonly errors?: E;
+    readonly uses?: Uses;
+  },
+) => {
+  const input = structOf(options.input);
+  const output = structOf(options.output);
+  const errors = options.errors ?? [];
+  const error = Schema.Union(errors);
+  const uses = (options.uses ?? []).map((used) => used.contract);
+  // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- a contract is declared outside Effect, and its key only has to be unique
+  const key = `${KEY_PREFIX}${name}/${crypto.randomUUID()}`;
+  const contract: AbilityContract<Name> = {
+    name,
+    key,
+    description: options.description,
+    effect: strongest(options.effect, uses),
+    uses,
+    input,
+    output,
+    errors,
+  };
+
+  const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
+
+  const violation =
+    (part: "input" | "output" | "error") => (cause: Schema.SchemaError) =>
+      Effect.die(
+        AbilityContractViolation.make({
+          ability: name,
+          part,
+          issue: cause.message,
+        }),
+      );
+  const checkInput = Schema.decodeUnknownEffect(Schema.toType(input));
+  const checkOutput = Schema.decodeUnknownEffect(Schema.toType(output));
+  // Decoding accepts an error class instance without a look at its fields.
+  const checkError = Schema.encodeUnknownEffect(error);
+
+  const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input));
+  const encodeOutput = Schema.encodeUnknownEffect(Schema.toCodecJson(output));
+  const encodeError = Schema.encodeUnknownEffect(Schema.toCodecJson(error));
+
+  const bound = Effect.map(Tag, (handler): BoundAbility => ({
+    contract,
+    invoke: (json) =>
+      decodeInput(json).pipe(
+        Effect.mapError((cause) =>
+          InvalidAbilityInput.make({ ability: name, issue: cause.message }),
+        ),
+        Effect.flatMap((value) =>
+          handler(value).pipe(
+            Effect.catch((failure) =>
+              encodeError(failure).pipe(
+                Effect.orDie,
+                Effect.flatMap((encoded) =>
+                  AbilityFailed.make({ ability: name, error: encoded }),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Effect.flatMap((result) => encodeOutput(result).pipe(Effect.orDie)),
+      ),
+  }));
+
+  return class extends Tag {
+    static readonly contract = contract;
+
+    static live<Err, R>(
+      build: Effect.Effect<AbilityHandler<I, O, E>, Err, R> &
+        MatchesUses<R, Uses>,
+    ) {
+      const layer = Layer.effect(
+        Tag,
+        Effect.gen(function* () {
+          const log = yield* RunLog;
+          // An ability gets the abilities in its `uses` here, and no others. A
+          // call hides the abilities of the caller, which are in its context.
+          const handler = yield* build.pipe(showOnly(uses));
+          return Tag.of((value) =>
+            log
+              .record(
+                name,
+                checkInput(value).pipe(
+                  Effect.catch(violation("input")),
+                  Effect.flatMap((valid) =>
+                    Effect.suspend(() => handler(valid)).pipe(showOnly([])),
+                  ),
+                  Effect.tapError((failure) =>
+                    checkError(failure).pipe(Effect.catch(violation("error"))),
+                  ),
+                  Effect.flatMap((result) =>
+                    checkOutput(result).pipe(Effect.catch(violation("output"))),
+                  ),
+                ),
+              )
+              .pipe(Effect.withSpan(`ability ${name}`)),
+          );
+        }),
+      );
+      return { contract, layer, bound };
+    }
+  };
+};

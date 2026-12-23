@@ -1,0 +1,60 @@
+minimum_prek_version = "0.6.2"
+default_stages = ["pre-commit"]
+default_install_hook_types = ["pre-commit", "commit-msg"]
+fail_fast = true
+
+[[repos]]
+repo = "builtin"
+hooks = [
+  { id = "no-commit-to-branch", args = ["--branch", "main"] },
+  { id = "check-merge-conflict" },
+  { id = "check-case-conflict" },
+  { id = "check-symlinks" },
+  { id = "check-added-large-files", args = ["--maxkb=1024"] },
+  { id = "detect-private-key" },
+  { id = "end-of-file-fixer" },
+  { id = "trailing-whitespace", args = ["--markdown-linebreak-ext=md"] },
+  { id = "check-toml" },
+  { id = "check-yaml" },
+]
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "gitleaks"
+name = "Detect secrets in the Git index"
+entry = """
+set -eu
+snapshot=$(mktemp -d)
+trap 'rm -rf "$snapshot"' EXIT HUP INT TERM
+git checkout-index --all --prefix="$snapshot/"
+mise exec -- gitleaks dir --redact --no-banner "$snapshot"
+"""
+shell = "sh"
+language = "system"
+pass_filenames = false
+always_run = true
+
+[[repos.hooks]]
+id = "workflow-lint"
+name = "GitHub Actions validation"
+entry = "mise run workflow-check"
+language = "system"
+pass_filenames = false
+always_run = true
+
+[[repos.hooks]]
+id = "project-check"
+name = "Effect-aware TypeScript, Oxlint, Oxfmt, and tests"
+entry = "mise run check-affected"
+language = "system"
+pass_filenames = false
+always_run = true
+
+[[repos.hooks]]
+id = "commit-title"
+name = "Conventional Commit title"
+entry = "scripts/hooks/commit-title.sh"
+language = "system"
+stages = ["commit-msg"]

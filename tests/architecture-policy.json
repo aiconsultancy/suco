@@ -1,0 +1,93 @@
+{
+  "layers": [
+    "lib",
+    "shared",
+    "contracts",
+    "config",
+    "slices",
+    "abilities",
+    "app"
+  ],
+  "maxNonBlankLines": 1000,
+  "softLineLimit": 500,
+  "rootAllowed": ["src/main.ts"],
+  "hostBridges": ["src/main.ts"],
+  "slices": {
+    "lib": {
+      "layer": "lib",
+      "dir": "src/lib",
+      "required": [],
+      "public": ["*"],
+      "neighbours": []
+    },
+    "shared": {
+      "layer": "shared",
+      "dir": "src/shared",
+      "required": [],
+      "public": ["*"],
+      "neighbours": ["lib"]
+    },
+    "contracts": {
+      "layer": "contracts",
+      "dir": "src/contracts",
+      "required": [],
+      "public": ["*"],
+      "neighbours": ["lib", "shared"]
+    },
+    "config": {
+      "layer": "config",
+      "dir": "src/config",
+      "required": ["index.ts"],
+      "public": ["src/config/index.ts"],
+      "neighbours": ["lib", "shared"]
+    },
+    "runs": {
+      "layer": "slices",
+      "dir": "src/runs",
+      "required": ["index.ts", "service.ts", "schemas.ts"],
+      "public": ["src/runs/index.ts", "src/runs/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config"],
+      "retained": {}
+    },
+    "ability": {
+      "layer": "slices",
+      "dir": "src/ability",
+      "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
+      "public": ["src/ability/index.ts", "src/ability/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config", "runs"],
+      "retained": {}
+    },
+    "catalogue": {
+      "layer": "slices",
+      "dir": "src/catalogue",
+      "required": ["index.ts", "service.ts", "errors.ts"],
+      "public": ["src/catalogue/index.ts", "src/catalogue/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config", "ability"],
+      "retained": {}
+    },
+    "abilities": {
+      "layer": "abilities",
+      "dir": "src/abilities",
+      "required": [],
+      "public": ["*"],
+      "neighbours": ["lib", "shared", "runs", "ability"],
+      "unitEntry": "contract.ts"
+    },
+    "app": {
+      "layer": "app",
+      "dir": "src/app",
+      "required": ["layer.ts"],
+      "public": ["src/app/layer.ts"],
+      "neighbours": [
+        "lib",
+        "shared",
+        "contracts",
+        "config",
+        "runs",
+        "ability",
+        "catalogue",
+        "abilities"
+      ]
+    }
+  }
+}

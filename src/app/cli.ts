@@ -1,0 +1,95 @@
+import { Console, Effect, Runtime, Schema } from "effect";
+import { Argument, Command, Flag } from "effect/cli";
+import { Catalogue } from "../catalogue/index.ts";
+import { contractOf, summaryOf } from "./describe.ts";
+import { mcpServer } from "./mcp.ts";
+
+const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
+
+const print = (value: unknown) =>
+  Schema.encodeEffect(Printable)(value).pipe(
+    Effect.orDie,
+    Effect.flatMap(Console.log),
+  );
+
+/** The failure is already on stderr, so the runtime only sets the exit code. */
+class CommandFailed extends Schema.TaggedError<CommandFailed>()(
+  "CommandFailed",
+  {},
+) {
+  override readonly [Runtime.errorReported] = false;
+}
+
+const reportFailure = (failure: { readonly _tag: string }) =>
+  Schema.encodeEffect(Printable)(failure).pipe(
+    Effect.orDie,
+    Effect.flatMap(Console.error),
+    Effect.andThen(Effect.fail(CommandFailed.make())),
+  );
+
+const ability = Argument.String("ability").pipe(
+  Argument.withDescription("The ability's name"),
+);
+
+const list = Command.make(
+  "list",
+  { query: Argument.String("query").pipe(Argument.variadic()) },
+  Effect.fn(function* ({ query }) {
+    const catalogue = yield* Catalogue;
+    yield* print(
+      catalogue
+        .search(query.join(" "))
+        .map(({ contract }) => summaryOf(contract)),
+    );
+  }),
+).pipe(Command.withDescription("List abilities that match every word"));
+
+const show = Command.make(
+  "show",
+  { ability },
+  Effect.fn(
+    function* (args) {
+      const catalogue = yield* Catalogue;
+      const { contract } = yield* catalogue.get(args.ability);
+      yield* print(contractOf(contract));
+    },
+    Effect.catchTag("AbilityNotFound", reportFailure),
+  ),
+).pipe(
+  Command.withDescription(
+    "Show an ability's Schemas and the abilities it uses",
+  ),
+);
+
+const run = Command.make(
+  "run",
+  {
+    ability,
+    input: Flag.String("input").pipe(
+      Flag.withDescription("The ability's input, as JSON"),
+      Flag.withSchema(Schema.fromJsonString(Schema.Json)),
+      Flag.withDefault({}),
+    ),
+  },
+  Effect.fn(
+    function* (args) {
+      const catalogue = yield* Catalogue;
+      const found = yield* catalogue.get(args.ability);
+      yield* print(yield* found.invoke(args.input));
+    },
+    Effect.catchTag(
+      ["AbilityNotFound", "InvalidAbilityInput", "AbilityFailed"],
+      reportFailure,
+    ),
+  ),
+).pipe(Command.withDescription("Run an ability and print its output as JSON"));
+
+const mcp = Command.make("mcp", {}, () => mcpServer).pipe(
+  Command.withDescription("Serve every ability to an agent over MCP (stdio)"),
+);
+
+export const cli = Command.make("suco").pipe(
+  Command.withDescription("Find, run and create abilities"),
+  Command.withSubcommands([list, show, run, mcp]),
+  Command.run({ version: "0.1.0" }),
+);

@@ -1,0 +1,42 @@
+{
+  "name": "suco",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aiconsultancy/suco.git"
+  },
+  "bin": {
+    "suco": "src/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json",
+    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json",
+    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings src tests scripts tools && bun x --bun --no-install oxfmt --check",
+    "format": "bun x --bun --no-install oxfmt --write .",
+    "test": "bun test",
+    "check": "bun run typecheck && bun run lint && bun test"
+  },
+  "dependencies": {
+    "@alchemy.run/domain": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.2.2",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.2.2"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.79.0",
+    "@oxlint/plugins": "1.98.0",
+    "@types/bun": "1.5.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.98.0",
+    "tsrs": "7.1.0",
+    "typescript": "7.1.2"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "packageManager": "bun@1.5.0"
+}
