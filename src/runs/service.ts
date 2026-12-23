@@ -65,15 +65,17 @@ const reasonOf = (cause: Cause.Cause<unknown>): string => {
 
 /** Ctrl-C, or another request to stop, that arrives from now on. */
 const stopRequest = Effect.callback<void>((resume) => {
-  const stop = () => {
-    resume(Effect.void);
-  };
-  process.once("SIGINT", stop);
-  process.once("SIGTERM", stop);
-  return Effect.sync(() => {
+  const ignore = () => {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
-  });
+  };
+  const stop = () => {
+    ignore();
+    resume(Effect.void);
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+  return Effect.sync(ignore);
 });
 
 const historyKey = (ability: string) => `AbilityHistory/${ability}`;

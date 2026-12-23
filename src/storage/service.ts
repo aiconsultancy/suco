@@ -1,5 +1,5 @@
 import { makePlatform } from "@alchemy.run/domain/DurableObjects";
-import { Effect, FileSystem, Layer, Path } from "effect";
+import { Effect, FileSystem, Layer, Path, Scope } from "effect";
 import { StorageUnavailable } from "./errors.ts";
 import { openDatabase, takeTurns } from "./internal/database.ts";
 import { hostObjects } from "./internal/host.ts";
@@ -73,11 +73,14 @@ export const localPlatformLayer = (options: LocalStorage) =>
       const lock = paths.join(directory, `${name}.lock`);
       yield* fs.writeFileString(lock, "", PRIVATE).pipe(Effect.ignore);
       const inTurn = yield* takeTurns(lock);
-      const database = yield* Effect.acquireRelease(
-        chooseFile(options).pipe(Effect.flatMap(openDatabase), inTurn),
-        ({ close }) => close,
-        // A process that waits for its turn can be stopped.
-        { interruptible: true },
+      // The database stays open after the turn, until this layer closes.
+      const scope = yield* Effect.scope;
+      const database = yield* chooseFile(options).pipe(
+        Effect.flatMap((file) =>
+          Effect.acquireRelease(openDatabase(file), ({ close }) => close),
+        ),
+        Scope.provide(scope),
+        inTurn,
       );
       const host = yield* hostObjects(database);
       return makePlatform({

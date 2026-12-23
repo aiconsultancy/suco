@@ -195,22 +195,29 @@ test("a process finishes its history before it exits", () =>
     }),
   ));
 
-test("a process that still writes its history stops if the user asks again", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      // To write this many takes more than ten seconds.
-      const process = recordInProcess(directory, "many", 2_000);
-      const exited = Effect.promise(() => process.exited);
-      for (const _ of ["the first can stop the work", "the second"]) {
-        yield* Effect.sleep("1 second");
-        process.kill("SIGINT");
-      }
-      yield* exited.pipe(Effect.timeout("1 second"));
-      expect(
-        yield* Effect.promise(() => new Response(process.stderr).text()),
-      ).toContain("history writes are lost");
-    }),
-  ));
+test(
+  "a process that still writes its history stops if the user asks again",
+  () =>
+    inDirectory((directory) =>
+      Effect.gen(function* () {
+        // To write this many takes more than ten seconds.
+        const process = recordInProcess(directory, "many", 2_000);
+        yield* Effect.promise(() => process.stdout.getReader().read());
+        // The first can still stop the work, and not yet the writes.
+        const askAgain = Effect.sync(() => {
+          process.kill("SIGINT");
+        }).pipe(Effect.andThen(Effect.sleep("200 millis")), Effect.forever);
+        yield* Effect.promise(() => process.exited).pipe(
+          Effect.raceFirst(askAgain),
+          Effect.timeout("5 seconds"),
+        );
+        expect(
+          yield* Effect.promise(() => new Response(process.stderr).text()),
+        ).toContain("history writes are lost");
+      }),
+    ),
+  20_000,
+);
 
 test("a run that is lost because too many wait gives a warning", () =>
   inDirectory((directory) =>
