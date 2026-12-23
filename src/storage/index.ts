@@ -1,2 +1,2 @@
 export { StorageUnavailable } from "./errors.ts";
-export { localPlatformLayer } from "./service.ts";
+export { localPlatformLayer, localValues } from "./service.ts";

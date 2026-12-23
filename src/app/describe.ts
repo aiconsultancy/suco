@@ -1,3 +1,4 @@
+import { Option } from "effect";
 import { Tool } from "effect/ai";
 import type { AbilityContract } from "../ability/index.ts";
 
@@ -28,4 +29,10 @@ export const contractOf = (contract: AbilityContract) => ({
   input: Tool.getJsonSchemaFromSchema(contract.input),
   output: Tool.getJsonSchemaFromSchema(contract.output),
   errors: contract.errors.map((error) => Tool.getJsonSchemaFromSchema(error)),
+  ...Option.match(contract.state, {
+    onNone: () => ({}),
+    onSome: ({ schema, scope }) => ({
+      state: { scope, schema: Tool.getJsonSchemaFromSchema(schema) },
+    }),
+  }),
 });

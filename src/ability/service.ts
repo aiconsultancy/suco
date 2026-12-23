@@ -1,10 +1,20 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Option, Schema } from "effect";
 import { RunLog } from "../runs/index.ts";
+import {
+  AbilityStates,
+  type StateScope,
+  type StateUnavailable,
+} from "../state/index.ts";
 import {
   AbilityContractViolation,
   AbilityFailed,
   InvalidAbilityInput,
 } from "./errors.ts";
+import {
+  type AbilityState,
+  connectState,
+  type StateDeclaration,
+} from "./internal/state.ts";
 import type { AbilityEffect } from "./schemas.ts";
 
 type Fields = Schema.Struct.Fields;
@@ -31,6 +41,8 @@ export interface AbilityContract<Name extends string = string> {
   readonly input: Schema.Top;
   readonly output: Schema.Top;
   readonly errors: ReadonlyArray<Schema.Top & { readonly identifier: string }>;
+  /** What it remembers between calls. */
+  readonly state: Option.Option<StateDeclaration>;
 }
 
 export interface AnyAbility {
@@ -42,6 +54,12 @@ export interface BoundAbility extends AnyAbility {
   readonly invoke: (
     input: unknown,
   ) => Effect.Effect<Schema.Json, InvalidAbilityInput | AbilityFailed>;
+  readonly state: Option.Option<{
+    readonly scope: StateScope;
+    /** As stored. None if it remembers nothing here. */
+    readonly stored: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
+    readonly clear: Effect.Effect<void, StateUnavailable>;
+  }>;
 }
 
 /** What `live` returns, and what the catalogue registers. */
@@ -57,6 +75,24 @@ export type AbilityHandler<
 > = (
   input: Schema.Struct<I>["Type"],
 ) => Effect.Effect<Schema.Struct<O>["Type"], E[number]["Type"]>;
+
+type StatefulHandler<
+  I extends Fields,
+  O extends Fields,
+  E extends ReadonlyArray<Schema.Top>,
+  S extends Fields,
+> = (
+  input: Schema.Struct<I>["Type"],
+  state: AbilityState<Schema.Struct<S>["Type"]>,
+) => ReturnType<AbilityHandler<I, O, E>>;
+
+/** What `live` takes. It gets the state only if the contract declares it. */
+type Behaviour<
+  I extends Fields,
+  O extends Fields,
+  E extends ReadonlyArray<Schema.Top>,
+  S extends Fields,
+> = [S] extends [never] ? AbilityHandler<I, O, E> : StatefulHandler<I, O, E, S>;
 
 const KEY_PREFIX = "suco/abilities/";
 
@@ -133,6 +169,7 @@ export const Ability = <
   const O extends PureFields,
   const E extends ReadonlyArray<TaggedError> = readonly [],
   const Uses extends ReadonlyArray<AnyAbility> = readonly [],
+  S extends PureFields = never,
 >(
   name: Name,
   options: {
@@ -142,6 +179,15 @@ export const Ability = <
     readonly output: O;
     readonly errors?: E;
     readonly uses?: Uses;
+    /**
+     * What the ability remembers between calls. Each project has its own, unless
+     * `scope` is `user`. Do not keep secrets here: it is stored as plain text.
+     */
+    readonly state?: {
+      readonly fields: S;
+      readonly initial: Schema.Struct<S>["Type"];
+      readonly scope?: StateScope;
+    };
   },
 ) => {
   const input = structOf(options.input);
@@ -149,17 +195,29 @@ export const Ability = <
   const errors = options.errors ?? [];
   const error = Schema.Union(errors);
   const uses = (options.uses ?? []).map((used) => used.contract);
+  const state = options.state && {
+    schema: Schema.Struct(options.state.fields),
+    initial: options.state.initial,
+    scope: options.state.scope ?? "project",
+  };
   // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- a contract is declared outside Effect, and its key only has to be unique
   const key = `${KEY_PREFIX}${name}/${crypto.randomUUID()}`;
   const contract: AbilityContract<Name> = {
     name,
     key,
     description: options.description,
-    effect: strongest(options.effect, uses),
+    // To remember is to write.
+    effect: strongest(
+      options.state === undefined || options.effect === "destroys"
+        ? options.effect
+        : "writes",
+      uses,
+    ),
     uses,
     input,
     output,
     errors,
+    state: Option.fromUndefinedOr(state),
   };
 
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
@@ -182,34 +240,47 @@ export const Ability = <
   const encodeOutput = Schema.encodeUnknownEffect(Schema.toCodecJson(output));
   const encodeError = Schema.encodeUnknownEffect(Schema.toCodecJson(error));
 
-  const bound = Effect.map(Tag, (handler): BoundAbility => ({
-    contract,
-    invoke: (json) =>
-      decodeInput(json).pipe(
-        Effect.mapError((cause) =>
-          InvalidAbilityInput.make({ ability: name, issue: cause.message }),
-        ),
-        Effect.flatMap((value) =>
-          handler(value).pipe(
-            Effect.catch((failure) =>
-              encodeError(failure).pipe(
-                Effect.orDie,
-                Effect.flatMap((encoded) =>
-                  AbilityFailed.make({ ability: name, error: encoded }),
+  const bound = Effect.gen(function* () {
+    const handler = yield* Tag;
+    const states = yield* AbilityStates;
+    const ability: BoundAbility = {
+      contract,
+      state: Option.map(contract.state, ({ scope }) => {
+        const { read, modify } = states.slot(name, scope);
+        return {
+          scope,
+          stored: read,
+          clear: modify(() => Effect.succeed([undefined, Option.none()])),
+        };
+      }),
+      invoke: (json) =>
+        decodeInput(json).pipe(
+          Effect.mapError((cause) =>
+            InvalidAbilityInput.make({ ability: name, issue: cause.message }),
+          ),
+          Effect.flatMap((value) =>
+            handler(value).pipe(
+              Effect.catch((failure) =>
+                encodeError(failure).pipe(
+                  Effect.orDie,
+                  Effect.flatMap((encoded) =>
+                    AbilityFailed.make({ ability: name, error: encoded }),
+                  ),
                 ),
               ),
             ),
           ),
+          Effect.flatMap((result) => encodeOutput(result).pipe(Effect.orDie)),
         ),
-        Effect.flatMap((result) => encodeOutput(result).pipe(Effect.orDie)),
-      ),
-  }));
+    };
+    return ability;
+  });
 
   return class extends Tag {
     static readonly contract = contract;
 
     static live<Err, R>(
-      build: Effect.Effect<AbilityHandler<I, O, E>, Err, R> &
+      build: Effect.Effect<Behaviour<I, O, E, S>, Err, R> &
         MatchesUses<R, Uses>,
     ) {
       const layer = Layer.effect(
@@ -218,7 +289,10 @@ export const Ability = <
           const log = yield* RunLog;
           // An ability gets the abilities in its `uses` here, and no others. A
           // call hides the abilities of the caller, which are in its context.
-          const handler = yield* build.pipe(showOnly(uses));
+          const handler: StatefulHandler<I, O, E, S> = yield* build.pipe(
+            showOnly(uses),
+          );
+          const memory = connectState(yield* AbilityStates, name, state);
           return Tag.of((value) =>
             log
               .record(
@@ -226,7 +300,9 @@ export const Ability = <
                 checkInput(value).pipe(
                   Effect.catch(violation("input")),
                   Effect.flatMap((valid) =>
-                    Effect.suspend(() => handler(valid)).pipe(showOnly([])),
+                    Effect.suspend(() => handler(valid, memory)).pipe(
+                      showOnly([]),
+                    ),
                   ),
                   Effect.tapError((failure) =>
                     checkError(failure).pipe(Effect.catch(violation("error"))),

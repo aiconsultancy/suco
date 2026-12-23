@@ -57,8 +57,14 @@ file.
 - **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A
   composite inherits the most severe label of the abilities it uses. Suco does
   not ask for approval: the calling agent's harness decides from the label.
-- **State.** Keep in-process state in a `Ref` in `live.ts`. If state has rules
-  or history, model it as a Domain aggregate in its own slice, as `src/runs` does.
+- **State.** To remember something between calls, declare `state` in the contract
+  and add `StateUnavailable` to `errors`. Only the ability's own handler gets it, as
+  its second argument: `state.get` and `state.modify`. `watch-hosts` is the example.
+  Do the slow work first and call `modify` last, because it locks the file. Do not
+  store secrets, or a copy of what another system tracks. If you change the Schema
+  of `state`, make sure that it still decodes what is stored.
+- **State with rules or history.** Model it as a Domain aggregate in its own slice,
+  as `src/runs` does. For state of one process, use a `Ref` in `live.ts`.
   `src/storage` keeps Domain models on disk, and several processes can use the same
   file. So put each rule in the model, and keep nothing about it in memory.
 

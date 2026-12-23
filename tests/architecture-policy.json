@@ -57,12 +57,20 @@
       "neighbours": ["lib", "shared", "contracts", "config"],
       "retained": {}
     },
+    "state": {
+      "layer": "slices",
+      "dir": "src/state",
+      "required": ["index.ts", "service.ts", "errors.ts"],
+      "public": ["src/state/index.ts", "src/state/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config", "storage"],
+      "retained": {}
+    },
     "ability": {
       "layer": "slices",
       "dir": "src/ability",
       "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
       "public": ["src/ability/index.ts", "src/ability/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "runs"],
+      "neighbours": ["lib", "shared", "contracts", "config", "runs", "state"],
       "retained": {}
     },
     "linear": {
@@ -100,6 +108,7 @@
         "contracts",
         "config",
         "linear",
+        "state",
         "storage",
         "runs",
         "ability",

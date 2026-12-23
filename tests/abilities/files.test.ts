@@ -169,7 +169,13 @@ test("scaffolded abilities typecheck, whatever their name", () =>
       const fs = yield* FileSystem.FileSystem;
       const createAbility = yield* CreateAbility;
       const repository = yield* fs.makeTempDirectoryScoped();
-      for (const shared of ["node_modules", "src/ability", "src/runs"]) {
+      for (const shared of [
+        "node_modules",
+        "src/ability",
+        "src/runs",
+        "src/state",
+        "src/storage",
+      ]) {
         yield* fs.makeDirectory(dirname(`${repository}/${shared}`), {
           recursive: true,
         });

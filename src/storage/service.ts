@@ -1,7 +1,11 @@
 import { makePlatform } from "@alchemy.run/domain/DurableObjects";
-import { Effect, FileSystem, Layer, Path, Scope } from "effect";
+import { Effect, FileSystem, Layer, Option, Path, Scope } from "effect";
 import { StorageUnavailable } from "./errors.ts";
-import { openDatabase, takeTurns } from "./internal/database.ts";
+import {
+  isDatabaseFailed,
+  openDatabase,
+  takeTurns,
+} from "./internal/database.ts";
 import { hostObjects } from "./internal/host.ts";
 
 export interface LocalStorage {
@@ -99,3 +103,75 @@ export const localPlatformLayer = (options: LocalStorage) =>
       ),
     ),
   );
+
+/**
+ * JSON values in the SQLite file `<name>.sqlite`, by `group` and key. Other
+ * processes can use the same file. It is open only during an operation.
+ */
+export const localValues = <Err>({
+  directory,
+  name,
+  group,
+  unavailable,
+}: {
+  /** An absolute path. It is created if it does not exist. */
+  readonly directory: string;
+  readonly name: string;
+  readonly group: string;
+  readonly unavailable: (reason: string) => Err;
+}) => {
+  const values = Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const paths = yield* Path.Path;
+    yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
+    const file = paths.join(directory, `${name}.sqlite`);
+    yield* fs.writeFileString(file, "", PRIVATE);
+    const { storageOf } = yield* Effect.acquireRelease(
+      openDatabase(file),
+      ({ close }) => close,
+    );
+    return storageOf(group);
+  }).pipe(Effect.mapError((cause) => unavailable(cause.message)));
+  // Storage dies if the file fails, because Domain cannot handle that.
+  const recover = Effect.catchDefect((defect: unknown) =>
+    isDatabaseFailed(defect)
+      ? Effect.fail(unavailable(defect.message))
+      : Effect.die(defect),
+  );
+
+  return {
+    read: (key: string) =>
+      values.pipe(
+        Effect.flatMap((storage) => storage.get<unknown>(key)),
+        Effect.map(Option.fromUndefinedOr),
+        recover,
+        Effect.scoped,
+      ),
+    /** `change` gets the value, and returns a result with the new value. */
+    modify: <A, E>(
+      key: string,
+      change: (
+        stored: Option.Option<unknown>,
+      ) => Effect.Effect<readonly [A, Option.Option<unknown>], E>,
+    ) =>
+      values.pipe(
+        Effect.flatMap((storage) =>
+          storage.transaction(
+            Effect.gen(function* () {
+              const stored = yield* storage.get<unknown>(key);
+              const [result, next] = yield* change(
+                Option.fromUndefinedOr(stored),
+              );
+              yield* Option.match(next, {
+                onNone: () => Effect.asVoid(storage.delete(key)),
+                onSome: (value) => storage.put(key, value),
+              });
+              return result;
+            }),
+          ),
+        ),
+        recover,
+        Effect.scoped,
+      ),
+  };
+};

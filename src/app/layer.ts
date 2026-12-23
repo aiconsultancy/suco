@@ -7,6 +7,7 @@ import { UserDirectories } from "effect/persistence";
 import { AppConfig } from "../config/index.ts";
 import { Linear } from "../linear/index.ts";
 import { RunLog, runsModelLayer } from "../runs/index.ts";
+import { localStatesLayer, memoryStatesLayer } from "../state/index.ts";
 import { localPlatformLayer } from "../storage/index.ts";
 import { catalogueLayer } from "./abilities.ts";
 
@@ -30,6 +31,9 @@ const historyIn = (directory: string) =>
     maxBytes: HISTORY_BYTES,
   }).pipe(Layer.provideMerge(Domain.InMemory));
 
+// oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
+const defaultDirectory = UserDirectories.make().state("suco");
+
 /** Where runs live. Only a directory that the user chose must be usable. */
 const runsPlatformLayer = Layer.unwrap(
   Effect.gen(function* () {
@@ -37,9 +41,7 @@ const runsPlatformLayer = Layer.unwrap(
     if (Option.isSome(data)) {
       return data.value === "memory" ? Domain.InMemory : historyIn(data.value);
     }
-    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
-    const directories = UserDirectories.make();
-    return directories.state("suco").pipe(
+    return defaultDirectory.pipe(
       Effect.map(historyIn),
       Layer.unwrap,
       Layer.catch((error) =>
@@ -56,7 +58,23 @@ const runsPlatformLayer = Layer.unwrap(
 
 const runsHostLayer = runsModelLayer.pipe(Layer.provide(runsPlatformLayer));
 
+/** Where abilities keep their state. Lost state is an error, not a warning. */
+const statesLayer = Layer.unwrap(
+  AppConfig.pipe(
+    Effect.map(({ data }) =>
+      Option.match(data, {
+        onNone: () => localStatesLayer(defaultDirectory),
+        onSome: (chosen) =>
+          chosen === "memory"
+            ? memoryStatesLayer
+            : localStatesLayer(Effect.succeed(chosen)),
+      }),
+    ),
+  ),
+).pipe(Layer.provide(AppConfig.layer));
+
 export const appLayer = catalogueLayer.pipe(
+  Layer.provideMerge(statesLayer),
   Layer.provide(RunLog.layer),
   Layer.provide(
     // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned

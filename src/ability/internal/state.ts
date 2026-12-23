@@ -1,0 +1,67 @@
+import { Effect, Option, Schema } from "effect";
+import {
+  type AbilityStates,
+  type StateScope,
+  StateUnavailable,
+} from "../../state/index.ts";
+
+/** What an ability can do with its own state. */
+export interface AbilityState<S> {
+  readonly get: Effect.Effect<S, StateUnavailable>;
+  /**
+   * Change the state as one step, also for other processes. `change` returns a
+   * result and the new state. It must not wait for anything.
+   */
+  readonly modify: <A>(
+    change: (state: S) => readonly [A, S],
+  ) => Effect.Effect<A, StateUnavailable>;
+}
+
+/** The state that a contract declares. */
+export interface StateDeclaration<Codec extends Schema.Top = Schema.Top> {
+  readonly schema: Codec;
+  readonly initial: Codec["Type"];
+  readonly scope: StateScope;
+}
+
+/** Connect the declared state of an ability to the place that keeps it. */
+export const connectState = <S, Encoded>(
+  states: typeof AbilityStates.Service,
+  ability: string,
+  declared: StateDeclaration<Schema.Codec<S, Encoded>> | undefined,
+): AbilityState<S> => {
+  if (declared === undefined) {
+    // The type of the handler does not have this state.
+    const missing = Effect.die(`${ability} has no state in its contract`);
+    return { get: missing, modify: () => missing };
+  }
+  const { schema, initial, scope } = declared;
+  const slot = states.slot(ability, scope);
+  const json = Schema.toCodecJson(schema);
+  const decode = (stored: Option.Option<unknown>) =>
+    Option.match(stored, {
+      onNone: () => Effect.succeed(initial),
+      onSome: (value) =>
+        Schema.decodeUnknownEffect(json)(value).pipe(
+          Effect.mapError((cause) =>
+            StateUnavailable.make({
+              ability,
+              reason: `The stored state does not match its Schema. To start again, run \`suco state ${ability} --clear\`. ${cause.message}`,
+            }),
+          ),
+        ),
+    });
+  return {
+    get: slot.read.pipe(Effect.flatMap(decode)),
+    modify: (change) =>
+      slot.modify((stored) =>
+        Effect.gen(function* () {
+          const [result, next] = change(yield* decode(stored));
+          const value = yield* Schema.encodeEffect(json)(next).pipe(
+            Effect.orDie,
+          );
+          return [result, Option.some(value)] as const;
+        }),
+      ),
+  };
+};

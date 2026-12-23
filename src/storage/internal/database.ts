@@ -87,14 +87,18 @@ class DatabaseFailed extends Schema.TaggedError<DatabaseFailed>()(
   }
 }
 
+export const isDatabaseFailed = Schema.is(DatabaseFailed);
+
 const sqlite = <A>(work: () => A) =>
   Effect.try({
     try: work,
     catch: (error) =>
       DatabaseFailed.make({
         reason: String(error),
+        // SQLITE_BUSY has variants, such as SQLITE_BUSY_RECOVERY.
         locked:
-          Predicate.hasProperty(error, "code") && error.code === "SQLITE_BUSY",
+          Predicate.hasProperty(error, "code") &&
+          String(error.code).startsWith("SQLITE_BUSY"),
       }),
   });
 
@@ -190,7 +194,7 @@ const access = (db: Database) => {
   const run = <A>(work: () => A): Effect.Effect<A> =>
     Effect.flatMap(InTransaction, (inside) =>
       inside
-        ? Effect.sync(work)
+        ? sqlite(work).pipe(Effect.orDie)
         : whenFree(lock.withPermit(sqlite(work))).pipe(Effect.orDie),
     );
 
@@ -214,7 +218,8 @@ const access = (db: Database) => {
                   ),
                 (_, exit) =>
                   Exit.isSuccess(exit) && Exit.isSuccess(exit.value)
-                    ? Effect.sync(() => db.exec("COMMIT")).pipe(
+                    ? sqlite(() => db.exec("COMMIT")).pipe(
+                        Effect.orDie,
                         Effect.onError(() => rollback),
                       )
                     : rollback,

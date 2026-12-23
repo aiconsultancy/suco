@@ -7,6 +7,7 @@ import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
 import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
+import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
 import { WriteFileLive } from "../abilities/write-file/live.ts";
 import { Catalogue } from "../catalogue/index.ts";
 import type { Linear } from "../linear/index.ts";
@@ -21,6 +22,7 @@ export const catalogueLayer = Catalogue.layer<HostServices>([
   PingHostLive,
   ValidateConfigLive,
   CheckHostsLive,
+  WatchHostsLive,
   CreateAbilityLive,
   InspectRunsLive,
   FindLinearIssuesLive,

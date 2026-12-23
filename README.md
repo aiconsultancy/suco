@@ -59,9 +59,9 @@ output. `inspect-runs` shows the last five runs of an ability with every step:
 bun src/main.ts run inspect-runs --input '{"ability":"check-hosts"}'
 ```
 
-`SUCO_DATA` sets where the history is kept:
+`SUCO_DATA` sets where the history and the state of abilities are kept:
 
-| `SUCO_DATA`      | History                                                         |
+| `SUCO_DATA`      | History and state                                               |
 | ---------------- | --------------------------------------------------------------- |
 | Not set or empty | In your state directory. On Linux this is `~/.local/state/suco` |
 | An absolute path | In that directory. Suco stops if it cannot use it               |
@@ -83,6 +83,26 @@ If a process is killed, its last run can take a minute to appear. A run stays
 
 Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
 aggregate. `src/storage` hosts Domain models on a SQLite file.
+
+## What an ability remembers
+
+An ability can keep state between calls. `watch-hosts` remembers the last result of
+each host, so it reports only what changed:
+
+```sh
+bun src/main.ts run watch-hosts --input '{"hosts":["127.0.0.1"]}'
+bun src/main.ts state watch-hosts           # show what it remembers here
+bun src/main.ts state watch-hosts --clear   # forget it
+```
+
+Each project has its own state. A project is a Git repository with all its
+worktrees, or a directory that is not in a repository. If you move a project, its
+abilities start without state. `show` gives `"scope": "user"` for an ability that
+shares its state between all your projects.
+
+State is in `state.sqlite`, in the directory that `SUCO_DATA` sets. It is plain text,
+and only your user can read it. If Suco cannot read or write it, the ability fails
+with `StateUnavailable`. With `memory`, the state is lost when the process exits.
 
 ## Linear
 

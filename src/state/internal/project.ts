@@ -1,0 +1,41 @@
+import { Effect, FileSystem, Path } from "effect";
+
+/** The folder that a worktree shares with the other worktrees of its repository. */
+const repositoryOf = Effect.fnUntraced(function* (git: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const { type } = yield* fs.stat(git);
+  if (type === "Directory") {
+    return yield* fs.realPath(git);
+  }
+  // In a worktree, `.git` is a file that has the path of its Git folder.
+  const link = yield* fs.readFileString(git);
+  const own = paths.resolve(
+    paths.dirname(git),
+    link.replace(/^gitdir:/u, "").trim(),
+  );
+  return yield* fs.readFileString(paths.join(own, "commondir")).pipe(
+    Effect.map((common) => paths.resolve(own, common.trim())),
+    Effect.orElseSucceed(() => own),
+    Effect.flatMap(fs.realPath),
+  );
+});
+
+/**
+ * Names the project that `directory` is in: its Git repository, which all its
+ * worktrees share. Without a repository it is the directory.
+ */
+export const projectOf = Effect.fnUntraced(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const start = yield* fs.realPath(directory);
+  let folder = start;
+  while (!(yield* fs.exists(paths.join(folder, ".git")))) {
+    const parent = paths.dirname(folder);
+    if (parent === folder) {
+      return start;
+    }
+    folder = parent;
+  }
+  return yield* repositoryOf(paths.join(folder, ".git"));
+});

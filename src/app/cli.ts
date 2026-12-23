@@ -1,4 +1,4 @@
-import { Console, Effect, Runtime, Schema } from "effect";
+import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "../catalogue/index.ts";
 import { contractOf, summaryOf } from "./describe.ts";
@@ -19,6 +19,11 @@ class CommandFailed extends Schema.TaggedError<CommandFailed>()(
 ) {
   override readonly [Runtime.errorReported] = false;
 }
+
+class AbilityHasNoState extends Schema.TaggedError<AbilityHasNoState>()(
+  "AbilityHasNoState",
+  { ability: Schema.String },
+) {}
 
 const reportFailure = (failure: { readonly _tag: string }) =>
   Schema.encodeEffect(Printable)(failure).pipe(
@@ -84,12 +89,44 @@ const run = Command.make(
   ),
 ).pipe(Command.withDescription("Run an ability and print its output as JSON"));
 
+const state = Command.make(
+  "state",
+  {
+    ability,
+    clear: Flag.Boolean("clear").pipe(
+      Flag.withDescription("Forget what the ability remembers"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn(
+    function* (args) {
+      const catalogue = yield* Catalogue;
+      const found = yield* catalogue.get(args.ability);
+      const { scope, stored, clear } = yield* Effect.fromOption(
+        found.state,
+      ).pipe(
+        Effect.mapError(() =>
+          AbilityHasNoState.make({ ability: args.ability }),
+        ),
+      );
+      if (args.clear) {
+        yield* clear;
+      }
+      yield* print({ scope, state: Option.getOrNull(yield* stored) });
+    },
+    Effect.catchTag(
+      ["AbilityNotFound", "AbilityHasNoState", "StateUnavailable"],
+      reportFailure,
+    ),
+  ),
+).pipe(Command.withDescription("Show or clear what an ability remembers here"));
+
 const mcp = Command.make("mcp", {}, () => mcpServer).pipe(
   Command.withDescription("Serve every ability to an agent over MCP (stdio)"),
 );
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, mcp]),
+  Command.withSubcommands([list, show, run, state, mcp]),
   Command.run({ version: "0.1.0" }),
 );
