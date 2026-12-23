@@ -28,7 +28,11 @@ on your `PATH`, and Git must have access to this repository.
 | Codex       | `codex plugin marketplace add git@github.com:aiconsultancy/suco.git`, then `codex plugin add suco@aiconsultancy` |
 | OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                                  |
 
-The first start installs the locked dependencies, which takes a few seconds.
+The first start installs the locked dependencies, which takes a few seconds. On Linux
+and macOS it also compiles Suco in the background, to a file of about 170 MB in
+`node_modules/.suco` of the plugin. Later starts use that file and take about 0.05
+seconds in place of 0.2. After an update of Suco or Bun, the next start makes a new file
+and removes the old one. If this fails, Suco runs from source.
 
 For any other agent, `src/main.ts mcp` is the MCP server, over stdio:
 

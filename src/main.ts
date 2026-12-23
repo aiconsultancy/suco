@@ -1,22 +1,14 @@
 #!/usr/bin/env -S bun --no-install --no-env-file --config=/dev/null --tsconfig-override=/dev/null
-import * as BunRuntime from "@effect/platform-bun/BunRuntime";
-import { Cause, Effect, Logger, Runtime } from "effect";
-import { cli } from "./app/cli.ts";
-import { appLayer } from "./app/layer.ts";
+import { resolve } from "node:path";
+import { currentBinary, execBinary } from "./app/binary.ts";
 
-/** The runtime reports to stdout, which carries only results and MCP messages. */
-const reportToStderr = (cause: Cause.Cause<unknown>) => {
-  const report =
-    !Cause.hasInterruptsOnly(cause) &&
-    cause.pipe(Cause.squash, Runtime.getErrorReported);
-  return report
-    ? Effect.logError(cause).pipe(
-        Effect.provideService(Logger.LogToStderr, true),
-      )
-    : Effect.void;
-};
+const binary = currentBinary(resolve(import.meta.dir, ".."));
+const startFromSource = () =>
+  import("./app/boot.ts").then(({ start }) => {
+    start();
+  });
 
-BunRuntime.runMain(
-  cli.pipe(Effect.provide(appLayer), Effect.tapCause(reportToStderr)),
-  { disableErrorReporting: true },
-);
+// `execBinary` is only done if the binary does not start.
+void (binary === undefined
+  ? startFromSource()
+  : execBinary(binary, process.argv.slice(2)).then(startFromSource));

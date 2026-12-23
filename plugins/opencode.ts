@@ -39,8 +39,7 @@ const setup = Effect.fn("setup")(function* ({ mcp, skill }: Context) {
           "--no-env-file",
           `--config=${pathOf("bunfig.toml")}`,
           `--tsconfig-override=${pathOf("tsconfig.json")}`,
-          pathOf("src/main.ts"),
-          "mcp",
+          pathOf("plugins/start.ts"),
         ],
       });
     }),
