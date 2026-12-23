@@ -1,0 +1,12 @@
+node_modules/
+.local/
+.arbitre/
+coverage/
+dist/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+.env
+.env.*
+!.env.example
+tests/.effect-fence-tmp/
