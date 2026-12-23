@@ -10,6 +10,9 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 1
+      # @effect/tsgo rejects an oxlint that it does not know. It supports each
+      # new minor version 2 to 5 days after the release.
+      semver-minor-days: 7
       exclude:
         - bun
         - "@types/bun"
