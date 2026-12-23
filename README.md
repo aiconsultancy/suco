@@ -127,6 +127,26 @@ its results there.
 abilities there that you trust. If one does not work, Suco leaves it out with a
 warning, and the others still work. Your ability cannot replace one of Suco.
 
+### Add abilities from a Git repository
+
+```sh
+bun src/main.ts add owner/repo                # add all its abilities
+bun src/main.ts add owner/repo say-hello      # add one, and those that it uses
+bun src/main.ts add owner/repo#v1.2.0         # a branch, a tag or a full commit
+bun src/main.ts add git@github.com:owner/private-repo.git
+```
+
+Suco copies them to `~/.agents/abilities`, with the exact commit in `.origin.json`. Run
+the same command again to update them. It does not replace an ability that you made or
+changed. To remove one, delete its folder. An agent that is already connected sees the
+change after it starts Suco again.
+
+`add` does not run their code, but **the next start of Suco does, with your rights**. So
+read them before you add them.
+
+To share your own abilities, put their folders in `abilities/` or `.agents/abilities/` of
+a Git repository, or at its top level.
+
 ## What an ability remembers
 
 An ability can keep state between calls. `watch-hosts` remembers the last result of

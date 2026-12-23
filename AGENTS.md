@@ -52,7 +52,8 @@ file.
 - **Abilities of a user.** `src/library` loads them from `~/.agents/abilities`. They
   import only what `modules` in `src/app/abilities.ts` lists, so add a new ability of
   Suco there too. A test fails if you do not. A problem with one of them must not stop
-  Suco, and it must not replace an ability of Suco.
+  Suco, and it must not replace an ability of Suco. `suco add` copies abilities there
+  from a Git repository, and must never run their code or replace the work of the user.
 - **Errors are part of the contract.** Declare each expected failure in
   `errors`. A composite also declares the sub-ability failures it passes on.
 - **`uses` must match the code.** The typecheck fails if `live.ts` calls an

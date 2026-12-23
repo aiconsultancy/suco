@@ -9,3 +9,13 @@ export class AbilityNotLoaded extends Schema.TaggedError<AbilityNotLoaded>()(
     return this.reason;
   }
 }
+
+/** Nothing was added from this repository. */
+export class AbilitiesNotAdded extends Schema.TaggedError<AbilitiesNotAdded>()(
+  "AbilitiesNotAdded",
+  { repository: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return this.reason;
+  }
+}

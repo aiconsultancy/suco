@@ -1,7 +1,7 @@
 import * as Domain from "@alchemy.run/domain";
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, Layer, Logger, Option, References } from "effect";
-import { SecureRandom } from "effect/crypto";
+import { Digest, SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import { AppConfig } from "../config/index.ts";
@@ -82,6 +82,7 @@ export const appLayer = catalogueLayer.pipe(
   ),
   Layer.provideMerge(runsHostLayer),
   Layer.provide(SecureRandom.layerWebCrypto),
+  Layer.provideMerge(Digest.layerWebCrypto),
   Layer.provideMerge(BunServices.layer),
   Layer.provideMerge(loggingLayer),
 );

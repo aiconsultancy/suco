@@ -1,31 +1,14 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { BunServices } from "@effect/platform-bun";
-import { Effect, FileSystem, Schema } from "effect";
+import { Effect, Schema } from "effect";
+import {
+  contract,
+  HELLO,
+  live,
+  withAbilities,
+} from "./fixtures/own-abilities.ts";
 
-const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const ABILITIES = fileURLToPath(new URL("../src/abilities", import.meta.url));
-
-const contract = (id: string, name: string, more = "", imports = "") => `
-import { Schema } from "effect";
-import { Ability } from "suco";
-${imports}
-export class ${id} extends Ability("${name}", {
-  description: "Made for a test.",
-  effect: "reads",
-  input: { subject: Schema.String },
-  output: { result: Schema.String },
-  ${more}
-}) {}
-`;
-const live = (id: string, build: string, imports = "") => `
-import { Effect } from "effect";
-import { ${id} } from "./contract.ts";
-${imports}
-export const ${id}Live = ${id}.live(${build});
-`;
-const HELLO =
-  "Effect.succeed(({ subject }) => Effect.succeed({ result: `Hello ${subject}` }))";
 
 const good = {
   "say-hello/contract.ts": contract("SayHello", "say-hello"),
@@ -82,45 +65,6 @@ const bad = {
 const Listed = Schema.fromJsonString(
   Schema.Struct({ name: Schema.String }).pipe(Schema.Array),
 );
-
-/** Run `use` with the suco command of a user who has these abilities. */
-const withAbilities = <A, E>(
-  files: Readonly<Record<string, string>>,
-  use: (
-    suco: (...args: ReadonlyArray<string>) => {
-      readonly stdout: string;
-      readonly stderr: string;
-      readonly exitCode: number | null;
-    },
-  ) => Effect.Effect<A, E>,
-) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.makeTempDirectoryScoped();
-    // Many people keep such folders in one place, and link to them.
-    yield* fs.makeDirectory(`${home}/dotfiles/agents`, { recursive: true });
-    yield* fs.symlink(`${home}/dotfiles/agents`, `${home}/.agents`);
-    for (const [path, text] of Object.entries(files)) {
-      const file = `${home}/.agents/abilities/${path}`;
-      yield* fs.makeDirectory(file.slice(0, file.lastIndexOf("/")), {
-        recursive: true,
-      });
-      yield* fs.writeFileString(file, text);
-    }
-    return yield* use((...args) => {
-      // Not with the flags in the first line of the file, as in the README.
-      const { stdout, stderr, exitCode } = Bun.spawnSync(
-        ["bun", MAIN, ...args],
-        {
-          cwd: home,
-          env: { PATH: process.env["PATH"], HOME: home, SUCO_DATA: "memory" },
-          stdout: "pipe",
-          stderr: "pipe",
-        },
-      );
-      return { stdout: String(stdout), stderr: String(stderr), exitCode };
-    });
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);
 
 test(
   "an ability in the user's folder works like one of Suco",

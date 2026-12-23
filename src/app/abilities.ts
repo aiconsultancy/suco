@@ -12,7 +12,7 @@ import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
 import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
 import { WriteFileLive } from "../abilities/write-file/live.ts";
 import { Catalogue } from "../catalogue/index.ts";
-import { loadAbilities, type Modules } from "../library/index.ts";
+import { addAbilities, loadAbilities, type Modules } from "../library/index.ts";
 import type { Linear } from "../linear/index.ts";
 import type { RunLog } from "../runs/index.ts";
 
@@ -48,14 +48,32 @@ const modules: Modules = {
     import("../abilities/write-file/contract.ts"),
 };
 
-/** The abilities that the user keeps for all projects. */
-const ownAbilities = Effect.gen(function* () {
+/** Where the user keeps abilities for all projects. */
+const ownDirectory = Effect.gen(function* () {
   const paths = yield* Path.Path;
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the home directory of each OS, and the Effect version is pinned
   const home = yield* UserDirectories.make().home;
-  return yield* loadAbilities(paths.join(home, ".agents/abilities"), modules);
+  return paths.join(home, ".agents/abilities");
+});
+
+/** Add abilities of a Git repository to those of the user. */
+export const addOwnAbilities = Effect.fnUntraced(function* (
+  source: string,
+  names: ReadonlyArray<string>,
+) {
+  return yield* addAbilities({
+    source,
+    names,
+    directory: yield* ownDirectory,
+    isProvided: (specifier) => Object.hasOwn(modules, specifier),
+  });
+});
+
+const ownAbilities = ownDirectory.pipe(
+  Effect.flatMap((directory) => loadAbilities(directory, modules)),
   // Without a home directory, the user has no abilities of their own.
-}).pipe(Effect.orElseSucceed(() => []));
+  Effect.orElseSucceed(() => []),
+);
 
 /** Register every ability of Suco here. The catalogue works out the order. */
 export const catalogueLayer = Layer.unwrap(

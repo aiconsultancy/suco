@@ -1,6 +1,7 @@
 import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "../catalogue/index.ts";
+import { addOwnAbilities } from "./abilities.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
@@ -120,6 +121,29 @@ const state = Command.make(
   ),
 ).pipe(Command.withDescription("Show or clear what an ability remembers here"));
 
+const add = Command.make(
+  "add",
+  {
+    source: Argument.String("source").pipe(
+      Argument.withDescription(
+        "owner/repo on GitHub, a Git URL or a path; end with #<branch, tag or commit> to choose one",
+      ),
+    ),
+    abilities: Argument.String("ability").pipe(
+      Argument.withDescription("The abilities to add. Without any: all"),
+      Argument.variadic(),
+    ),
+  },
+  Effect.fn(
+    function* ({ source, abilities }) {
+      yield* print(yield* addOwnAbilities(source, abilities));
+    },
+    Effect.catchTag(["AbilitiesNotAdded", "PlatformError"], reportFailure),
+  ),
+).pipe(
+  Command.withDescription("Add or update abilities from a Git repository"),
+);
+
 const mcp = Command.make("mcp", {}, () =>
   Effect.promise(() => import("./mcp.ts")).pipe(
     Effect.flatMap(({ mcpServer }) => mcpServer),
@@ -130,6 +154,6 @@ const mcp = Command.make("mcp", {}, () =>
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, state, mcp]),
+  Command.withSubcommands([list, show, run, state, add, mcp]),
   Command.run({ version: "0.1.0" }),
 );

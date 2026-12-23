@@ -7,6 +7,8 @@ import {
   provideModules,
 } from "./internal/modules.ts";
 
+export { addAbilities } from "./internal/add.ts";
+
 const PATIENCE = "5 seconds";
 
 const isAbilityName = Schema.is(AbilityName);

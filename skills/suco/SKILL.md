@@ -12,7 +12,11 @@ MCP server offers each ability as a tool.
 2. **Reuse it.** Call the tool. If it fails, its error has a `_tag` that names the
    cause. `inspect-runs` shows what recent runs of an ability did, step by step.
 3. **Combine.** If several abilities together do the job, call them in turn.
-4. **Create.** If none fits and the task will come up again, offer to add an
+4. **Add.** If the user names a Git repository that has abilities, run
+   `../../src/main.ts add <owner/repo> [ability]`, a path from the folder of this
+   file. From the next start of Suco, their code runs with the rights of the user, so
+   ask the user first.
+5. **Create.** If none fits and the task will come up again, offer to add an
    ability. Call `create-ability` with the path of a checkout of the suco
    repository as `repository`, then follow the steps that it returns and the
    rules in the `AGENTS.md` of that repository. Without a checkout, ask the user
