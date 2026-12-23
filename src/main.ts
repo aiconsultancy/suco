@@ -1,7 +1,22 @@
 #!/usr/bin/env bun
 import { BunRuntime } from "@effect/platform-bun";
-import { Effect } from "effect";
+import { Cause, Effect, Logger, Runtime } from "effect";
 import { cli } from "./app/cli.ts";
 import { appLayer } from "./app/layer.ts";
 
-BunRuntime.runMain(cli.pipe(Effect.provide(appLayer)));
+/** The runtime reports to stdout, which carries only results and MCP messages. */
+const reportToStderr = (cause: Cause.Cause<unknown>) => {
+  const report =
+    !Cause.hasInterruptsOnly(cause) &&
+    cause.pipe(Cause.squash, Runtime.getErrorReported);
+  return report
+    ? Effect.logError(cause).pipe(
+        Effect.provideService(Logger.LogToStderr, true),
+      )
+    : Effect.void;
+};
+
+BunRuntime.runMain(
+  cli.pipe(Effect.provide(appLayer), Effect.tapCause(reportToStderr)),
+  { disableErrorReporting: true },
+);

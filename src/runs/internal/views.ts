@@ -9,6 +9,9 @@ import {
 } from "../schemas.ts";
 import { Run } from "./run.ts";
 
+// Runs can arrive here in any order. Their IDs sort by the time they started.
+// Each event of a view is stored with a copy of its state, so these have none.
+
 /** How many root runs an ability's history keeps. */
 const HISTORY_LIMIT = 5;
 
@@ -33,8 +36,13 @@ export class RunTree extends Domain.View("RunTree", {
   keyOf: { Run: ({ event }) => event.rootId },
   state: TreeState,
   initial: { runs: [] },
+  events: [],
   evolve: {
-    RunStarted: ({ runs }, { ability, rootId, parentId }, { source }) => ({
+    RunStarted: (
+      { runs },
+      { ability, rootId, parentId, startedAt },
+      { source },
+    ) => ({
       runs: [
         ...runs,
         {
@@ -42,10 +50,11 @@ export class RunTree extends Domain.View("RunTree", {
           rootId,
           parentId,
           ability,
+          startedAt,
           status: "running" as const,
           reason: null,
         },
-      ],
+      ].toSorted((a, b) => (a.runId < b.runId ? -1 : 1)),
     }),
     RunSucceeded: (view, _, { source }) =>
       finished(view, source.id, { status: "succeeded", reason: null }),
@@ -61,11 +70,12 @@ export class AbilityHistory extends Domain.View("AbilityHistory", {
   keyOf: { Run: ({ event }) => event.ability },
   state: Schema.Struct({ rootIds: Schema.Array(RootRunId) }),
   initial: { rootIds: [] },
+  events: [],
   evolve: {
     RunStarted: ({ rootIds }, { rootId }) => ({
-      rootIds: [...rootIds.filter((id) => id !== rootId), rootId].slice(
-        -HISTORY_LIMIT,
-      ),
+      rootIds: [...rootIds.filter((id) => id !== rootId), rootId]
+        .toSorted()
+        .slice(-HISTORY_LIMIT),
     }),
   },
 }) {}

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,7 +36,9 @@ test("commit titles follow Conventional Commits", () => {
 });
 
 test("the commit hook accepts the title that Git gives a merge", () => {
-  const file = `${mkdtempSync(join(tmpdir(), "suco-title-"))}/message`;
+  const directory = mkdtempSync(join(tmpdir(), "suco-title-"));
+  const file = join(directory, "message");
   writeFileSync(file, "Merge branch 'main' into feat/share\n");
   expect(Bun.spawnSync([SCRIPT, file]).exitCode).toBe(0);
+  rmSync(directory, { recursive: true });
 });

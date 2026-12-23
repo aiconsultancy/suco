@@ -3,11 +3,13 @@ import { Schema } from "effect";
 import { RecordedAbility, RootRunId, RunId } from "../schemas.ts";
 
 const lineage = { ability: RecordedAbility, rootId: RootRunId };
-
-export class RunStarted extends Domain.Event("RunStarted", {
+const start = {
   ...lineage,
   parentId: Schema.NullOr(RunId),
-}) {}
+  startedAt: Schema.String,
+};
+
+export class RunStarted extends Domain.Event("RunStarted", start) {}
 export class RunSucceeded extends Domain.Event("RunSucceeded", lineage) {}
 export class RunFailed extends Domain.Event("RunFailed", {
   ...lineage,
@@ -18,7 +20,7 @@ export class RunAlreadyStarted extends Domain.Rejection("RunAlreadyStarted") {}
 export class RunNotRunning extends Domain.Rejection("RunNotRunning") {}
 
 export class StartRun extends Domain.Command("StartRun", {
-  input: { runId: RunId, ...lineage, parentId: Schema.NullOr(RunId) },
+  input: { runId: RunId, ...start },
   events: [RunStarted],
   rejects: [RunAlreadyStarted],
 }) {}
@@ -47,9 +49,9 @@ export class Run extends Domain.Aggregate("Run", {
   commands: [StartRun, SucceedRun, FailRun],
   keyOf: (command) => command.runId,
   decide: {
-    StartRun: (run, { ability, rootId, parentId }) =>
+    StartRun: (run, { ability, rootId, parentId, startedAt }) =>
       run._tag === "Unstarted"
-        ? [RunStarted.make({ ability, rootId, parentId })]
+        ? [RunStarted.make({ ability, rootId, parentId, startedAt })]
         : RunAlreadyStarted.make(),
     SucceedRun: (run) =>
       run._tag === "Running"

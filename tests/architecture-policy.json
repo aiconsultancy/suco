@@ -41,6 +41,14 @@
       "public": ["src/config/index.ts"],
       "neighbours": ["lib", "shared"]
     },
+    "storage": {
+      "layer": "slices",
+      "dir": "src/storage",
+      "required": ["index.ts", "service.ts", "errors.ts"],
+      "public": ["src/storage/index.ts", "src/storage/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config"],
+      "retained": {}
+    },
     "runs": {
       "layer": "slices",
       "dir": "src/runs",
@@ -83,6 +91,7 @@
         "shared",
         "contracts",
         "config",
+        "storage",
         "runs",
         "ability",
         "catalogue",

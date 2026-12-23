@@ -1,9 +1,11 @@
 import * as Domain from "@alchemy.run/domain";
 import { BunServices } from "@effect/platform-bun";
-import { Effect, Layer, Logger, References } from "effect";
+import { Effect, Layer, Logger, Option, References } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { UserDirectories } from "effect/persistence";
 import { AppConfig } from "../config/index.ts";
 import { RunLog, runsModelLayer } from "../runs/index.ts";
+import { localPlatformLayer } from "../storage/index.ts";
 import { catalogueLayer } from "./abilities.ts";
 
 /** Stdout carries results and MCP messages, so logs go to stderr. */
@@ -15,9 +17,42 @@ export const loggingLayer = Layer.mergeAll(
   Layer.succeed(Logger.LogToStderr, true),
 ).pipe(Layer.provide(AppConfig.layer));
 
-// greybeard: run history lives in this process and is lost on exit. Domain's
-// durable hosts need a server, so a local file needs a host of our own.
-const runsHostLayer = runsModelLayer.pipe(Layer.provide(Domain.InMemory));
+/** Run history is worth keeping, but not without a limit: about 13,000 runs. */
+const HISTORY_BYTES = 100_000_000;
+
+/** Runs have no sagas, so the workflow engine that Domain needs can be empty. */
+const historyIn = (directory: string) =>
+  localPlatformLayer({
+    directory,
+    name: "history",
+    maxBytes: HISTORY_BYTES,
+  }).pipe(Layer.provideMerge(Domain.InMemory));
+
+/** Where runs live. Only a directory that the user chose must be usable. */
+const runsPlatformLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const { data } = yield* AppConfig;
+    if (Option.isSome(data)) {
+      return data.value === "memory" ? Domain.InMemory : historyIn(data.value);
+    }
+    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
+    const directories = UserDirectories.make();
+    return directories.state("suco").pipe(
+      Effect.map(historyIn),
+      Layer.unwrap,
+      Layer.catch((error) =>
+        Layer.unwrap(
+          Effect.logWarning(
+            "Run history is not kept. Set SUCO_DATA to a directory, or to `memory` to accept this.",
+            error.message,
+          ).pipe(Effect.as(Domain.InMemory)),
+        ),
+      ),
+    );
+  }),
+).pipe(Layer.provide(AppConfig.layer));
+
+const runsHostLayer = runsModelLayer.pipe(Layer.provide(runsPlatformLayer));
 
 export const appLayer = catalogueLayer.pipe(
   Layer.provide(RunLog.layer),

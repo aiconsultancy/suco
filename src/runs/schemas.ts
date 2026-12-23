@@ -18,6 +18,7 @@ export const RunNode = Schema.Struct({
   rootId: RootRunId,
   parentId: Schema.NullOr(RunId),
   ability: RecordedAbility,
+  startedAt: Schema.String.annotate({ format: "date-time" }),
   status: RunStatus,
   reason: Schema.NullOr(Schema.String),
 });

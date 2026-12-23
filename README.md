@@ -50,9 +50,39 @@ for approval, so set the approval rules in your agent.
 | Run       | One execution, linked to the run that called it         | `src/runs/`      |
 | Catalogue | The abilities that agents and people can find           | `src/catalogue/` |
 
+## Run history
+
+Suco keeps the name, start time and result of each run, but not its input or
+output. `inspect-runs` shows the last five runs of an ability with every step:
+
+```sh
+bun src/main.ts run inspect-runs --input '{"ability":"check-hosts"}'
+```
+
+`SUCO_DATA` sets where the history is kept:
+
+| `SUCO_DATA`      | History                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| Not set or empty | In your state directory. On Linux this is `~/.local/state/suco` |
+| An absolute path | In that directory. Suco stops if it cannot use it               |
+| `memory`         | Lost when the process exits                                     |
+
+Several processes can use the same directory. Suco writes the history in the
+background, so a slow or broken disk does not delay an ability or make it fail.
+A run that Suco cannot record gives a warning in the log. A command exits when its
+history is written, which takes about 10 ms for each step. If you stop it before
+that, the rest of its history is lost. `inspect-runs` fails if the history is not up
+to date in three seconds.
+
+When Suco starts and the history is larger than about 100 MB (13,000 runs, with
+each step counted), it starts again in a new file, unless another process uses the
+history.
+
+If a process is killed, its last run can take a minute to appear. A run stays
+`running` if its end was not recorded.
+
 Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
-aggregate held in memory. `inspect-runs` shows them, and they are lost when the
-process exits. There is no setting to keep them yet.
+aggregate. `src/storage` hosts Domain models on a SQLite file.
 
 ## Add an ability
 

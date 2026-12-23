@@ -6,6 +6,7 @@ import { Effect, Fiber, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { RunLog, runsModelLayer } from "../src/runs/index.ts";
 import { Runs, RunsApi } from "../src/runs/internal/model.ts";
+import { RecordedAbility, RootRunId, RunId } from "../src/runs/schemas.ts";
 
 class Broken extends Schema.TaggedError<Broken>()("Broken", {}) {}
 
@@ -93,6 +94,56 @@ test("one large composite does not push other runs out of the history", () =>
       const runs = yield* log.recent("leaf");
       expect(runs.map(({ steps }) => steps.length)).toEqual([1, 1, 1, 26]);
     }).pipe(Effect.provide(freshLayer())),
+  ));
+
+test("the history is in the order that runs started, not the order they arrived", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const runs = yield* RunsApi.clientInProcess;
+      const random = yield* SecureRandom.SecureRandom;
+      const ids = yield* Effect.replicateEffect(random.uuidV7(), 7);
+      const ability = RecordedAbility.make("late");
+      const start = (id: string, rootId: string) =>
+        runs
+          .StartRun({
+            runId: RunId.make(id),
+            rootId: RootRunId.make(rootId),
+            ability,
+            parentId: null,
+            startedAt: "2026-01-01T00:00:00.000Z",
+          })
+          .pipe(Effect.map(({ stream, version }) => ({ stream, version })));
+
+      const roots = yield* Effect.forEach(ids.toReversed(), (id) =>
+        start(id, id),
+      );
+      const history = yield* runs.AbilityHistory.get(ability, {
+        atLeast: roots,
+      });
+      expect(history?.rootIds.map(String)).toEqual(ids.slice(-5));
+
+      const [first = "", second = "", third = ""] =
+        yield* Effect.replicateEffect(random.uuidV7(), 3);
+      const steps = yield* Effect.forEach([third, first, second], (id) =>
+        start(id, first),
+      );
+      const tree = yield* runs.RunTree.get(RootRunId.make(first), {
+        atLeast: steps,
+      });
+      expect(tree?.runs.map(({ runId }) => String(runId))).toEqual([
+        first,
+        second,
+        third,
+      ]);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.merge(
+          runsModelLayer.pipe(Layer.provide(Domain.InMemory)),
+          SecureRandom.layerWebCrypto,
+        ),
+      ),
+    ),
   ));
 
 test("an interrupted run is recorded as interrupted", () =>
