@@ -106,7 +106,9 @@ export const localStatesLayer = <E extends { readonly message: string }>(
               name: "state",
               // A project has an absolute path, so this one is of no project.
               group:
-                scope === "user" ? "" : yield* projectOf(paths.resolve(from)),
+                scope === "user"
+                  ? ""
+                  : (yield* projectOf(paths.resolve(from))).id,
               unavailable,
             });
           }).pipe(Effect.mapError((cause) => unavailable(cause.message)));

@@ -1,14 +1,14 @@
 import { Effect, FileSystem, Option, Path } from "effect";
 import { AbilitiesNotAdded } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
-import { findAbilities, importsOf } from "./offer.ts";
-import { readOrigin, writeOrigin } from "./origin.ts";
+import { findOffer, importsOf, type Offer } from "./offer.ts";
+import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
 type IsProvided = (specifier: string) => boolean;
 
 /** The abilities in `root` that `names` asks for, and those that they use. */
 const choose = Effect.fnUntraced(function* (
-  { root, names: offered }: { root: string; names: ReadonlyArray<string> },
+  { root, names: offered }: Offer,
   names: ReadonlyArray<string>,
   isProvided: IsProvided,
   failed: (reason: string) => AbilitiesNotAdded,
@@ -69,7 +69,7 @@ const replaces = Effect.fnUntraced(function* (
       `The ability in ${target} is from ${origin.value.repository}`,
     );
   }
-  if (origin.value.changed) {
+  if (origin.value.digest !== (yield* digestOf(target))) {
     return yield* failed(
       `You changed ${target}. Remove that folder to replace it`,
     );
@@ -77,59 +77,71 @@ const replaces = Effect.fnUntraced(function* (
   return true;
 });
 
+/** A link leads to files that nobody has seen, and that can change. */
+const hasLink = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const isLink = (path: string) => fs.readLink(path).pipe(Effect.isSuccess);
+  if (yield* isLink(folder)) {
+    return true;
+  }
+  const entries = yield* fs.readDirectory(folder, { recursive: true });
+  const links = yield* Effect.filter(entries, (entry) =>
+    isLink(paths.join(folder, entry)),
+  );
+  return links.length > 0;
+});
+
 /**
- * Copy abilities of a Git repository to `directory`, with those that they use
- * from the same repository. Without `names`, copy all. This does not run their
- * code. It replaces an ability only if it came from the same repository and the
- * user did not change it.
+ * Copy abilities of `offer` to `directory`, with those that they use. Without
+ * `names`, copy all. This does not run their code. In a folder of the user, it
+ * replaces an ability only if it came from the same repository and the user did not
+ * change it.
  */
-export const addAbilities = Effect.fnUntraced(function* (options: {
-  readonly source: string;
+export const copyAbilities = Effect.fnUntraced(function* (options: {
+  readonly offer: Offer;
   readonly names: ReadonlyArray<string>;
   readonly directory: string;
   readonly isProvided: IsProvided;
+  readonly origin: { readonly repository: string; readonly commit?: string };
+  /** Whether `directory` has only copies of Suco, which it can always replace. */
+  readonly isSucos: boolean;
 }) {
-  const { directory } = options;
+  const { directory, offer, origin } = options;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const { repository, ref } = yield* parseSource(options.source);
   const failed = (reason: string) =>
-    AbilitiesNotAdded.make({ repository, reason });
+    AbilitiesNotAdded.make({ repository: origin.repository, reason });
 
-  const add = Effect.gen(function* () {
-    const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "suco-" });
-    const commit = yield* checkOut(repository, ref, checkout);
-    const offer = yield* findAbilities(checkout);
-    if (Option.isNone(offer)) {
-      return yield* failed("It has no abilities");
-    }
-    const { root } = offer.value;
+  const copy = Effect.gen(function* () {
     const names = yield* choose(
-      offer.value,
+      offer,
       options.names,
       options.isProvided,
       failed,
     );
-
     // On the same disk as the target, so that a rename is enough at the end.
     yield* fs.makeDirectory(directory, { recursive: true });
     const work = yield* fs.makeTempDirectoryScoped({
       directory,
       prefix: ".adding-",
     });
-    yield* Effect.forEach(names, (name) => {
-      const copy = paths.join(work, name);
-      return fs
-        .copy(paths.join(root, name), copy)
-        .pipe(Effect.andThen(writeOrigin(copy, { repository, commit })));
-    });
+    for (const name of names) {
+      const folder = paths.join(work, name);
+      yield* fs.copy(paths.join(offer.root, name), folder);
+      if (yield* hasLink(folder)) {
+        return yield* failed(`${name} has a link, which Suco does not copy`);
+      }
+      yield* writeOrigin(folder, origin);
+    }
 
     // Check all as late as possible: the user can work there in the meantime.
     const changes = yield* Effect.forEach(names, (name) => {
       const target = paths.join(directory, name);
-      return replaces(target, repository, failed).pipe(
-        Effect.map((replace) => ({ name, target, replace })),
-      );
+      const isThere = options.isSucos
+        ? fs.exists(target)
+        : replaces(target, origin.repository, failed);
+      return isThere.pipe(Effect.map((replace) => ({ name, target, replace })));
     });
     yield* Effect.forEach(changes, ({ name, target, replace }) => {
       const old = paths.join(work, `${name}.old`);
@@ -146,10 +158,41 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
             )
         : place;
     });
-    return { repository, commit, abilities: names };
+    return { ...origin, abilities: names };
   });
 
-  return yield* add.pipe(
+  return yield* copy.pipe(
+    Effect.scoped,
+    Effect.catchTag("PlatformError", ({ message }) => failed(message)),
+  );
+});
+
+/** Copy abilities of a Git repository to `directory`. */
+export const addAbilities = Effect.fnUntraced(function* (options: {
+  readonly source: string;
+  readonly names: ReadonlyArray<string>;
+  readonly directory: string;
+  readonly isProvided: IsProvided;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const { repository, ref } = yield* parseSource(options.source);
+  const failed = (reason: string) =>
+    AbilitiesNotAdded.make({ repository, reason });
+
+  return yield* Effect.gen(function* () {
+    const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "suco-" });
+    const commit = yield* checkOut(repository, ref, checkout);
+    const offer = yield* findOffer(checkout);
+    if (Option.isNone(offer)) {
+      return yield* failed("It has no abilities");
+    }
+    return yield* copyAbilities({
+      ...options,
+      offer: offer.value,
+      origin: { repository, commit },
+      isSucos: false,
+    });
+  }).pipe(
     Effect.scoped,
     Effect.catchTag("PlatformError", ({ message }) => failed(message)),
   );

@@ -10,30 +10,16 @@ import {
 import { dirname } from "node:path";
 import { Effect, Schema } from "effect";
 import {
-  contract,
+  commit,
+  type Files,
+  greet,
   HELLO,
+  inFolder,
   live,
+  sayHello,
   withAbilities,
+  write,
 } from "./fixtures/own-abilities.ts";
-
-const sayHello = {
-  "say-hello/contract.ts": contract("SayHello", "say-hello"),
-  "say-hello/live.ts": live("SayHello", HELLO),
-};
-const FROM_SAY_HELLO = 'import { SayHello } from "../say-hello/contract.ts";';
-const greet = {
-  "greet/contract.ts": contract(
-    "Greet",
-    "greet",
-    "uses: [SayHello],",
-    FROM_SAY_HELLO,
-  ),
-  "greet/live.ts": live(
-    "Greet",
-    "SayHello.pipe(Effect.map((sayHello) => sayHello))",
-    FROM_SAY_HELLO,
-  ),
-};
 
 const Added = Schema.fromJsonString(
   Schema.Struct({
@@ -48,49 +34,6 @@ const Refused = Schema.fromJsonString(
     reason: Schema.String,
   }),
 );
-
-type Files = Readonly<Record<string, string>>;
-
-const write = (folder: string, files: Files) =>
-  Effect.forEach(Object.entries(files), ([path, text]) =>
-    Effect.promise(() => Bun.write(`${folder}/${path}`, text)),
-  );
-
-const git = (folder: string, ...args: ReadonlyArray<string>) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [
-      "git",
-      "-c",
-      "init.defaultBranch=main",
-      "-c",
-      "user.name=t",
-      "-c",
-      "user.email=t@localhost",
-      ...args,
-    ],
-    { cwd: folder, env: { PATH: process.env["PATH"] } },
-  );
-  expect({ stderr: String(stderr), exitCode }).toEqual({
-    stderr: "",
-    exitCode: 0,
-  });
-  return String(stdout).trim();
-};
-
-/** Commit `files` in the repository `folder`, and get the hash. */
-const commit = Effect.fnUntraced(function* (folder: string, files: Files) {
-  mkdirSync(folder, { recursive: true });
-  git(folder, "init", "--quiet");
-  yield* write(folder, files);
-  git(folder, "add", "--all");
-  git(folder, "commit", "--quiet", "--message=test");
-  return git(folder, "rev-parse", "HEAD");
-});
-
-const inFolder = (folder: string, files: Files): Files =>
-  Object.fromEntries(
-    Object.entries(files).map(([path, text]) => [`${folder}/${path}`, text]),
-  );
 
 test(
   "suco add copies an ability and those it uses, and updates them",

@@ -6,13 +6,14 @@ const FILE = ".origin.json";
 /** Where an ability comes from. It is in the folder of the ability. */
 const Origin = Schema.Struct({
   repository: Schema.String,
-  commit: Schema.String,
+  /** Only if it comes from another repository. */
+  commit: Schema.optionalKey(Schema.String),
   /** Of all files when they were added, to see if the user changed them. */
   digest: Schema.String,
 }).pipe(Schema.fromJsonString);
 
 /** One value for the names and contents of all files in `folder`. */
-const digestOf = Effect.fnUntraced(function* (folder: string) {
+export const digestOf = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const { digestHex } = yield* Digest.Digest;
@@ -35,7 +36,7 @@ const digestOf = Effect.fnUntraced(function* (folder: string) {
 /** Write in `folder` where it comes from. */
 export const writeOrigin = Effect.fnUntraced(function* (
   folder: string,
-  from: { readonly repository: string; readonly commit: string },
+  from: { readonly repository: string; readonly commit?: string },
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
@@ -44,11 +45,10 @@ export const writeOrigin = Effect.fnUntraced(function* (
   yield* fs.writeFileString(paths.join(folder, FILE), `${text}\n`);
 });
 
-/** Where `folder` comes from, and whether the user changed it after that. */
+/** Where `folder` comes from, and the digest that its files had then. */
 export const readOrigin = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const text = yield* fs.readFileString(paths.join(folder, FILE));
-  const { repository, digest } = yield* Schema.decodeEffect(Origin)(text);
-  return { repository, changed: digest !== (yield* digestOf(folder)) };
+  return yield* Schema.decodeEffect(Origin)(text);
 });

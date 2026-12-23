@@ -22,20 +22,21 @@ const repositoryOf = Effect.fnUntraced(function* (git: string) {
 });
 
 /**
- * Names the project that `directory` is in: its Git repository, which all its
- * worktrees share. Without a repository it is the directory.
+ * The project that `directory` is in. Its `root` is the top folder of the Git
+ * worktree, and its `id` is the repository, which all worktrees share. Without a
+ * repository, both are the directory.
  */
 export const projectOf = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const start = yield* fs.realPath(directory);
-  let folder = start;
-  while (!(yield* fs.exists(paths.join(folder, ".git")))) {
-    const parent = paths.dirname(folder);
-    if (parent === folder) {
-      return start;
+  let root = start;
+  while (!(yield* fs.exists(paths.join(root, ".git")))) {
+    const parent = paths.dirname(root);
+    if (parent === root) {
+      return { root: start, id: start };
     }
-    folder = parent;
+    root = parent;
   }
-  return yield* repositoryOf(paths.join(folder, ".git"));
+  return { root, id: yield* repositoryOf(paths.join(root, ".git")) };
 });

@@ -1,3 +1,5 @@
+import { expect } from "bun:test";
+import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
@@ -29,6 +31,26 @@ export const ${id}Live = ${id}.live(${build});
 export const HELLO =
   "Effect.succeed(({ subject }) => Effect.succeed({ result: `Hello ${subject}` }))";
 
+export const sayHello = {
+  "say-hello/contract.ts": contract("SayHello", "say-hello"),
+  "say-hello/live.ts": live("SayHello", HELLO),
+};
+const FROM_SAY_HELLO = 'import { SayHello } from "../say-hello/contract.ts";';
+/** It uses `sayHello`. */
+export const greet = {
+  "greet/contract.ts": contract(
+    "Greet",
+    "greet",
+    "uses: [SayHello],",
+    FROM_SAY_HELLO,
+  ),
+  "greet/live.ts": live(
+    "Greet",
+    "SayHello.pipe(Effect.map((sayHello) => sayHello))",
+    FROM_SAY_HELLO,
+  ),
+};
+
 interface Output {
   readonly stdout: string;
   readonly stderr: string;
@@ -44,6 +66,7 @@ export const withAbilities = <A, E>(
     start: (...args: ReadonlyArray<string>) => {
       readonly exited: Promise<number>;
     },
+    sucoIn: (folder: string, ...args: ReadonlyArray<string>) => Output,
   ) => Effect.Effect<A, E>,
 ) =>
   Effect.gen(function* () {
@@ -74,15 +97,63 @@ export const withAbilities = <A, E>(
       stdout: "pipe",
       stderr: "pipe",
     } as const;
+    const sucoIn = (cwd: string, ...args: ReadonlyArray<string>) => {
+      const { stdout, stderr, exitCode } = Bun.spawnSync(
+        [...command, ...args],
+        { ...options, cwd },
+      );
+      return { stdout: String(stdout), stderr: String(stderr), exitCode };
+    };
     return yield* use(
-      (...args) => {
-        const { stdout, stderr, exitCode } = Bun.spawnSync(
-          [...command, ...args],
-          options,
-        );
-        return { stdout: String(stdout), stderr: String(stderr), exitCode };
-      },
+      (...args) => sucoIn(home, ...args),
       home,
       (...args) => Bun.spawn([...command, ...args], options),
+      sucoIn,
     );
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);
+
+export type Files = Readonly<Record<string, string>>;
+
+export const write = (folder: string, files: Files) =>
+  Effect.forEach(Object.entries(files), ([path, text]) =>
+    Effect.promise(() => Bun.write(`${folder}/${path}`, text)),
+  );
+
+export const git = (folder: string, ...args: ReadonlyArray<string>) => {
+  const { stdout, stderr, exitCode } = Bun.spawnSync(
+    [
+      "git",
+      "-c",
+      "init.defaultBranch=main",
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@localhost",
+      ...args,
+    ],
+    { cwd: folder, env: { PATH } },
+  );
+  expect({ stderr: String(stderr), exitCode }).toEqual({
+    stderr: "",
+    exitCode: 0,
+  });
+  return String(stdout).trim();
+};
+
+/** Commit `files` in the repository `folder`, and get the hash. */
+export const commit = Effect.fnUntraced(function* (
+  folder: string,
+  files: Files,
+) {
+  mkdirSync(folder, { recursive: true });
+  git(folder, "init", "--quiet");
+  yield* write(folder, files);
+  git(folder, "add", "--all");
+  git(folder, "commit", "--quiet", "--message=test");
+  return git(folder, "rev-parse", "HEAD");
+});
+
+export const inFolder = (folder: string, files: Files): Files =>
+  Object.fromEntries(
+    Object.entries(files).map(([path, text]) => [`${folder}/${path}`, text]),
+  );

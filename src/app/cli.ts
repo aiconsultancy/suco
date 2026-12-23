@@ -1,8 +1,9 @@
 import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "../catalogue/index.ts";
-import { addOwnAbilities } from "./abilities.ts";
+import { addOwnAbilities, trustProjectAbilities } from "./abilities.ts";
 import { contractOf, summaryOf } from "./describe.ts";
+import { appLayer } from "./layer.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
 
@@ -47,7 +48,10 @@ const list = Command.make(
         .map(({ contract }) => summaryOf(contract)),
     );
   }),
-).pipe(Command.withDescription("List abilities that match every word"));
+).pipe(
+  Command.withDescription("List abilities that match every word"),
+  Command.provide(appLayer),
+);
 
 const show = Command.make(
   "show",
@@ -64,6 +68,7 @@ const show = Command.make(
   Command.withDescription(
     "Show an ability's Schemas and the abilities it uses",
   ),
+  Command.provide(appLayer),
 );
 
 const run = Command.make(
@@ -87,7 +92,10 @@ const run = Command.make(
       reportFailure,
     ),
   ),
-).pipe(Command.withDescription("Run an ability and print its output as JSON"));
+).pipe(
+  Command.withDescription("Run an ability and print its output as JSON"),
+  Command.provide(appLayer),
+);
 
 const state = Command.make(
   "state",
@@ -119,7 +127,10 @@ const state = Command.make(
       reportFailure,
     ),
   ),
-).pipe(Command.withDescription("Show or clear what an ability remembers here"));
+).pipe(
+  Command.withDescription("Show or clear what an ability remembers here"),
+  Command.provide(appLayer),
+);
 
 const add = Command.make(
   "add",
@@ -144,16 +155,37 @@ const add = Command.make(
   Command.withDescription("Add or update abilities from a Git repository"),
 );
 
+const trust = Command.make(
+  "trust",
+  {
+    abilities: Argument.String("ability").pipe(
+      Argument.withDescription("The abilities of this project to trust"),
+      Argument.variadic({ min: 1 }),
+    ),
+  },
+  Effect.fn(
+    function* ({ abilities }) {
+      yield* print(yield* trustProjectAbilities(abilities));
+    },
+    Effect.catchTag(["AbilitiesNotAdded", "PlatformError"], reportFailure),
+  ),
+).pipe(
+  Command.withDescription(
+    "Let Suco run abilities of this project, as their files are now",
+  ),
+);
+
 const mcp = Command.make("mcp", {}, () =>
   Effect.promise(() => import("./mcp.ts")).pipe(
     Effect.flatMap(({ mcpServer }) => mcpServer),
   ),
 ).pipe(
   Command.withDescription("Serve every ability to an agent over MCP (stdio)"),
+  Command.provide(appLayer),
 );
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, state, add, mcp]),
+  Command.withSubcommands([list, show, run, state, add, trust, mcp]),
   Command.run({ version: "0.1.0" }),
 );

@@ -8,6 +8,11 @@ import {
 } from "./internal/modules.ts";
 
 export { addAbilities } from "./internal/add.ts";
+export {
+  type ProjectAbilities,
+  trustAbilities,
+  trustedFolders,
+} from "./internal/trust.ts";
 
 const PATIENCE = "5 seconds";
 
@@ -41,21 +46,14 @@ const loadFolder = Effect.fnUntraced(function* (folder: string) {
   return ability;
 });
 
-/**
- * Load the abilities in `directory`, which has one folder for each. This runs
- * their code. A folder that fails is left out with a warning, so that it does
- * not stop the others.
- */
-export const loadAbilities = Effect.fnUntraced(function* (
-  directory: string,
-  modules: Modules,
-) {
+/** The folders in `directory` that can have an ability. */
+export const foldersIn = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const names = yield* fs
     .readDirectory(directory)
     .pipe(Effect.orElseSucceed(() => []));
-  const folders = yield* Effect.filter(
+  return yield* Effect.filter(
     names
       .filter((name) => isAbilityName(name))
       .toSorted()
@@ -66,10 +64,19 @@ export const loadAbilities = Effect.fnUntraced(function* (
         Effect.orElseSucceed(() => false),
       ),
   );
+});
+
+/**
+ * Load the ability in each of `folders`. This runs their code. A folder that
+ * fails is left out with a warning, so that it does not stop the others.
+ */
+export const loadAbilities = Effect.fnUntraced(function* (
+  folders: ReadonlyArray<string>,
+  modules: Modules,
+) {
   if (!Array.isReadonlyArrayNonEmpty(folders)) {
     return [];
   }
-
   yield* provideModules(modules);
   const loaded = yield* Effect.forEach(folders, (folder) =>
     loadFolder(folder).pipe(

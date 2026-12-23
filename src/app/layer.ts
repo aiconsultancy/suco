@@ -73,6 +73,13 @@ const statesLayer = Layer.unwrap(
   ),
 ).pipe(Layer.provide(AppConfig.layer));
 
+/** What every command needs. */
+export const hostLayer = Digest.layerWebCrypto.pipe(
+  Layer.provideMerge(BunServices.layer),
+  Layer.provideMerge(loggingLayer),
+);
+
+/** The abilities. To build this runs the code of those that the user added. */
 export const appLayer = catalogueLayer.pipe(
   Layer.provideMerge(statesLayer),
   Layer.provide(RunLog.layer),
@@ -82,7 +89,4 @@ export const appLayer = catalogueLayer.pipe(
   ),
   Layer.provideMerge(runsHostLayer),
   Layer.provide(SecureRandom.layerWebCrypto),
-  Layer.provideMerge(Digest.layerWebCrypto),
-  Layer.provideMerge(BunServices.layer),
-  Layer.provideMerge(loggingLayer),
 );

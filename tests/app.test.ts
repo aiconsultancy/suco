@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
 import { AbilityName } from "../src/ability/index.ts";
-import { appLayer } from "../src/app/layer.ts";
+import { appLayer, hostLayer } from "../src/app/layer.ts";
 import { mcpTools } from "../src/app/mcp.ts";
 import { Catalogue } from "../src/catalogue/index.ts";
 
@@ -14,6 +14,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** The app, without a trace of the tests in the user's own history. */
 const testApp = appLayer.pipe(
+  Layer.provideMerge(hostLayer),
   Layer.provide(
     ConfigProvider.layer(
       ConfigProvider.fromEnv({ env: { SUCO_DATA: "memory" } }),

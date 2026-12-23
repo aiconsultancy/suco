@@ -1,5 +1,6 @@
 import type * as BunServices from "@effect/platform-bun/BunServices";
-import { Effect, Layer, Path } from "effect";
+import { Effect, FileSystem, Layer, Path } from "effect";
+import { Digest } from "effect/crypto";
 import { UserDirectories } from "effect/persistence";
 import { CheckHostsLive } from "../abilities/check-hosts/live.ts";
 import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
@@ -12,9 +13,18 @@ import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
 import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
 import { WriteFileLive } from "../abilities/write-file/live.ts";
 import { Catalogue } from "../catalogue/index.ts";
-import { addAbilities, loadAbilities, type Modules } from "../library/index.ts";
+import {
+  addAbilities,
+  foldersIn,
+  loadAbilities,
+  type Modules,
+  type ProjectAbilities,
+  trustAbilities,
+  trustedFolders,
+} from "../library/index.ts";
 import type { Linear } from "../linear/index.ts";
 import type { RunLog } from "../runs/index.ts";
+import { projectOf } from "../state/index.ts";
 
 /** What every ability can use besides other abilities. */
 type HostServices = BunServices.BunServices | RunLog | Linear;
@@ -56,29 +66,76 @@ const ownDirectory = Effect.gen(function* () {
   return paths.join(home, ".agents/abilities");
 });
 
+const isProvided = (specifier: string) => Object.hasOwn(modules, specifier);
+
 /** Add abilities of a Git repository to those of the user. */
 export const addOwnAbilities = Effect.fnUntraced(function* (
   source: string,
   names: ReadonlyArray<string>,
 ) {
-  return yield* addAbilities({
-    source,
-    names,
-    directory: yield* ownDirectory,
-    isProvided: (specifier) => Object.hasOwn(modules, specifier),
-  });
+  const directory = yield* ownDirectory;
+  return yield* addAbilities({ source, names, directory, isProvided });
 });
 
-const ownAbilities = ownDirectory.pipe(
-  Effect.flatMap((directory) => loadAbilities(directory, modules)),
+/** The abilities of the project that Suco runs in. */
+const projectAbilities = Effect.gen(function* () {
+  const paths = yield* Path.Path;
+  const { digestHex } = yield* Digest.Digest;
+  const { root, id } = yield* projectOf(paths.resolve("."));
+  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
+  const state = yield* UserDirectories.make().state("suco");
+  const name = yield* digestHex(Digest.sha256, new TextEncoder().encode(id));
+  const abilities: ProjectAbilities = {
+    project: id,
+    source: paths.join(root, ".agents/abilities"),
+    directory: paths.join(state, "trusted", name),
+  };
+  return abilities;
+});
+
+/** Trust abilities of this project, as their files are now. */
+export const trustProjectAbilities = Effect.fnUntraced(function* (
+  names: ReadonlyArray<string>,
+) {
+  return yield* trustAbilities(yield* projectAbilities, names, isProvided);
+});
+
+/** The abilities of the user, and then those of this project that they trust. */
+const loaded = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
   // Without a home directory, the user has no abilities of their own.
-  Effect.orElseSucceed(() => []),
-);
+  const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
+  const folders = yield* foldersIn(own);
+  const names = new Set(folders.map((folder) => paths.basename(folder)));
+  const trusted = Effect.gen(function* () {
+    const project = yield* projectAbilities;
+    // The home directory can be a project too.
+    const isOwn = yield* fs.realPath(own).pipe(
+      Effect.zipWith(fs.realPath(project.source), (a, b) => a === b),
+      Effect.orElseSucceed(() => false),
+    );
+    return isOwn
+      ? []
+      : yield* trustedFolders(
+          project,
+          (name) => names.has(name) || isProvided(`suco/abilities/${name}`),
+        );
+  });
+  return yield* loadAbilities(
+    [
+      ...folders,
+      // Without a state directory, the user cannot have trusted any.
+      ...(yield* trusted.pipe(Effect.orElseSucceed(() => []))),
+    ],
+    modules,
+  );
+});
 
 /** Register every ability of Suco here. The catalogue works out the order. */
 export const catalogueLayer = Layer.unwrap(
-  ownAbilities.pipe(
-    Effect.map((own) =>
+  loaded.pipe(
+    Effect.map((others) =>
       Catalogue.layer<HostServices>(
         [
           WriteFileLive,
@@ -92,7 +149,7 @@ export const catalogueLayer = Layer.unwrap(
           CreateLinearIssueLive,
           EnsureLinearIssueLive,
         ],
-        own,
+        others,
       ),
     ),
   ),

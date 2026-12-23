@@ -151,6 +151,31 @@ read them before you add them.
 To share your own abilities, put their folders in `abilities/` or `.agents/abilities/` of
 a Git repository, or at its top level.
 
+### Abilities of a project
+
+A project can have abilities in `.agents/abilities` at its top level, for all who work on
+it. Everybody who can change the project can change them, so **Suco does not run one
+before you trust it**. Until then, each start gives a warning. Read its files, and then
+do this in the folder of the project:
+
+```sh
+/path/to/suco/src/main.ts trust say-hello
+```
+
+Do not start it with `bun` there, because Bun then runs code of the project before Suco
+starts. [Use it from an agent](#use-it-from-an-agent) says why.
+
+This also trusts the abilities of the project that it uses. Suco makes its own copy of
+these files in your state directory, which is `~/.local/state/suco/trusted` on Linux, and
+loads only that copy. If a file in the project changes, the ability stops until you trust
+it again. You trust an ability once for all worktrees of a repository.
+
+A trusted ability has your rights, as each ability has. It can start other programs and
+files, also those of the project. So look for that when you read it.
+
+A project cannot replace an ability of Suco, or one of yours. If your home directory is
+the project, its abilities are yours, and Suco runs them without this step.
+
 ## What an ability remembers
 
 An ability can keep state between calls. `watch-hosts` remembers the last result of

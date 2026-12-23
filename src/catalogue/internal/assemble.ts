@@ -81,7 +81,14 @@ export const assemble = Effect.fnUntraced(function* <R>(
   const leaveOut = (name: string, reason: unknown) =>
     Effect.logWarning(`The ability ${name} is left out`, reason);
 
-  let waiting = optional;
+  // The first of a name counts, also if it does not start.
+  let waiting = yield* Effect.filter(optional, ({ contract: { name } }) => {
+    const isNew = !names.has(name);
+    names.add(name);
+    return isNew
+      ? Effect.succeed(true)
+      : leaveOut(name, "Another ability has this name").pipe(Effect.as(false));
+  });
   while (waiting.length > 0) {
     const ready = waiting.filter(({ contract }) =>
       contract.uses.every((used) => usable.has(used)),
@@ -94,15 +101,10 @@ export const assemble = Effect.fnUntraced(function* <R>(
     }
     for (const item of ready) {
       const { contract } = item;
-      if (names.has(contract.name)) {
-        yield* leaveOut(contract.name, "Another ability has this name");
-        continue;
-      }
       yield* start(item).pipe(
         Effect.timeout(PATIENCE),
         Effect.map((ability) => {
           abilities.push(ability);
-          names.add(contract.name);
           usable.add(contract);
         }),
         Effect.catchCauseIf(

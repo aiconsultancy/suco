@@ -1,7 +1,7 @@
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import { Cause, Effect, Logger, Runtime } from "effect";
 import { cli } from "./cli.ts";
-import { appLayer } from "./layer.ts";
+import { hostLayer } from "./layer.ts";
 
 /** The runtime reports to stdout, which carries only results and MCP messages. */
 const reportToStderr = (cause: Cause.Cause<unknown>) => {
@@ -17,6 +17,6 @@ const reportToStderr = (cause: Cause.Cause<unknown>) => {
 
 export const start = () =>
   BunRuntime.runMain(
-    cli.pipe(Effect.provide(appLayer), Effect.tapCause(reportToStderr)),
+    cli.pipe(Effect.provide(hostLayer), Effect.tapCause(reportToStderr)),
     { disableErrorReporting: true },
   );

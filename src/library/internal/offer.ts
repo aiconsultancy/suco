@@ -1,5 +1,5 @@
 import { isBuiltin } from "node:module";
-import { Array, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { AbilityName } from "../../ability/index.ts";
 
 /** Where a repository can have its abilities. The first that has any counts. */
@@ -16,27 +16,48 @@ const CODE = /\.[cm]?[jt]s$/u;
 
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
-/** Find the folder of a repository that has abilities, and their names. */
-export const findAbilities = Effect.fnUntraced(function* (checkout: string) {
+/** A folder with abilities, and their names. */
+export interface Offer {
+  readonly root: string;
+  readonly names: ReadonlyArray<string>;
+}
+
+/** The abilities in `root`, which has one folder for each. */
+export const offerOf = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const isAbility = (folder: string) =>
+  const entries = yield* fs
+    .readDirectory(root)
+    .pipe(Effect.orElseSucceed(() => []));
+  const folders = yield* Effect.filter(
+    entries.filter((name) => isAbilityName(name)).toSorted(),
+    (name) =>
+      fs.stat(paths.join(root, name)).pipe(
+        Effect.map(({ type }) => type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      ),
+  );
+  const names = yield* Effect.filter(folders, (name) =>
     Effect.all([
-      fs.exists(paths.join(folder, "contract.ts")),
-      fs.exists(paths.join(folder, "live.ts")),
-    ]).pipe(Effect.map(([contract, live]) => contract && live));
+      fs.exists(paths.join(root, name, "contract.ts")),
+      fs.exists(paths.join(root, name, "live.ts")),
+    ]).pipe(
+      Effect.map(([contract, live]) => contract && live),
+      // It is there but cannot be read. Who needs it gets the reason later.
+      Effect.orElseSucceed(() => true),
+    ),
+  );
+  const offer: Offer = { root, names };
+  return offer;
+});
 
+/** Find the folder of a repository that has abilities. */
+export const findOffer = Effect.fnUntraced(function* (checkout: string) {
+  const paths = yield* Path.Path;
   for (const place of PLACES) {
-    const root = paths.join(checkout, place);
-    const entries = yield* fs
-      .readDirectory(root)
-      .pipe(Effect.orElseSucceed(() => []));
-    const names = yield* Effect.filter(
-      entries.filter((name) => isAbilityName(name)).toSorted(),
-      (name) => isAbility(paths.join(root, name)),
-    );
-    if (Array.isReadonlyArrayNonEmpty(names)) {
-      return Option.some({ root, names });
+    const offer = yield* offerOf(paths.join(checkout, place));
+    if (offer.names.length > 0) {
+      return Option.some(offer);
     }
   }
   return Option.none();
