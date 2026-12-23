@@ -10,7 +10,8 @@
     "suco": {
       "command": "bun",
       "args": ["plugins/start.ts"],
-      "cwd": "."
+      "cwd": ".",
+      "env_vars": ["LINEAR_API_KEY", "SUCO_DATA"]
     }
   },
   "skills": "./skills/"

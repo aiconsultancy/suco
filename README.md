@@ -84,6 +84,20 @@ If a process is killed, its last run can take a minute to appear. A run stays
 Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
 aggregate. `src/storage` hosts Domain models on a SQLite file.
 
+## Linear
+
+`find-linear-issues`, `create-linear-issue` and `ensure-linear-issue` work with the
+issues of a [Linear](https://linear.app) team. Set `LINEAR_API_KEY` to a personal API
+key, which you make in Linear under **Settings > Security & access**. Without a key,
+only these abilities fail.
+
+```sh
+bun src/main.ts run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
+```
+
+`LINEAR_API_URL` replaces `https://api.linear.app/graphql`, for example with an
+emulator. The key goes to that address.
+
 ## Add an ability
 
 ```sh

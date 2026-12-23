@@ -65,6 +65,14 @@
       "neighbours": ["lib", "shared", "contracts", "config", "runs"],
       "retained": {}
     },
+    "linear": {
+      "layer": "slices",
+      "dir": "src/linear",
+      "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
+      "public": ["src/linear/index.ts", "src/linear/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config"],
+      "retained": {}
+    },
     "catalogue": {
       "layer": "slices",
       "dir": "src/catalogue",
@@ -78,7 +86,7 @@
       "dir": "src/abilities",
       "required": [],
       "public": ["*"],
-      "neighbours": ["lib", "shared", "runs", "ability"],
+      "neighbours": ["lib", "shared", "runs", "linear", "ability"],
       "unitEntry": "contract.ts"
     },
     "app": {
@@ -91,6 +99,7 @@
         "shared",
         "contracts",
         "config",
+        "linear",
         "storage",
         "runs",
         "ability",

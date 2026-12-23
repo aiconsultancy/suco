@@ -2,8 +2,10 @@ import * as Domain from "@alchemy.run/domain";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Logger, Option, References } from "effect";
 import { SecureRandom } from "effect/crypto";
+import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import { AppConfig } from "../config/index.ts";
+import { Linear } from "../linear/index.ts";
 import { RunLog, runsModelLayer } from "../runs/index.ts";
 import { localPlatformLayer } from "../storage/index.ts";
 import { catalogueLayer } from "./abilities.ts";
@@ -56,6 +58,10 @@ const runsHostLayer = runsModelLayer.pipe(Layer.provide(runsPlatformLayer));
 
 export const appLayer = catalogueLayer.pipe(
   Layer.provide(RunLog.layer),
+  Layer.provide(
+    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
+    Linear.layer.pipe(Layer.provide([AppConfig.layer, FetchHttpClient.layer])),
+  ),
   Layer.provideMerge(runsHostLayer),
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provideMerge(BunServices.layer),

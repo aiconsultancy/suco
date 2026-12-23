@@ -1,0 +1,13 @@
+import { Schema } from "effect";
+
+export const LinearIssue = Schema.Struct({
+  /** Such as `ENG-12`. */
+  identifier: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  /** Teams name their own states. `type` has the same values in each team. */
+  state: Schema.Struct({ name: Schema.String, type: Schema.String }),
+});
+
+/** The GraphQL fields of a `LinearIssue`. */
+export const LINEAR_ISSUE_FIELDS = "identifier title url state { name type }";

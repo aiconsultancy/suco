@@ -1,0 +1,24 @@
+import { Schema } from "effect";
+import { Ability } from "../../ability/index.ts";
+import {
+  LinearAccessDenied,
+  LinearIssue,
+  LinearRequestFailed,
+  LinearTeamNotFound,
+} from "../../linear/index.ts";
+
+export class FindLinearIssues extends Ability("find-linear-issues", {
+  description:
+    "List the issues of a Linear team, open and closed, newest first. `team` is the key in its issue numbers, such as ENG. Give `title` to get only the issues with that exact title, in upper or lower case. A page has 50 issues: to get the next one, give `next` as `after`.",
+  effect: "reads",
+  input: {
+    team: Schema.NonEmptyString,
+    title: Schema.optionalKey(Schema.NonEmptyString),
+    after: Schema.optionalKey(Schema.String),
+  },
+  output: {
+    issues: Schema.Array(LinearIssue),
+    next: Schema.NullOr(Schema.String),
+  },
+  errors: [LinearAccessDenied, LinearRequestFailed, LinearTeamNotFound],
+}) {}

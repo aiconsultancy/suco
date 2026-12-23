@@ -1,0 +1,64 @@
+# The parts of Linear's schema that Suco uses, copied without the other fields from
+# https://github.com/linear/linear/blob/aacef3137086c3c57fd854227919e997e58f62dc/packages/sdk/src/schema.graphql
+# If a query needs more, copy it from there. The emulator accepts other filters.
+
+type Query {
+  teams(filter: TeamFilter, first: Int): TeamConnection!
+}
+
+type Mutation {
+  issueCreate(input: IssueCreateInput!): IssuePayload!
+}
+
+type TeamConnection {
+  nodes: [Team!]!
+}
+
+type Team {
+  id: ID!
+  issues(after: String, filter: IssueFilter, first: Int): IssueConnection!
+}
+
+type IssueConnection {
+  nodes: [Issue!]!
+  pageInfo: PageInfo!
+}
+
+type PageInfo {
+  endCursor: String
+  hasNextPage: Boolean!
+}
+
+type Issue {
+  identifier: String!
+  state: WorkflowState!
+  title: String!
+  url: String!
+}
+
+type WorkflowState {
+  name: String!
+  type: String!
+}
+
+type IssuePayload {
+  issue: Issue
+}
+
+input TeamFilter {
+  key: StringComparator
+}
+
+input IssueFilter {
+  title: StringComparator
+}
+
+input StringComparator {
+  eqIgnoreCase: String
+}
+
+input IssueCreateInput {
+  description: String
+  teamId: String!
+  title: String
+}

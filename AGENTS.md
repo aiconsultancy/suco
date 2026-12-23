@@ -97,7 +97,10 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 - **Testing:** Use `bun:test` returning `Effect.runPromise(...)`, fresh Layers
   per test, `Layer.mock` for partial fakes, `TestClock` from `effect/testing`,
   and real temp SQLite/FS fixtures. Set `SUCO_DATA` to `memory` or a temporary
-  directory, so that a test does not write in the user's run history. Zero
+  directory, so that a test does not write in the user's run history. Test an
+  ability that calls an outside API against an emulator of it, as
+  `tests/abilities/linear.test.ts` does. An emulator can accept what the API
+  refuses, so also check requests against the API's own schema. Zero
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.
 
