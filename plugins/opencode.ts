@@ -35,6 +35,7 @@ const setup = Effect.fn("setup")(function* ({ mcp, skill }: Context) {
         // user's project. A project must not run code in Suco or change it.
         command: [
           "bun",
+          "--no-install",
           "--no-env-file",
           `--config=${pathOf("bunfig.toml")}`,
           `--tsconfig-override=${pathOf("tsconfig.json")}`,

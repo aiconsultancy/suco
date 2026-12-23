@@ -73,7 +73,7 @@ export const abilityFiles = (name: string, description: string) => {
     ],
     nextSteps: [
       `Replace the placeholder Schemas in src/abilities/${name}/contract.ts, then implement live.ts and its test.`,
-      `Add ${id}Live to the list in src/app/abilities.ts.`,
+      `Add ${id}Live to the list in src/app/abilities.ts, and its contract to \`modules\` there.`,
       "Run `make format` and `make check`.",
     ],
   };

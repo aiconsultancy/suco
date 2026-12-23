@@ -89,6 +89,44 @@ If a process is killed, its last run can take a minute to appear. A run stays
 Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
 aggregate. `src/storage` hosts Domain models on a SQLite file.
 
+## Your own abilities
+
+Suco also loads the abilities in `~/.agents/abilities`, for all your projects. Each
+has a folder with its name, and two files:
+
+```ts
+// ~/.agents/abilities/say-hello/contract.ts
+import { Schema } from "effect";
+import { Ability } from "suco";
+
+export class SayHello extends Ability("say-hello", {
+  description: "Say hello to somebody.",
+  effect: "reads",
+  input: { name: Schema.String },
+  output: { text: Schema.String },
+}) {}
+```
+
+```ts
+// ~/.agents/abilities/say-hello/live.ts
+import { Effect } from "effect";
+import { SayHello } from "./contract.ts";
+
+export const SayHelloLive = SayHello.live(
+  Effect.succeed(({ name }) => Effect.succeed({ text: `Hello ${name}` })),
+);
+```
+
+An ability can import `effect`, `effect/encoding`, `effect/http`, `effect/process` and
+`suco`. It can use an ability of Suco from `suco/abilities/<name>`, and one of yours
+from `../<name>/contract.ts`. It cannot use npm packages, and Suco does not download
+them. It must not write to stdout, for example with `console.log`, because Suco sends
+its results there.
+
+**Suco runs the code of each folder at each start, with your rights.** So put only
+abilities there that you trust. If one does not work, Suco leaves it out with a
+warning, and the others still work. Your ability cannot replace one of Suco.
+
 ## What an ability remembers
 
 An ability can keep state between calls. `watch-hosts` remembers the last result of

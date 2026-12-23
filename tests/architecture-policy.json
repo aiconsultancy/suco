@@ -12,6 +12,7 @@
   "softLineLimit": 500,
   "rootAllowed": ["src/main.ts"],
   "hostBridges": ["src/main.ts"],
+  "loaders": ["src/library/internal/modules.ts"],
   "slices": {
     "lib": {
       "layer": "lib",
@@ -89,6 +90,14 @@
       "neighbours": ["lib", "shared", "contracts", "config", "ability"],
       "retained": {}
     },
+    "library": {
+      "layer": "slices",
+      "dir": "src/library",
+      "required": ["index.ts", "service.ts", "errors.ts"],
+      "public": ["src/library/index.ts", "src/library/service.ts"],
+      "neighbours": ["lib", "shared", "contracts", "config", "ability"],
+      "retained": {}
+    },
     "abilities": {
       "layer": "abilities",
       "dir": "src/abilities",
@@ -113,6 +122,7 @@
         "runs",
         "ability",
         "catalogue",
+        "library",
         "abilities"
       ]
     }

@@ -14,4 +14,5 @@ export {
   type AbilityKey,
   type AnyAbility,
   type BoundAbility,
+  isImplementation,
 } from "./service.ts";

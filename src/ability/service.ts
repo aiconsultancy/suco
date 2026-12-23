@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option, Schema } from "effect";
+import { Context, Effect, Layer, Option, Predicate, Schema } from "effect";
 import { RunLog } from "../runs/index.ts";
 import {
   AbilityStates,
@@ -62,11 +62,24 @@ export interface BoundAbility extends AnyAbility {
   }>;
 }
 
+/** Marks what `live` returns. */
+const Implementation: unique symbol = Symbol("suco/ability/Implementation");
+
 /** What `live` returns, and what the catalogue registers. */
 export interface AbilityImplementation<Err, R> extends AnyAbility {
+  readonly [Implementation]: true;
   readonly layer: Layer.Layer<never, Err, R>;
   readonly bound: Effect.Effect<BoundAbility, never, AbilityKey<string>>;
 }
+
+/**
+ * Whether a value of unknown origin comes from `live`. It cannot tell which
+ * services the ability needs: if one is missing, the ability does not start.
+ */
+export const isImplementation = (
+  value: unknown,
+): value is AbilityImplementation<never, never> =>
+  Predicate.hasProperty(value, Implementation);
 
 export type AbilityHandler<
   I extends Fields,
@@ -316,7 +329,7 @@ export const Ability = <
           );
         }),
       );
-      return { contract, layer, bound };
+      return { [Implementation]: true as const, contract, layer, bound };
     }
   };
 };

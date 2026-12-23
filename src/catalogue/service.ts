@@ -52,15 +52,19 @@ const makeCatalogue = (
 export class Catalogue extends Context.Service<Catalogue, CatalogueContract>()(
   "suco/catalogue/Catalogue",
 ) {
-  /** Start `implementations` in dependency order. Their own order is free. */
+  /**
+   * Start `implementations` in dependency order. Their own order is free. One of
+   * `optional` that cannot start is left out with a warning.
+   */
   static layer<R>(
     implementations: ReadonlyArray<
       AbilityImplementation<never, R | AbilityKey<string>>
     >,
+    optional: ReadonlyArray<AbilityImplementation<never, never>> = [],
   ) {
     return Layer.effect(
       Catalogue,
-      assemble(implementations).pipe(Effect.map(makeCatalogue)),
+      assemble(implementations, optional).pipe(Effect.map(makeCatalogue)),
     );
   }
 }

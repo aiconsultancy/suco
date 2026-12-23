@@ -1,4 +1,4 @@
-#!/usr/bin/env -S bun --no-env-file --config=/dev/null --tsconfig-override=/dev/null
+#!/usr/bin/env -S bun --no-install --no-env-file --config=/dev/null --tsconfig-override=/dev/null
 import * as BunRuntime from "@effect/platform-bun/BunRuntime";
 import { Cause, Effect, Logger, Runtime } from "effect";
 import { cli } from "./app/cli.ts";

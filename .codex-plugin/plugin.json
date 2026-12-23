@@ -9,7 +9,7 @@
   "mcpServers": {
     "suco": {
       "command": "bun",
-      "args": ["plugins/start.ts"],
+      "args": ["--no-install", "plugins/start.ts"],
       "cwd": ".",
       "env_vars": ["PWD", "LINEAR_API_KEY", "SUCO_DATA"]
     }

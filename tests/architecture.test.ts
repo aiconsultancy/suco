@@ -55,6 +55,8 @@ const PolicySchema = Schema.Struct({
   softLineLimit: Schema.Number,
   rootAllowed: Schema.Array(Schema.String),
   hostBridges: Schema.Array(Schema.String),
+  /** Files that import what a user has in a folder, so not a literal path. */
+  loaders: Schema.Array(Schema.String),
   slices: Schema.Record(Schema.String, SlicePolicySchema),
 });
 
@@ -188,7 +190,7 @@ function importsOf(
         (isIdentifier(child.expression) && child.expression.text === "require"))
     ) {
       const arg = child.arguments[0];
-      if (!recordLiteral(arg)) {
+      if (!recordLiteral(arg) && !policy.loaders.includes(file)) {
         violations.push(`nonliteral-import:${file}`);
       }
     } else if (
@@ -585,6 +587,7 @@ test("Rule of Three counts distinct consuming slices and respects retained excep
     softLineLimit: 500,
     rootAllowed: ["src/main.ts"],
     hostBridges: ["src/main.ts"],
+    loaders: [],
     slices: {
       lib: {
         layer: "lib",

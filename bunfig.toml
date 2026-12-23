@@ -1,4 +1,6 @@
 [install]
+# Never download a missing package while Suco runs.
+auto = "disable"
 # Save exact versions so every dependency resolves to a pinned version.
 exact = true
 # Supply-chain cool-off: install only package versions published at least

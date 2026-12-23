@@ -1,0 +1,11 @@
+import { Schema } from "effect";
+
+/** A folder does not have an ability that Suco can use. */
+export class AbilityNotLoaded extends Schema.TaggedError<AbilityNotLoaded>()(
+  "AbilityNotLoaded",
+  { folder: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return this.reason;
+  }
+}
