@@ -1,0 +1,11 @@
+{
+  "name": "aiconsultancy",
+  "owner": { "name": "AI Consultancy" },
+  "plugins": [
+    {
+      "name": "suco",
+      "source": "./",
+      "description": "Typed abilities that agents find, run, compose and create."
+    }
+  ]
+}

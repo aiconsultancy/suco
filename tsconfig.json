@@ -39,5 +39,10 @@
       }
     ]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "plugins/**/*.ts"
+  ]
 }

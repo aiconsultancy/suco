@@ -56,6 +56,9 @@ test("an agent finds, runs and inspects abilities over MCP", () =>
       const { tools } = yield* client.listTools();
       const hints = (name: string) =>
         tools.find((tool) => tool.name === name)?.annotations;
+      expect(
+        tools.find((tool) => tool.name === "check-hosts")?.description,
+      ).toContain("Effect: destroys.");
       expect(hints("ping-host")).toMatchObject({
         readOnlyHint: true,
         destructiveHint: false,

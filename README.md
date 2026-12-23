@@ -18,7 +18,19 @@ exit code is 1.
 
 ## Use it from an agent
 
-`bun src/main.ts mcp` serves every ability as an MCP tool over stdio:
+Suco is a plugin for three agents. It gives them every ability as an MCP tool, and
+a skill that says when to look for one. [Bun](https://bun.sh) 1.5 or later must be
+on your `PATH`, and Git must have access to this repository.
+
+| Agent       | Install                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| Claude Code | `claude plugin marketplace add aiconsultancy/suco`, then `claude plugin install suco@aiconsultancy` |
+| Codex       | `codex plugin marketplace add aiconsultancy/suco`, then `codex plugin add suco@aiconsultancy`       |
+| OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                     |
+
+The first start installs the locked dependencies, which takes a few seconds.
+
+For any other agent, `bun src/main.ts mcp` is the MCP server, over stdio:
 
 ```json
 { "command": "bun", "args": ["/path/to/suco/src/main.ts", "mcp"] }

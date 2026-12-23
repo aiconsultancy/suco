@@ -1,0 +1,17 @@
+{
+  "name": "suco",
+  "description": "Find, run, compose and create typed abilities, so that agents reuse work instead of writing new scripts.",
+  "author": {
+    "name": "AI Consultancy"
+  },
+  "repository": "https://github.com/aiconsultancy/suco",
+  "license": "MIT",
+  "mcpServers": {
+    "suco": {
+      "command": "bun",
+      "args": ["plugins/start.ts"],
+      "cwd": "."
+    }
+  },
+  "skills": "./skills/"
+}

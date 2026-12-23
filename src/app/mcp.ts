@@ -15,12 +15,14 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 const toolOf = (ability: AbilityContract) => {
   const { name, description, input, output } = contractOf(ability);
   const errors = errorNamesOf(ability);
+  // An agent sees the description, but its harness can keep the hints to itself.
+  const label = `${description} Effect: ${ability.effect}.`;
   return decodeTool({
     name,
     description:
       errors.length === 0
-        ? description
-        : `${description} Can fail with ${errors.join(", ")}.`,
+        ? label
+        : `${label} Can fail with ${errors.join(", ")}.`,
     inputSchema: input,
     outputSchema: output,
     annotations: {
