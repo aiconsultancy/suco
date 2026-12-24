@@ -199,7 +199,10 @@ test("a failed final rename restores earlier helpers and abilities", () =>
       target: home + "/" + name,
       replace: true,
     }));
-    expect(yield* install(changes, area).pipe(Effect.isFailure)).toBe(true);
+    // All came back, so this is the reason of the failure, and no copy stays.
+    const error = yield* install(changes, area).pipe(Effect.flip);
+    expect(error._tag).toBe("PlatformError");
+    expect(area.retain).toBe(false);
     expect(yield* fs.readFileString(home + "/_text/main.ts")).toBe("old");
     expect(yield* fs.readFileString(home + "/hello/live.ts")).toBe("before");
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise));
@@ -242,6 +245,22 @@ test(
     ),
   60_000,
 );
+
+test("if no folder can go back, the backups stay", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.makeTempDirectoryScoped();
+    const backup = yield* Effect.gen(function* () {
+      const area = yield* stagingArea(home, "example");
+      yield* write(area.path, { "hello.old/a": "original" });
+      yield* write(home, { "hello/b": "occupied" });
+      const undo = [[area.path + "/hello.old", home + "/hello"]] as const;
+      const error = yield* restore(area, undo).pipe(Effect.flip);
+      expect(error.message).toContain(area.path);
+      return area.path;
+    }).pipe(Effect.scoped);
+    expect(yield* fs.readFileString(backup + "/hello.old/a")).toBe("original");
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise));
 
 test("an occupied destination preserves backups and still restores unrelated folders", () =>
   Effect.gen(function* () {
