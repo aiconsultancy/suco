@@ -36,7 +36,7 @@ interface LinearContract {
 
 /** The GraphQL API of Linear. The key says which workspace it is. */
 export class Linear extends Context.Service<Linear, LinearContract>()(
-  "suco/linear/Linear",
+  "@suco/linear/client/service/Linear",
 ) {
   static readonly layer = Layer.effect(
     Linear,

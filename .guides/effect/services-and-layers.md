@@ -2,7 +2,7 @@
 
 `packages/core/src/runs/service.ts` is the reference example.
 
-- Define one `Context.Service` class per capability. Use the key `"suco/<slice>/<Name>"`.
+- Define one `Context.Service` class per capability. The linter says which key it must have.
 - Attach `static readonly layer`. Add `layerTest` only when tests need a separate fake.
 - Yield dependencies while the layer is built. Methods must have `R = never`.
 - Build the implementation with `Name.of({ ... })`. Write methods with `Effect.fn("Name.method")`.

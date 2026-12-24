@@ -1,20 +1,18 @@
-import { readdirSync } from "node:fs";
+import { effectNative, strict } from "@effect/tsgo/oxlint-presets";
 import { defineConfig, type OxlintConfig } from "oxlint";
 import policy from "./tests/architecture-policy.json" with { type: "json" };
 
-const NO_ASYNC_LOCAL_STORAGE =
-  "AsyncLocalStorage is forbidden; use Context.Service / Context.Reference.";
-const NO_HTTP_CLIENT =
-  "Use HttpClient from effect/http instead of a third-party HTTP client.";
 const BANNED_PACKAGES = [
   ...["node:async_hooks", "async_hooks"].map((name) => ({
     name,
-    message: NO_ASYNC_LOCAL_STORAGE,
+    message:
+      "AsyncLocalStorage is forbidden; use Context.Service / Context.Reference.",
   })),
   { name: "zod", message: "Use Effect Schema instead of zod." },
   ...["axios", "undici", "node-fetch", "got", "superagent"].map((name) => ({
     name,
-    message: NO_HTTP_CLIENT,
+    message:
+      "Use HttpClient from effect/http instead of a third-party HTTP client.",
   })),
 ];
 const BANNED_SUBPATHS = BANNED_PACKAGES.map(({ name, message }) => ({
@@ -22,21 +20,30 @@ const BANNED_SUBPATHS = BANNED_PACKAGES.map(({ name, message }) => ({
   message,
 }));
 
-/** The name of the slice in each folder, which the key of a service has. */
-const SLICES = Object.fromEntries([
-  ...Object.entries(policy.slices).map(([name, { dir }]) => [dir, name]),
-  ...readdirSync(new URL("./providers", import.meta.url), {
-    withFileTypes: true,
-  })
-    .filter((entry) => entry.isDirectory())
-    .map(({ name }) => [`providers/${name}`, name]),
-]);
-
-/** What is not a test. */
 const SOURCES = [
   "packages/*/src/**/*.ts",
   "providers/*/{index.ts,{src,client}/**/*.ts}",
 ];
+const RUN_METHODS = [
+  "runPromise",
+  "runPromiseExit",
+  "runPromiseWith",
+  "runPromiseExitWith",
+  "runSync",
+  "runSyncExit",
+  "runSyncWith",
+  "runSyncExitWith",
+  "runFork",
+  "runForkWith",
+  "runCallback",
+  "runCallbackWith",
+];
+const CATCH_CAUSE_BAN = {
+  object: "Effect",
+  property: "catchCause",
+  message:
+    "Use Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), ...).",
+};
 const BANNED_SRC_GLOBALS = [
   {
     name: "Promise",
@@ -44,28 +51,35 @@ const BANNED_SRC_GLOBALS = [
   },
   {
     name: "fetch",
-    message:
-      "Use HttpClient from effect/http instead of raw fetch in a package.",
+    message: "Use HttpClient from effect/http instead of raw fetch.",
   },
   {
     name: "setTimeout",
-    message: "Use Effect.sleep or Schedule instead of setTimeout in a package.",
+    message: "Use Effect.sleep or Schedule instead of setTimeout.",
   },
   {
     name: "setInterval",
-    message:
-      "Use Effect.repeat + Schedule instead of setInterval in a package.",
+    message: "Use Effect.repeat + Schedule instead of setInterval.",
   },
   {
     name: "AbortController",
-    message:
-      "Use fiber interruption / Effect.abortSignal instead of AbortController in a package.",
+    message: "Use fiber interruption instead of AbortController.",
   },
   {
     name: "Date",
-    message: "Use Clock / DateTime from effect instead of Date in a package.",
+    message: "Use Clock / DateTime from effect instead of Date.",
   },
 ];
+
+const effectNativeErrors = Object.fromEntries(
+  Object.keys(effectNative.rules)
+    .filter(
+      (rule) =>
+        !rule.includes("prefer-effect-") &&
+        !rule.endsWith("node-builtin-import"),
+    )
+    .map((rule) => [rule, "error" as const]),
+);
 
 export default defineConfig({
   options: {
@@ -89,6 +103,40 @@ export default defineConfig({
     "tests/.effect-fence-tmp/**",
   ],
   rules: {
+    ...strict.rules,
+    ...effectNativeErrors,
+    "effecttsgo/deterministic-keys": "error",
+    "effecttsgo/effect-do-notation": "error",
+    "effecttsgo/for-loop-push-to-for-each": "error",
+    "effecttsgo/missed-pipeable-opportunity": "error",
+    "effecttsgo/prefer-schema-tagged-error": "error",
+    "effecttsgo/prefer-schema-type-property": "error",
+    "effecttsgo/service-not-as-class": "error",
+    "effecttsgo/strict-effect-provide": "error",
+    "effecttsgo/unnecessary-arrow-block": "error",
+    "effecttsgo/any-unknown-in-error-context": "error",
+    "effecttsgo/no-static-layer-on-service": "off",
+    "effecttsgo/schema-class-missing-brand": "off",
+    "effecttsgo/schema-number": "off",
+    "effecttsgo/prefer-unsafe-constructor": "off",
+    "effecttsgo/scope-in-layer-effect": "off",
+    "effecttsgo/effect-succeed-with-undefined": "off",
+    "effecttsgo/fail-cause-to-constructor": "off",
+    "effecttsgo/flat-map-conditional-to-filter-or-fail": "off",
+    "effecttsgo/flat-map-identity-to-flatten": "off",
+    "effecttsgo/flat-map-map-to-zip-with": "off",
+    "effecttsgo/flat-map-provide-service-to-provide-service-effect": "off",
+    "effecttsgo/manual-metric-tap-to-track": "off",
+    "effecttsgo/map-const-to-as": "off",
+    "effecttsgo/map-some-catch-no-such-element": "off",
+    "effecttsgo/match-boolean-to-is-success": "off",
+    "effecttsgo/match-to-result-or-option": "off",
+    "effecttsgo/on-exit-failure-to-on-error": "off",
+    "effecttsgo/option-match-boolean-to-predicate": "off",
+    "effecttsgo/option-match-to-combinator": "off",
+    "effecttsgo/result-match-to-from-result": "off",
+    "effecttsgo/suspend-fail-to-fail-sync": "off",
+
     "no-unused-vars": [
       "error",
       {
@@ -115,129 +163,6 @@ export default defineConfig({
     "import/no-self-import": "error",
     "unicorn/filename-case": ["error", { case: "kebabCase" }],
 
-    // Effect 4 (@effect/tsgo@0.79.0) correctness, services, layers, errors, schema & idioms
-    "effecttsgo/abort-controller-in-effect": "error",
-    "effecttsgo/acquire-release-disposable": "error",
-    "effecttsgo/all-of-map-to-for-each": "error",
-    "effecttsgo/any-unknown-in-error-context": "error",
-    "effecttsgo/async-function": "error",
-    "effecttsgo/catch-all-tag-dispatch-to-catch-tag": "error",
-    "effecttsgo/catch-all-to-map-error": "error",
-    "effecttsgo/catch-chain-to-first-success-of": "error",
-    "effecttsgo/catch-conditional-refail-to-catch-if": "error",
-    "effecttsgo/catch-die-to-or-die": "error",
-    "effecttsgo/catch-if-tag-to-catch-tag": "error",
-    "effecttsgo/catch-refail-to-tap-error": "error",
-    "effecttsgo/catch-tag-to-catch-reason": "error",
-    "effecttsgo/catch-to-ignore": "error",
-    "effecttsgo/catch-to-or-else-succeed": "error",
-    "effecttsgo/catch-unfailable-effect": "error",
-    "effecttsgo/class-self-mismatch": "error",
-    "effecttsgo/crypto-random-uuid": "error",
-    "effecttsgo/crypto-random-uuid-in-effect": "error",
-    "effecttsgo/duplicate-package": "error",
-    "effecttsgo/effect-do-notation": "error",
-    "effecttsgo/effect-fn-iife": "error",
-    "effecttsgo/effect-fn-implicit-any": "error",
-    "effecttsgo/effect-fn-opportunity": "error",
-    "effecttsgo/effect-gen-uses-adapter": "error",
-    "effecttsgo/effect-in-failure": "error",
-    "effecttsgo/effect-in-void-success": "error",
-    "effecttsgo/effect-map-flatten": "error",
-    "effecttsgo/effect-map-void": "error",
-    "effecttsgo/effect-sleep-zero-to-yield-now": "error",
-    "effecttsgo/effect-succeed-with-void": "error",
-    "effecttsgo/effect-try-without-catch": "error",
-    "effecttsgo/empty-schema-struct-in-tool": "error",
-    "effecttsgo/error-payload-shadows-name": "error",
-    "effecttsgo/experimental-api-usage": "error",
-    "effecttsgo/extends-native-error": "error",
-    "effecttsgo/flat-map-ignored-param-to-and-then": "error",
-    "effecttsgo/flat-map-to-map": "error",
-    "effecttsgo/flat-map-to-tap": "error",
-    "effecttsgo/floating-effect": "error",
-    "effecttsgo/for-loop-push-to-for-each": "error",
-    "effecttsgo/global-console": "error",
-    "effecttsgo/global-console-in-effect": "error",
-    "effecttsgo/global-date": "error",
-    "effecttsgo/global-date-in-effect": "error",
-    "effecttsgo/global-error-in-effect-catch": "error",
-    "effecttsgo/global-error-in-effect-failure": "error",
-    "effecttsgo/global-fetch": "error",
-    "effecttsgo/global-fetch-in-effect": "error",
-    "effecttsgo/global-json": "error",
-    "effecttsgo/global-json-in-effect": "error",
-    "effecttsgo/global-random": "error",
-    "effecttsgo/global-random-in-effect": "error",
-    "effecttsgo/global-timers": "error",
-    "effecttsgo/global-timers-in-effect": "error",
-    "effecttsgo/instance-of-schema": "error",
-    "effecttsgo/layer-merge-all-with-dependencies": "error",
-    "effecttsgo/lazy-effect": "error",
-    "effecttsgo/lazy-promise-in-effect-sync": "error",
-    "effecttsgo/leaking-requirements": "error",
-    "effecttsgo/map-some-to-as-some": "error",
-    "effecttsgo/match-effect-to-map-both": "error",
-    "effecttsgo/match-effect-to-match": "error",
-    "effecttsgo/missed-pipeable-opportunity": "error",
-    "effecttsgo/missing-effect-context": "error",
-    "effecttsgo/missing-effect-error": "error",
-    "effecttsgo/missing-layer-context": "error",
-    "effecttsgo/missing-return-yield-star": "error",
-    "effecttsgo/missing-star-in-yield-effect-gen": "error",
-    "effecttsgo/multiple-catch-tag": "error",
-    "effecttsgo/multiple-effect-provide": "error",
-    "effecttsgo/nested-effect-gen-yield": "error",
-    "effecttsgo/new-promise": "error",
-    "effecttsgo/new-schema-class": "error",
-    // Keep off when using static readonly layer / layerTest on Context.Service
-    "effecttsgo/no-static-layer-on-service": "off",
-    "effecttsgo/obsolete-match-import": "error",
-    "effecttsgo/obsolete-schema-import": "error",
-    "effecttsgo/option-match-to-from-option": "error",
-    "effecttsgo/outdated-api": "error",
-    "effecttsgo/overridden-schema-constructor": "error",
-    "effecttsgo/prefer-schema-tagged-error": "error",
-    "effecttsgo/prefer-schema-type-property": "error",
-    "effecttsgo/prefer-succeed-some-or-none": "error",
-    "effecttsgo/prefer-typed-schema-decoder": "error",
-    "effecttsgo/process-env": "error",
-    "effecttsgo/process-env-in-effect": "error",
-    "effecttsgo/promise-all-in-effect": "error",
-    "effecttsgo/promise-in-effect-success": "error",
-    "effecttsgo/promise-race-in-effect": "error",
-    "effecttsgo/provide-layer-succeed-to-provide-service": "error",
-    "effecttsgo/race-first-with-sleep-to-timeout": "error",
-    "effecttsgo/redundant-map-error": "error",
-    "effecttsgo/redundant-or-die": "error",
-    "effecttsgo/redundant-schema-tag-identifier": "error",
-    "effecttsgo/return-effect-in-gen": "error",
-    "effecttsgo/run-effect-inside-effect": "error",
-    "effecttsgo/run-of-exit-to-run-exit": "error",
-    // Default warn in @effect/tsgo; keep off unless adopting nominal Schema brands
-    "effecttsgo/schema-class-missing-brand": "off",
-    "effecttsgo/schema-class-object-literal": "error",
-    "effecttsgo/schema-literal-non-finite": "error",
-    "effecttsgo/schema-number": "off",
-    "effecttsgo/schema-opaque-instance-member": "error",
-    "effecttsgo/schema-struct-with-tag": "error",
-    "effecttsgo/schema-sync": "error",
-    "effecttsgo/schema-sync-in-effect": "error",
-    "effecttsgo/service-not-as-class": "error",
-    "effecttsgo/strict-effect-provide": "error",
-    "effecttsgo/sync-to-succeed": "error",
-    "effecttsgo/timeout-catch-tag-to-timeout-or-else": "error",
-    "effecttsgo/try-catch-in-effect-gen": "error",
-    "effecttsgo/unknown-in-effect-catch": "error",
-    "effecttsgo/unnecessary-arrow-block": "error",
-    "effecttsgo/unnecessary-effect-gen": "error",
-    "effecttsgo/unnecessary-fail-yieldable-error": "error",
-    "effecttsgo/unnecessary-pipe": "error",
-    "effecttsgo/unnecessary-pipe-chain": "error",
-    "effecttsgo/unnecessary-typeof-type": "error",
-    "effecttsgo/unsafe-effect-type-assertion": "error",
-
-    // Strict TypeScript & clean-code hygiene
     "typescript/await-thenable": "error",
     "typescript/ban-ts-comment": "error",
     "typescript/consistent-type-assertions": [
@@ -287,7 +212,6 @@ export default defineConfig({
   },
   overrides: [
     {
-      // Production source: Effect-first posture, ambient bans, ceilings, and custom Effect AF rules
       files: SOURCES,
       rules: {
         "oxc/no-async-await": "error",
@@ -303,42 +227,83 @@ export default defineConfig({
             paths: [
               ...BANNED_PACKAGES,
               { name: "bun:test", message: "Import bun:test only in a test." },
+              {
+                name: "effect/Effect",
+                importNames: [...RUN_METHODS, "catchCause"],
+                message:
+                  "Use Effect.run* only in hostBridges; use Effect.catchCauseIf.",
+              },
+              {
+                name: "effect/Layer",
+                importNames: ["launch"],
+                message: "Call Layer.launch only in declared hostBridges.",
+              },
             ],
             patterns: BANNED_SUBPATHS,
           },
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          CATCH_CAUSE_BAN,
+          {
+            object: "Layer",
+            property: "launch",
+            message: "Call Layer.launch only in hostBridges.",
+          },
+          ...RUN_METHODS.map((property) => ({
+            object: "Effect",
+            property,
+            message: "Call Effect.run* only in declared hostBridges or tests.",
+          })),
         ],
         "eslint/complexity": ["error", 15],
         "eslint/max-lines": ["error", { max: 1000, skipBlankLines: true }],
         "eslint/max-depth": ["error", 3],
         "eslint/max-params": ["error", 5],
         "effect-af/no-module-mutable-state": "error",
-        "effect-af/no-run-effect-outside-entrypoint": "error",
-        "effect-af/no-promise-in-service-contract": "error",
-        "effect-af/no-service-constructor-imports": "error",
-        "effect-af/require-context-key": [
-          "error",
-          { app: "suco", slices: SLICES },
-        ],
-        "effect-af/catch-cause-guard": "error",
-        "effect-af/no-test-only-flag": "error",
       },
     },
     {
-      // The command puts all layers together.
+      files: [
+        "packages/*/src/service.ts",
+        "packages/core/src/*/service.ts",
+        "providers/*/client/service.ts",
+      ],
+      rules: {
+        "typescript/no-restricted-types": [
+          "error",
+          {
+            types: {
+              Promise: "Service contracts must return Effect, never Promise.",
+              PromiseLike:
+                "Service contracts must return Effect, never PromiseLike.",
+            },
+          },
+        ],
+      },
+    },
+    {
       files: ["packages/cli/src/**/*.ts"],
       rules: { "effecttsgo/strict-effect-provide": "off" },
     },
     {
       files: policy.hostBridges,
-      rules: { "effect-af/no-run-effect-outside-entrypoint": "off" },
+      rules: { "eslint/no-restricted-properties": ["error", CATCH_CAUSE_BAN] },
     },
     {
-      // Tests (anchored to the tests/ root of the repository or a package; never matches files inside src/)
       files: ["tests/**/*.ts", "{packages,providers}/*/tests/**/*.ts"],
       rules: {
-        "effect-af/no-bun-test-module-mock": "error",
         "effect-af/test-returns-promise": "error",
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            object: "mock",
+            property: "module",
+            message: "Provide a fresh Layer instead of mock.module.",
+          },
+        ],
         "effecttsgo/strict-effect-provide": "off",
+        "effecttsgo/deterministic-keys": "off",
         "effecttsgo/async-function": "off",
         "effecttsgo/new-promise": "off",
         "effecttsgo/global-console": "off",
@@ -351,7 +316,6 @@ export default defineConfig({
       },
     },
     {
-      // Oxlint plugins and build helpers (anchored to repository tools/ root)
       files: ["tools/**/*.ts"],
       rules: {
         "effecttsgo/strict-effect-provide": "off",
