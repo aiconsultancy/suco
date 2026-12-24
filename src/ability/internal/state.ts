@@ -3,7 +3,7 @@ import {
   type AbilityStates,
   type StateScope,
   StateUnavailable,
-} from "../../state/index.ts";
+} from "../../state/service.ts";
 
 /** What an ability can do with its own state. */
 export interface AbilityState<S> {

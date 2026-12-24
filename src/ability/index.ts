@@ -3,7 +3,8 @@ export {
   AbilityFailed,
   InvalidAbilityInput,
 } from "./errors.ts";
-export { StateUnavailable } from "../state/index.ts";
+export { StateUnavailable } from "../state/service.ts";
+export { errorNamesOf, labelOf } from "./internal/label.ts";
 export type { AbilityState } from "./internal/state.ts";
 export {
   AbilityEffect,
@@ -14,6 +15,7 @@ export {
 } from "./schemas.ts";
 export {
   Ability,
+  type AbilityClass,
   type AbilityContract,
   type AbilityHandler,
   type AbilityImplementation,

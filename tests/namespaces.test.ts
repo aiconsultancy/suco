@@ -13,7 +13,7 @@ import {
 import { mcpTools } from "../src/app/mcp.ts";
 import { Catalogue } from "../src/catalogue/index.ts";
 import { parseSource } from "../src/library/internal/git.ts";
-import { RunLog, RunStore } from "../src/runs/index.ts";
+import { memoryRunsLayer, RunLog } from "../src/runs/index.ts";
 import { memoryStatesLayer } from "../src/state/index.ts";
 import {
   commit,
@@ -286,7 +286,7 @@ test("two owners do not share state or history, and MCP has a tool for each", ()
         ["laranja", "aicd"].map(counterOf).filter(isImplementation),
       ).pipe(
         Layer.provide(RunLog.layer),
-        Layer.provide(RunStore.layerMemory(1_000_000)),
+        Layer.provide(memoryRunsLayer(1_000_000)),
         Layer.provide(SecureRandom.layerWebCrypto),
         Layer.provide(memoryStatesLayer),
       ),

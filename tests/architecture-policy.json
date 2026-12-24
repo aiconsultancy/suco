@@ -98,6 +98,14 @@
       "neighbours": ["lib", "shared", "contracts", "config", "ability"],
       "retained": {}
     },
+    "alchemy": {
+      "layer": "slices",
+      "dir": "src/alchemy",
+      "required": ["index.ts"],
+      "public": ["src/alchemy/index.ts"],
+      "neighbours": ["runs", "ability"],
+      "retained": {}
+    },
     "abilities": {
       "layer": "abilities",
       "dir": "src/abilities",

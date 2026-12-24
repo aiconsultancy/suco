@@ -12,6 +12,10 @@
   },
   "type": "module",
   "exports": {
+    ".": "./src/ability/index.ts",
+    "./alchemy": "./src/alchemy/index.ts",
+    "./abilities/*/live": "./src/abilities/*/live.ts",
+    "./abilities/*": "./src/abilities/*/contract.ts",
     "./server": "./plugins/opencode.ts"
   },
   "scripts": {
@@ -30,6 +34,7 @@
     "effect": "4.2.2"
   },
   "devDependencies": {
+    "@alchemy.run/ai": "2.0.0-beta.88",
     "@anomaly/tear": "0.4.0",
     "@effect/tsgo": "0.79.0",
     "@emulators/core": "0.15.0",
@@ -41,6 +46,14 @@
     "oxlint": "1.98.0",
     "tsrs": "7.1.0",
     "typescript": "7.1.2"
+  },
+  "peerDependencies": {
+    "@alchemy.run/ai": "2.0.0-beta.88"
+  },
+  "peerDependenciesMeta": {
+    "@alchemy.run/ai": {
+      "optional": true
+    }
   },
   "engines": {
     "bun": ">=1.5.0"

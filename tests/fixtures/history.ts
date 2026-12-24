@@ -3,11 +3,11 @@ import { BunRuntime, BunServices } from "@effect/platform-bun";
 import { Console, Effect, Layer } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { loggingLayer } from "../../src/app/layer.ts";
-import { RunLog, RunStore } from "../../src/runs/index.ts";
+import { localRunsLayer, RunLog } from "../../src/runs/index.ts";
 
 export const historyIn = (directory: string, maxBytes = 10_000_000) =>
   RunLog.layer.pipe(
-    Layer.provide(RunStore.layer(directory, maxBytes)),
+    Layer.provide(localRunsLayer(directory, maxBytes)),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(BunServices.layer),
   );

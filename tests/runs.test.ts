@@ -3,7 +3,7 @@ import * as Verify from "@alchemy.run/domain/Verify";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Fiber, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { RunLog, RunStore } from "../src/runs/index.ts";
+import { memoryRunsLayer, RunLog, RunStore } from "../src/runs/index.ts";
 import { Run, StartRun } from "../src/runs/internal/run.ts";
 import { RecordedAbility, RootRunId, RunId } from "../src/runs/schemas.ts";
 
@@ -11,7 +11,7 @@ class Broken extends Schema.TaggedError<Broken>()("Broken", {}) {}
 
 const freshLayer = () =>
   RunLog.layer.pipe(
-    Layer.provide(RunStore.layerMemory(1_000_000)),
+    Layer.provide(memoryRunsLayer(1_000_000)),
     Layer.provide(SecureRandom.layerWebCrypto),
   );
 
@@ -132,10 +132,7 @@ test("the history is in the order that runs started, not the order they arrived"
         third,
       ]);
     }).pipe(
-      Effect.provide([
-        RunStore.layerMemory(1_000_000),
-        SecureRandom.layerWebCrypto,
-      ]),
+      Effect.provide([memoryRunsLayer(1_000_000), SecureRandom.layerWebCrypto]),
     ),
   ));
 

@@ -15,7 +15,7 @@ import {
   type Path,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { RunLog, RunStore } from "../src/runs/index.ts";
+import { localRunsLayer, RunLog, RunStore } from "../src/runs/index.ts";
 import { StartRun } from "../src/runs/internal/run.ts";
 import type { Change } from "../src/runs/internal/store.ts";
 import { RecordedAbility, RootRunId, RunId } from "../src/runs/schemas.ts";
@@ -352,7 +352,7 @@ test("runs that never end do not fill the history", () =>
       expect(file.size).toBeLessThan(200_000);
     }).pipe(
       Effect.provide([
-        RunStore.layer(directory, 100_000),
+        localRunsLayer(directory, 100_000),
         SecureRandom.layerWebCrypto,
       ]),
     ),

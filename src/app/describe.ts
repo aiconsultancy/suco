@@ -25,10 +25,6 @@ export const summaryOf = ({ name, description, effect }: AbilityContract) => ({
   effect,
 });
 
-/** The names of the errors that an ability declares. */
-export const errorNamesOf = ({ errors }: AbilityContract) =>
-  errors.map(({ identifier }) => identifier);
-
 /** An ability's published contract, with its Schemas as JSON Schema. */
 export const contractOf = (contract: AbilityContract) => ({
   ...summaryOf(contract),

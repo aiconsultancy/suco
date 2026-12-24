@@ -151,8 +151,10 @@ bun src/main.ts run laranja/say-hello --input '{"name":"you"}'
 ```
 
 This is the **namespace**. It is the owner in lower case, without the host: `laranja` on
-GitHub and `laranja` on GitLab have the same one. If the owner has a character that is not a
-letter, a digit or a single hyphen, `add` stops. Then clone the repository, and add its path. Your own abilities, those of a project and those
+GitHub and `laranja` on GitLab have the same one. The `~` before a
+user of SourceHut is left out. If the owner has another character that is not a letter, a
+digit or a single hyphen, `add` stops. Then clone the repository, and add its path.
+Your own abilities, those of a project and those
 from a path on your computer have none. The name of an MCP tool cannot have a `/`, so an
 agent sees `laranja_say-hello`. To use one in your own ability, import
 `../laranja/say-hello/contract.ts`.
@@ -238,6 +240,60 @@ bun src/main.ts run create-ability --input \
 This writes the contract, the behaviour and a test, and prints the next steps.
 See [AGENTS.md](AGENTS.md) for the rules and `src/abilities/check-hosts` for a
 composite.
+
+## Use abilities in Alchemy
+
+[Alchemy](https://alchemy.run) runs programs in the cloud: agents, schedules, webhooks and
+durable workflows. `suco/alchemy` makes an ability a part of one, with the same contract. It
+needs `@alchemy.run/ai`, which Suco does not install for you:
+
+```sh
+bun add github:aiconsultancy/suco @alchemy.run/ai@2.0.0-beta.88
+```
+
+`asTool` makes an ability a tool that an Alchemy process can mention:
+
+```ts
+import * as AI from "@alchemy.run/ai";
+import { PingHost } from "suco/abilities/ping-host";
+import { asTool } from "suco/alchemy";
+
+export class Watcher extends (AI.Process<Watcher>()("Watcher", {
+  description: "Say which hosts do not answer.",
+})`Check each host with ${asTool(PingHost)}.`) {}
+```
+
+`runStep` makes a call one step of a durable workflow. If the program stops, the workflow
+goes on later, and a step that ended does not run again:
+
+```ts
+Effect.fnUntraced(function* ({ host }) {
+  const before = yield* runStep("ping before", PingHost, { host });
+  yield* DurableDeferred.await(Approved);
+  const after = yield* runStep("ping after", PingHost, { host });
+  return [before.reachable, after.reachable];
+});
+```
+
+- Give each step of a workflow its own name. With the same name, a second step gets the
+  result of the first.
+- A step that is cut off runs again from its start. So be careful with an ability that
+  writes or destroys, and with a composite: all its abilities run again.
+- In a schedule or a webhook, call an ability as in any other code: `yield* PingHost` gives
+  a function.
+
+The program must provide the `layer` of each ability, for example `PingHostLive.layer` from
+`suco/abilities/ping-host/live`, and a run history. `withoutHistory` keeps none:
+
+```ts
+const abilities = PingHostLive.layer.pipe(Layer.provide(withoutHistory));
+```
+
+An ability that starts programs, such as `ping-host`, cannot run in a Cloudflare Worker. One
+that has state fails there with `StateUnavailable`, unless you provide `AbilityStates`.
+
+Your `tsconfig.json` must have `allowImportingTsExtensions`, because Suco is TypeScript that
+is not compiled.
 
 ## Website
 

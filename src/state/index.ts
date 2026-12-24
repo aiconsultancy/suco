@@ -1,8 +1,8 @@
 export { StateUnavailable } from "./errors.ts";
+export { localStatesLayer } from "./internal/local.ts";
 export { projectOf } from "./internal/project.ts";
 export {
   AbilityStates,
-  localStatesLayer,
   memoryStatesLayer,
   type StateScope,
   type StateSlot,

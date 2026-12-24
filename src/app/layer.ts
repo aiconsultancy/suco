@@ -5,7 +5,7 @@ import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import { AppConfig } from "../config/index.ts";
 import { Linear } from "../linear/index.ts";
-import { RunLog, RunStore } from "../runs/index.ts";
+import { localRunsLayer, memoryRunsLayer, RunLog } from "../runs/index.ts";
 import { localStatesLayer, memoryStatesLayer } from "../state/index.ts";
 import { catalogueLayer } from "./abilities.ts";
 
@@ -22,8 +22,8 @@ export const loggingLayer = Layer.mergeAll(
 const HISTORY_BYTES = 20_000_000;
 
 const historyIn = (directory: string) =>
-  RunStore.layer(directory, HISTORY_BYTES);
-const historyInMemory = RunStore.layerMemory(HISTORY_BYTES);
+  localRunsLayer(directory, HISTORY_BYTES);
+const historyInMemory = memoryRunsLayer(HISTORY_BYTES);
 
 // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
 const defaultDirectory = UserDirectories.make().state("suco");

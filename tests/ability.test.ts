@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { fileURLToPath } from "node:url";
 import { Cause, Effect, Exit, Layer, Ref, Schema } from "effect";
 import { Ability } from "../src/ability/index.ts";
 import { RunLog } from "../src/runs/index.ts";
@@ -169,4 +170,21 @@ test("`uses` must match the sub-abilities an implementation calls", () => {
   expect(Undeclared.live(doubleTotal)).toBeDefined();
   // @ts-expect-error -- `double` is declared but never called
   expect(Unused.live(Effect.succeed(Effect.succeed))).toBeDefined();
+});
+
+test("two copies of Suco in one program do not mix their abilities", () => {
+  // Each copy is a module of its own, as in two folders of `node_modules`.
+  const script = `
+    const keys = [];
+    for (const copy of ["", "?copy"]) {
+      const { Ability } = await import("./src/ability/service.ts" + copy);
+      const about = { description: "", effect: "reads", input: {}, output: {} };
+      keys.push(Ability("greet", about).contract.key);
+    }
+    console.log(new Set(keys).size);
+  `;
+  const { stdout } = Bun.spawnSync([process.execPath, "-e", script], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+  });
+  expect(stdout.toString().trim()).toBe("2");
 });

@@ -7,12 +7,12 @@ import {
   Schema,
   type Scope,
 } from "effect";
-import { RunLog } from "../runs/index.ts";
+import { RunLog } from "../runs/service.ts";
 import {
   AbilityStates,
   type StateScope,
   type StateUnavailable,
-} from "../state/index.ts";
+} from "../state/service.ts";
 import {
   AbilityContractViolation,
   AbilityFailed,
@@ -38,7 +38,12 @@ export interface AbilityKey<Name extends string> {
 }
 
 /** What an ability takes, what it returns, how it fails and what it calls. */
-export interface AbilityContract<Name extends string = string> {
+export interface AbilityContract<
+  Name extends string = string,
+  Input extends Schema.Top = Schema.Top,
+  Output extends Schema.Top = Schema.Top,
+  Failure extends Schema.Top = Schema.Top,
+> {
   readonly name: Name;
   /** Unique to this contract, so another with the same name cannot replace it. */
   readonly key: string;
@@ -46,15 +51,33 @@ export interface AbilityContract<Name extends string = string> {
   /** The most severe effect of this ability and of the abilities it uses. */
   readonly effect: AbilityEffect;
   readonly uses: ReadonlyArray<AbilityContract>;
-  readonly input: Schema.Top;
-  readonly output: Schema.Top;
+  readonly input: Input;
+  readonly output: Output;
   readonly errors: ReadonlyArray<Schema.Top & { readonly identifier: string }>;
+  /** All of `errors`, as one Schema. */
+  readonly error: Failure;
   /** What it remembers between calls. */
   readonly state: Option.Option<StateDeclaration>;
 }
 
 export interface AnyAbility {
   readonly contract: AbilityContract;
+}
+
+/** What `Ability` returns, for code that works with every ability. */
+export interface AbilityClass<Name extends string, I, O, E> {
+  readonly contract: AbilityContract<
+    Name,
+    Schema.Codec<I, unknown>,
+    Schema.Codec<O, unknown>,
+    Schema.Codec<E, unknown>
+  >;
+  /** The same as `yield*` on the class. */
+  readonly handler: Effect.Effect<
+    (input: I) => Effect.Effect<O, E>,
+    never,
+    AbilityKey<Name>
+  >;
 }
 
 /** An ability joined to its implementation, callable with JSON. */
@@ -118,6 +141,18 @@ type Behaviour<
 > = [S] extends [never] ? AbilityHandler<I, O, E> : StatefulHandler<I, O, E, S>;
 
 const KEY_PREFIX = "suco/abilities/";
+/**
+ * How many contracts this program declared. A Cloudflare Worker cannot make a
+ * random ID while it loads, so a key has this number. It is on `globalThis`,
+ * because a program can load two copies of Suco.
+ */
+const DECLARED = Symbol.for("suco/ability/declared");
+const nextNumber = () => {
+  const before: unknown = Reflect.get(globalThis, DECLARED);
+  const number = typeof before === "number" ? before + 1 : 1;
+  Reflect.set(globalThis, DECLARED, number);
+  return number;
+};
 
 /** Hide every ability in the context, except `visible`. */
 const showOnly =
@@ -223,9 +258,8 @@ export const Ability = <
     initial: options.state.initial,
     scope: options.state.scope ?? "project",
   };
-  // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- a contract is declared outside Effect, and its key only has to be unique
-  const key = `${KEY_PREFIX}${name}/${crypto.randomUUID()}`;
-  const contract: AbilityContract<Name> = {
+  const key = `${KEY_PREFIX}${name}/${String(nextNumber())}`;
+  const contract = {
     name,
     key,
     description: options.description,
@@ -240,8 +274,9 @@ export const Ability = <
     input,
     output,
     errors,
+    error,
     state: Option.fromUndefinedOr(state),
-  };
+  } satisfies AbilityContract<Name>;
 
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
 
@@ -292,6 +327,11 @@ export const Ability = <
 
   return class extends Tag {
     static readonly contract = contract;
+    static readonly handler: Effect.Effect<
+      AbilityHandler<I, O, E>,
+      never,
+      AbilityKey<Name>
+    > = Tag;
 
     static live<Err, R>(
       build: Effect.Effect<Behaviour<I, O, E, S>, Err, R> &

@@ -1,8 +1,8 @@
 import { Cause, Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
-import { type AbilityContract, toolNameOf } from "../ability/index.ts";
+import { type AbilityContract, labelOf, toolNameOf } from "../ability/index.ts";
 import { Catalogue } from "../catalogue/index.ts";
-import { contractOf, errorNamesOf } from "./describe.ts";
+import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
 Before you write a script or a shell command, look for a tool here that does the job.
@@ -13,16 +13,11 @@ const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 const toolOf = (ability: AbilityContract) => {
-  const { name, description, input, output } = contractOf(ability);
-  const errors = errorNamesOf(ability);
-  // An agent sees the description, but its harness can keep the hints to itself.
-  const label = `${description} Effect: ${ability.effect}.`;
+  const { name, input, output } = contractOf(ability);
   return decodeTool({
     name: toolNameOf(name),
-    description:
-      errors.length === 0
-        ? label
-        : `${label} Can fail with ${errors.join(", ")}.`,
+    // An agent sees this, but its harness can keep the hints to itself.
+    description: labelOf(ability),
     inputSchema: input,
     outputSchema: output,
     annotations: {
