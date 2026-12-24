@@ -15,14 +15,19 @@ import {
   type Path,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { RecordedAbility, RootRunId, RunId, RunLog } from "suco/runs";
-import { StartRun } from "../../core/src/runs/internal/run.ts";
+import {
+  RecordedAbility,
+  RootRunId,
+  RunId,
+  RunLog,
+  type RunNode,
+} from "suco/runs";
 import { DatabaseFailed } from "../src/errors.ts";
 import { openDatabase } from "../src/internal/database.ts";
 import { localValues } from "../src/internal/files.ts";
 import { recorderLayer } from "../src/internal/recorder.ts";
 import { localRunsLayer } from "../src/internal/runs.ts";
-import { type Change, RunStore } from "../src/internal/store.ts";
+import { RunStore } from "../src/internal/store.ts";
 import { historyIn, recordInProcess } from "./fixtures/history.ts";
 
 const inDirectory = <A, E>(
@@ -334,15 +339,16 @@ test("runs that never end do not fill the history", () =>
         startedAt: DateTime.Utc,
       ) {
         const id = yield* random.uuidV7();
-        const rootId = RootRunId.make(id);
-        const command = StartRun.make({
+        const run: RunNode = {
           runId: RunId.make(id),
-          rootId,
+          rootId: RootRunId.make(id),
           parentId: null,
           ability: RecordedAbility.make(ability),
           startedAt: DateTime.formatIso(startedAt),
-        });
-        yield* store.apply(() => [{ rootId, command }]);
+          status: "running",
+          reason: null,
+        };
+        yield* store.apply(() => [run]);
       });
       const now = yield* DateTime.now;
       yield* start("killed", DateTime.subtract(now, { days: 2 }));
@@ -373,14 +379,16 @@ test("a failure loses only the changes that it was about", () =>
       const taken = yield* Deferred.make<void>();
       const fail = yield* Deferred.make<void>();
       const store = Layer.succeed(RunStore, {
-        apply: Effect.fnUntraced(function* (take: () => ReadonlyArray<Change>) {
+        apply: Effect.fnUntraced(function* (
+          take: () => ReadonlyArray<RunNode>,
+        ) {
           const changes = take();
           if (!(yield* Deferred.isDone(fail))) {
             yield* Deferred.succeed(taken, undefined);
             yield* Deferred.await(fail);
             return yield* DatabaseFailed.make({ reason: "", locked: false });
           }
-          kept.push(...changes.map(({ command }) => command._tag));
+          kept.push(...changes.map(({ status }) => status));
         }),
         latest: () => Effect.succeed([]),
       });
@@ -398,7 +406,7 @@ test("a failure loses only the changes that it was about", () =>
           ),
         ),
       );
-      expect(kept).toEqual(["StartRun", "SucceedRun"]);
+      expect(kept).toEqual(["running", "succeeded"]);
     }).pipe(Effect.provide(Logger.layer([]))),
   ));
 

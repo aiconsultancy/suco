@@ -1,17 +1,15 @@
 import { Context, type Effect } from "effect";
-import type { RootRun, RunChange } from "suco/runs";
+import type { RootRun, RunNode } from "suco/runs";
 import type { DatabaseFailed } from "../errors.ts";
-
-/** A command for one run, and the root run that it belongs to. */
-export type Change = Omit<RunChange, "ability">;
 
 export interface RunStoreContract {
   /**
-   * Decide each change on the stored state of its run, and keep the results
-   * together. `take` is called when no other process can write.
+   * Keep the start or the end of each of these runs, together. A start of a run
+   * that is there, and an end of one that does not run, change nothing. `take` is
+   * called when no other process can write.
    */
   readonly apply: (
-    take: () => ReadonlyArray<Change>,
+    take: () => ReadonlyArray<RunNode>,
   ) => Effect.Effect<void, DatabaseFailed>;
   /** The latest root runs that ran `ability`, oldest first. */
   readonly latest: (

@@ -3,8 +3,8 @@ import { SecureRandom } from "effect/crypto";
 import {
   readHistory,
   recordWith,
-  type RunChange,
   RunLog,
+  type RunNode,
   warnNotRecorded,
 } from "suco/runs";
 import { localRunsLayer, memoryRunsLayer } from "./runs.ts";
@@ -38,10 +38,10 @@ export const recorderLayer = Layer.effect(
     const store = yield* RunStore;
     const random = yield* SecureRandom.SecureRandom;
     // Abilities do not wait for their history, which can be slow or fail.
-    const waiting = yield* Queue.bounded<RunChange>(MAX_WAITING);
+    const waiting = yield* Queue.bounded<RunNode>(MAX_WAITING);
 
     /** Keep a change later. If too many wait, this one is lost. */
-    const later = (change: RunChange) =>
+    const later = (change: RunNode) =>
       Effect.suspend(() =>
         Queue.offerUnsafe(waiting, change)
           ? Effect.void
@@ -53,7 +53,7 @@ export const recorderLayer = Layer.effect(
      * after that. Any other failure loses them.
      */
     const writeBatch = Effect.suspend(() => {
-      const batch: Array<RunChange> = [];
+      const batch: Array<RunNode> = [];
       const take = () => {
         while (batch.length < BATCH) {
           const next = Queue.takeUnsafe(waiting);

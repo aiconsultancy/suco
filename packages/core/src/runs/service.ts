@@ -10,7 +10,6 @@ import {
 } from "effect";
 import type { SecureRandom } from "effect/crypto";
 import { RunHistoryUnavailable } from "./errors.ts";
-import { FailRun, Run, StartRun, SucceedRun } from "./internal/run.ts";
 import {
   RecordedAbility,
   type RootRun,
@@ -18,8 +17,6 @@ import {
   RunId,
   type RunNode,
 } from "./schemas.ts";
-
-export { Run };
 
 /** How long a read of the history can take before it is given up. */
 const PATIENCE = "3 seconds";
@@ -61,21 +58,17 @@ const reasonOf = (cause: Cause.Cause<unknown>): string => {
   );
 };
 
-/** The start or the end of a run of `ability`. */
-export interface RunChange {
-  readonly ability: string;
-  readonly rootId: RootRunId;
-  readonly command: StartRun | SucceedRun | FailRun;
-}
-
 export const warnNotRecorded = (ability: string, reason: unknown) =>
   Effect.logWarning(`A run of ${ability} is not recorded`, Cause.fail(reason));
 
-/** Tell `save` when a run starts, and when it ends in any way. */
+/**
+ * Give `save` a run when it starts, and again when it ends in any way. A run starts
+ * once, and ends once after that: who keeps it must refuse each other change.
+ */
 export const recordWith =
   (
     random: SecureRandom.SecureRandom["Service"],
-    save: (change: RunChange) => Effect.Effect<void>,
+    save: (run: RunNode) => Effect.Effect<void>,
   ): RunLogContract["record"] =>
   <A, E>(ability: string, run: Effect.Effect<A, E>) =>
     Effect.gen(function* () {
@@ -86,7 +79,7 @@ export const recordWith =
         onNone: () => RootRunId.make(id),
         onSome: (position) => position.rootId,
       });
-      const start = StartRun.make({
+      const started: RunNode = {
         runId,
         rootId,
         ability: RecordedAbility.make(ability),
@@ -95,19 +88,21 @@ export const recordWith =
           onNone: () => null,
           onSome: (position) => position.runId,
         }),
-      });
-      const finish = (exit: Exit.Exit<A, E>) =>
+        status: "running",
+        reason: null,
+      };
+      const ended = (exit: Exit.Exit<A, E>): RunNode =>
         Exit.isSuccess(exit)
-          ? SucceedRun.make({ runId })
-          : FailRun.make({ runId, reason: reasonOf(exit.cause) });
+          ? { ...started, status: "succeeded" }
+          : { ...started, status: "failed", reason: reasonOf(exit.cause) };
 
       return yield* Effect.acquireUseRelease(
-        save({ ability, rootId, command: start }),
+        save(started),
         () =>
           run.pipe(
             Effect.provideService(CurrentRun, Option.some({ runId, rootId })),
           ),
-        (_, exit) => save({ ability, rootId, command: finish(exit) }),
+        (_, exit) => save(ended(exit)),
       );
     });
 
