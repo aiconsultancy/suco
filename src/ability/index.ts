@@ -5,7 +5,13 @@ export {
 } from "./errors.ts";
 export { StateUnavailable } from "../state/index.ts";
 export type { AbilityState } from "./internal/state.ts";
-export { AbilityEffect, AbilityName } from "./schemas.ts";
+export {
+  AbilityEffect,
+  AbilityName,
+  AbilityReference,
+  Namespace,
+  toolNameOf,
+} from "./schemas.ts";
 export {
   Ability,
   type AbilityContract,

@@ -58,6 +58,7 @@ for approval, so set the approval rules in your agent.
 | Composite | An ability that calls other abilities, listed in `uses` | `check-hosts`    |
 | Run       | One execution, linked to the run that called it         | `src/runs/`      |
 | Catalogue | The abilities that agents and people can find           | `src/catalogue/` |
+| Namespace | Who an added ability is from, as in `laranja/say-hello` | `src/library/`   |
 
 ## Run history
 
@@ -141,8 +142,24 @@ bun src/main.ts add owner/repo#v1.2.0         # a branch, a tag or a full commit
 bun src/main.ts add git@github.com:owner/private-repo.git
 ```
 
-Suco copies them to `~/.agents/abilities`, with the exact commit in `.origin.json`. Run
-the same command again to update them. It does not replace an ability that you made or
+The owner of the repository comes before the name, so abilities with the same name from
+two people work side by side:
+
+```sh
+bun src/main.ts add laranja/tools
+bun src/main.ts run laranja/say-hello --input '{"name":"you"}'
+```
+
+This is the **namespace**. It is the owner in lower case, without the host: `laranja` on
+GitHub and `laranja` on GitLab have the same one. If the owner has a character that is not a
+letter, a digit or a single hyphen, `add` stops. Then clone the repository, and add its path. Your own abilities, those of a project and those
+from a path on your computer have none. The name of an MCP tool cannot have a `/`, so an
+agent sees `laranja_say-hello`. To use one in your own ability, import
+`../laranja/say-hello/contract.ts`.
+
+Suco copies them to `~/.agents/abilities/<owner>`, with the exact commit in
+`.origin.json`. Run the same command again to update them. An older Suco
+added them without a namespace: delete such a folder, and add the ability again. It does not replace an ability that you made or
 changed. To remove one, delete its folder. An agent that is already connected sees the
 change after it starts Suco again.
 

@@ -1,6 +1,6 @@
 import { Effect, Option, Path, Schema } from "effect";
 import { copyAbilities } from "./add.ts";
-import { offerOf } from "./offer.ts";
+import { type AbilityFolder, offerOf } from "./offer.ts";
 import { digestOf, readOrigin } from "./origin.ts";
 
 /**
@@ -34,8 +34,8 @@ export const trustAbilities = Effect.fnUntraced(function* (
 });
 
 /**
- * The folders of the copies that are still the same as in the project. There is a
- * warning for each other ability. If its name `isTaken`, trust does not help.
+ * The copies that are still the same as in the project. There is a warning for each
+ * other ability. If its name `isTaken`, trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
   { source, directory }: ProjectAbilities,
@@ -50,7 +50,7 @@ export const trustedFolders = Effect.fnUntraced(function* (
       Effect.logWarning(
         `The ability ${name} of this project is left out`,
         reason,
-      ).pipe(Effect.as(Option.none<string>()));
+      ).pipe(Effect.as(Option.none<AbilityFolder>()));
     if (isTaken(name)) {
       return leaveOut("Another ability has this name");
     }
@@ -65,7 +65,7 @@ export const trustedFolders = Effect.fnUntraced(function* (
       Effect.orElseSucceed(() => false),
       Effect.flatMap((isTrusted) =>
         isTrusted
-          ? Effect.succeedSome(copy)
+          ? Effect.succeedSome({ name, folder: copy })
           : // The project chooses this path, which can have line breaks.
             quote(theirs).pipe(
               Effect.orDie,

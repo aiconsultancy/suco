@@ -16,11 +16,29 @@ const CODE = /\.[cm]?[jt]s$/u;
 
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
+/** Where an ability is, and the name that the user knows it by. */
+export interface AbilityFolder {
+  readonly name: string;
+  readonly folder: string;
+}
+
 /** A folder with abilities, and their names. */
 export interface Offer {
   readonly root: string;
   readonly names: ReadonlyArray<string>;
 }
+
+/**
+ * Whether `folder` is the folder of an ability, and not a namespace that has such
+ * folders. If Suco cannot read it, it counts as an ability that does not work.
+ */
+export const hasCode = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readDirectory(folder).pipe(
+    Effect.map((files) => files.some((file) => CODE.test(file))),
+    Effect.orElseSucceed(() => true),
+  );
+});
 
 /** The abilities in `root`, which has one folder for each. */
 export const offerOf = Effect.fnUntraced(function* (root: string) {

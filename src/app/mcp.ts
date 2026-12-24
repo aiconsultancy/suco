@@ -1,6 +1,6 @@
 import { Cause, Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
-import type { AbilityContract } from "../ability/index.ts";
+import { type AbilityContract, toolNameOf } from "../ability/index.ts";
 import { Catalogue } from "../catalogue/index.ts";
 import { contractOf, errorNamesOf } from "./describe.ts";
 
@@ -18,7 +18,7 @@ const toolOf = (ability: AbilityContract) => {
   // An agent sees the description, but its harness can keep the hints to itself.
   const label = `${description} Effect: ${ability.effect}.`;
   return decodeTool({
-    name,
+    name: toolNameOf(name),
     description:
       errors.length === 0
         ? label
@@ -52,12 +52,18 @@ export const mcpTools = Layer.unwrap(
       toolOf(contract),
     );
 
+    const byTool = new Map(
+      catalogue.abilities.map((ability) => [
+        toolNameOf(ability.contract.name),
+        ability,
+      ]),
+    );
+
     return McpServer.toolSource({
-      owns: (name) =>
-        catalogue.abilities.some((ability) => ability.contract.name === name),
+      owns: (name) => byTool.has(name),
       list: Effect.succeed(tools),
       call: (name, payload) =>
-        catalogue.get(name).pipe(
+        Effect.fromNullishOr(byTool.get(name)).pipe(
           Effect.mapError(() => new Cause.NoSuchElementError(name)),
           Effect.flatMap((ability) =>
             ability.invoke(payload).pipe(

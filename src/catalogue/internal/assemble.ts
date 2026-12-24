@@ -30,16 +30,16 @@ const inDependencyOrder = Effect.fnUntraced(function* <
     names.add(contract.name);
   }
 
-  const placed = new Set<AbilityContract>();
+  const placed = new Set<string>();
   const ordered: Array<T> = [];
   let waiting = items;
   while (Array.isReadonlyArrayNonEmpty(waiting)) {
     const ready = waiting.filter(({ contract }) =>
-      contract.uses.every((used) => placed.has(used)),
+      contract.uses.every(({ key }) => placed.has(key)),
     );
     if (ready.length === 0) {
       const [{ contract }] = waiting;
-      const missing = contract.uses.filter((used) => !placed.has(used));
+      const missing = contract.uses.filter(({ key }) => !placed.has(key));
       return yield* reject(
         contract,
         `It uses ${missing.map((used) => used.name).join(", ")}, which is not registered or is part of a cycle.`,
@@ -47,9 +47,9 @@ const inDependencyOrder = Effect.fnUntraced(function* <
     }
     ordered.push(...ready);
     for (const { contract } of ready) {
-      placed.add(contract);
+      placed.add(contract.key);
     }
-    waiting = waiting.filter(({ contract }) => !placed.has(contract));
+    waiting = waiting.filter(({ contract }) => !placed.has(contract.key));
   }
   return ordered;
 });
@@ -66,18 +66,26 @@ export const assemble = Effect.fnUntraced(function* <R>(
 ) {
   const ordered = yield* inDependencyOrder(implementations);
   let started = Context.makeUnsafe<AbilityKey<string>>(new Map());
+  const usable = new Map<string, AbilityContract>();
   const start = Effect.fnUntraced(function* <R2>({
     layer,
     bound,
   }: AbilityImplementation<never, R2 | AbilityKey<string>>) {
     const own = yield* Layer.build(layer).pipe(Effect.provideContext(started));
     started = Context.merge(started, own);
-    return yield* Effect.provideContext(bound, started);
+    const { contract, ...ability } = yield* Effect.provideContext(
+      bound,
+      started,
+    );
+    // A contract knows the abilities that it uses without their namespace.
+    const uses = contract.uses.map((used) => usable.get(used.key) ?? used);
+    const known: AbilityContract = { ...contract, uses };
+    usable.set(known.key, known);
+    return { ...ability, contract: known };
   });
 
   const abilities = yield* Effect.forEach(ordered, start);
   const names = new Set(ordered.map(({ contract }) => contract.name));
-  const usable = new Set(ordered.map(({ contract }) => contract));
   const leaveOut = (name: string, reason: unknown) =>
     Effect.logWarning(`The ability ${name} is left out`, reason);
 
@@ -91,7 +99,7 @@ export const assemble = Effect.fnUntraced(function* <R>(
   });
   while (waiting.length > 0) {
     const ready = waiting.filter(({ contract }) =>
-      contract.uses.every((used) => usable.has(used)),
+      contract.uses.every(({ key }) => usable.has(key)),
     );
     if (ready.length === 0) {
       yield* Effect.forEach(waiting, ({ contract }) =>
@@ -105,7 +113,6 @@ export const assemble = Effect.fnUntraced(function* <R>(
         Effect.timeout(PATIENCE),
         Effect.map((ability) => {
           abilities.push(ability);
-          usable.add(contract);
         }),
         Effect.catchCauseIf(
           (cause) => !Cause.hasInterruptsOnly(cause),

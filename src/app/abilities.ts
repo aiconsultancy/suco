@@ -103,11 +103,10 @@ export const trustProjectAbilities = Effect.fnUntraced(function* (
 /** The abilities of the user, and then those of this project that they trust. */
 const loaded = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
   // Without a home directory, the user has no abilities of their own.
   const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
   const folders = yield* foldersIn(own);
-  const names = new Set(folders.map((folder) => paths.basename(folder)));
+  const names = new Set(folders.map(({ name }) => name));
   const trusted = Effect.gen(function* () {
     const project = yield* projectAbilities;
     // The home directory can be a project too.

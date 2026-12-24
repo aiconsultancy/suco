@@ -1,11 +1,12 @@
 import { Array, Effect, FileSystem, Path, Predicate, Schema } from "effect";
-import { AbilityName, isImplementation } from "../ability/index.ts";
+import { AbilityName, isImplementation, Namespace } from "../ability/index.ts";
 import { AbilityNotLoaded } from "./errors.ts";
 import {
   importFile,
   type Modules,
   provideModules,
 } from "./internal/modules.ts";
+import { type AbilityFolder, hasCode } from "./internal/offer.ts";
 
 export { addAbilities } from "./internal/add.ts";
 export {
@@ -17,9 +18,13 @@ export {
 const PATIENCE = "5 seconds";
 
 const isAbilityName = Schema.is(AbilityName);
+const isNamespace = Schema.is(Namespace);
 
-/** Get the ability that `folder` has in `live.ts`. */
-const loadFolder = Effect.fnUntraced(function* (folder: string) {
+/** Get the ability that `folder` has in `live.ts`, with the name of the user. */
+const loadFolder = Effect.fnUntraced(function* ({
+  name,
+  folder,
+}: AbilityFolder) {
   const paths = yield* Path.Path;
   const failed = (reason: string) => AbilityNotLoaded.make({ folder, reason });
 
@@ -43,11 +48,14 @@ const loadFolder = Effect.fnUntraced(function* (folder: string) {
       `Its folder must have the name of the ability, ${ability.contract.name}`,
     );
   }
-  return ability;
+  return ability.withName(name);
 });
 
-/** The folders in `directory` that can have an ability. */
-export const foldersIn = Effect.fnUntraced(function* (directory: string) {
+/** The folders in `directory` whose name `is` right. */
+const directoriesIn = Effect.fnUntraced(function* (
+  directory: string,
+  is: (name: string) => boolean,
+) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const names = yield* fs
@@ -55,15 +63,36 @@ export const foldersIn = Effect.fnUntraced(function* (directory: string) {
     .pipe(Effect.orElseSucceed(() => []));
   return yield* Effect.filter(
     names
-      .filter((name) => isAbilityName(name))
+      .filter((name) => is(name))
       .toSorted()
-      .map((name) => paths.join(directory, name)),
-    (path) =>
-      fs.stat(path).pipe(
+      .map((name): AbilityFolder => ({
+        name,
+        folder: paths.join(directory, name),
+      })),
+    ({ folder }) =>
+      fs.stat(folder).pipe(
         Effect.map(({ type }) => type === "Directory"),
         Effect.orElseSucceed(() => false),
       ),
   );
+});
+
+/** The abilities in `directory`, and those in its namespaces. */
+export const foldersIn = Effect.fnUntraced(function* (directory: string) {
+  const all = yield* Effect.forEach(
+    yield* directoriesIn(directory, isNamespace),
+    Effect.fnUntraced(function* ({ name: namespace, folder }) {
+      if (yield* hasCode(folder)) {
+        return isAbilityName(namespace) ? [{ name: namespace, folder }] : [];
+      }
+      const abilities = yield* directoriesIn(folder, isAbilityName);
+      return abilities.map((ability) => ({
+        ...ability,
+        name: `${namespace}/${ability.name}`,
+      }));
+    }),
+  );
+  return all.flat();
 });
 
 /**
@@ -71,20 +100,21 @@ export const foldersIn = Effect.fnUntraced(function* (directory: string) {
  * fails is left out with a warning, so that it does not stop the others.
  */
 export const loadAbilities = Effect.fnUntraced(function* (
-  folders: ReadonlyArray<string>,
+  folders: ReadonlyArray<AbilityFolder>,
   modules: Modules,
 ) {
   if (!Array.isReadonlyArrayNonEmpty(folders)) {
     return [];
   }
   yield* provideModules(modules);
-  const loaded = yield* Effect.forEach(folders, (folder) =>
-    loadFolder(folder).pipe(
+  const loaded = yield* Effect.forEach(folders, (item) =>
+    loadFolder(item).pipe(
       Effect.map((ability) => [ability]),
       Effect.catchTag("AbilityNotLoaded", ({ reason }) =>
-        Effect.logWarning(`The ability in ${folder} is left out`, reason).pipe(
-          Effect.as([]),
-        ),
+        Effect.logWarning(
+          `The ability in ${item.folder} is left out`,
+          reason,
+        ).pipe(Effect.as([])),
       ),
     ),
   );

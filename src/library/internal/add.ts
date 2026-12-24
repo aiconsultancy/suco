@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Option, Path } from "effect";
 import { AbilitiesNotAdded } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
-import { findOffer, importsOf, type Offer } from "./offer.ts";
+import { findOffer, hasCode, importsOf, type Offer } from "./offer.ts";
 import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
 type IsProvided = (specifier: string) => boolean;
@@ -10,6 +10,7 @@ type IsProvided = (specifier: string) => boolean;
 const choose = Effect.fnUntraced(function* (
   { root, names: offered }: Offer,
   names: ReadonlyArray<string>,
+  namespace: string | undefined,
   isProvided: IsProvided,
   failed: (reason: string) => AbilitiesNotAdded,
 ) {
@@ -21,7 +22,7 @@ const choose = Effect.fnUntraced(function* (
         `It has no ability ${name}. It has ${offered.join(", ")}`,
       );
     }
-    if (isProvided(`suco/abilities/${name}`)) {
+    if (namespace === undefined && isProvided(`suco/abilities/${name}`)) {
       return yield* failed(`Suco has its own ability ${name}`);
     }
     const { needs, refused } = yield* importsOf(root, name, isProvided).pipe(
@@ -93,21 +94,22 @@ const hasLink = Effect.fnUntraced(function* (folder: string) {
 });
 
 /**
- * Copy abilities of `offer` to `directory`, with those that they use. Without
- * `names`, copy all. This does not run their code. In a folder of the user, it
- * replaces an ability only if it came from the same repository and the user did not
- * change it.
+ * Copy abilities of `offer` to `directory`, or to the folder of the `namespace` in
+ * it, with those that they use. Without `names`, copy all. This does not run their
+ * code. In a folder of the user, it replaces an ability only if it came from the
+ * same repository and the user did not change it.
  */
 export const copyAbilities = Effect.fnUntraced(function* (options: {
   readonly offer: Offer;
   readonly names: ReadonlyArray<string>;
   readonly directory: string;
+  readonly namespace?: string | undefined;
   readonly isProvided: IsProvided;
   readonly origin: { readonly repository: string; readonly commit?: string };
   /** Whether `directory` has only copies of Suco, which it can always replace. */
   readonly isSucos: boolean;
 }) {
-  const { directory, offer, origin } = options;
+  const { directory, namespace, offer, origin } = options;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const failed = (reason: string) =>
@@ -117,6 +119,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     const names = yield* choose(
       offer,
       options.names,
+      namespace,
       options.isProvided,
       failed,
     );
@@ -136,8 +139,16 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     }
 
     // Check all as late as possible: the user can work there in the meantime.
+    const home = paths.join(directory, namespace ?? "");
+    if (namespace !== undefined && (yield* fs.exists(home))) {
+      const isLink = yield* fs.readLink(home).pipe(Effect.isSuccess);
+      if (isLink || (yield* hasCode(home))) {
+        return yield* failed(`You have your own folder ${home}`);
+      }
+    }
+    yield* fs.makeDirectory(home, { recursive: true });
     const changes = yield* Effect.forEach(names, (name) => {
-      const target = paths.join(directory, name);
+      const target = paths.join(home, name);
       const isThere = options.isSucos
         ? fs.exists(target)
         : replaces(target, origin.repository, failed);
@@ -158,7 +169,12 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
             )
         : place;
     });
-    return { ...origin, abilities: names };
+    return {
+      ...origin,
+      abilities: names.map((name) =>
+        namespace === undefined ? name : `${namespace}/${name}`,
+      ),
+    };
   });
 
   return yield* copy.pipe(
@@ -175,7 +191,7 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
   readonly isProvided: IsProvided;
 }) {
   const fs = yield* FileSystem.FileSystem;
-  const { repository, ref } = yield* parseSource(options.source);
+  const { repository, ref, namespace } = yield* parseSource(options.source);
   const failed = (reason: string) =>
     AbilitiesNotAdded.make({ repository, reason });
 
@@ -188,6 +204,7 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
     }
     return yield* copyAbilities({
       ...options,
+      namespace,
       offer: offer.value,
       origin: { repository, commit },
       isSucos: false,

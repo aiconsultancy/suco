@@ -1,4 +1,12 @@
-import { Context, Effect, Layer, Option, Predicate, Schema } from "effect";
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+  type Scope,
+} from "effect";
 import { RunLog } from "../runs/index.ts";
 import {
   AbilityStates,
@@ -70,6 +78,8 @@ export interface AbilityImplementation<Err, R> extends AnyAbility {
   readonly [Implementation]: true;
   readonly layer: Layer.Layer<never, Err, R>;
   readonly bound: Effect.Effect<BoundAbility, never, AbilityKey<string>>;
+  /** The same ability, for a user who knows it by another name. */
+  readonly withName: (name: string) => AbilityImplementation<Err, R>;
 }
 
 /**
@@ -235,15 +245,6 @@ export const Ability = <
 
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
 
-  const violation =
-    (part: "input" | "output" | "error") => (cause: Schema.SchemaError) =>
-      Effect.die(
-        AbilityContractViolation.make({
-          ability: name,
-          part,
-          issue: cause.message,
-        }),
-      );
   const checkInput = Schema.decodeUnknownEffect(Schema.toType(input));
   const checkOutput = Schema.decodeUnknownEffect(Schema.toType(output));
   // Decoding accepts an error class instance without a look at its fields.
@@ -253,11 +254,11 @@ export const Ability = <
   const encodeOutput = Schema.encodeUnknownEffect(Schema.toCodecJson(output));
   const encodeError = Schema.encodeUnknownEffect(Schema.toCodecJson(error));
 
-  const bound = Effect.gen(function* () {
+  const boundAs = Effect.fnUntraced(function* (name: string) {
     const handler = yield* Tag;
     const states = yield* AbilityStates;
     const ability: BoundAbility = {
-      contract,
+      contract: { ...contract, name },
       state: Option.map(contract.state, ({ scope }) => {
         const { read, modify } = states.slot(name, scope);
         return {
@@ -296,40 +297,56 @@ export const Ability = <
       build: Effect.Effect<Behaviour<I, O, E, S>, Err, R> &
         MatchesUses<R, Uses>,
     ) {
-      const layer = Layer.effect(
-        Tag,
-        Effect.gen(function* () {
-          const log = yield* RunLog;
-          // An ability gets the abilities in its `uses` here, and no others. A
-          // call hides the abilities of the caller, which are in its context.
-          const handler: StatefulHandler<I, O, E, S> = yield* build.pipe(
-            showOnly(uses),
-          );
-          const memory = connectState(yield* AbilityStates, name, state);
-          return Tag.of((value) =>
-            log
-              .record(
-                name,
-                checkInput(value).pipe(
-                  Effect.catch(violation("input")),
-                  Effect.flatMap((valid) =>
-                    Effect.suspend(() => handler(valid, memory)).pipe(
-                      showOnly([]),
-                    ),
-                  ),
-                  Effect.tapError((failure) =>
-                    checkError(failure).pipe(Effect.catch(violation("error"))),
-                  ),
-                  Effect.flatMap((result) =>
-                    checkOutput(result).pipe(Effect.catch(violation("output"))),
+      const layerAs = Effect.fnUntraced(function* (name: string) {
+        const violation =
+          (part: "input" | "output" | "error") => (cause: Schema.SchemaError) =>
+            Effect.die(
+              AbilityContractViolation.make({
+                ability: name,
+                part,
+                issue: cause.message,
+              }),
+            );
+        const log = yield* RunLog;
+        // An ability gets the abilities in its `uses` here, and no others. A
+        // call hides the abilities of the caller, which are in its context.
+        const handler: StatefulHandler<I, O, E, S> = yield* build.pipe(
+          showOnly(uses),
+        );
+        const memory = connectState(yield* AbilityStates, name, state);
+        return Tag.of((value) =>
+          log
+            .record(
+              name,
+              checkInput(value).pipe(
+                Effect.catch(violation("input")),
+                Effect.flatMap((valid) =>
+                  Effect.suspend(() => handler(valid, memory)).pipe(
+                    showOnly([]),
                   ),
                 ),
-              )
-              .pipe(Effect.withSpan(`ability ${name}`)),
-          );
-        }),
-      );
-      return { [Implementation]: true as const, contract, layer, bound };
+                Effect.tapError((failure) =>
+                  checkError(failure).pipe(Effect.catch(violation("error"))),
+                ),
+                Effect.flatMap((result) =>
+                  checkOutput(result).pipe(Effect.catch(violation("output"))),
+                ),
+              ),
+            )
+            .pipe(Effect.withSpan(`ability ${name}`)),
+        );
+      });
+      const named = (known: string) => ({
+        [Implementation]: true as const,
+        contract: { ...contract, name: known },
+        layer: Layer.effect(Tag, layerAs(known)),
+        bound: boundAs(known),
+        withName: (
+          other: string,
+        ): AbilityImplementation<Err, Exclude<R | RunLog, Scope.Scope>> =>
+          named(other),
+      });
+      return named(name);
     }
   };
 };

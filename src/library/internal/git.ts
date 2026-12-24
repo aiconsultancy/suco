@@ -1,5 +1,6 @@
-import { Effect, Path, Stream } from "effect";
+import { Effect, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Namespace } from "../../ability/index.ts";
 import { AbilitiesNotAdded } from "../errors.ts";
 
 const PATIENCE = "2 minutes";
@@ -7,7 +8,45 @@ const PATIENCE = "2 minutes";
 /** An address, and what comes after `#`, which is not an option or a refspec. */
 const SOURCE = /^([^#]+)(?:#([^:+-][^:]*))?$/u;
 
+const isNamespace = Schema.is(Namespace);
+
 const ON_GITHUB = /^[\w-][\w.-]*\/[\w.-]+$/u;
+
+/** It looks like a URL: `C:/Users/laranja/tools`. */
+const ON_WINDOWS = /^[A-Za-z]:[\\/]/u;
+
+/** Who has the repository. A path on this computer has nobody. */
+const ownerOf = (repository: string) => {
+  const url = URL.canParse(repository) ? new URL(repository) : undefined;
+  if (url?.protocol === "file:" || ON_WINDOWS.test(repository)) {
+    return undefined;
+  }
+  // `git@host:owner/repo` is not a URL.
+  const path = url?.pathname ?? /^[^/]+:([^/].*)$/u.exec(repository)?.[1] ?? "";
+  const [owner, repo] = path.split("/").filter(Boolean);
+  return repo === undefined ? undefined : owner;
+};
+
+/**
+ * The namespace is the owner: `laranja` for `https://github.com/Laranja/tools.git`.
+ * Two owners must not get the same one, so this changes only what no host uses to
+ * tell them apart: upper case, and the `~` before each user of SourceHut.
+ */
+const namespaceOf = Effect.fnUntraced(function* (repository: string) {
+  const owner = ownerOf(repository);
+  if (owner === undefined) {
+    return undefined;
+  }
+  const namespace = owner
+    .replace(/^~/u, "")
+    .replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+  return isNamespace(namespace)
+    ? namespace
+    : yield* AbilitiesNotAdded.make({
+        repository,
+        reason: `The owner ${owner} cannot be a namespace, which has only letters, digits and single hyphens. Clone the repository, and add it by its path`,
+      });
+});
 
 /** Without the settings of the user, a repository cannot start their filters. */
 const NO_SETTINGS = {
@@ -29,10 +68,11 @@ export const parseSource = Effect.fnUntraced(function* (source: string) {
     });
   }
   if (ON_GITHUB.test(address)) {
-    return { repository: `https://github.com/${address}.git`, ref };
+    const repository = `https://github.com/${address}.git`;
+    return { repository, ref, namespace: yield* namespaceOf(repository) };
   }
   if (address.startsWith(".")) {
-    return { repository: paths.resolve(address), ref };
+    return { repository: paths.resolve(address), ref, namespace: undefined };
   }
   const url = URL.canParse(address) ? new URL(address) : undefined;
   if (
@@ -45,7 +85,7 @@ export const parseSource = Effect.fnUntraced(function* (source: string) {
       reason: "Its URL has a secret. Use a Git credential helper instead",
     });
   }
-  return { repository: address, ref };
+  return { repository: address, ref, namespace: yield* namespaceOf(address) };
 });
 
 /** Put the files of one commit in `directory`, and get the hash of the commit. */
