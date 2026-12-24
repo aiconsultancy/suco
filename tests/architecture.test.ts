@@ -300,6 +300,7 @@ test.each<[string, string, string, string | undefined]>([
   ["unowned", "packages/cli/src/a.ts", "../../../package.json", "package.json"],
   ["not portable", ABILITY, "node:path", undefined],
   ["not portable", ABILITY, "bun", undefined],
+  ["not portable", ABILITY, "@effect/platform-bun/BunFileSystem", undefined],
   ["not in this repository", LIVE, "./gone.ts", undefined],
   ["not in this repository", LIVE, "suco/gone", undefined],
   ["absolute path", LIVE, "/etc/passwd", undefined],
@@ -308,7 +309,7 @@ test.each<[string, string, string, string | undefined]>([
   const found = target === undefined ? { specifier } : { specifier, target };
   const problems = checkImports(
     new Map([[file, [found]]]),
-    ["effect"],
+    ["effect", "@effect/platform-bun"],
     fixture,
   );
   expect(problems).toEqual(

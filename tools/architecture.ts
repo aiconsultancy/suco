@@ -253,13 +253,18 @@ export const checkImports = (
           say(problem);
         }
       }
-      if (/^(?:bun|node)(?::|$)/u.test(specifier)) {
-        if (policy.portable.includes(home)) {
-          say("not portable");
-        }
+      const name = packageNameOf(specifier);
+      const isRuntime = /^(?:bun|node)(?::|$)/u.test(specifier);
+      // `package.json` also has packages that need Bun, such as `@effect/platform-bun`.
+      if (
+        policy.portable.includes(home) &&
+        (isRuntime || name.endsWith("-bun"))
+      ) {
+        say("not portable");
+      }
+      if (isRuntime) {
         continue;
       }
-      const name = packageNameOf(specifier);
       const isPath = specifier.startsWith(".");
       if (target === undefined && (isPath || name === "suco")) {
         say("not in this repository");
