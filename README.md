@@ -74,7 +74,7 @@ This gives `{ "value": ["example.invalid"] }`. `suco code -` reads the program f
 - `search("")` lists the abilities. `search("words")` gives the contracts that match.
 - If an ability fails, `catch (e)` gives `e._tag` and the fields of the error.
 - A program can only call abilities. It has no files, network, packages or timers.
-- It cannot call an ability with the effect `destroys`, such as `write-file`. The agent
+- It cannot call an ability with the effect `destroys`, such as `replace-file`. The agent
   calls that one as its own tool, so that it can ask you.
 - It stops after 5 seconds without an ability that runs, or after one hour. The output can
   be 1 MB.
