@@ -54,7 +54,11 @@ const removeOthers = (directory: string, current: string) => {
 };
 
 /** Compile the sources in `root` to the file `outfile`, and say if this worked. */
-export const compile = (root: string, outfile: string): boolean =>
+export const compile = (
+  root: string,
+  outfile: string,
+  stderr: "ignore" | "inherit" = "ignore",
+): boolean =>
   Bun.spawnSync(
     [
       process.execPath,
@@ -65,7 +69,7 @@ export const compile = (root: string, outfile: string): boolean =>
       "--outfile",
       outfile,
     ],
-    { cwd: root, stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+    { cwd: root, stdin: "ignore", stdout: "ignore", stderr },
   ).exitCode === 0;
 
 /**

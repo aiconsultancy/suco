@@ -16,8 +16,8 @@ You need [Bun](https://bun.sh) 1.5 or later. If your shell does not find `suco`,
 
 From version 0.1.0 there are two more ways:
 
-- `mise use -g github:aiconsultancy/suco` installs one file that needs no Bun, on Linux and
-  macOS.
+- `mise use -g github:aiconsultancy/suco` installs one file that needs no Bun, on macOS and
+  on Linux with glibc.
 - `npm install -g suco` installs it from npm. It needs Bun too.
 
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the

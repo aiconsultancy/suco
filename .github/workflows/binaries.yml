@@ -14,7 +14,9 @@ on:
       - scripts/build-binary.ts
       - plugins/build.ts
       - packages/cli/src/main.ts
+      - bun.lock
       - mise.toml
+      - tsconfig.json
 
 permissions:
   contents: read
