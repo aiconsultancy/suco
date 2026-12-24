@@ -1,5 +1,5 @@
 {
-  // For an npm package. The typecheck fails if TypeScript cannot write the types of a
+  // For the npm package, which `scripts/build-package.ts` makes. The typecheck fails if TypeScript cannot write the types of a
   // public ability in a file, for programs that do not compile the sources of Suco.
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -16,5 +16,7 @@
     "packages/*/src/**/*.ts",
     "providers/*/index.ts",
     "providers/*/{src,client}/**/*.ts"
-  ]
+  ],
+  // Bun runs the command from its sources.
+  "exclude": ["packages/cli"]
 }

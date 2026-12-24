@@ -31,8 +31,9 @@ if (existsSync(join(root, "bun.lock"))) {
   if (code !== 0) {
     process.exit(code);
   }
+  // Without the lockfile, as in the npm package, there can be no binary.
+  startBackgroundBuild(root);
 }
 
-startBackgroundBuild(root);
 process.argv.push("mcp");
 await import("../packages/cli/src/main.ts");

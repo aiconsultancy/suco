@@ -517,6 +517,9 @@ bun link        # `suco` now runs this checkout
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).
 An invalid value stops startup. Logs go to stderr.
 
+`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
+publish it.
+
 `make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
 commands in random orders. If it finds a bug, it prints the shortest steps and a
 command that repeats them.
