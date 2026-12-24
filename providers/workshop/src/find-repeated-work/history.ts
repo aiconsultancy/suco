@@ -2,6 +2,7 @@ import {
   DateTime,
   Effect,
   FileSystem,
+  Filter,
   Option,
   Path,
   Schema,
@@ -68,13 +69,19 @@ const codexLine = Json(
     }),
   }),
 );
-const Command = Schema.Union([Schema.String, Schema.Array(Schema.String)]);
-const codexInput = Json(
-  Schema.Struct({
-    command: Schema.optionalKey(Command),
-    cmd: Schema.optionalKey(Command),
-  }),
+const Command = Schema.optionalKey(
+  Schema.Union([Schema.String, Schema.Array(Schema.String)]),
 );
+const codexInput = Json(Schema.Struct({ command: Command, cmd: Command }));
+
+/** A call can run a command directly, or run code that starts commands. */
+const scriptsOf = (
+  command: string | ReadonlyArray<string> | undefined,
+  code: string | undefined,
+) => [
+  ...(command === undefined ? [] : [scriptOf(command)]),
+  ...scriptsIn(code ?? ""),
+];
 
 /** The commands in one line of a session, and the project that it names. */
 type ReadLine = (line: string) => Option.Option<{
@@ -84,41 +91,23 @@ type ReadLine = (line: string) => Option.Option<{
 }>;
 
 const readClaude: ReadLine = (line) =>
-  claudeLine(line).pipe(
-    Option.map(({ timestamp, cwd, message }) => ({
-      at: timestamp,
-      project: cwd,
-      scripts: message.content.flatMap((content) =>
-        Option.toArray(claudeCall(content)).map(({ input }) => input.command),
-      ),
-    })),
-  );
+  Option.map(claudeLine(line), ({ timestamp, cwd, message }) => ({
+    at: timestamp,
+    project: cwd,
+    scripts: message.content.flatMap((content) =>
+      Option.toArray(claudeCall(content)).map(({ input }) => input.command),
+    ),
+  }));
 
 const readCodex: ReadLine = (line) =>
-  codexLine(line).pipe(
-    Option.map(({ timestamp, payload }) => {
-      const { command, cmd } = Option.getOrElse(
-        codexInput(payload.arguments ?? "{}"),
-        () => ({ command: undefined, cmd: undefined }),
-      );
-      const called = command ?? cmd;
-      return {
-        at: timestamp,
-        project: payload.cwd,
-        scripts: [
-          ...(called === undefined ? [] : [scriptOf(called)]),
-          ...scriptsIn(payload.input ?? ""),
-        ],
-      };
-    }),
-  );
-
-/** What is in the history of one agent. */
-interface History {
-  readonly ran: ReadonlyArray<Ran>;
-  /** False if a part of it cannot be read. */
-  readonly isWhole: boolean;
-}
+  Option.map(codexLine(line), ({ timestamp, payload }) => {
+    const input = Option.getOrUndefined(codexInput(payload.arguments ?? "{}"));
+    return {
+      at: timestamp,
+      project: payload.cwd,
+      scripts: scriptsOf(input?.command ?? input?.cmd, payload.input),
+    };
+  });
 
 /** Read a session, which can be a very large file, line by line. */
 const sessionIn = Effect.fnUntraced(function* (
@@ -135,14 +124,14 @@ const sessionIn = Effect.fnUntraced(function* (
   return yield* fs.stream(path).pipe(
     Stream.decodeText(),
     Stream.splitLines,
+    Stream.filterMap(Filter.fromPredicateOption(readLine)),
     Stream.runFold(
       (): Array<Ran> => [],
-      (ran, line) => {
-        const [read] = Option.toArray(readLine(line));
-        project = read?.project ?? project;
-        const at = read === undefined ? 0 : DateTime.toEpochMillis(read.at);
+      (ran, read) => {
+        project = read.project ?? project;
+        const at = DateTime.toEpochMillis(read.at);
         if (at >= since) {
-          for (const script of read?.scripts ?? []) {
+          for (const script of read.scripts) {
             ran.push({ session: path, project, at, script });
           }
         }
@@ -169,11 +158,7 @@ const sessionsIn = Effect.fnUntraced(function* (
     { concurrency: 4 },
   );
   yield* Effect.forEach(failures, (error) => Effect.logDebug(error));
-  const history: History = {
-    ran: sessions.flat(),
-    isWhole: failures.length === 0,
-  };
-  return history;
+  return { ran: sessions.flat(), isWhole: failures.length === 0 };
 });
 
 /** In milliseconds. No date can be later. */
@@ -201,8 +186,7 @@ const OpenCodeRows = Schema.decodeUnknownEffect(
 const openCodeIn = Effect.fnUntraced(function* (file: string, since: number) {
   const fs = yield* FileSystem.FileSystem;
   if (!(yield* fs.exists(file))) {
-    const none: History = { ran: [], isWhole: true };
-    return none;
+    return { ran: [], isWhole: true };
   }
   // A Worker does not have this module.
   const { Database } = yield* Effect.tryPromise({
@@ -247,15 +231,13 @@ const openCodeIn = Effect.fnUntraced(function* (file: string, since: number) {
     return yield* unreadable("Its tables have other names");
   }
   const calls = yield* OpenCodeRows(known.flat());
-  const history: History = {
-    isWhole: true,
-    ran: calls.flatMap(({ command, code, ...ran }) =>
-      [...(command === null ? [] : [command]), ...scriptsIn(code ?? "")].map(
-        (script): Ran => ({ ...ran, script }),
-      ),
-    ),
-  };
-  return history;
+  const ran = calls.flatMap(({ command, code, ...call }) =>
+    scriptsOf(command ?? undefined, code ?? undefined).map((script) => ({
+      ...call,
+      script,
+    })),
+  );
+  return { ran, isWhole: true };
 }, Effect.scoped);
 
 /** Read the commands that agents ran on this computer from `since`. */
@@ -276,10 +258,11 @@ export const readHistory = Effect.fnUntraced(function* (since: number) {
       { agent: "OpenCode", read: openCodeIn(openCode, since) },
     ],
     ({ agent, read }) =>
-      Effect.catch(read, (error) => {
-        const none: History = { ran: [], isWhole: false };
-        return Effect.logDebug(agent, error).pipe(Effect.as(none));
-      }).pipe(Effect.map((history) => ({ agent, ...history }))),
+      Effect.catch(read, (error) =>
+        Effect.logDebug(agent, error).pipe(
+          Effect.as({ ran: [], isWhole: false }),
+        ),
+      ).pipe(Effect.map((history) => ({ agent, ...history }))),
   );
   // A session that goes on in another one can have a copy of its commands.
   const copies = Map.groupBy(

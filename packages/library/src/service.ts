@@ -1,12 +1,4 @@
-import {
-  Array,
-  Effect,
-  FileSystem,
-  Option,
-  Path,
-  Predicate,
-  Schema,
-} from "effect";
+import { Effect, FileSystem, Option, Path, Predicate, Schema } from "effect";
 import { AbilityName, isImplementation, Namespace } from "suco";
 import { INDEX_FILE, SharedAbility, SharedIndex, TOPIC } from "suco/sharing";
 import { AbilitiesNotShared, AbilityNotLoaded } from "./errors.ts";
@@ -18,7 +10,7 @@ import {
 } from "./internal/modules.ts";
 import {
   type AbilityFolder,
-  entriesOf,
+  directoriesIn,
   findOffer,
   hasCode,
 } from "./internal/offer.ts";
@@ -70,30 +62,6 @@ const loadFolder = Effect.fnUntraced(function* ({
   return ability.withName(name);
 });
 
-/** The folders in `directory` whose name `is` right. */
-const directoriesIn = Effect.fnUntraced(function* (
-  directory: string,
-  is: (name: string) => boolean,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
-  const names = yield* entriesOf(directory);
-  return yield* Effect.filter(
-    names
-      .filter((name) => is(name))
-      .toSorted()
-      .map((name): AbilityFolder => ({
-        name,
-        folder: paths.join(directory, name),
-      })),
-    ({ folder }) =>
-      fs.stat(folder).pipe(
-        Effect.map(({ type }) => type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      ),
-  );
-});
-
 /** The abilities in `directory`, and those in its namespaces. */
 export const foldersIn = Effect.fnUntraced(function* (directory: string) {
   const all = yield* Effect.forEach(
@@ -120,22 +88,15 @@ export const loadAbilities = Effect.fnUntraced(function* (
   folders: ReadonlyArray<AbilityFolder>,
   provided: Provided,
 ) {
-  if (!Array.isReadonlyArrayNonEmpty(folders)) {
+  if (folders.length === 0) {
     return [];
   }
   yield* provideModules(provided);
-  const loaded = yield* Effect.forEach(folders, (item) =>
-    loadFolder(item).pipe(
-      Effect.map((ability) => [ability]),
-      Effect.catchTag("AbilityNotLoaded", ({ reason }) =>
-        Effect.logWarning(
-          `The ability in ${item.folder} is left out`,
-          reason,
-        ).pipe(Effect.as([])),
-      ),
-    ),
-  );
-  return loaded.flat();
+  const [loaded, failures] = yield* Effect.partition(folders, loadFolder);
+  for (const { folder, reason } of failures) {
+    yield* Effect.logWarning(`The ability in ${folder} is left out`, reason);
+  }
+  return loaded;
 });
 
 const LICENCE = /^(?:licen[cs]e|copying|unlicense)/iu;

@@ -11,42 +11,54 @@ import {
 } from "./offer.ts";
 import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
+/** Check every link before opening any file, including in the staged copy. */
+const checkedEntries = Effect.fnUntraced(function* (
+  folder: string,
+  linked: AbilitiesNotAdded,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const isLink = (path: string) => fs.readLink(path).pipe(Effect.isSuccess);
+  if (yield* isLink(folder)) {
+    return yield* linked;
+  }
+  const entries = yield* fs.readDirectory(folder, { recursive: true });
+  for (const entry of entries) {
+    if (yield* isLink(paths.join(folder, entry))) {
+      return yield* linked;
+    }
+  }
+  return entries;
+});
+
 /** The abilities in `root` that `names` asks for, and those that they use. */
 const choose = Effect.fnUntraced(function* (
   { root, names: offered, helpers }: Offer,
   names: ReadonlyArray<string>,
-  namespace: string | undefined,
+  mode: "local" | "namespaced" | "share",
   provided: Provided,
   failed: (reason: string) => AbilitiesNotAdded,
 ) {
-  const dependencies = new Map<string, ReadonlyArray<string>>();
-  // This grows while the loop reads it.
+  const paths = yield* Path.Path;
+  const graph = new Map<string, ReadonlySet<string>>();
   const chosen = new Set(names.length > 0 ? names : offered);
+  // New dependencies join the queue only once, even in a cycle.
   for (const name of chosen) {
-    if (
-      !offered.includes(name) &&
-      (!helpers.includes(name) || names.includes(name))
-    ) {
+    if (names.includes(name) && !offered.includes(name)) {
       return yield* failed(
         `It has no ability ${name}. It has ${offered.join(", ")}`,
       );
     }
-    if (namespace === undefined && provided.names.has(name)) {
+    if (mode === "local" && provided.names.has(name)) {
       return yield* failed(`Suco has its own ability ${name}`);
     }
-    const paths = yield* Path.Path;
-    if (yield* hasLink(paths.join(root, name))) {
-      return yield* failed(name + " has a link, which Suco does not copy");
-    }
-    const { needs, refused } = yield* importsOf(root, name, provided).pipe(
-      Effect.catchTag("NotTypeScript", ({ message }) => failed(message)),
+    const subject = mode === "share" && names.includes(name) ? "It" : name;
+    const entries = yield* checkedEntries(
+      paths.join(root, name),
+      failed(`${subject} has a link, which Suco does not copy`),
     );
-    if (refused.size > 0) {
-      return yield* failed(
-        `${name} imports ${[...refused].join(", ")}, which an ability cannot use`,
-      );
-    }
-    dependencies.set(name, [...needs]);
+    const needs = yield* importsOf(root, name, entries, provided, failed);
+    graph.set(name, needs);
     for (const needed of needs) {
       if (!offered.includes(needed) && !helpers.includes(needed)) {
         return yield* failed(
@@ -56,58 +68,7 @@ const choose = Effect.fnUntraced(function* (
       chosen.add(needed);
     }
   }
-  return { names: [...chosen].toSorted(), dependencies };
-});
-
-/**
- * Whether there is an ability at `target` to replace. It fails if that is work of
- * the user, or comes from another repository.
- */
-const replaces = Effect.fnUntraced(function* (
-  target: string,
-  repository: string,
-  failed: (reason: string) => AbilitiesNotAdded,
-) {
-  const fs = yield* FileSystem.FileSystem;
-  const isLink = yield* fs.readLink(target).pipe(Effect.isSuccess);
-  if (!isLink && !(yield* fs.exists(target))) {
-    return false;
-  }
-  const origin = isLink
-    ? Option.none()
-    : yield* readOrigin(target).pipe(Effect.option);
-  if (Option.isNone(origin)) {
-    return yield* failed(`You have your own ability in ${target}`);
-  }
-  if (origin.value.repository !== repository) {
-    return yield* failed(
-      `The ability in ${target} is from ${origin.value.repository}`,
-    );
-  }
-  if (
-    (yield* hasLink(target)) ||
-    origin.value.digest !== (yield* digestOf(target))
-  ) {
-    return yield* failed(
-      `You changed ${target}. Remove that folder to replace it`,
-    );
-  }
-  return true;
-});
-
-/** A link leads to files that nobody has seen, and that can change. */
-const hasLink = Effect.fnUntraced(function* (folder: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
-  const isLink = (path: string) => fs.readLink(path).pipe(Effect.isSuccess);
-  if (yield* isLink(folder)) {
-    return true;
-  }
-  const entries = yield* fs.readDirectory(folder, { recursive: true });
-  const links = yield* Effect.filter(entries, (entry) =>
-    isLink(paths.join(folder, entry)),
-  );
-  return links.length > 0;
+  return graph;
 });
 
 interface Change {
@@ -116,52 +77,78 @@ interface Change {
   readonly replace: boolean;
 }
 
-/** A different helper would also update every installed consumer of that file. */
-const protectConsumers = Effect.fnUntraced(function* (
-  changes: ReadonlyArray<Change>,
+/** Never replace local work or change a helper for an omitted ability. */
+const plan = Effect.fnUntraced(function* (
   home: string,
-  work: string,
+  digests: ReadonlyMap<string, string>,
   repository: string,
+  isSucos: boolean,
   failed: (reason: string) => AbilitiesNotAdded,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
+  const changes: Array<Change> = [];
   const affected = new Set<string>();
-  for (const { name, target, replace } of changes) {
-    if (
-      isHelper(name) &&
-      (!replace ||
-        (yield* digestOf(target)) !== (yield* digestOf(paths.join(work, name))))
-    ) {
+  for (const [name, digest] of digests) {
+    const target = paths.join(home, name);
+    if (!isSucos && (yield* fs.readLink(target).pipe(Effect.isSuccess))) {
+      return yield* failed(`You have your own ability in ${target}`);
+    }
+    const replace = yield* fs.exists(target);
+    changes.push({ name, target, replace });
+    if (isSucos) {
+      continue;
+    }
+    let previous: string | undefined;
+    if (replace) {
+      const origin = yield* readOrigin(target).pipe(
+        Effect.mapError(() => failed(`You have your own ability in ${target}`)),
+      );
+      if (origin.repository !== repository) {
+        return yield* failed(
+          `The ability in ${target} is from ${origin.repository}`,
+        );
+      }
+      const changed = failed(
+        `You changed ${target}. Remove that folder to replace it`,
+      );
+      const entries = yield* checkedEntries(target, changed);
+      previous = origin.digest;
+      if (previous !== (yield* digestOf(target, entries))) {
+        return yield* changed;
+      }
+    }
+    if (isHelper(name) && previous !== digest) {
       affected.add(name);
     }
   }
   if (affected.size === 0) {
-    return;
+    return changes;
   }
-  const omitted: Array<string> = [];
-  for (const name of yield* fs.readDirectory(home)) {
-    const origin = yield* readOrigin(paths.join(home, name)).pipe(
-      Effect.option,
-    );
-    if (Option.isSome(origin) && origin.value.repository === repository) {
-      const { imports } = origin.value;
-      // An earlier version of Suco did not write what an ability imports.
-      const isAffected =
-        imports === undefined ||
-        Object.keys(imports).some((folder) => affected.has(folder));
-      const isChanged = changes.some((change) => change.name === name);
-      if (isAffected && !isHelper(name) && !isChanged) {
-        omitted.push(name);
-      }
-    }
-  }
+  const others = (yield* fs.readDirectory(home)).filter(
+    (name) => !digests.has(name) && !isHelper(name),
+  );
+  const omitted = yield* Effect.filter(others, (name) =>
+    readOrigin(paths.join(home, name)).pipe(
+      Effect.map((origin) => {
+        // Older copies did not record imports. They may use any helper.
+        const { imports } = origin;
+        return (
+          origin.repository === repository &&
+          (imports === undefined ||
+            Object.keys(imports).some((key) => affected.has(key)))
+        );
+      }),
+      Effect.orElseSucceed(() => false),
+    ),
+  );
   if (omitted.length > 0) {
     return yield* failed(
       "Update all abilities using the changed helper together. Include " +
         omitted.join(", "),
     );
   }
+  return changes;
 });
 
 /** Leave the original folders available for manual recovery if restoration fails. */
@@ -208,7 +195,6 @@ export const install = Effect.fnUntraced(function* (
   changes: ReadonlyArray<Change>,
   area: Area,
 ) {
-  const work = area.path;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const undo: Array<Move> = [];
@@ -216,14 +202,14 @@ export const install = Effect.fnUntraced(function* (
     yield* fs.rename(from, to);
     undo.unshift([to, from]);
   });
-  yield* Effect.forEach(changes, ({ name, target, replace }) =>
-    Effect.gen(function* () {
+  yield* Effect.gen(function* () {
+    for (const { name, target, replace } of changes) {
       if (replace) {
-        yield* move(target, paths.join(work, name + ".old"));
+        yield* move(target, paths.join(area.path, name + ".old"));
       }
-      yield* move(paths.join(work, name), target);
-    }),
-  ).pipe(
+      yield* move(paths.join(area.path, name), target);
+    }
+  }).pipe(
     Effect.catchTag("PlatformError", (error) =>
       restore(area, undo).pipe(Effect.andThen(Effect.fail(error))),
     ),
@@ -254,37 +240,50 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     AbilitiesNotAdded.make({ repository: origin.repository, reason });
 
   const copy = Effect.gen(function* () {
-    const { names, dependencies } = yield* choose(
+    const graph = yield* choose(
       offer,
       options.names,
-      namespace,
+      namespace === undefined ? "local" : "namespaced",
       options.provided,
       failed,
     );
+    const names = [...graph.keys()].toSorted();
     // On the same disk as the target, so that a rename is enough at the end.
     yield* fs.makeDirectory(directory, { recursive: true });
     const area = yield* stagingArea(directory, origin.repository);
-    const work = area.path;
+    const digests = new Map<string, string>();
     for (const name of names) {
-      const folder = paths.join(work, name);
+      const folder = paths.join(area.path, name);
       yield* fs.copy(paths.join(offer.root, name), folder);
-      if (yield* hasLink(folder)) {
-        return yield* failed(`${name} has a link, which Suco does not copy`);
-      }
+      const entries = yield* checkedEntries(
+        folder,
+        failed(`${name} has a link, which Suco does not copy`),
+      );
+      digests.set(name, yield* digestOf(folder, entries));
     }
-    for (const name of names) {
-      // This grows while the loop reads it.
-      const folders = new Set(dependencies.get(name));
+    for (const [name, digest] of digests) {
+      // Follow all imports once, including cycles, but omit the folder itself.
+      const folders = new Set(graph.get(name));
       const imports: Record<string, string> = {};
       for (const folder of folders) {
-        if (folder !== name) {
-          imports[folder] = yield* digestOf(paths.join(work, folder));
+        const dependency = digests.get(folder);
+        if (dependency === undefined) {
+          return yield* failed(
+            `${name} imports a file that is not in the folder of an ability`,
+          );
         }
-        for (const needed of dependencies.get(folder) ?? []) {
+        if (folder !== name) {
+          imports[folder] = dependency;
+        }
+        for (const needed of graph.get(folder) ?? []) {
           folders.add(needed);
         }
       }
-      yield* writeOrigin(paths.join(work, name), origin, imports);
+      yield* writeOrigin(paths.join(area.path, name), {
+        ...origin,
+        digest,
+        imports,
+      });
     }
 
     // Check all as late as possible: the user can work there in the meantime.
@@ -296,16 +295,13 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       }
     }
     yield* fs.makeDirectory(home, { recursive: true });
-    const changes = yield* Effect.forEach(names, (name) => {
-      const target = paths.join(home, name);
-      const isThere = options.isSucos
-        ? fs.exists(target)
-        : replaces(target, origin.repository, failed);
-      return isThere.pipe(Effect.map((replace) => ({ name, target, replace })));
-    });
-    if (!options.isSucos) {
-      yield* protectConsumers(changes, home, work, origin.repository, failed);
-    }
+    const changes = yield* plan(
+      home,
+      digests,
+      origin.repository,
+      options.isSucos,
+      failed,
+    );
     yield* install(changes, area);
     return {
       ...origin,
@@ -325,21 +321,10 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
 });
 
 /** Fail if `add` would refuse the ability `name` of a repository. */
-export const checkOffered = Effect.fnUntraced(function* (
-  offer: Offer,
-  name: string,
-  provided: Provided,
-) {
-  const failed = (reason: string) =>
-    AbilitiesNotAdded.make({ repository: offer.root, reason });
-  const paths = yield* Path.Path;
-  if (yield* hasLink(paths.join(offer.root, name))) {
-    return yield* failed("It has a link, which Suco does not copy");
-  }
-  // On GitHub each repository has an owner, so each ability gets a namespace.
-  yield* choose(offer, [name], "shared", provided, failed);
-  return undefined;
-});
+export const checkOffered = (offer: Offer, name: string, provided: Provided) =>
+  choose(offer, [name], "share", provided, (reason) =>
+    AbilitiesNotAdded.make({ repository: offer.root, reason }),
+  );
 
 /** Copy abilities of a Git repository to `directory`. */
 export const addAbilities = Effect.fnUntraced(function* (options: {

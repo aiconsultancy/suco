@@ -1,15 +1,11 @@
 import { isBuiltin } from "node:module";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { AbilityName } from "suco";
+import type { AbilitiesNotAdded } from "../errors.ts";
 import { isProvided, type Provided } from "./modules.ts";
 
 /** Where a repository can have its abilities. The first that has any counts. */
 export const PLACES = ["abilities", ".agents/abilities", "."];
-
-class NotTypeScript extends Schema.TaggedError<NotTypeScript>()(
-  "NotTypeScript",
-  { message: Schema.String },
-) {}
 
 const isAbilityName = Schema.is(AbilityName);
 
@@ -46,7 +42,7 @@ export const hasCode = Effect.fnUntraced(function* (folder: string) {
 });
 
 /** The names in `directory`. One that is not there, or is a file, has none. */
-export const entriesOf = Effect.fnUntraced(function* (directory: string) {
+const entriesOf = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs
     .readDirectory(directory)
@@ -62,33 +58,54 @@ export const entriesOf = Effect.fnUntraced(function* (directory: string) {
       ),
     );
 });
+
+/** The folders in `directory` whose name `is` right. */
+export const directoriesIn = Effect.fnUntraced(function* (
+  directory: string,
+  is: (name: string) => boolean,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const entries = yield* entriesOf(directory);
+  const folders: Array<AbilityFolder> = [];
+  for (const name of entries.filter(is).toSorted()) {
+    const folder = paths.join(directory, name);
+    const info = yield* fs.stat(folder).pipe(Effect.option);
+    if (Option.exists(info, ({ type }) => type === "Directory")) {
+      folders.push({ name, folder });
+    }
+  }
+  return folders;
+});
+
 /** The abilities in `root`, which has one folder for each. */
 export const offerOf = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const entries = yield* entriesOf(root);
-  const folders = yield* Effect.filter(
-    entries.filter((name) => isAbilityName(name) || isHelper(name)).toSorted(),
-    (name) =>
-      fs.stat(paths.join(root, name)).pipe(
-        Effect.map(({ type }) => type === "Directory"),
-        Effect.orElseSucceed(() => false),
-      ),
+  const folders = yield* directoriesIn(
+    root,
+    (name) => isAbilityName(name) || isHelper(name),
   );
-  const names = yield* Effect.filter(
-    folders.filter((name) => !isHelper(name)),
-    (name) =>
-      Effect.all([
-        fs.exists(paths.join(root, name, "contract.ts")),
-        fs.exists(paths.join(root, name, "live.ts")),
-      ]).pipe(
-        Effect.map(([contract, live]) => contract && live),
-        // It is there but cannot be read. Who needs it gets the reason later.
-        Effect.orElseSucceed(() => true),
-      ),
-  );
-  const offer: Offer = { root, names, helpers: folders.filter(isHelper) };
-  return offer;
+  const names: Array<string> = [];
+  const helpers: Array<string> = [];
+  for (const { name, folder } of folders) {
+    if (isHelper(name)) {
+      helpers.push(name);
+      continue;
+    }
+    const complete = yield* Effect.all([
+      fs.exists(paths.join(folder, "contract.ts")),
+      fs.exists(paths.join(folder, "live.ts")),
+    ]).pipe(
+      Effect.map(([contract, live]) => contract && live),
+      // A request for an unreadable ability must get the real error.
+      Effect.orElseSucceed(() => true),
+    );
+    if (complete) {
+      names.push(name);
+    }
+  }
+  return { root, names, helpers };
 });
 
 /** Find the folder of a repository that has abilities. */
@@ -121,18 +138,17 @@ const canImport = Effect.fnUntraced(function* (path: string) {
 
 /**
  * Read what the ability `name` in `root` imports, without running it. Returns the
- * names of the folders next to it that it needs, and what it must not import.
+ * names of the folders next to it that it needs, or all the imports it cannot use.
  */
 export const importsOf = Effect.fnUntraced(function* (
   root: string,
   name: string,
+  files: ReadonlyArray<string>,
   provided: Provided,
+  failed: (reason: string) => AbilitiesNotAdded,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const files = yield* fs.readDirectory(paths.join(root, name), {
-    recursive: true,
-  });
   const needs = new Set<string>();
   const refused = new Set<string>();
 
@@ -144,10 +160,7 @@ export const importsOf = Effect.fnUntraced(function* (
     const text = yield* fs.readFileString(path);
     const imports = yield* Effect.try({
       try: () => transpiler.scanImports(text),
-      catch: () =>
-        NotTypeScript.make({
-          message: `${name}/${file} is not correct TypeScript`,
-        }),
+      catch: () => failed(`${name}/${file} is not correct TypeScript`),
     });
     for (const { path: specifier } of imports) {
       const target = paths.resolve(paths.dirname(path), specifier);
@@ -164,5 +177,10 @@ export const importsOf = Effect.fnUntraced(function* (
     }
   }
   needs.delete(name);
-  return { needs, refused };
+  if (refused.size > 0) {
+    return yield* failed(
+      `${name} imports ${[...refused].join(", ")}, which an ability cannot use`,
+    );
+  }
+  return needs;
 });
