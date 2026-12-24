@@ -93,10 +93,17 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
       });
       const { tools } = yield* client.listTools();
       const tool = (name: string) => tools.find((t) => t.name === name);
-      expect(tool("code")?.annotations).toMatchObject({
-        readOnlyHint: false,
-        destructiveHint: false,
-      });
+      for (const [name, destructiveHint] of [
+        ["code", false],
+        ["create-ability", false],
+        ["write-file", false],
+        ["replace-file", true],
+      ] as const) {
+        expect(tool(name)?.annotations).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint,
+        });
+      }
       expect(tool("check-hosts")?.description).toContain("Effect: destroys.");
       expect(tool("ping-host")?.annotations).toMatchObject({
         readOnlyHint: true,
@@ -109,7 +116,7 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
 
       const write = client.callTool({
         name: "write-file",
-        arguments: { path, contents: "hi", overwrite: false },
+        arguments: { path, contents: "hi" },
       });
       expect((yield* write).structuredContent).toEqual({ path });
       expect(yield* write).toMatchObject({
@@ -182,7 +189,7 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
     uses: [
       { ability: "validate-config" },
       { ability: "ping-host" },
-      { ability: "write-file" },
+      { ability: "replace-file" },
     ],
   });
   expect(shown.stdout).toContain("FileNotWritten");

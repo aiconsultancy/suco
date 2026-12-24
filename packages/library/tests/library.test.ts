@@ -108,7 +108,7 @@ scenario(
           new RegExp(`${name} is left out[^\\n]*${reason}`, "u"),
         );
       }
-      expect(suco("show", "write-file").stdout).toContain('"overwrite"');
+      expect(suco("show", "write-file").stdout).toContain('"contents"');
     }),
   { ...good, ...bad },
 );

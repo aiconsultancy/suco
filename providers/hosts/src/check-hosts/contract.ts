@@ -4,8 +4,8 @@ import {
   ConfigInvalid,
   ConfigUnreadable,
   FileNotWritten,
+  ReplaceFile,
   ValidateConfig,
-  WriteFile,
 } from "suco/files";
 import { Host, PingHost, PingUnavailable } from "../ping-host/contract.ts";
 
@@ -19,7 +19,7 @@ export const HostReport = Schema.Struct({
 
 export class CheckHosts extends Ability("check-hosts", {
   description:
-    "Read a YAML or JSON file with a `hosts` list, ping every host in parallel, and write a JSON report.",
+    "Read a YAML or JSON file with a `hosts` list, ping every host in parallel, and write a JSON report, which replaces the last one.",
   effect: "writes",
   input: {
     configPath: Schema.NonEmptyString,
@@ -27,5 +27,5 @@ export class CheckHosts extends Ability("check-hosts", {
   },
   output: HostReport.fields,
   errors: [ConfigUnreadable, ConfigInvalid, PingUnavailable, FileNotWritten],
-  uses: [ValidateConfig, PingHost, WriteFile],
+  uses: [ValidateConfig, PingHost, ReplaceFile],
 }) {}

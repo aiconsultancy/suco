@@ -22,7 +22,6 @@ export const CreateAbilityLive = CreateAbility.live(
           writeFile({
             path: paths.join(repository, path),
             contents,
-            overwrite: false,
           }),
           (file, exit) =>
             Exit.isSuccess(exit)

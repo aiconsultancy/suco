@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { makeRun } from "suco/commands";
-import { WriteFile } from "suco/files";
+import { ReplaceFile } from "suco/files";
 import { BuildPackage, PackageNotBuilt } from "./contract.ts";
 
 const TARGET = "dist/npm";
@@ -77,7 +77,7 @@ export const BuildPackageLive = BuildPackage.live(
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
     const run = yield* makeRun;
-    const writeFile = yield* WriteFile;
+    const replaceFile = yield* ReplaceFile;
 
     return () =>
       Effect.gen(function* () {
@@ -119,11 +119,10 @@ export const BuildPackageLive = BuildPackage.live(
           fs.remove(paths.join(lib, file)),
         );
 
-        yield* writeFile({
+        yield* replaceFile({
           path: paths.join(TARGET, "package.json"),
           contents: `${yield* encodeJson(published(manifest))}\n`,
-          overwrite: true,
-        }).pipe(Effect.catchTag("FileExists", Effect.die));
+        });
         return { folder: TARGET, version: manifest.version };
       }).pipe(
         Effect.catchTags({

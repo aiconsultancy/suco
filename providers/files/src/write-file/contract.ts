@@ -12,12 +12,11 @@ export class FileNotWritten extends Schema.TaggedError<FileNotWritten>()(
 
 export class WriteFile extends Ability("write-file", {
   description:
-    "Write text to a file and create its parent folders. Refuses to replace a file unless `overwrite` is true.",
-  effect: "destroys",
+    "Write text to a new file and create its parent folders. It never replaces a file.",
+  effect: "writes",
   input: {
     path: Schema.NonEmptyString,
     contents: Schema.String,
-    overwrite: Schema.Boolean,
   },
   output: { path: Schema.String },
   errors: [FileExists, FileNotWritten],
