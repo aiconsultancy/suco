@@ -73,7 +73,9 @@ test(
         yield* write(`${project}/${FOLDER}`, next);
         const changed = run();
         expect(changed.exitCode).toBe(1);
-        expect(changed.stderr).toContain("then run: suco trust greet");
+        // One warning for both, with one command.
+        expect(changed.stderr.match(/WARN/gu)).toHaveLength(1);
+        expect(changed.stderr).toContain("run: suco trust greet say-hello\n");
         expect(existsSync(ran)).toBe(false);
         expect(run(`${home}/tree`).stdout).toContain('"Hello you"');
 
@@ -175,13 +177,17 @@ test(
         // Trust would not help, so Suco does not ask for it.
         const before = run();
         expect(before.stdout).toContain('"Hello you"');
-        expect(before.stderr).toContain("Another ability has this name");
+        expect(before.stderr).toContain(
+          "other abilities have their names: say-hello",
+        );
         expect(before.stderr).not.toContain("suco trust");
 
         expect(sucoIn(project, "trust", "say-hello").exitCode).toBe(0);
         expect(run()).toMatchObject({
           stdout: expect.stringContaining('"Hello you"'),
-          stderr: expect.stringContaining("Another ability has this name"),
+          stderr: expect.stringContaining(
+            "other abilities have their names: say-hello",
+          ),
         });
       }),
     ),
@@ -250,7 +256,7 @@ test(
           ...INPUT,
         );
         expect(stdout).toContain('"Hello you"');
-        expect(stderr).toContain("The ability closed of this project");
+        expect(stderr).toContain("as they are now: closed.");
         // It is a file, and not the folder of an ability.
         expect(stderr).not.toContain("notes");
         expect(sucoIn(project, "trust", "closed")).toMatchObject({

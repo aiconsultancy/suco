@@ -1,4 +1,4 @@
-import { Effect, Option, Path, Schema } from "effect";
+import { Effect, Path, Schema } from "effect";
 import { copyAbilities } from "./add.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
@@ -63,43 +63,36 @@ const isCurrent = Effect.fnUntraced(function* (
 });
 
 /**
- * The copies that are still the same as in the project. There is a warning for each
- * other ability. If its name `isTaken`, trust does not help.
+ * The copies that are still the same as in the project. A warning names the others. If the
+ * name of an ability `isTaken`, trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
   abilities: ProjectAbilities,
   isTaken: (name: string) => boolean,
 ) {
   const paths = yield* Path.Path;
-  const { source, directory } = abilities;
-  const { names } = yield* offerOf(source);
-  const folders = yield* Effect.forEach(names, (name) => {
-    const theirs = paths.join(source, name);
-    const copy = paths.join(directory, name);
-    const leaveOut = (reason: string) =>
-      Effect.logWarning(
-        `The ability ${name} of this project is left out`,
-        reason,
-      ).pipe(Effect.as(Option.none<AbilityFolder>()));
-    if (isTaken(name)) {
-      return leaveOut("Another ability has this name");
-    }
-    return isCurrent(abilities, name).pipe(
-      Effect.orElseSucceed(() => false),
-      Effect.flatMap((isTrusted) =>
-        isTrusted
-          ? Effect.succeedSome({ name, folder: copy })
-          : // The project chooses this path, which can have line breaks.
-            quote(theirs).pipe(
-              Effect.orDie,
-              Effect.flatMap((path) =>
-                leaveOut(
-                  `Read ${path} and what it imports, then run: suco trust ${name}`,
-                ),
-              ),
-            ),
-      ),
+  const { names } = yield* offerOf(abilities.source);
+  const taken = names.filter(isTaken);
+  const others = names.filter((name) => !taken.includes(name));
+  const trusted = yield* Effect.filter(others, (name) =>
+    isCurrent(abilities, name).pipe(Effect.orElseSucceed(() => false)),
+  );
+  const untrusted = others.filter((name) => !trusted.includes(name));
+  if (taken.length > 0) {
+    yield* Effect.logWarning(
+      `Suco leaves out abilities of this project, because other abilities have their names: ${taken.join(", ")}`,
     );
-  });
-  return folders.flatMap(Option.toArray);
+  }
+  if (untrusted.length > 0) {
+    // The project chooses this path, which can have line breaks.
+    const source = yield* quote(abilities.source).pipe(Effect.orDie);
+    yield* Effect.logWarning(
+      `Suco leaves out abilities of this project that you do not trust as they are now: ${untrusted.join(", ")}.`,
+      `Read them and what they import in ${source}, then run: suco trust ${untrusted.join(" ")}`,
+    );
+  }
+  return trusted.map((name): AbilityFolder => ({
+    name,
+    folder: paths.join(abilities.directory, name),
+  }));
 });
