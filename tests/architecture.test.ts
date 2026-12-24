@@ -118,7 +118,7 @@ const problemWith = (file: string, specifier: string): string | undefined => {
     return "not allowed";
   }
   const isPublic =
-    /\/(?:index|service|contract)\.ts$/u.test(target) ||
+    /^(?!.*\/internal\/).*\/(?:index|service|contract)\.ts$/u.test(target) ||
     (/^providers\/[^/]+\/index\.ts$/u.test(file) &&
       target.endsWith("/live.ts"));
   return isPath && homeOf(file) !== homeOf(target) && !isPublic
@@ -153,6 +153,8 @@ test("each file is in a place that has a meaning", () => {
     "providers/one/client/helper.ts",
   ];
   expect(wrong.filter(hasPlace)).toEqual([]);
+  const gone = portable.filter((folder) => !existsSync(join(ROOT, folder)));
+  expect(gone).toEqual([]);
 });
 
 test("each part imports only what it can, by a public name", () => {
