@@ -1,6 +1,7 @@
 import { definePlugin, defineRule, type ESTree } from "@oxlint/plugins";
 
 const MUTABLE = new Set(["Map", "Set", "WeakMap", "WeakSet"]);
+const TESTS = new Set(["test", "it"]);
 const RUN = /^run(?:Promise|Sync|Fork|Callback)/u;
 
 const propOf = (node: ESTree.MemberExpression): string | undefined =>
@@ -30,24 +31,22 @@ const isRunCall = (expr: ESTree.Expression): boolean => {
   return false;
 };
 
-const isRawEffect = (expr: ESTree.Expression): boolean => {
-  if (expr.type !== "CallExpression" || isRunCall(expr)) {
+const isRawEffect = (expr: ESTree.Node): boolean => {
+  if (expr.type === "CallExpression") {
+    return !isRunCall(expr) && isRawEffect(expr.callee);
+  }
+  if (expr.type !== "MemberExpression") {
     return false;
   }
-  if (expr.callee.type !== "MemberExpression") {
-    return false;
-  }
-  const prop = propOf(expr.callee);
+  const prop = propOf(expr);
   if (prop === "pipe") {
-    return (
-      expr.callee.object.type !== "Super" && isRawEffect(expr.callee.object)
-    );
+    return isRawEffect(expr.object);
   }
   return (
     prop !== undefined &&
     !RUN.test(prop) &&
-    expr.callee.object.type === "Identifier" &&
-    expr.callee.object.name === "Effect"
+    expr.object.type === "Identifier" &&
+    expr.object.name === "Effect"
   );
 };
 
@@ -97,54 +96,44 @@ const noModuleMutableState = defineRule({
   },
 });
 
+const isTest = (callee: ESTree.Expression | ESTree.Super): boolean => {
+  // `test.each(rows)(name, run)` has a call as its callee.
+  if (callee.type === "CallExpression") {
+    return isTest(callee.callee);
+  }
+  if (callee.type === "MemberExpression") {
+    return isTest(callee.object) || TESTS.has(propOf(callee) ?? "");
+  }
+  return callee.type === "Identifier" && TESTS.has(callee.name);
+};
+
 const testReturnsPromise = defineRule({
   meta: {
     type: "problem",
     docs: { description: "Reject bun:test callbacks returning a raw Effect." },
   },
   create(context) {
+    const check = (run: ESTree.Node, result: ESTree.Node | null) => {
+      const isRun =
+        run.parent?.type === "CallExpression" && isTest(run.parent.callee);
+      if (isRun && result !== null && isRawEffect(result)) {
+        context.report({
+          node: result,
+          message: "Wrap the returned Effect in Effect.runPromise(...).",
+        });
+      }
+    };
     return {
-      CallExpression(node) {
-        let name: string | undefined;
-        if (node.callee.type === "Identifier") {
-          name = node.callee.name;
-        } else if (
-          node.callee.type === "MemberExpression" &&
-          node.callee.object.type === "Identifier"
-        ) {
-          name = node.callee.object.name;
+      ArrowFunctionExpression(node) {
+        check(node, node.body);
+      },
+      ReturnStatement(node) {
+        let run: ESTree.Node | null = node.parent;
+        while (run !== null && !run.type.includes("Function")) {
+          run = run.parent;
         }
-        if (name !== "test" && name !== "it") {
-          return;
-        }
-        const cb = node.arguments.find(
-          (arg): arg is ESTree.ArrowFunctionExpression | ESTree.Function =>
-            arg.type === "ArrowFunctionExpression" ||
-            arg.type === "FunctionExpression",
-        );
-        if (!cb?.body) {
-          return;
-        }
-        if (cb.body.type !== "BlockStatement") {
-          if (isRawEffect(cb.body)) {
-            context.report({
-              node: cb.body,
-              message: "Wrap the returned Effect in Effect.runPromise(...).",
-            });
-          }
-          return;
-        }
-        for (const stmt of cb.body.body) {
-          if (
-            stmt.type === "ReturnStatement" &&
-            stmt.argument &&
-            isRawEffect(stmt.argument)
-          ) {
-            context.report({
-              node: stmt,
-              message: "Wrap the returned Effect in Effect.runPromise(...).",
-            });
-          }
+        if (run !== null) {
+          check(run, node.argument);
         }
       },
     };

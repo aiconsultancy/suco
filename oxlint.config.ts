@@ -106,6 +106,10 @@ export default defineConfig({
     ...strict.rules,
     ...effectNativeErrors,
     "effecttsgo/deterministic-keys": "error",
+    "effecttsgo/effect-try-without-catch": "error",
+    "effecttsgo/nested-effect-gen-yield": "error",
+    "effecttsgo/new-schema-class": "error",
+    "effecttsgo/unsafe-effect-type-assertion": "error",
     "effecttsgo/effect-do-notation": "error",
     "effecttsgo/for-loop-push-to-for-each": "error",
     "effecttsgo/missed-pipeable-opportunity": "error",
@@ -256,30 +260,20 @@ export default defineConfig({
             message: "Call Effect.run* only in declared hostBridges or tests.",
           })),
         ],
+        "typescript/no-restricted-types": [
+          "error",
+          {
+            types: {
+              Promise: "Return an Effect, never a Promise.",
+              PromiseLike: "Return an Effect, never a PromiseLike.",
+            },
+          },
+        ],
         "eslint/complexity": ["error", 15],
         "eslint/max-lines": ["error", { max: 1000, skipBlankLines: true }],
         "eslint/max-depth": ["error", 3],
         "eslint/max-params": ["error", 5],
         "effect-af/no-module-mutable-state": "error",
-      },
-    },
-    {
-      files: [
-        "packages/*/src/service.ts",
-        "packages/core/src/*/service.ts",
-        "providers/*/client/service.ts",
-      ],
-      rules: {
-        "typescript/no-restricted-types": [
-          "error",
-          {
-            types: {
-              Promise: "Service contracts must return Effect, never Promise.",
-              PromiseLike:
-                "Service contracts must return Effect, never PromiseLike.",
-            },
-          },
-        ],
       },
     },
     {
