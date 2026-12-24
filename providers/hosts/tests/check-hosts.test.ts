@@ -10,89 +10,85 @@ import { PingHost, PingUnavailable } from "../src/ping-host/contract.ts";
 import { WatchHosts } from "../src/watch-hosts/contract.ts";
 import { WatchHostsLive } from "../src/watch-hosts/live.ts";
 
-const makeLayer = (down: Ref.Ref<string>) => {
-  const ping = PingHost.live(
-    Effect.succeed(({ host }) =>
-      host === "broken"
-        ? PingUnavailable.make({ reason: "NotFound" })
-        : Ref.get(down).pipe(
-            Effect.map((bad) => ({ host, reachable: host !== bad })),
-          ),
-    ),
-  );
-  return Layer.mergeAll(CheckHostsLive.layer, WatchHostsLive.layer).pipe(
-    Layer.provide(
-      Layer.mergeAll(ValidateConfigLive.layer, WriteFileLive.layer, ping.layer),
-    ),
-    Layer.provide([memoryStatesLayer, RunLog.layerNoop]),
-    Layer.provideMerge(BunServices.layer),
-  );
-};
-
-test("check-hosts writes the report and propagates sub-ability failures", () =>
+test("check-hosts writes report / propagates errors and watch-hosts reports only changes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const down = yield* Ref.make("down");
-      const check = (config: string, badReport = false) =>
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const dir = yield* fs.makeTempDirectoryScoped();
-          const configPath = `${dir}/hosts.yaml`;
-          const reportPath = badReport
-            ? `${configPath}/report.json`
-            : `${dir}/report.json`;
-          yield* fs.writeFileString(configPath, config);
-          const output = yield* (yield* CheckHosts)({
-            configPath,
-            reportPath,
-          });
-          const report = yield* fs
-            .readFileString(reportPath)
-            .pipe(
-              Effect.flatMap(
-                Schema.decodeEffect(Schema.fromJsonString(HostReport)),
+      const ping = PingHost.live(
+        Effect.succeed(({ host }) =>
+          host === "broken"
+            ? PingUnavailable.make({ reason: "NotFound" })
+            : Ref.get(down).pipe(
+                Effect.map((bad) => ({ host, reachable: host !== bad })),
               ),
-            );
-          return { output, report };
-        }).pipe(Effect.scoped);
+        ),
+      );
+      const layer = Layer.mergeAll(
+        CheckHostsLive.layer,
+        WatchHostsLive.layer,
+      ).pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ValidateConfigLive.layer,
+            WriteFileLive.layer,
+            ping.layer,
+          ),
+        ),
+        Layer.provide([memoryStatesLayer, RunLog.layerNoop]),
+        Layer.provideMerge(BunServices.layer),
+      );
 
       yield* Effect.gen(function* () {
-        const { output, report } = yield* check("hosts: [up, down]\n");
+        const fs = yield* FileSystem.FileSystem;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const checkHosts = yield* CheckHosts;
+        const runCheck = (config: string, badReport = false) =>
+          Effect.gen(function* () {
+            const configPath = `${dir}/hosts.yaml`;
+            const reportPath = badReport
+              ? `${configPath}/r.json`
+              : `${dir}/r.json`;
+            yield* fs.writeFileString(configPath, config);
+            const output = yield* checkHosts({ configPath, reportPath });
+            const report = yield* fs
+              .readFileString(reportPath)
+              .pipe(
+                Effect.flatMap(
+                  Schema.decodeEffect(Schema.fromJsonString(HostReport)),
+                ),
+              );
+            return { output, report };
+          });
+
+        const { output, report } = yield* runCheck("hosts: [up, down]\n");
         expect(output).toEqual({ reachable: ["up"], unreachable: ["down"] });
         expect(report).toEqual(output);
-        expect((yield* Effect.flip(check("hosts: [broken]\n")))._tag).toBe(
+        expect((yield* Effect.flip(runCheck("hosts: [broken]\n")))._tag).toBe(
           "PingUnavailable",
         );
-        expect((yield* Effect.flip(check('hosts: ["-f"]\n')))._tag).toBe(
+        expect((yield* Effect.flip(runCheck('hosts: ["-f"]\n')))._tag).toBe(
           "ConfigInvalid",
         );
-        expect((yield* Effect.flip(check("hosts: [up]\n", true)))._tag).toBe(
+        expect((yield* Effect.flip(runCheck("hosts: [up]\n", true)))._tag).toBe(
           "FileNotWritten",
         );
-      }).pipe(Effect.provide(makeLayer(down)));
-    }),
-  ));
 
-test("watch-hosts reports only what changed since the last check", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const down = yield* Ref.make("db");
-      yield* Effect.gen(function* () {
         const watch = yield* WatchHosts;
-        const check = (...hosts: ReadonlyArray<string>) =>
+        const seen = (...hosts: ReadonlyArray<string>) =>
           watch({ hosts }).pipe(Effect.map(({ changes }) => changes));
-        expect(yield* check("web", "db", "web")).toEqual([
+        yield* Ref.set(down, "db");
+        expect(yield* seen("web", "db", "web")).toEqual([
           { host: "web", reachable: true, before: null },
           { host: "db", reachable: false, before: null },
         ]);
-        expect(yield* check("web", "db")).toEqual([]);
+        expect(yield* seen("web", "db")).toEqual([]);
         yield* Ref.set(down, "web");
-        expect(yield* check("db")).toEqual([
+        expect(yield* seen("db")).toEqual([
           { host: "db", reachable: true, before: false },
         ]);
-        expect(yield* check("web", "db")).toEqual([
+        expect(yield* seen("web", "db")).toEqual([
           { host: "web", reachable: false, before: true },
         ]);
-      }).pipe(Effect.provide(makeLayer(down)));
+      }).pipe(Effect.scoped, Effect.provide(layer));
     }),
   ));

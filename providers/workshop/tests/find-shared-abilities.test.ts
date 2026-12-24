@@ -14,7 +14,6 @@ const ability = (name: string, description: string) => ({
   secrets: [],
 });
 
-/** GitHub, with these files, and what it was asked. */
 const gitHub = (
   repositories: ReadonlyArray<string>,
   indexes: Readonly<Record<string, unknown>>,
@@ -62,7 +61,7 @@ const find = (
     ),
   );
 
-test("a search finds shared abilities, and gives the command that adds each", () =>
+test("search filters shared abilities, sends GITHUB_TOKEN, and reports HTTP errors", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const hub = gitHub(
@@ -87,7 +86,6 @@ test("a search finds shared abilities, and gives the command that adds each", ()
       expect(abilities).toEqual([
         {
           ...ability("laranja/say-hello", "Say hello to somebody."),
-          effect: "reads",
           repository: "https://github.com/Laranja/tools",
           add: "suco add Laranja/tools say-hello",
         },
@@ -99,10 +97,25 @@ test("a search finds shared abilities, and gives the command that adds each", ()
       );
       expect((yield* find("", hub)).abilities).toHaveLength(3);
       expect((yield* find("limao", hub)).abilities).toHaveLength(1);
+
+      const authHub = gitHub(["a/b"], { "/a/b": { abilities: [] } });
+      yield* find("", authHub, { GITHUB_TOKEN: TOKEN });
+      expect(authHub.asked).toEqual([
+        `api.github.com Bearer ${TOKEN}`,
+        `raw.githubusercontent.com Bearer ${TOKEN}`,
+      ]);
+      expect(
+        (yield* Effect.flip(
+          find("", gitHub([], {}, 401), { GITHUB_TOKEN: TOKEN }),
+        )).reason,
+      ).toContain("GITHUB_TOKEN can be wrong");
+      expect(
+        (yield* Effect.flip(find("", gitHub([], {}, 403)))).reason,
+      ).toContain("HTTP 403. Try again in a minute");
     }),
   ));
 
-test("an index of others has no hidden text, and cannot flood an agent", () =>
+test("untrusted indexes reject hidden/control text, huge payloads, and cap results at 50", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const good = ability("wave", "Say hello with a hand.");
@@ -118,15 +131,11 @@ test("an index of others has no hidden text, and cannot flood an agent", () =>
       const { abilities, more, unreadable } = yield* find(
         "",
         gitHub(
-          [
-            ...Object.keys(wrong).map((path) => path.slice(1)),
-            "big/a",
-            "lots/a",
-          ],
+          [...Object.keys(wrong).map((p) => p.slice(1)), "big/a", "lots/a"],
           {
             ...Object.fromEntries(
-              Object.entries(wrong).map(([path, one]) => [
-                path,
+              Object.entries(wrong).map(([p, one]) => [
+                p,
                 { abilities: [one] },
               ]),
             ),
@@ -144,24 +153,5 @@ test("an index of others has no hidden text, and cannot flood an agent", () =>
       ]);
       expect(abilities).toHaveLength(50);
       expect(more).toBe(10);
-    }),
-  ));
-
-test("a search uses the token, and says so if GitHub refuses it", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const hub = gitHub(["a/b"], { "/a/b": { abilities: [] } });
-      yield* find("", hub, { GITHUB_TOKEN: TOKEN });
-      expect(hub.asked).toEqual([
-        `api.github.com Bearer ${TOKEN}`,
-        `raw.githubusercontent.com Bearer ${TOKEN}`,
-      ]);
-      const refused = gitHub([], {}, 401);
-      const wrong = yield* Effect.flip(
-        find("", refused, { GITHUB_TOKEN: TOKEN }),
-      );
-      expect(wrong.reason).toContain("GITHUB_TOKEN can be wrong");
-      const limited = yield* Effect.flip(find("", gitHub([], {}, 403)));
-      expect(limited.reason).toContain("HTTP 403. Try again in a minute");
     }),
   ));

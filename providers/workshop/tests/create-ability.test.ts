@@ -16,11 +16,10 @@ const freshLayer = () =>
     Layer.provideMerge(BunServices.layer),
   );
 
-test("create-ability scaffolds valid typechecking code once and rolls back collisions safely", () =>
+test("create-ability scaffolds typechecking code, cleans collisions, and preserves raced user files", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const createAbility = yield* CreateAbility;
       const repository = yield* fs.makeTempDirectoryScoped();
       for (const name of ["node_modules", "packages"]) {
         yield* fs.symlink(`${ROOT}/${name}`, `${repository}/${name}`);
@@ -31,66 +30,67 @@ test("create-ability scaffolds valid typechecking code once and rolls back colli
         `{"extends":"${ROOT}/tsconfig.json","include":["providers"]}`,
       );
 
-      const input = {
-        repository,
-        provider: "hosts",
-        name: "read-dns",
-        description: 'Say "hi" to `${DNS}`',
-      };
-      expect((yield* createAbility(input)).files).toHaveLength(3);
-      const contract = yield* fs.readFileString(
-        `${repository}/providers/hosts/src/read-dns/contract.ts`,
-      );
-      expect(contract).toContain('class ReadDns extends Ability("read-dns"');
-      expect(contract).toContain('"Say \\"hi\\" to `${DNS}`"');
-      expect((yield* Effect.flip(createAbility(input)))._tag).toBe(
-        "FileExists",
-      );
-
-      for (const name of ["schema", "effect", "run-log"]) {
-        yield* createAbility({
+      yield* Effect.gen(function* () {
+        const createAbility = yield* CreateAbility;
+        const input = {
           repository,
           provider: "hosts",
-          name,
-          description: "Read.",
-        });
-      }
-      const { exitCode, stdout } = Bun.spawnSync(
-        [`${ROOT}/node_modules/.bin/tsc`, "--noEmit", "-p", repository],
-        { stdout: "pipe" },
-      );
-      expect(String(stdout)).toBe("");
-      expect(exitCode).toBe(0);
+          name: "read-dns",
+          description: 'Say "hi" to `${DNS}`',
+        };
+        expect((yield* createAbility(input)).files).toHaveLength(3);
+        const contract = yield* fs.readFileString(
+          `${repository}/providers/hosts/src/read-dns/contract.ts`,
+        );
+        expect(contract).toContain('class ReadDns extends Ability("read-dns"');
+        expect(contract).toContain('"Say \\"hi\\" to `${DNS}`"');
+        expect((yield* Effect.flip(createAbility(input)))._tag).toBe(
+          "FileExists",
+        );
 
-      // Collision cleans up files it created and leaves pre-existing file untouched.
-      const blocked = `${repository}/providers/hosts/src/blocked`;
-      yield* fs.makeDirectory(blocked, { recursive: true });
-      yield* fs.writeFileString(`${blocked}/live.ts`, "mine");
-      expect(
-        (yield* Effect.flip(
-          createAbility({
+        for (const name of ["schema", "effect", "run-log"]) {
+          yield* createAbility({
             repository,
             provider: "hosts",
-            name: "blocked",
+            name,
             description: "Read.",
-          }),
-        ))._tag,
-      ).toBe("FileExists");
-      expect(yield* fs.readDirectory(blocked)).toEqual(["live.ts"]);
-      expect(yield* fs.readFileString(`${blocked}/live.ts`)).toBe("mine");
-      expect(
-        yield* fs.exists(`${repository}/providers/hosts/tests/blocked.test.ts`),
-      ).toBe(false);
-    }).pipe(Effect.scoped, Effect.provide(freshLayer())),
-  ));
+          });
+        }
+        const { exitCode, stdout } = Bun.spawnSync(
+          [`${ROOT}/node_modules/.bin/tsc`, "--noEmit", "-p", repository],
+          { stdout: "pipe" },
+        );
+        expect({ exitCode, stdout: String(stdout) }).toEqual({
+          exitCode: 0,
+          stdout: "",
+        });
 
-test("create-ability keeps a file that someone else put in place of its own", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const repository = yield* fs.makeTempDirectoryScoped();
-      const testFile = `${repository}/providers/hosts/tests/read-dns.test.ts`;
-      const WriteFileRaced = WriteFile.live(
+        const blocked = `${repository}/providers/hosts/src/blocked`;
+        yield* fs.makeDirectory(blocked, { recursive: true });
+        yield* fs.writeFileString(`${blocked}/live.ts`, "mine");
+        expect(
+          (yield* Effect.flip(
+            createAbility({
+              repository,
+              provider: "hosts",
+              name: "blocked",
+              description: "Read.",
+            }),
+          ))._tag,
+        ).toBe("FileExists");
+        expect(yield* fs.readDirectory(blocked)).toEqual(["live.ts"]);
+        expect(yield* fs.readFileString(`${blocked}/live.ts`)).toBe("mine");
+        expect(
+          yield* fs.exists(
+            `${repository}/providers/hosts/tests/blocked.test.ts`,
+          ),
+        ).toBe(false);
+      }).pipe(Effect.provide(freshLayer()));
+
+      // Raced file differing by BOM belongs to another writer and must not be deleted on rollback.
+      const racedRepo = yield* fs.makeTempDirectoryScoped();
+      const testFile = `${racedRepo}/providers/hosts/tests/read-dns.test.ts`;
+      const racedWrite = WriteFile.live(
         Effect.succeed(({ path, contents }) =>
           path === testFile
             ? fs
@@ -106,7 +106,7 @@ test("create-ability keeps a file that someone else put in place of its own", ()
       yield* CreateAbility.pipe(
         Effect.flatMap((run) =>
           run({
-            repository,
+            repository: racedRepo,
             provider: "hosts",
             name: "read-dns",
             description: "Read.",
@@ -115,7 +115,7 @@ test("create-ability keeps a file that someone else put in place of its own", ()
         Effect.flip,
         Effect.provide(
           CreateAbilityLive.layer.pipe(
-            Layer.provide(WriteFileRaced.layer),
+            Layer.provide(racedWrite.layer),
             Layer.provide(Layer.merge(RunLog.layerNoop, BunServices.layer)),
           ),
         ),

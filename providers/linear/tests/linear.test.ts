@@ -28,6 +28,10 @@ const abilitiesAt = (url: string, key: { LINEAR_API_KEY?: string } = {}) =>
   );
 const connected = (url: string) =>
   abilitiesAt(url, { LINEAR_API_KEY: API_KEY });
+const failure = FindLinearIssues.pipe(
+  Effect.flatMap((find) => Effect.flip(find({ team: "ENG" }))),
+  Effect.map((err) => ("reason" in err ? [err._tag, err.reason] : [err._tag])),
+);
 
 test("create, find, paginate, deduplicate, and reject missing teams against Linear schema", () =>
   Effect.runPromise(
@@ -52,12 +56,14 @@ test("create, find, paginate, deduplicate, and reject missing teams against Line
         yield* createIssue({ team: "ENG", title: "Disk is full again" });
         expect(
           yield* findIssues({ team: "ENG", title: "DISK IS FULL" }),
-        ).toEqual({ issues: [first], next: null });
+        ).toEqual({
+          issues: [first],
+          next: null,
+        });
         expect(
           (yield* findIssues({ team: "OPS", title: "Disk is full" })).issues,
         ).toEqual([]);
 
-        // ensure-linear-issue reuses unstarted/started issues and creates after completed/canceled.
         const report = ensureIssue({ team: "ENG", title: "Disk is full" }).pipe(
           Effect.map(({ issue, created }) => [issue.identifier, created]),
         );
@@ -69,7 +75,6 @@ test("create, find, paginate, deduplicate, and reject missing teams against Line
         move("ENG-3", "canceled");
         expect(yield* report).toEqual(["ENG-4", true]);
 
-        // Pagination across >50 issues and openOnly filter.
         const ops = { team: "OPS", title: "Disk is full" };
         const closed = yield* createIssue(ops).pipe(Effect.replicateEffect(50));
         expect((yield* findIssues(ops)).next).toBeNull();
@@ -80,7 +85,10 @@ test("create, find, paginate, deduplicate, and reject missing teams against Line
         const page = yield* findIssues(ops);
         expect(page.issues).toHaveLength(50);
         expect(yield* findIssues({ ...ops, after: String(page.next) })).toEqual(
-          { issues: [open], next: null },
+          {
+            issues: [open],
+            next: null,
+          },
         );
         expect(yield* findIssues({ ...ops, openOnly: true })).toEqual({
           issues: [open],
@@ -91,7 +99,6 @@ test("create, find, paginate, deduplicate, and reject missing teams against Line
           created: false,
         });
 
-        // Unknown team fails cleanly on every ability.
         const nope = { team: "NOPE", title: "Disk is full" };
         const notFound = LinearTeamNotFound.make({ team: "NOPE" });
         expect(
@@ -102,18 +109,7 @@ test("create, find, paginate, deduplicate, and reject missing teams against Line
           ]),
         ).toEqual([notFound, notFound, notFound]);
       }).pipe(Effect.provide(connected(url)));
-    }).pipe(Effect.scoped),
-  ));
 
-const failure = Effect.gen(function* () {
-  const error = yield* Effect.flip((yield* FindLinearIssues)({ team: "ENG" }));
-  return "reason" in error ? [error._tag, error.reason] : [error._tag];
-});
-
-test("missing or wrong API key fails with SecretMissing or LinearAccessDenied", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const { url } = yield* linearWorkspace;
       expect(yield* failure.pipe(Effect.provide(abilitiesAt(url)))).toEqual([
         "SecretMissing",
         expect.stringContaining("LINEAR_API_KEY"),
@@ -133,7 +129,7 @@ test.each([
     "Rate limit exceeded",
   ],
   [
-    "non-GraphQL proxy error",
+    "non-GraphQL proxy",
     () => new Response("<h1>Bad gateway</h1>", { status: 502 }),
     "The answer is not GraphQL (HTTP 502)",
   ],
