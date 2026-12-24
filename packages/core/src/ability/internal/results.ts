@@ -24,21 +24,6 @@ const bytesOf = (result: KeptResult) =>
     Effect.map((json) => encoder.encode(json).length + 1),
   );
 
-/** The last `count` of `results`, or as many as there is space for. */
-const newest = Effect.fnUntraced(function* (
-  results: ReadonlyArray<KeptResult>,
-  count: number,
-) {
-  const last = results.slice(-count);
-  const sizes = yield* Effect.forEach(last, bytesOf);
-  let bytes = 0;
-  const tooOld = sizes.findLastIndex((size) => {
-    bytes += size;
-    return bytes > MAX_BYTES;
-  });
-  return last.slice(tooOld + 1);
-});
-
 /**
  * The results that `ability` keeps for this project, oldest first. They are beside
  * its state, so they are in the same place.
@@ -70,23 +55,34 @@ export const resultsOf = (
       .modify(() => Effect.succeed([undefined, Option.none()]))
       .pipe(unavailable),
     /** Keep one more, and forget the oldest if there are more than `count`. */
-    keep: (result: Omit<KeptResult, "at">, count: number) =>
-      Effect.gen(function* () {
-        const at = DateTime.formatIso(yield* DateTime.now);
-        const latest = { at, ...result };
-        if ((yield* bytesOf(latest)) > MAX_BYTES) {
-          return yield* StateUnavailable.make({
-            ability,
-            reason: `It has more than ${String(MAX_BYTES)} bytes`,
+    keep: Effect.fnUntraced(function* (
+      result: Omit<KeptResult, "at">,
+      count: number,
+    ) {
+      const at = DateTime.formatIso(yield* DateTime.now);
+      const latest = { at, ...result };
+      const size = yield* bytesOf(latest);
+      if (size > MAX_BYTES) {
+        return yield* StateUnavailable.make({
+          ability,
+          reason: `It has more than ${String(MAX_BYTES)} bytes`,
+        });
+      }
+      yield* slot.modify(
+        Effect.fnUntraced(function* (stored) {
+          const before = yield* decode(stored);
+          const last = [...before, latest].slice(-count);
+          // Keep the newest suffix that still fits, counting the latest only once.
+          let bytes = size;
+          const sizes = yield* Effect.forEach(last.slice(0, -1), bytesOf);
+          const tooOld = sizes.findLastIndex((n) => {
+            bytes += n;
+            return bytes > MAX_BYTES;
           });
-        }
-        yield* slot.modify((stored) =>
-          decode(stored).pipe(
-            Effect.flatMap((before) => newest([...before, latest], count)),
-            Effect.map((next) => [undefined, Option.some(next)] as const),
-          ),
-        );
-      }).pipe(unavailable),
+          return [undefined, Option.some(last.slice(tooOld + 1))] as const;
+        }),
+      );
+    }, unavailable),
   };
 };
 

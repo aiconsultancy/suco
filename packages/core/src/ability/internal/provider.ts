@@ -26,22 +26,19 @@ const withClients = <Err, R, Clients, E2, R2>(
   withName: (name) => withClients(ability.withName(name), clients),
 });
 
-type ErrorOf<Ability> =
-  Ability extends AbilityImplementation<infer Err, unknown> ? Err : never;
-/** What an ability needs besides other abilities, which the catalogue gives it. */
-type NeedsOf<Ability> =
-  Ability extends AbilityImplementation<unknown, infer R>
-    ? Exclude<R, AbilityKey<string>>
-    : never;
+type Implementations = ReadonlyArray<AbilityImplementation<unknown, unknown>>;
+/** The catalogue supplies the other abilities. */
+type NeedsOf<A extends Implementations> = Exclude<
+  Layer.Services<A[number]["layer"]>,
+  AbilityKey<string>
+>;
 
 /**
  * Put the abilities of one area together, with the `clients` that only they can
  * use. The catalogue makes the clients once for all of them.
  */
 export function Provider<
-  const Abilities extends ReadonlyArray<
-    AbilityImplementation<unknown, unknown>
-  >,
+  const Abilities extends Implementations,
   Clients = never,
   Err = never,
   R = never,
@@ -52,13 +49,13 @@ export function Provider<
     readonly clients?: Layer.Layer<Clients, Err, R>;
   },
 ): Provider<
-  ErrorOf<Abilities[number]> | Err,
-  Exclude<NeedsOf<Abilities[number]>, Clients> | R
+  Layer.Error<Abilities[number]["layer"]> | Err,
+  Exclude<NeedsOf<Abilities>, Clients> | R
 >;
 export function Provider(
   name: string,
   options: {
-    readonly abilities: ReadonlyArray<AbilityImplementation<unknown, unknown>>;
+    readonly abilities: Implementations;
     readonly clients?: Layer.Layer<unknown, unknown, unknown>;
   },
 ): Provider<unknown, unknown> {
