@@ -34,26 +34,29 @@ export const trustAbilities = Effect.fnUntraced(function* (
   });
 });
 
-/** Whether the copies of `name` and of all that it imports are the same as in the project. */
+/**
+ * Whether `name` and all that it imports are as they were when the user trusted `name`, in
+ * the copies and in the project. Trust in another ability can replace a copy that they share.
+ */
 const isCurrent = Effect.fnUntraced(function* (
   { source, directory }: ProjectAbilities,
   name: string,
 ) {
   const paths = yield* Path.Path;
-  // This grows while the loop reads it.
-  const folders = new Set([name]);
-  for (const folder of folders) {
-    const copy = paths.join(directory, folder);
-    // Without a copy, this reads no files of the project.
-    const { digest, needs = [] } = yield* readOrigin(copy);
+  // Without a copy, this reads no files of the project.
+  const { digest, imports } = yield* readOrigin(paths.join(directory, name));
+  if (imports === undefined) {
+    return false;
+  }
+  for (const [folder, trusted] of [
+    [name, digest],
+    ...Object.entries(imports),
+  ] as const) {
     if (
-      digest !== (yield* digestOf(copy)) ||
-      digest !== (yield* digestOf(paths.join(source, folder)))
+      trusted !== (yield* digestOf(paths.join(directory, folder))) ||
+      trusted !== (yield* digestOf(paths.join(source, folder)))
     ) {
       return false;
-    }
-    for (const needed of needs) {
-      folders.add(needed);
     }
   }
   return true;

@@ -277,7 +277,8 @@ do this in the folder of the project:
 suco trust say-hello
 ```
 
-This also trusts the abilities of the project that it uses. Suco makes its own copy of
+This also trusts the abilities and helpers of the project that it imports, and names them. Suco
+makes its own copy of
 these files in your state directory, which is `~/.local/state/suco/trusted` on Linux, and
 loads only that copy. If a file in the project changes, the ability stops until you trust
 it again. You trust an ability once for all worktrees of a repository.

@@ -131,9 +131,33 @@ test(
           [importing("effect/ai"), "imports effect/ai"],
           [{ ...sayHello, "say-hello/a.mjs": 'import "is-odd"' }, "is-odd"],
           [importing("/etc/passwd"), "imports /etc/passwd"],
-          [importing("../../../secret.ts"), "not in the folder of an ability"],
+          [importing("../../../secret.ts"), "imports ../../../secret.ts"],
+          // Bun ignores what is after `?`.
           [
-            importing("../../shared/text.ts"),
+            importing("../../a.ts?/../say-hello/contract.ts"),
+            "imports ../../a.ts?",
+          ],
+          // Bun runs these, but nobody has looked at what they import.
+          [
+            { ...importing("../a.tsx"), "say-hello/a.tsx": "export {};" },
+            "imports ../a.tsx",
+          ],
+          [
+            { ...importing("../A.TS"), "say-hello/A.TS": "export {};" },
+            "imports ../A.TS",
+          ],
+          [
+            {
+              ...importing("../lib"),
+              "say-hello/lib/package.json": '{"main":"../../a.ts"}',
+            },
+            "imports ../lib",
+          ],
+          [
+            {
+              ...importing("../../shared/text.ts"),
+              "shared/text.ts": "export {};",
+            },
             "not in the folder of an ability",
           ],
           [

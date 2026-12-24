@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, rmSync, symlinkSync } from "node:fs";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
 import { install, restore, stagingArea } from "../src/internal/add.ts";
@@ -143,6 +143,47 @@ test(
   60_000,
 );
 
+test(
+  "trust in an ability does not trust another one that shares a helper",
+  () =>
+    withAbilities({}, (_suco, home, _start, sucoIn) =>
+      Effect.gen(function* () {
+        const project = home + "/work";
+        const other = {
+          "other/contract.ts": contract("Other", "other"),
+          "other/live.ts": hello.replaceAll("SayHello", "Other"),
+        };
+        yield* commit(
+          project,
+          inFolder(".agents/abilities", { ...files, ...other }),
+        );
+        const suco = (...args: ReadonlyArray<string>) =>
+          sucoIn(project, ...args);
+        const run = (name: string) =>
+          suco("run", name, "--input", '{"subject":"you"}');
+        expect(suco("trust", "say-hello", "other").exitCode).toBe(0);
+        expect(run("say-hello").stdout).toContain("Hi you");
+
+        yield* write(project + "/.agents/abilities", {
+          "_words/en.ts": 'export const word="Hey";',
+        });
+        const trusted = suco("trust", "other");
+        expect(trusted.exitCode).toBe(0);
+        // The user has to know which code this is about.
+        expect(trusted.stdout).toContain('"_words"');
+        expect(run("other").stdout).toContain("Hey you");
+        expect(run("say-hello").stdout).toBe("");
+        expect(run("say-hello").stderr).toContain("suco trust say-hello");
+
+        symlinkSync(
+          home + "/elsewhere.ts",
+          project + "/.agents/abilities/_text/link.ts",
+        );
+        expect(suco("trust", "say-hello").stderr).toContain("_text has a link");
+      }),
+    ),
+  60_000,
+);
 test("a failed final rename restores earlier helpers and abilities", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;

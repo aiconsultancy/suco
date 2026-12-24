@@ -145,20 +145,14 @@ const protectConsumers = Effect.fnUntraced(function* (
       Effect.option,
     );
     if (Option.isSome(origin) && origin.value.repository === repository) {
-      installed.set(name, origin.value.needs ?? []);
+      installed.set(name, Object.keys(origin.value.imports ?? {}));
     }
   }
-  // Follow the old graph, including helpers imported by other helpers.
-  for (const dependency of affected) {
-    for (const [name, needs] of installed) {
-      if (needs.includes(dependency)) {
-        affected.add(name);
-      }
-    }
-  }
-  const omitted = [...affected].filter(
+  const omitted = [...installed.keys()].filter(
     (name) =>
-      !isHelper(name) && !changes.some((change) => change.name === name),
+      !isHelper(name) &&
+      installed.get(name)?.some((folder) => affected.has(folder)) === true &&
+      !changes.some((change) => change.name === name),
   );
   if (omitted.length > 0) {
     return yield* failed(
@@ -275,7 +269,18 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       if (yield* hasLink(folder)) {
         return yield* failed(`${name} has a link, which Suco does not copy`);
       }
-      yield* writeOrigin(folder, origin, dependencies.get(name));
+    }
+    for (const name of names) {
+      // This grows while the loop reads it.
+      const folders = new Set(dependencies.get(name));
+      const imports: Record<string, string> = {};
+      for (const folder of folders) {
+        imports[folder] = yield* digestOf(paths.join(work, folder));
+        for (const needed of dependencies.get(folder) ?? []) {
+          folders.add(needed);
+        }
+      }
+      yield* writeOrigin(paths.join(work, name), origin, imports);
     }
 
     // Check all as late as possible: the user can work there in the meantime.
@@ -300,8 +305,9 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     yield* install(changes, area);
     return {
       ...origin,
+      // The user has to know all that they trust.
       abilities: names
-        .filter((name) => !isHelper(name))
+        .filter((name) => options.isSucos || !isHelper(name))
         .map((name) =>
           namespace === undefined ? name : `${namespace}/${name}`,
         ),
