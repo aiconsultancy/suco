@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/aiconsultancy/suco/compare/v0.1.0...v0.2.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **files:** `write-file` has no `overwrite`. Use `replace-file` to replace a file.
+* **cli:** Install the Subspace collection and use owner-qualified names. The suco/subspace provider export and its Worker layer are removed. See SUBSPACE.md for the transition pin.
+
+### Features
+
+* **cli:** combine abilities in code ([#23](https://github.com/aiconsultancy/suco/issues/23)) ([448050c](https://github.com/aiconsultancy/suco/commit/448050c7620f58315999dbdfecd6ea0761f502ed))
+* **cli:** make Subspace an optional collection ([#6](https://github.com/aiconsultancy/suco/issues/6)) ([8231593](https://github.com/aiconsultancy/suco/commit/82315930ca1e9b21f14243373b7de782b8a80708))
+* **files:** write only new files, and replace one with replace-file ([#24](https://github.com/aiconsultancy/suco/issues/24)) ([82e3a46](https://github.com/aiconsultancy/suco/commit/82e3a463ea0643d812554044da8ec9bef74f4837))
+* **workshop:** create an ability in any project ([#21](https://github.com/aiconsultancy/suco/issues/21)) ([aadb429](https://github.com/aiconsultancy/suco/commit/aadb429c1f62c3f3a9ffd421f74a1a7b2378bac2))
+
+
+### Bug Fixes
+
+* **library:** keep the old abilities if suco add cannot put them back ([#11](https://github.com/aiconsultancy/suco/issues/11)) ([041d3b4](https://github.com/aiconsultancy/suco/commit/041d3b4484ffcf5054b506e12460789351e3d79d))
+
+
+### Performance Improvements
+
+* **runs:** keep a run as a row, without Alchemy Domain ([#14](https://github.com/aiconsultancy/suco/issues/14)) ([1b42140](https://github.com/aiconsultancy/suco/commit/1b42140d45005e325cc410cdcca879c3f2faa820))
+
 ## 0.1.0 (2026-12-24)
 
 
