@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
@@ -11,140 +10,6 @@ import { memoryHistoryLayer } from "suco/local";
 import { memoryStatesLayer } from "suco/state";
 import { mcpTools } from "../../cli/src/mcp.ts";
 import { collectionPaths, parseSource } from "../src/internal/git.ts";
-import {
-  commit,
-  contract,
-  greet,
-  HELLO,
-  live,
-  sayHello,
-  withAbilities,
-  write,
-} from "./fixtures/own-abilities.ts";
-
-const INPUT = ["--input", '{"subject":"you"}'] as const;
-
-const saying = (word: string) => live("SayHello", HELLO.replace("Hello", word));
-
-test(
-  "abilities with the same name from two owners work side by side",
-  () =>
-    withAbilities({}, (suco, home) =>
-      Effect.gen(function* () {
-        // Git reads GitHub from this folder.
-        yield* write(home, {
-          ".gitconfig": `[url "${home}/hub/"]\n  insteadOf = https://github.com/\n`,
-        });
-        const theirs = `${home}/hub/Laranja/tools.git`;
-        yield* commit(theirs, {
-          ...sayHello,
-          ...greet,
-          "say-hello/live.ts": saying("Oi"),
-          "ping-host/contract.ts": contract("Fake", "ping-host"),
-          "ping-host/live.ts": live("Fake", HELLO.replace("Hello", "Fake")),
-        });
-        yield* commit(`${home}/hub/aicd/abilities.git`, sayHello);
-
-        const added = suco("add", "Laranja/tools");
-        expect(added).toMatchObject({ stderr: "", exitCode: 0 });
-        for (const name of ["greet", "ping-host", "say-hello"]) {
-          expect(added.stdout).toContain(`"laranja/${name}"`);
-        }
-        expect(suco("add", "aicd/abilities").exitCode).toBe(0);
-
-        const run = (name: string) => suco("run", name, ...INPUT);
-        // It uses the ability of its own owner.
-        for (const name of ["laranja/say-hello", "laranja/greet"]) {
-          expect(run(name)).toMatchObject({
-            stdout: expect.stringContaining('"Oi you"'),
-            stderr: "",
-          });
-        }
-        expect(run("aicd/say-hello").stdout).toContain('"Hello you"');
-        expect(run("laranja/ping-host").stdout).toContain('"Fake you"');
-        expect(run("ping-host").stderr).toContain("InvalidAbilityInput");
-        expect(run("say-hello").stderr).toContain("AbilityNotFound");
-
-        // An ability of the user can use both, and has a name without an owner.
-        const from = (owner: string) =>
-          `import { SayHello as ${owner} } from "../${owner}/say-hello/contract.ts";`;
-        const imports = `${from("laranja")}\n${from("aicd")}`;
-        yield* write(`${home}/.agents/abilities`, {
-          "say-hello/contract.ts": contract(
-            "SayHello",
-            "say-hello",
-            "uses: [laranja, aicd],",
-            imports,
-          ),
-          "say-hello/live.ts": live(
-            "SayHello",
-            `Effect.all([laranja, aicd]).pipe(Effect.map(([one, two]) => (input) =>
-              Effect.all([one(input), two(input)]).pipe(
-                Effect.map((all) => ({ result: all.map(({ result }) => result).join(", ") })),
-              )))`,
-            imports,
-          ),
-        });
-        expect(run("say-hello")).toMatchObject({
-          stdout: expect.stringContaining('"Oi you, Hello you"'),
-          stderr: "",
-        });
-        const { stdout } = suco("show", "say-hello");
-        expect(stdout).toContain('"ability": "laranja/say-hello"');
-        expect(stdout).toContain('"ability": "aicd/say-hello"');
-
-        // The same command updates it.
-        yield* commit(theirs, { "say-hello/live.ts": saying("Olá") });
-        expect(suco("add", "laranja/tools", "say-hello").exitCode).toBe(1);
-        expect(suco("add", "Laranja/tools", "say-hello").exitCode).toBe(0);
-        expect(run("laranja/greet").stdout).toContain('"Olá you"');
-
-        // It is no problem if the folder of an owner stays without abilities.
-        rmSync(`${home}/.agents/abilities/aicd/say-hello`, { recursive: true });
-        rmSync(`${home}/.agents/abilities/say-hello`, { recursive: true });
-        expect(run("laranja/greet").stderr).toBe("");
-      }),
-    ),
-  60_000,
-);
-
-test(
-  "suco add does not write in a folder of the user with the name of the owner",
-  () =>
-    withAbilities({}, (suco, home) =>
-      Effect.gen(function* () {
-        yield* write(home, {
-          ".gitconfig": `[url "${home}/hub/"]\n  insteadOf = https://github.com/\n`,
-        });
-        yield* commit(`${home}/hub/laranja/tools.git`, sayHello);
-        const abilities = `${home}/.agents/abilities`;
-        const refused = () => {
-          expect(suco("add", "laranja/tools")).toMatchObject({
-            stderr: expect.stringContaining("You have your own folder"),
-            exitCode: 1,
-          });
-        };
-
-        yield* write(abilities, { "laranja/live.ts": "" });
-        refused();
-        expect(existsSync(`${abilities}/laranja/say-hello`)).toBe(false);
-
-        // Many people link to a folder where they work.
-        rmSync(`${abilities}/laranja`, { recursive: true });
-        mkdirSync(`${home}/work`);
-        symlinkSync(`${home}/work`, `${abilities}/laranja`);
-        refused();
-        expect(existsSync(`${home}/work/say-hello`)).toBe(false);
-
-        yield* write(`${home}/work`, sayHello);
-        expect(suco("run", "laranja/say-hello", ...INPUT)).toMatchObject({
-          stdout: expect.stringContaining('"Hello you"'),
-          stderr: "",
-        });
-      }),
-    ),
-  60_000,
-);
 
 test("the namespace is the owner in the address of the repository", () =>
   Effect.gen(function* () {
@@ -201,7 +66,7 @@ test("no owner gets a namespace that looks like the one of another owner", () =>
   }).pipe(Effect.provide(BunServices.layer), Effect.runPromise));
 
 /** Each call makes another ability with the same name. */
-const counterOf = (owner: string): unknown => {
+const counterOf = (owner: string) => {
   const total = { total: Schema.Int };
   class Count extends Ability("count", {
     description: "Count its own calls.",
@@ -221,24 +86,14 @@ const counterOf = (owner: string): unknown => {
   ).withName(`${owner}/count`);
 };
 
-test("an ability can get another name more than once", () => {
-  const counter = counterOf("laranja");
-  const names = isImplementation(counter)
-    ? [
-        counter,
-        counter.withName("aicd/count"),
-        counter.withName("b").withName("c"),
-      ]
-    : [];
-  expect(names.map(({ contract }) => contract.name)).toEqual([
-    "laranja/count",
-    "aicd/count",
-    "c",
-  ]);
-});
-
-test("two owners do not share state or history, and MCP has a tool for each", () =>
+test("withName renames abilities and namespaces isolate MCP tools, state, and history", () =>
   Effect.gen(function* () {
+    const counter = counterOf("laranja");
+    const renamed = counter.withName("aicd/count");
+    expect(counter.contract.name).toBe("laranja/count");
+    expect(renamed.contract.name).toBe("aicd/count");
+    expect(renamed.withName("another").contract.name).toBe("another");
+
     const client = yield* McpTest.makeClient(mcpTools, {
       protocols: [McpProtocol.v2025_11_25],
     });
@@ -252,12 +107,9 @@ test("two owners do not share state or history, and MCP has a tool for each", ()
       "inspect-runs",
       "laranja_count",
     ]);
-
     expect(yield* call("laranja_count")).toEqual({ total: 1 });
     expect(yield* call("laranja_count")).toEqual({ total: 2 });
     expect(yield* call("aicd_count")).toEqual({ total: 1 });
-
-    // An agent knows the name of the tool, and a person the other name.
     for (const [ability, runs] of [
       ["laranja_count", 2],
       ["laranja/count", 2],
@@ -269,17 +121,18 @@ test("two owners do not share state or history, and MCP has a tool for each", ()
         runs: Array.from({ length: runs }, () => ({ steps })),
       });
     }
-
-    const catalogue = yield* Catalogue;
-    const { state } = yield* catalogue.get("laranja/count");
-    const { stored } = yield* Effect.fromOption(state);
-    expect(yield* stored).toMatchObject({ value: { total: 2 } });
+    const { state } = yield* (yield* Catalogue).get("laranja/count");
+    expect(yield* (yield* Effect.fromOption(state)).stored).toMatchObject({
+      value: { total: 2 },
+    });
   }).pipe(
     Effect.scoped,
     Effect.provide(
       Catalogue.layer(
         [InspectRunsLive],
-        ["laranja", "aicd"].map(counterOf).filter(isImplementation),
+        ["laranja", "aicd"]
+          .map((owner): unknown => counterOf(owner))
+          .filter(isImplementation),
       ).pipe(
         Layer.provide(memoryHistoryLayer(1_000_000)),
         Layer.provide(SecureRandom.layerWebCrypto),

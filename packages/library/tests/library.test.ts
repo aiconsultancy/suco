@@ -1,20 +1,19 @@
-import { expect, test } from "bun:test";
+import { expect } from "bun:test";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { Effect, Schema } from "effect";
 import {
   contract,
   HELLO,
   live,
   sayHello,
-  withAbilities,
+  scenario,
 } from "./fixtures/own-abilities.ts";
 
-const PROVIDERS = fileURLToPath(new URL("../../../providers", import.meta.url));
+const PROVIDERS = resolve(import.meta.dir, "../../../providers");
 
 const good = {
-  "say-hello/contract.ts": contract("SayHello", "say-hello"),
-  "say-hello/live.ts": live("SayHello", HELLO),
+  ...sayHello,
   // It uses an ability of Suco, and one from the folder next to it.
   "greet-host/contract.ts": contract(
     "GreetHost",
@@ -68,110 +67,88 @@ const Listed = Schema.fromJsonString(
   Schema.Struct({ name: Schema.String }).pipe(Schema.Array),
 );
 
-test(
+scenario(
   "an ability in the user's folder works like one of Suco",
-  () =>
-    withAbilities(good, (suco) =>
-      Effect.gen(function* () {
-        const run = suco(
-          "run",
-          "greet-host",
-          "--input",
-          '{"subject":"127.0.0.1"}',
-        );
-        expect(run).toMatchObject({ stderr: "", exitCode: 0 });
-        expect(run.stdout).toContain('"Hello 127.0.0.1"');
-        expect(suco("show", "greet-host").stdout).toContain('"ping-host"');
-      }),
-    ),
-  30_000,
+  (suco) =>
+    Effect.gen(function* () {
+      const input = '{"subject":"127.0.0.1"}';
+      const run = suco("run", "greet-host", "--input", input);
+      expect(run).toMatchObject({ stderr: "", exitCode: 0 });
+      expect(run.stdout).toContain('"Hello 127.0.0.1"');
+      expect(suco("show", "greet-host").stdout).toContain('"ping-host"');
+    }),
+  good,
 );
 
-test(
+scenario(
   "a folder that does not work is left out, and the others work",
-  () =>
-    withAbilities({ ...good, ...bad }, (suco) =>
-      Effect.gen(function* () {
-        const { stdout, stderr, exitCode } = suco(
-          "list",
-          "made",
-          "for",
-          "a",
-          "test",
+  (suco) =>
+    Effect.gen(function* () {
+      const result = suco("list", "made", "for", "a", "test");
+      const { stdout, stderr, exitCode } = result;
+      expect(exitCode).toBe(0);
+      expect(stderr).not.toContain("a-file");
+      const listed = yield* Schema.decodeEffect(Listed)(stdout);
+      expect(listed.map(({ name }) => name)).toEqual([
+        "say-hello",
+        "greet-host",
+      ]);
+      const reasons = {
+        "bad-syntax": "Expected identifier",
+        "no-ability": "must export one ability",
+        "npm-package": "cannot import the package is-odd",
+        "not-ours": "must export one ability",
+        "other-name": "another-name",
+        "write-file": "Another ability has this name",
+        "cannot-start": "no luck",
+        "needs-it": "which is not available",
+      };
+      for (const [name, reason] of Object.entries(reasons)) {
+        expect(stderr).toMatch(
+          new RegExp(`${name} is left out[^\\n]*${reason}`, "u"),
         );
-        expect(exitCode).toBe(0);
-        expect(stderr).not.toContain("a-file");
-        const listed = yield* Schema.decodeEffect(Listed)(stdout);
-        expect(listed.map(({ name }) => name)).toEqual([
-          "say-hello",
-          "greet-host",
-        ]);
-        const reasons = {
-          "bad-syntax": "Expected identifier",
-          "no-ability": "must export one ability",
-          "npm-package": "cannot import the package is-odd",
-          "not-ours": "must export one ability",
-          "other-name": "another-name",
-          "write-file": "Another ability has this name",
-          "cannot-start": "no luck",
-          "needs-it": "which is not available",
-        };
-        for (const [name, reason] of Object.entries(reasons)) {
-          expect(stderr).toMatch(
-            new RegExp(`${name} is left out[^\\n]*${reason}`, "u"),
-          );
-        }
-        expect(suco("show", "write-file").stdout).toContain('"overwrite"');
-      }),
-    ),
-  30_000,
+      }
+      expect(suco("show", "write-file").stdout).toContain('"overwrite"');
+    }),
+  { ...good, ...bad },
 );
 
-test("each provider of Suco can be used in a folder", () => {
-  const names = [...new Bun.Glob("*/index.ts").scanSync(PROVIDERS)].map(
-    (path) => path.split("/")[0],
-  );
-  const text = names.map((name) => `import "suco/${name}";`).join("");
-  return withAbilities(
-    { ...good, "say-hello/live.ts": `${text}${good["say-hello/live.ts"]}` },
-    (suco) =>
-      Effect.sync(() => {
-        expect(names).toEqual(
-          expect.arrayContaining([
-            "files",
-            "history",
-            "hosts",
-            "linear",
-            "workshop",
-          ]),
-        );
-        expect(suco("list", "say-hello")).toMatchObject({
-          stdout: expect.stringContaining("say-hello"),
-          stderr: "",
-          exitCode: 0,
-        });
-      }),
-  );
-}, 30_000);
+const providers = [...new Bun.Glob("*/index.ts").scanSync(PROVIDERS)].map(
+  (path) => path.split("/")[0],
+);
+const imports = providers.map((name) => `import "suco/${name}";`).join("\n");
 
-test(
+scenario(
+  "each provider of Suco can be used in a folder",
+  (suco) =>
+    Effect.sync(() => {
+      const expected = ["files", "history", "hosts", "linear", "workshop"];
+      expect(providers).toEqual(expect.arrayContaining(expected));
+      expect(suco("list", "say-hello")).toMatchObject({
+        stdout: expect.stringContaining("say-hello"),
+        stderr: "",
+        exitCode: 0,
+      });
+    }),
+  { ...good, "say-hello/live.ts": imports + good["say-hello/live.ts"] },
+);
+
+scenario(
   "suco says that it cannot read the folder of the user's abilities",
-  () =>
-    withAbilities(sayHello, (suco, home, _start, sucoIn) =>
-      Effect.sync(() => {
-        const folder = `${home}/.agents/abilities`;
-        // Something else can have the name of that folder.
-        const project = `${home}/project`;
-        mkdirSync(`${project}/.git`, { recursive: true });
-        writeFileSync(`${project}/.agents`, "");
-        expect(sucoIn(project, "list")).toMatchObject({ stderr: "" });
+  (suco, home, _start, sucoIn) =>
+    Effect.sync(() => {
+      const folder = `${home}/.agents/abilities`;
+      // Something else can have the name of that folder.
+      const project = `${home}/project`;
+      mkdirSync(`${project}/.git`, { recursive: true });
+      writeFileSync(`${project}/.agents`, "");
+      expect(sucoIn(project, "list")).toMatchObject({ stderr: "" });
 
-        chmodSync(folder, 0o000);
-        const { stderr, exitCode } = suco("list");
-        chmodSync(folder, 0o755);
-        expect(exitCode).toBe(0);
-        expect(stderr).toContain(`cannot read the abilities in ${folder}`);
-      }),
-    ),
-  30_000,
+      chmodSync(folder, 0o000);
+      const { stderr, exitCode } = suco("list");
+      chmodSync(folder, 0o755);
+      expect(exitCode).toBe(0);
+      expect(stderr).toContain(`cannot read the abilities in ${folder}`);
+    }),
+  sayHello,
 );

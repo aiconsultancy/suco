@@ -1,13 +1,11 @@
-import { expect } from "bun:test";
+import { expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
 
 const PATH = process.env["PATH"];
-const MAIN = fileURLToPath(
-  new URL("../../../cli/src/main.ts", import.meta.url),
-);
+const MAIN = resolve(import.meta.dir, "../../../cli/src/main.ts");
 
 /** The text of a `contract.ts`. */
 export const contract = (id: string, name: string, more = "", imports = "") => `
@@ -77,13 +75,7 @@ export const withAbilities = <A, E>(
     // Many people keep such folders in one place, and link to them.
     yield* fs.makeDirectory(`${home}/dotfiles/agents`, { recursive: true });
     yield* fs.symlink(`${home}/dotfiles/agents`, `${home}/.agents`);
-    for (const [path, text] of Object.entries(files)) {
-      const file = `${home}/.agents/abilities/${path}`;
-      yield* fs.makeDirectory(file.slice(0, file.lastIndexOf("/")), {
-        recursive: true,
-      });
-      yield* fs.writeFileString(file, text);
-    }
+    yield* write(`${home}/.agents/abilities`, files);
     // Not with the flags in the first line of the file, as in the README.
     const command = ["bun", MAIN];
     const options = {
@@ -91,6 +83,8 @@ export const withAbilities = <A, E>(
       env: {
         PATH,
         HOME: home,
+        XDG_CONFIG_HOME: `${home}/.config`,
+        TMPDIR: home,
         XDG_STATE_HOME: `${home}/.local/state`,
         SUCO_DATA: "memory",
         // Git sets these when it runs a hook, for example before a commit.
@@ -114,6 +108,13 @@ export const withAbilities = <A, E>(
       sucoIn,
     );
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);
+
+/** A CLI scenario gets its own home, Git settings and trust store. */
+export const scenario = (
+  name: string,
+  use: Parameters<typeof withAbilities>[1],
+  files: Files = {},
+) => test(name, () => withAbilities(files, use), 60_000);
 
 export type Files = Readonly<Record<string, string>>;
 
