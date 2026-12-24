@@ -81,6 +81,8 @@ This gives `{ "value": ["example.invalid"] }`. `suco code -` reads the program f
 - `inspect-runs` with `{"ability":"code"}` shows what the latest programs called. Suco does
   not keep their text.
 
+[Examples](examples/README.md) has more programs, and abilities that use each other.
+
 ## Words
 
 | Word      | Meaning                                                   | Where                          |
@@ -306,7 +308,8 @@ suco run create-ability --input \
   '{"repository":".","name":"check-release","description":"Say if this project is ready for a release."}'
 ```
 
-It writes the contract and the behaviour, and prints the next steps.
+It writes the contract and the behaviour, and prints the next steps. The
+[examples](examples/README.md) show abilities that read files, run a program and use others.
 
 Everybody who can change the project can change them, so **Suco does not run one
 before you trust it**. Until then, each start gives a warning. Read its files, and then
