@@ -535,7 +535,9 @@ publish it. To release a version:
    before that.
 
 npm knows the workflow through this command, which a person with rights to the package
-runs once. If no version comes out within two days after it, run it again:
+runs once, with npm 11.15 or later. If no version comes out within two days after it,
+remove the expired entry (`npm trust list suco`, then `npm trust revoke suco --id=<id>`) and
+run it again:
 
 ```sh
 npm trust github suco --file release.yml --repo aiconsultancy/suco --allow-stage-publish
