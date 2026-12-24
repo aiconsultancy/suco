@@ -2,7 +2,9 @@ import { Database } from "bun:sqlite";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 
-const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
+const MAIN = fileURLToPath(
+  new URL("../../packages/cli/src/main.ts", import.meta.url),
+);
 
 /** An answer that takes longer is a failure. History gives up after 3 seconds. */
 const PATIENCE = 8_000;

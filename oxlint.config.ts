@@ -1,41 +1,69 @@
+import { readdirSync } from "node:fs";
 import { defineConfig, type OxlintConfig } from "oxlint";
 import policy from "./tests/architecture-policy.json" with { type: "json" };
-import {
-  BANNED_IMPORT_PATHS,
-  BANNED_IMPORT_PATTERNS,
-  buildArchitectureOverrides,
-  domainSliceNames,
-  SRC_BANNED_IMPORT_PATHS,
-  type ArchitecturePolicy,
-} from "./tools/oxlint/architecture-overrides.ts";
 
-const APP_SLUG = "suco";
+const NO_ASYNC_LOCAL_STORAGE =
+  "AsyncLocalStorage is forbidden; use Context.Service / Context.Reference.";
+const NO_HTTP_CLIENT =
+  "Use HttpClient from effect/http instead of a third-party HTTP client.";
+const BANNED_PACKAGES = [
+  ...["node:async_hooks", "async_hooks"].map((name) => ({
+    name,
+    message: NO_ASYNC_LOCAL_STORAGE,
+  })),
+  { name: "zod", message: "Use Effect Schema instead of zod." },
+  ...["axios", "undici", "node-fetch", "got", "superagent"].map((name) => ({
+    name,
+    message: NO_HTTP_CLIENT,
+  })),
+];
+const BANNED_SUBPATHS = BANNED_PACKAGES.map(({ name, message }) => ({
+  group: [`${name}/**`],
+  message,
+}));
 
-const typedPolicy: ArchitecturePolicy = policy;
-const SLICES = domainSliceNames(typedPolicy);
+/** The name of the slice in each folder, which the key of a service has. */
+const SLICES = Object.fromEntries([
+  ...Object.entries(policy.slices).map(([name, { dir }]) => [dir, name]),
+  ...readdirSync(new URL("./providers", import.meta.url), {
+    withFileTypes: true,
+  })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => [`providers/${name}`, name]),
+]);
 
+/** What is not a test. */
+const SOURCES = [
+  "packages/*/src/**/*.ts",
+  "providers/*/{index.ts,{src,client}/**/*.ts}",
+];
 const BANNED_SRC_GLOBALS = [
-  { name: "Promise", message: "Use Effect instead of raw Promise in src/." },
+  {
+    name: "Promise",
+    message: "Use Effect instead of raw Promise in a package.",
+  },
   {
     name: "fetch",
-    message: "Use HttpClient from effect/http instead of raw fetch in src/.",
+    message:
+      "Use HttpClient from effect/http instead of raw fetch in a package.",
   },
   {
     name: "setTimeout",
-    message: "Use Effect.sleep or Schedule instead of setTimeout in src/.",
+    message: "Use Effect.sleep or Schedule instead of setTimeout in a package.",
   },
   {
     name: "setInterval",
-    message: "Use Effect.repeat + Schedule instead of setInterval in src/.",
+    message:
+      "Use Effect.repeat + Schedule instead of setInterval in a package.",
   },
   {
     name: "AbortController",
     message:
-      "Use fiber interruption / Effect.abortSignal instead of AbortController in src/.",
+      "Use fiber interruption / Effect.abortSignal instead of AbortController in a package.",
   },
   {
     name: "Date",
-    message: "Use Clock / DateTime from effect instead of Date in src/.",
+    message: "Use Clock / DateTime from effect instead of Date in a package.",
   },
 ];
 
@@ -78,7 +106,7 @@ export default defineConfig({
     "eslint/prefer-const": "error",
     "eslint/no-restricted-imports": [
       "error",
-      { paths: BANNED_IMPORT_PATHS, patterns: BANNED_IMPORT_PATTERNS },
+      { paths: BANNED_PACKAGES, patterns: BANNED_SUBPATHS },
     ],
     "node/no-process-env": "error",
     "import/no-cycle": ["error", { ignoreTypes: false }],
@@ -260,11 +288,7 @@ export default defineConfig({
   overrides: [
     {
       // Production source: Effect-first posture, ambient bans, ceilings, and custom Effect AF rules
-      files: [
-        "src/**/*.ts",
-        "packages/*/index.ts",
-        "packages/*/{src,clients}/**/*.ts",
-      ],
+      files: SOURCES,
       rules: {
         "oxc/no-async-await": "error",
         "node/no-top-level-await": "error",
@@ -275,7 +299,13 @@ export default defineConfig({
         ],
         "eslint/no-restricted-imports": [
           "error",
-          { paths: SRC_BANNED_IMPORT_PATHS, patterns: BANNED_IMPORT_PATTERNS },
+          {
+            paths: [
+              ...BANNED_PACKAGES,
+              { name: "bun:test", message: "Import bun:test only in a test." },
+            ],
+            patterns: BANNED_SUBPATHS,
+          },
         ],
         "eslint/complexity": ["error", 15],
         "eslint/max-lines": ["error", { max: 1000, skipBlankLines: true }],
@@ -287,29 +317,24 @@ export default defineConfig({
         "effect-af/no-service-constructor-imports": "error",
         "effect-af/require-context-key": [
           "error",
-          { app: APP_SLUG, sliceFromPath: true },
-        ],
-        "effect-af/slice-file-placement": [
-          "error",
-          {
-            slices: [...SLICES],
-            allowedRootFiles: [
-              "index.ts",
-              "service.ts",
-              "errors.ts",
-              "schemas.ts",
-            ],
-          },
+          { app: "suco", slices: SLICES },
         ],
         "effect-af/catch-cause-guard": "error",
         "effect-af/no-test-only-flag": "error",
       },
     },
-    // Generated directly from tests/architecture-policy.json (layers, neighbours, public entrypoints, hostBridges)
-    ...buildArchitectureOverrides(typedPolicy),
+    {
+      // The command puts all layers together.
+      files: ["packages/cli/src/**/*.ts"],
+      rules: { "effecttsgo/strict-effect-provide": "off" },
+    },
+    {
+      files: policy.hostBridges,
+      rules: { "effect-af/no-run-effect-outside-entrypoint": "off" },
+    },
     {
       // Tests (anchored to the tests/ root of the repository or a package; never matches files inside src/)
-      files: ["tests/**/*.ts", "packages/*/tests/**/*.ts"],
+      files: ["tests/**/*.ts", "{packages,providers}/*/tests/**/*.ts"],
       rules: {
         "effect-af/no-bun-test-module-mock": "error",
         "effect-af/test-returns-promise": "error",

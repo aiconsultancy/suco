@@ -1,0 +1,17 @@
+{
+  "name": "@suco/subspace",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Abilities for the issues, projects and decisions of Subspace, and their client.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "suco": "workspace:*"
+  },
+  "peerDependencies": {
+    "effect": "*"
+  }
+}

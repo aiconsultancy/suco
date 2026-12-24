@@ -1,0 +1,23 @@
+{
+  "name": "@suco/alchemy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Makes abilities a part of an Alchemy program: its tools, workflows and databases.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "suco": "workspace:*"
+  },
+  "peerDependencies": {
+    "@alchemy.run/ai": "2.0.0-beta.88",
+    "effect": "*"
+  },
+  "peerDependenciesMeta": {
+    "@alchemy.run/ai": {
+      "optional": true
+    }
+  }
+}

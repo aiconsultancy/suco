@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { currentBinary, execBinary } from "../src/app/binary.ts";
+import { currentBinary, execBinary } from "../packages/cli/src/binary.ts";
 import { startBackgroundBuild } from "./build.ts";
 
 /**
@@ -35,4 +35,4 @@ if (existsSync(join(root, "bun.lock"))) {
 
 startBackgroundBuild(root);
 process.argv.push("mcp");
-await import("../src/main.ts");
+await import("../packages/cli/src/main.ts");

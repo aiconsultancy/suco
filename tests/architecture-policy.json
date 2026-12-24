@@ -1,168 +1,54 @@
 {
-  "layers": [
-    "lib",
-    "shared",
-    "contracts",
-    "config",
-    "slices",
-    "abilities",
-    "app"
-  ],
   "maxNonBlankLines": 1000,
-  "softLineLimit": 500,
-  "rootAllowed": ["src/main.ts", "packages/abilities/index.ts"],
-  "hostBridges": ["src/main.ts"],
-  "loaders": ["src/library/internal/modules.ts"],
+  "hostBridges": ["packages/cli/src/main.ts"],
+  "loaders": ["packages/library/src/internal/modules.ts"],
+  "portable": [
+    "packages/core",
+    "packages/alchemy",
+    "providers/history",
+    "providers/linear",
+    "providers/subspace"
+  ],
   "slices": {
-    "lib": {
-      "layer": "lib",
-      "dir": "src/lib",
-      "required": [],
-      "public": ["*"],
-      "neighbours": []
-    },
-    "shared": {
-      "layer": "shared",
-      "dir": "src/shared",
-      "required": [],
-      "public": ["*"],
-      "neighbours": ["lib"]
-    },
-    "contracts": {
-      "layer": "contracts",
-      "dir": "src/contracts",
-      "required": [],
-      "public": ["*"],
-      "neighbours": ["lib", "shared"]
-    },
-    "config": {
-      "layer": "config",
-      "dir": "src/config",
-      "required": ["index.ts"],
-      "public": ["src/config/index.ts"],
-      "neighbours": ["lib", "shared"]
-    },
-    "storage": {
-      "layer": "slices",
-      "dir": "src/storage",
-      "required": ["index.ts", "service.ts", "errors.ts"],
-      "public": ["src/storage/index.ts", "src/storage/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config"],
-      "retained": {}
-    },
     "runs": {
-      "layer": "slices",
-      "dir": "src/runs",
-      "required": ["index.ts", "service.ts", "schemas.ts"],
-      "public": ["src/runs/index.ts", "src/runs/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "storage"],
-      "retained": {}
+      "dir": "packages/core/src/runs",
+      "imports": []
     },
     "state": {
-      "layer": "slices",
-      "dir": "src/state",
-      "required": ["index.ts", "service.ts", "errors.ts"],
-      "public": ["src/state/index.ts", "src/state/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "storage"],
-      "retained": {}
+      "dir": "packages/core/src/state",
+      "imports": []
     },
     "ability": {
-      "layer": "slices",
-      "dir": "src/ability",
-      "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
-      "public": ["src/ability/index.ts", "src/ability/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "runs", "state"],
-      "retained": {}
-    },
-    "linear": {
-      "layer": "slices",
-      "dir": "packages/abilities/clients/linear",
-      "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
-      "public": [
-        "packages/abilities/clients/linear/index.ts",
-        "packages/abilities/clients/linear/service.ts"
-      ],
-      "neighbours": [],
-      "retained": {}
-    },
-    "subspace": {
-      "layer": "slices",
-      "dir": "packages/abilities/clients/subspace",
-      "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
-      "public": [
-        "packages/abilities/clients/subspace/index.ts",
-        "packages/abilities/clients/subspace/service.ts"
-      ],
-      "neighbours": [],
-      "retained": {}
+      "dir": "packages/core/src/ability",
+      "imports": ["runs", "state"]
     },
     "catalogue": {
-      "layer": "slices",
-      "dir": "src/catalogue",
-      "required": ["index.ts", "service.ts", "errors.ts"],
-      "public": ["src/catalogue/index.ts", "src/catalogue/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "ability"],
-      "retained": {}
+      "dir": "packages/core/src/catalogue",
+      "imports": ["ability"]
     },
     "sharing": {
-      "layer": "slices",
-      "dir": "src/sharing",
-      "required": ["index.ts", "schemas.ts"],
-      "public": ["src/sharing/index.ts"],
-      "neighbours": ["ability"],
-      "retained": {}
+      "dir": "packages/core/src/sharing",
+      "imports": ["ability"]
+    },
+    "local": {
+      "dir": "packages/local/src",
+      "imports": ["runs", "state"]
     },
     "library": {
-      "layer": "slices",
-      "dir": "src/library",
-      "required": ["index.ts", "service.ts", "errors.ts"],
-      "public": ["src/library/index.ts", "src/library/service.ts"],
-      "neighbours": [
-        "lib",
-        "shared",
-        "contracts",
-        "config",
-        "ability",
-        "sharing"
-      ],
-      "retained": {}
+      "dir": "packages/library/src",
+      "imports": ["ability", "sharing"]
     },
     "alchemy": {
-      "layer": "slices",
-      "dir": "src/alchemy",
-      "required": ["index.ts"],
-      "public": ["src/alchemy/index.ts"],
-      "neighbours": ["runs", "state", "ability"],
-      "retained": {}
+      "dir": "packages/alchemy/src",
+      "imports": ["ability", "runs", "state"]
     },
-    "abilities": {
-      "layer": "abilities",
-      "dir": "packages/abilities/src",
-      "required": [],
-      "public": ["*"],
-      "neighbours": ["runs", "linear", "subspace", "ability", "sharing"],
-      "unitEntry": "contract.ts"
-    },
-    "app": {
-      "layer": "app",
-      "dir": "src/app",
-      "required": ["layer.ts"],
-      "public": ["src/app/layer.ts"],
-      "neighbours": [
-        "lib",
-        "shared",
-        "contracts",
-        "config",
-        "linear",
-        "subspace",
-        "state",
-        "storage",
-        "runs",
-        "ability",
-        "catalogue",
-        "library",
-        "abilities"
-      ]
+    "cli": {
+      "dir": "packages/cli/src",
+      "isApp": true,
+      "imports": ["ability", "catalogue", "state", "local", "library"]
     }
+  },
+  "provider": {
+    "imports": ["ability", "runs", "sharing"]
   }
 }

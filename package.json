@@ -8,26 +8,35 @@
     "url": "git+https://github.com/aiconsultancy/suco.git"
   },
   "bin": {
-    "suco": "src/main.ts"
+    "suco": "packages/cli/src/main.ts"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "providers/*"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/ability/index.ts",
-    "./alchemy": "./src/alchemy/index.ts",
-    "./runs": "./src/runs/service.ts",
-    "./sharing": "./src/sharing/index.ts",
-    "./abilities/*/live": "./packages/abilities/src/*/live.ts",
-    "./abilities/*": "./packages/abilities/src/*/contract.ts",
+    ".": "./packages/core/src/ability/index.ts",
+    "./runs": "./packages/core/src/runs/index.ts",
+    "./state": "./packages/core/src/state/index.ts",
+    "./catalogue": "./packages/core/src/catalogue/index.ts",
+    "./sharing": "./packages/core/src/sharing/index.ts",
+    "./local": "./packages/local/src/index.ts",
+    "./library": "./packages/library/src/index.ts",
+    "./alchemy": "./packages/alchemy/src/index.ts",
+    "./files": "./providers/files/index.ts",
+    "./history": "./providers/history/index.ts",
+    "./hosts": "./providers/hosts/index.ts",
+    "./linear": "./providers/linear/index.ts",
+    "./subspace": "./providers/subspace/index.ts",
+    "./workshop": "./providers/workshop/index.ts",
     "./server": "./plugins/opencode.ts"
   },
   "scripts": {
-    "start": "bun --no-install src/main.ts",
-    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.abilities.json",
-    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.abilities.json",
-    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings src packages tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
+    "start": "bun --no-install packages/cli/src/main.ts",
+    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.abilities.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.portable.json",
+    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.abilities.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.portable.json",
+    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings packages providers tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
     "format": "bun x --bun --no-install oxfmt --write .",
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun test"

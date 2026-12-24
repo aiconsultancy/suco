@@ -1,0 +1,114 @@
+import { Effect, FileSystem, Layer, Path } from "effect";
+import { Digest } from "effect/crypto";
+import { UserDirectories } from "effect/persistence";
+import { Catalogue } from "suco/catalogue";
+import {
+  addAbilities,
+  foldersIn,
+  loadAbilities,
+  type ProjectAbilities,
+  type Provided,
+  shareAbilities,
+  trustAbilities,
+  trustedFolders,
+} from "suco/library";
+import { projectOf } from "suco/local";
+import { exportsOfProviders, providers } from "./providers.ts";
+
+const ownAbilities = providers.flatMap(({ abilities }) => abilities);
+
+/** What the abilities in folders get from Suco. */
+const provided: Provided = {
+  names: new Set(ownAbilities.map(({ contract }) => contract.name)),
+  modules: {
+    effect: Effect.promise(() => import("effect")),
+    "effect/encoding": Effect.promise(() => import("effect/encoding")),
+    "effect/http": Effect.promise(() => import("effect/http")),
+    "effect/process": Effect.promise(() => import("effect/process")),
+    suco: Effect.promise(() => import("suco")),
+    ...exportsOfProviders,
+  },
+};
+
+/** Where the user keeps abilities for all projects. */
+const ownDirectory = Effect.gen(function* () {
+  const paths = yield* Path.Path;
+  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the home directory of each OS, and the Effect version is pinned
+  const home = yield* UserDirectories.make().home;
+  return paths.join(home, ".agents/abilities");
+});
+
+/** Add abilities of a Git repository to those of the user. */
+export const addOwnAbilities = Effect.fnUntraced(function* (
+  source: string,
+  names: ReadonlyArray<string>,
+) {
+  const directory = yield* ownDirectory;
+  return yield* addAbilities({ source, names, directory, provided });
+});
+
+/** The abilities of the project that Suco runs in. */
+const projectAbilities = Effect.gen(function* () {
+  const paths = yield* Path.Path;
+  const { digestHex } = yield* Digest.Digest;
+  const { root, id } = yield* projectOf(paths.resolve("."));
+  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
+  const state = yield* UserDirectories.make().state("suco");
+  const name = yield* digestHex(Digest.sha256, new TextEncoder().encode(id));
+  const abilities: ProjectAbilities = {
+    project: id,
+    source: paths.join(root, ".agents/abilities"),
+    directory: paths.join(state, "trusted", name),
+  };
+  return abilities;
+});
+
+/** Trust abilities of this project, as their files are now. */
+export const trustProjectAbilities = Effect.fnUntraced(function* (
+  names: ReadonlyArray<string>,
+) {
+  return yield* trustAbilities(yield* projectAbilities, names, provided);
+});
+
+/** Check the abilities of this project for others, and write their index. */
+export const shareProjectAbilities = Effect.gen(function* () {
+  const paths = yield* Path.Path;
+  const { root: directory } = yield* projectOf(paths.resolve("."));
+  return yield* shareAbilities({ directory, provided });
+});
+
+/** The abilities of the user, and then those of this project that they trust. */
+const loaded = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  // Without a home directory, the user has no abilities of their own.
+  const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
+  const folders = yield* foldersIn(own);
+  const names = new Set(folders.map(({ name }) => name));
+  const trusted = Effect.gen(function* () {
+    const project = yield* projectAbilities;
+    // The home directory can be a project too.
+    const isOwn = yield* fs.realPath(own).pipe(
+      Effect.zipWith(fs.realPath(project.source), (a, b) => a === b),
+      Effect.orElseSucceed(() => false),
+    );
+    return isOwn
+      ? []
+      : yield* trustedFolders(
+          project,
+          (name) => names.has(name) || provided.names.has(name),
+        );
+  });
+  return yield* loadAbilities(
+    [
+      ...folders,
+      // Without a state directory, the user cannot have trusted any.
+      ...(yield* trusted.pipe(Effect.orElseSucceed(() => []))),
+    ],
+    provided,
+  );
+});
+
+/** The abilities that come with Suco, and those that the user added. */
+export const catalogueLayer = Layer.unwrap(
+  loaded.pipe(Effect.map((others) => Catalogue.layer(ownAbilities, others))),
+);

@@ -23,15 +23,6 @@ const MUTABLE_CONTAINERS: ReadonlySet<string> = new Set([
   "WeakSet",
 ]);
 
-const DEFAULT_NON_SLICE_DIRS: ReadonlySet<string> = new Set([
-  "app",
-  "config",
-  "contracts",
-  "lib",
-  "shared",
-  "ui",
-]);
-
 const TEST_FLAG_PATTERN =
   /^(?:allow|enable)[A-Za-z0-9]*(?:For|In|Under)?Test$|(?:ForTest|InTest|TestOnly)$/;
 const KEBAB_SEGMENT_PATTERN = /^[a-z][a-z0-9-]*$/;
@@ -574,32 +565,6 @@ function readStringOption(
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function readBooleanOption(
-  opts: Record<string, unknown>,
-  key: string,
-  fallback: boolean,
-): boolean {
-  const value = opts[key];
-  return typeof value === "boolean" ? value : fallback;
-}
-
-function readStringArrayOption(
-  opts: Record<string, unknown>,
-  key: string,
-): readonly string[] | undefined {
-  const value = opts[key];
-  if (!Array.isArray(value)) {
-    return undefined;
-  }
-  const strings: string[] = [];
-  for (const item of value) {
-    if (typeof item === "string") {
-      strings.push(item);
-    }
-  }
-  return strings;
-}
-
 const noModuleMutableState = defineRule({
   meta: {
     type: "problem",
@@ -671,13 +636,13 @@ const noRunEffectOutsideEntrypoint = defineRule({
       if (matched.kind === "run") {
         context.report({
           node: target,
-          message: `Call \`Effect.${matched.name}\` only in declared hostBridges (e.g. src/main.ts) or tests.`,
+          message: `Call \`Effect.${matched.name}\` only in declared hostBridges (e.g. packages/cli/src/main.ts) or tests.`,
         });
       } else {
         context.report({
           node: target,
           message:
-            "Call `Layer.launch` only in declared hostBridges (e.g. src/main.ts).",
+            "Call `Layer.launch` only in declared hostBridges (e.g. packages/cli/src/main.ts).",
         });
       }
     }
@@ -890,8 +855,7 @@ const noPromiseInServiceContract = defineRule({
     const bindings = createEffectBindings();
     const rel = relative(context.cwd, context.filename).replaceAll("\\", "/");
     const isContractFile =
-      /(?:^|\/)(?:src|clients)\/[^/]+\/service\.ts$/.test(rel) ||
-      /(?:^|\/)src\/contracts\//.test(rel);
+      /(?:^|\/)(?:src(?:\/[^/]+)?|client)\/service\.ts$/.test(rel);
 
     function reportPromise(node: ESTree.Node): void {
       context.report({
@@ -1046,7 +1010,7 @@ const requireContextKey = defineRule({
         type: "object",
         properties: {
           app: { type: "string", minLength: 1 },
-          sliceFromPath: { type: "boolean" },
+          slices: { type: "object" },
         },
         required: ["app"],
         additionalProperties: false,
@@ -1056,7 +1020,7 @@ const requireContextKey = defineRule({
   create(context) {
     const opts = readObjectOption(context.options[0]);
     const configuredApp = readStringOption(opts, "app");
-    const sliceFromPath = readBooleanOption(opts, "sliceFromPath", true);
+    const slices = readObjectOption(opts["slices"]);
     const bindings = createEffectBindings();
 
     return {
@@ -1089,8 +1053,11 @@ const requireContextKey = defineRule({
           "\\",
           "/",
         );
-        const pathMatch = /(?:^|\/)(?:src|clients)\/([^/]+)\//.exec(rel);
-        const expectedSlice = sliceFromPath ? pathMatch?.[1] : undefined;
+        const dir = Object.keys(slices).find((key) =>
+          rel.startsWith(`${key}/`),
+        );
+        const expectedSlice =
+          dir === undefined ? undefined : readStringOption(slices, dir);
 
         const parts = key.split("/");
         const actualApp = parts[0];
@@ -1118,83 +1085,6 @@ const requireContextKey = defineRule({
           context.report({
             node: keyNode ?? outer,
             message: `Context.Service key "${key}" must equal "${expected}".`,
-          });
-        }
-      },
-    };
-  },
-});
-
-const sliceFilePlacement = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Keep domain slice roots restricted to index.ts, service.ts, errors.ts, and schemas.ts; place all other slice modules under internal/.",
-    },
-    schema: [
-      {
-        type: "object",
-        properties: {
-          slices: { type: "array", items: { type: "string" } },
-          allowedRootFiles: { type: "array", items: { type: "string" } },
-        },
-        additionalProperties: false,
-      },
-    ],
-  },
-  create(context) {
-    const opts = readObjectOption(context.options[0]);
-    const allowed = new Set(
-      readStringArrayOption(opts, "allowedRootFiles") ?? [
-        "index.ts",
-        "service.ts",
-        "errors.ts",
-        "schemas.ts",
-      ],
-    );
-    const configuredSlices = readStringArrayOption(opts, "slices");
-    const sliceSet = configuredSlices ? new Set(configuredSlices) : undefined;
-
-    return {
-      Program(node) {
-        const rel = relative(context.cwd, context.filename).replaceAll(
-          "\\",
-          "/",
-        );
-        const match = /^(?:src|packages\/[^/]+\/clients)\/([^/]+)\/(.+)$/.exec(
-          rel,
-        );
-        if (!match) {
-          return;
-        }
-        const dir = match[1];
-        const rest = match[2];
-        if (!dir || !rest) {
-          return;
-        }
-        const isSlice = sliceSet
-          ? sliceSet.has(dir)
-          : !DEFAULT_NON_SLICE_DIRS.has(dir);
-        if (!isSlice) {
-          return;
-        }
-
-        const segments = rest.split("/");
-        if (segments.length === 1) {
-          if (!allowed.has(rest)) {
-            context.report({
-              node,
-              message: `Unexpected slice root file "${rel}". Allowed root files: ${[...allowed].join(", ")}. Move private modules under internal/.`,
-            });
-          }
-          return;
-        }
-
-        if (segments[0] !== "internal") {
-          context.report({
-            node,
-            message: `Unexpected slice subdirectory in "${rel}". Non-root domain modules must live under internal/.`,
           });
         }
       },
@@ -1321,7 +1211,6 @@ export default definePlugin({
     "no-promise-in-service-contract": noPromiseInServiceContract,
     "no-service-constructor-imports": noServiceConstructorImports,
     "require-context-key": requireContextKey,
-    "slice-file-placement": sliceFilePlacement,
     "catch-cause-guard": catchCauseGuard,
     "no-test-only-flag": noTestOnlyFlag,
   },

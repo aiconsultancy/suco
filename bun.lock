@@ -32,8 +32,113 @@
         "@alchemy.run/ai",
       ],
     },
-    "packages/abilities": {
-      "name": "@suco/abilities",
+    "packages/alchemy": {
+      "name": "@suco/alchemy",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "@alchemy.run/ai": "2.0.0-beta.88",
+        "effect": "*",
+      },
+      "optionalPeers": [
+        "@alchemy.run/ai",
+      ],
+    },
+    "packages/cli": {
+      "name": "@suco/cli",
+      "version": "0.1.0",
+      "dependencies": {
+        "@effect/platform-bun": "4.2.2",
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "packages/core": {
+      "name": "@suco/core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "packages/library": {
+      "name": "@suco/library",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "packages/local": {
+      "name": "@suco/local",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/files": {
+      "name": "@suco/files",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/history": {
+      "name": "@suco/history",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/hosts": {
+      "name": "@suco/hosts",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/linear": {
+      "name": "@suco/linear",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/subspace": {
+      "name": "@suco/subspace",
+      "version": "0.1.0",
+      "dependencies": {
+        "suco": "workspace:*",
+      },
+      "peerDependencies": {
+        "effect": "*",
+      },
+    },
+    "providers/workshop": {
+      "name": "@suco/workshop",
       "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
@@ -254,7 +359,27 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.2", "", {}, "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="],
 
-    "@suco/abilities": ["@suco/abilities@workspace:packages/abilities"],
+    "@suco/alchemy": ["@suco/alchemy@workspace:packages/alchemy"],
+
+    "@suco/cli": ["@suco/cli@workspace:packages/cli"],
+
+    "@suco/core": ["@suco/core@workspace:packages/core"],
+
+    "@suco/files": ["@suco/files@workspace:providers/files"],
+
+    "@suco/history": ["@suco/history@workspace:providers/history"],
+
+    "@suco/hosts": ["@suco/hosts@workspace:providers/hosts"],
+
+    "@suco/library": ["@suco/library@workspace:packages/library"],
+
+    "@suco/linear": ["@suco/linear@workspace:providers/linear"],
+
+    "@suco/local": ["@suco/local@workspace:packages/local"],
+
+    "@suco/subspace": ["@suco/subspace@workspace:providers/subspace"],
+
+    "@suco/workshop": ["@suco/workshop@workspace:providers/workshop"],
 
     "@tsrs/darwin-arm64": ["@tsrs/darwin-arm64@7.1.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-n+Wyajwi6dKXjlyUS7Qh3LVUbJTgUEi1y6C+/s0hMt+zzq/E5F0gtqC8WhUHbxhJeYFR7XFD3TzZVO/hC6n3Qg=="],
 

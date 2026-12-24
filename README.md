@@ -43,7 +43,7 @@ For any other agent, `suco mcp` is the MCP server, over stdio:
 
 If the agent does not find `suco`, give it the full path, which `command -v suco` prints.
 
-Do not start Suco as `bun /path/to/suco/src/main.ts` in the folder of another project. Bun
+Do not start Suco as `bun /path/to/suco/packages/cli/src/main.ts` in the folder of another project. Bun
 reads `.env`, `bunfig.toml` and `tsconfig.json` from the folder that it starts in, so the
 project could run its own code in Suco or change where your keys go. The `suco` command and
 the plugins prevent that.
@@ -53,15 +53,16 @@ for approval, so set the approval rules in your agent.
 
 ## Words
 
-| Word      | Meaning                                                 | Where                 |
-| --------- | ------------------------------------------------------- | --------------------- |
-| Ability   | The whole capability, such as `ping-host`               | `packages/abilities/` |
-| Contract  | What it takes, what it returns and how it fails         | `contract.ts`         |
-| Behaviour | How it does the work                                    | `live.ts`             |
-| Composite | An ability that calls other abilities, listed in `uses` | `check-hosts`         |
-| Run       | One execution, linked to the run that called it         | `src/runs/`           |
-| Catalogue | The abilities that agents and people can find           | `src/catalogue/`      |
-| Namespace | Who an added ability is from, as in `laranja/say-hello` | `src/library/`        |
+| Word      | Meaning                                                   | Where                          |
+| --------- | --------------------------------------------------------- | ------------------------------ |
+| Ability   | The whole capability, such as `ping-host`                 | `providers/<name>/src/`        |
+| Contract  | What it takes, what it returns and how it fails           | `contract.ts`                  |
+| Behaviour | How it does the work                                      | `live.ts`                      |
+| Composite | An ability that calls other abilities, listed in `uses`   | `check-hosts`                  |
+| Provider  | The abilities of one area, and the client that they share | `providers/`                   |
+| Run       | One execution, linked to the run that called it           | `packages/core/src/runs/`      |
+| Catalogue | The abilities that agents and people can find             | `packages/core/src/catalogue/` |
+| Namespace | Who an added ability is from, as in `laranja/say-hello`   | `packages/library/`            |
 
 ## Run history
 
@@ -96,7 +97,7 @@ An older Suco used `history-1.sqlite`, or a higher number, and `history.lock`. S
 does not read or delete these files. You can delete them when no older Suco runs.
 
 The rules of a run are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
-aggregate, in `src/runs/internal/run.ts`. Suco keeps the state of each run as one row.
+aggregate, in `packages/core/src/runs/internal/run.ts`. Suco keeps the state of each run as one row.
 
 ## Kept results
 
@@ -153,8 +154,9 @@ export const SayHelloLive = SayHello.live(
 ```
 
 An ability can import `effect`, `effect/encoding`, `effect/http`, `effect/process` and
-`suco`. It can use an ability of Suco from `suco/abilities/<name>`, and one of yours
-from `../<name>/contract.ts`. It cannot use npm packages, and Suco does not download
+`suco`. To use an ability of Suco, import its contract from the `import` that
+`suco show ping-host` gives, which is `suco/hosts`. To use one of yours, import it from
+`../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
 them. It must not write to stdout, for example with `console.log`, because Suco sends
 its results there.
 
@@ -401,11 +403,11 @@ suco run ensure-subspace-issue --input \
 
 ```sh
 suco run create-ability --input \
-  '{"repository":".","name":"read-dns","description":"Look up the DNS records of a host."}'
+  '{"repository":".","provider":"hosts","name":"read-dns","description":"Look up the DNS records of a host."}'
 ```
 
 This writes the contract, the behaviour and a test, and prints the next steps.
-See [AGENTS.md](AGENTS.md) for the rules and `packages/abilities/src/check-hosts` for a
+See [AGENTS.md](AGENTS.md) for the rules and `providers/hosts/src/check-hosts` for a
 composite.
 
 ## Use abilities in Alchemy
@@ -422,8 +424,8 @@ bun add github:aiconsultancy/suco @alchemy.run/ai@2.0.0-beta.88
 
 ```ts
 import * as AI from "@alchemy.run/ai";
-import { PingHost } from "suco/abilities/ping-host";
 import { asTool } from "suco/alchemy";
+import { PingHost } from "suco/hosts";
 
 export class Watcher extends (AI.Process<Watcher>()("Watcher", {
   description: "Say which hosts do not answer.",
@@ -453,7 +455,8 @@ Effect.fnUntraced(function* ({ host }) {
   a function.
 
 The program must provide the `layer` of each ability, for example `InspectRunsLive.layer` from
-`suco/abilities/inspect-runs/live`, and what it needs. `sqlHistory` keeps the run history and
+`suco/history`, and what it needs. `suco/linear` and `suco/subspace` also have the client that
+their abilities need, such as `Linear.layer`. `sqlHistory` keeps the run history and
 `sqlState` keeps the state, in the SQL database of your program. In a Cloudflare Worker that
 is D1:
 

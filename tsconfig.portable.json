@@ -1,0 +1,13 @@
+{
+  // `include` is the same as `portable` in tests/architecture-policy.json. They have no types of Bun and Node.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": [] },
+  "include": [
+    "packages/core",
+    "packages/alchemy",
+    "providers/history",
+    "providers/linear",
+    "providers/subspace"
+  ],
+  "exclude": ["**/node_modules", "**/tests"]
+}

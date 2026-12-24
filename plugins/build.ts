@@ -7,7 +7,7 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { binaryPath } from "../src/app/binary.ts";
+import { binaryPath } from "../packages/cli/src/binary.ts";
 
 /** After this time, a build that has not finished never will. */
 const BUILD_MS = 10 * 60 * 1000;
@@ -71,7 +71,7 @@ export const buildBinary = (root: string): string | undefined => {
         process.execPath,
         ...bunFlags(root),
         "build",
-        join(root, "src", "main.ts"),
+        join(root, "packages/cli/src/main.ts"),
         ...COMPILE_FLAGS,
         "--outfile",
         temp,

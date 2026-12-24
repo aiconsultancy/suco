@@ -1,813 +1,389 @@
 import { expect, test } from "bun:test";
-import {
-  existsSync,
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-} from "node:fs";
-import { isBuiltin } from "node:module";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import {
   isCallExpression,
   isExportDeclaration,
-  isExternalModuleReference,
   isIdentifier,
   isImportDeclaration,
-  isImportEqualsDeclaration,
   isImportTypeNode,
   isLiteralTypeNode,
-  isNoSubstitutionTemplateLiteral,
   isStringLiteral,
   SyntaxKind,
   type Node,
 } from "typescript/ast";
 import { API } from "typescript/async";
 import {
-  buildArchitectureOverrides,
-  domainSliceNames,
-} from "../tools/oxlint/architecture-overrides.ts";
+  checkFiles,
+  checkImports,
+  type Dependencies,
+  type Graph,
+  type Import,
+  type Policy,
+} from "../tools/architecture.ts";
 import rawPolicy from "./architecture-policy.json";
 
 const ROOT = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
-const SRC = join(ROOT, "src");
-const ABILITIES = join(ROOT, "packages/abilities");
-/** Files of a package that are not a part of what it does. */
-const NOT_SOURCE =
-  /^packages\/abilities\/(?:node_modules\/|tests\/|package\.json$)/;
-const SOURCE_EXTENSION = /\.(?:ts|tsx|mts)$/;
-const KEBAB_DIR = /^[a-z][a-z0-9-]*$/;
+const policy: Policy = rawPolicy;
 
-const SlicePolicySchema = Schema.Struct({
-  layer: Schema.String,
-  dir: Schema.String,
-  required: Schema.Array(Schema.String),
-  public: Schema.Array(Schema.String),
-  neighbours: Schema.Array(Schema.String),
-  retained: Schema.optionalKey(
-    Schema.Record(Schema.String, Schema.Literals(["store", "service"])),
-  ),
-  unitEntry: Schema.optionalKey(Schema.String),
-});
-
-const PolicySchema = Schema.Struct({
-  layers: Schema.Array(Schema.String),
-  maxNonBlankLines: Schema.Number,
-  softLineLimit: Schema.Number,
-  rootAllowed: Schema.Array(Schema.String),
-  hostBridges: Schema.Array(Schema.String),
-  /** Files that import what a user has in a folder, so not a literal path. */
-  loaders: Schema.Array(Schema.String),
-  slices: Schema.Record(Schema.String, SlicePolicySchema),
-});
-
-type SlicePolicy = typeof SlicePolicySchema.Type;
-type Policy = typeof PolicySchema.Type;
-type SourceGraph = ReadonlyMap<string, ReadonlySet<string>>;
-
-const policy = Schema.decodeSync(PolicySchema)(rawPolicy);
-
-function portable(path: string): string {
-  return path.replaceAll("\\", "/");
-}
-
-function insideRoot(absPath: string): boolean {
-  const rel = relative(ROOT, absPath);
-  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
-}
-
-function listFiles(dir: string, acc: string[] = []): string[] {
-  if (!existsSync(dir)) {
-    return acc;
-  }
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      listFiles(full, acc);
-    } else if (entry.isFile() || entry.isSymbolicLink()) {
-      acc.push(portable(relative(ROOT, full)));
-    }
-  }
-  return acc.sort((a, b) => a.localeCompare(b));
-}
-
-function listDirectories(dir: string, acc: string[] = []): string[] {
-  if (!existsSync(dir)) {
-    return acc;
-  }
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      const full = join(dir, entry.name);
-      acc.push(portable(relative(ROOT, full)));
-      listDirectories(full, acc);
-    }
-  }
-  return acc.sort((a, b) => a.localeCompare(b));
-}
-
-const sourceFiles = () =>
-  [...listFiles(SRC), ...listFiles(ABILITIES)].filter(
-    (file) => !NOT_SOURCE.test(file),
+const filesOf = (...patterns: ReadonlyArray<string>) =>
+  patterns.flatMap((pattern) =>
+    [...new Bun.Glob(pattern).scanSync({ cwd: ROOT, dot: true })].filter(
+      (file) => !file.includes("node_modules/"),
+    ),
   );
 
-function ownerOf(
-  file: string,
-  activePolicy: Policy,
-): readonly [string, SlicePolicy] | undefined {
-  if (activePolicy.rootAllowed.includes(file)) {
-    const app = activePolicy.slices["app"];
-    return app ? ["app", app] : undefined;
-  }
-  return Object.entries(activePolicy.slices).find(([, slice]) =>
-    file.startsWith(`${slice.dir}/`),
-  );
-}
+/** All that a package has besides its tests and what describes it. */
+const sources = filesOf("{packages,providers}/**/*")
+  .filter(
+    (file) =>
+      !/^[^/]+\/[^/]+\/(?:tests\/|(?:package\.json|[A-Z]+\.md)$)/u.test(file),
+  )
+  .toSorted();
 
-function validatePolicySemantics(activePolicy: Policy): string[] {
-  const violations: string[] = [];
-  const layerSet = new Set(activePolicy.layers);
-  const seenDirs = new Set<string>();
+/** Stands for an import that only a loader can have. It leads to no file. */
+const NOT_LITERAL = "./<not a literal path>";
 
-  for (const [name, slice] of Object.entries(activePolicy.slices)) {
-    if (!layerSet.has(slice.layer)) {
-      violations.push(`policy:unknown-layer:${name}:${slice.layer}`);
-    }
-    if (seenDirs.has(slice.dir)) {
-      violations.push(`policy:duplicate-dir:${slice.dir}`);
-    }
-    seenDirs.add(slice.dir);
-
-    for (const neighbour of slice.neighbours) {
-      if (!(neighbour in activePolicy.slices)) {
-        violations.push(`policy:unknown-neighbour:${name}:${neighbour}`);
-      }
-    }
-    for (const pub of slice.public) {
-      if (pub !== "*" && !pub.startsWith(`${slice.dir}/`)) {
-        violations.push(`policy:public-not-owned:${name}:${pub}`);
-      }
-    }
-    for (const retainedPath of Object.keys(slice.retained ?? {})) {
-      if (!retainedPath.startsWith(`${slice.dir}/`)) {
-        violations.push(`policy:retained-not-owned:${name}:${retainedPath}`);
-      }
-    }
-  }
-
-  for (const bridge of activePolicy.hostBridges) {
-    const owner = ownerOf(bridge, activePolicy);
-    if (
-      !owner ||
-      (owner[1].layer !== "app" && owner[1].layer !== "transports")
-    ) {
-      violations.push(`policy:invalid-host-bridge:${bridge}`);
-    }
-  }
-
-  return violations.sort((a, b) => a.localeCompare(b));
-}
-
-function importsOf(
-  node: Node,
-  file: string,
-  violations: string[],
-): readonly string[] {
-  const imports = new Set<string>();
-
-  const recordLiteral = (value: Node | undefined): boolean => {
-    if (
-      value &&
-      (isStringLiteral(value) || isNoSubstitutionTemplateLiteral(value))
-    ) {
-      imports.add(value.text);
-      return true;
-    }
-    return false;
-  };
-
+/** The specifiers in `node`, also those of types. */
+const specifiersIn = (node: Node, file: string): ReadonlyArray<string> => {
+  const found = new Set<string>();
   const visit = (child: Node): void => {
-    if (isImportDeclaration(child) || isExportDeclaration(child)) {
-      recordLiteral(child.moduleSpecifier);
-    } else if (isImportTypeNode(child) && isLiteralTypeNode(child.argument)) {
-      recordLiteral(child.argument.literal);
-    } else if (
+    const isImport =
       isCallExpression(child) &&
       (child.expression.kind === SyntaxKind.ImportKeyword ||
-        (isIdentifier(child.expression) && child.expression.text === "require"))
-    ) {
-      const arg = child.arguments[0];
-      if (!recordLiteral(arg) && !policy.loaders.includes(file)) {
-        violations.push(`nonliteral-import:${file}`);
-      }
-    } else if (
-      isImportEqualsDeclaration(child) &&
-      isExternalModuleReference(child.moduleReference)
-    ) {
-      recordLiteral(child.moduleReference.expression);
+        (isIdentifier(child.expression) &&
+          child.expression.text === "require"));
+    let specifier: Node | undefined;
+    if (isImportDeclaration(child) || isExportDeclaration(child)) {
+      specifier = child.moduleSpecifier;
+    } else if (isImportTypeNode(child) && isLiteralTypeNode(child.argument)) {
+      specifier = child.argument.literal;
+    } else if (isImport) {
+      specifier = child.arguments[0];
     }
-
+    if (specifier !== undefined && isStringLiteral(specifier)) {
+      found.add(specifier.text);
+    } else if (isImport && !policy.loaders.includes(file)) {
+      found.add(NOT_LITERAL);
+    }
     child.forEachChild(visit);
   };
-
   visit(node);
-  return [...imports].sort((a, b) => a.localeCompare(b));
-}
+  return [...found];
+};
 
-function resolveImportTarget(
-  fromFile: string,
-  specifier: string,
-  violations: string[],
-): string | undefined {
-  if (isAbsolute(specifier) || specifier.startsWith("file:")) {
-    violations.push(`absolute-import:${fromFile}:${specifier}`);
-    return undefined;
-  }
-
-  const fromAbs = join(ROOT, fromFile);
-  if (specifier.startsWith(".")) {
-    const rawTarget = resolve(dirname(fromAbs), specifier);
-    if (!insideRoot(rawTarget)) {
-      violations.push(`outside-repo:${fromFile}:${specifier}`);
-      return undefined;
-    }
-    try {
-      const resolved = Bun.resolveSync(specifier, dirname(fromAbs));
-      if (!insideRoot(resolved)) {
-        violations.push(`outside-repo:${fromFile}:${specifier}`);
-        return undefined;
-      }
-      const stat = lstatSync(resolved);
-      if (stat.isSymbolicLink() || !stat.isFile()) {
-        violations.push(`invalid-target:${fromFile}:${specifier}`);
-        return undefined;
-      }
-      const target = portable(relative(ROOT, resolved));
-      const home = /^packages\/[^/]+\//.exec(fromFile)?.[0] ?? "";
-      if (!target.startsWith(home)) {
-        violations.push(`outside-package:${fromFile}:${specifier}`);
-      }
-      return target;
-    } catch {
-      violations.push(`unresolved-import:${fromFile}:${specifier}`);
-      return undefined;
-    }
-  }
-
-  if (isBuiltin(specifier) || specifier.startsWith("bun:")) {
-    return undefined;
-  }
-
-  let resolved: string;
+/** The file of this repository that an import leads to. */
+const targetOf = (file: string, specifier: string): Partial<Import> => {
   try {
-    resolved = Bun.resolveSync(specifier, dirname(fromAbs));
+    const path = realpathSync(
+      Bun.resolveSync(specifier, dirname(join(ROOT, file))),
+    );
+    const target = relative(ROOT, path);
+    return target.startsWith("..") || target.includes("node_modules/")
+      ? {}
+      : { target };
   } catch {
-    if (
-      specifier.startsWith("@/") ||
-      specifier.startsWith("~/") ||
-      specifier.startsWith("#")
-    ) {
-      violations.push(`unresolved-import:${fromFile}:${specifier}`);
-    }
-    return undefined;
+    return {};
   }
+};
 
-  if (!isAbsolute(resolved)) {
-    return undefined;
-  }
-  const rel = portable(relative(ROOT, resolved));
-  if (rel.split("/").includes("node_modules") || !insideRoot(resolved)) {
-    return undefined;
-  }
-  return rel;
-}
-
-async function buildSourceGraph(
-  files: readonly string[],
-  violations: string[],
-): Promise<SourceGraph> {
-  const graph = new Map<string, Set<string>>(
-    files.map((file) => [file, new Set<string>()]),
-  );
-
-  // Use TypeScript 7's native parser directly so type-only edges are preserved
-  // while comments/strings are ignored and no production module is executed.
+const readGraph = async (): Promise<Graph> => {
+  // The parser of TypeScript also gives the imports of types.
   const api = new API({ cwd: ROOT });
-
   try {
-    for (const file of files) {
-      const abs = join(ROOT, file);
-      const content = readFileSync(abs, "utf8");
-      const retained = await api.createSourceFile(abs, content);
-      try {
-        const edges = graph.get(file);
-        if (!edges) {
-          continue;
-        }
-
-        for (const specifier of importsOf(
-          retained.sourceFile,
-          file,
-          violations,
-        )) {
-          const target = resolveImportTarget(file, specifier, violations);
-          if (!target) {
-            continue;
-          }
-          if (graph.has(target)) {
-            edges.add(target);
-          } else if (SOURCE_EXTENSION.test(target)) {
-            violations.push(`outside-src-graph:${file} -> ${target}`);
-          }
-        }
-      } finally {
-        await retained.dispose();
-      }
+    const graph = new Map<string, ReadonlyArray<Import>>();
+    for (const file of sources) {
+      const path = join(ROOT, file);
+      const source = await api.createSourceFile(
+        path,
+        readFileSync(path, "utf8"),
+      );
+      graph.set(
+        file,
+        specifiersIn(source.sourceFile, file).map((specifier) => ({
+          specifier,
+          ...targetOf(file, specifier),
+        })),
+      );
+      await source.dispose();
     }
+    return graph;
   } finally {
     await api.close();
   }
+};
 
-  return graph;
-}
+const names = Schema.optionalKey(Schema.Record(Schema.String, Schema.String));
+const readPackage = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      name: Schema.String,
+      dependencies: names,
+      optionalDependencies: names,
+      peerDependencies: names,
+      exports: Schema.Record(Schema.String, Schema.String),
+    }),
+  ),
+);
+const packages = new Map(
+  filesOf("package.json", "{packages,providers}/*/package.json").map((file) => [
+    dirname(file).replace(/^\.$/u, ""),
+    readPackage(readFileSync(join(ROOT, file), "utf8")),
+  ]),
+);
+const dependencies: Dependencies = Object.fromEntries(
+  [...packages].map(([folder, found]) => [
+    folder,
+    Object.keys({
+      ...found.dependencies,
+      ...found.optionalDependencies,
+      ...found.peerDependencies,
+    }),
+  ]),
+);
 
-function findCycles(graph: SourceGraph): string[][] {
-  const visited = new Set<string>();
-  const active = new Set<string>();
-  const stack: string[] = [];
-  const cycles: string[][] = [];
-
-  function dfs(node: string): void {
-    visited.add(node);
-    active.add(node);
-    stack.push(node);
-
-    for (const next of graph.get(node) ?? []) {
-      if (!visited.has(next)) {
-        dfs(next);
-      } else if (active.has(next)) {
-        const start = stack.indexOf(next);
-        cycles.push([...stack.slice(start), next]);
-      }
-    }
-
-    stack.pop();
-    active.delete(node);
-  }
-
-  for (const node of graph.keys()) {
-    if (!visited.has(node)) {
-      dfs(node);
-    }
-  }
-  return cycles;
-}
-
-/** True if `file` reaches past the entry file of another unit in its slice. */
-function crossesUnits(
-  file: string,
-  target: string,
-  { dir, unitEntry }: SlicePolicy,
-): boolean {
-  const [unit] = target.slice(dir.length + 1).split("/");
-  return (
-    unitEntry !== undefined &&
-    !file.startsWith(`${dir}/${unit}/`) &&
-    target !== `${dir}/${unit}/${unitEntry}`
+test("each file is in a place that has a meaning, and is not too long", () => {
+  expect(checkFiles(sources, policy)).toEqual([]);
+  // A glob for files leaves links out, and one can lead to a file that no rule sees.
+  const links = [
+    ...new Bun.Glob("{packages,providers}/**/*").scanSync({
+      cwd: ROOT,
+      dot: true,
+      onlyFiles: false,
+    }),
+  ].filter(
+    (path) =>
+      !path.includes("node_modules") &&
+      lstatSync(join(ROOT, path)).isSymbolicLink(),
   );
-}
-
-function evaluateBoundaries(
-  graph: SourceGraph,
-  activePolicy: Policy,
-): string[] {
-  const violations = [...validatePolicySemantics(activePolicy)];
-  const layerIndex = new Map(
-    activePolicy.layers.map((layer, index) => [layer, index]),
+  expect(links).toEqual([]);
+  const tooLong = sources.filter(
+    (file) =>
+      readFileSync(join(ROOT, file), "utf8")
+        .split("\n")
+        .filter((line) => line.trim() !== "").length > policy.maxNonBlankLines,
   );
-  const consumersByTarget = new Map<string, Set<string>>();
-
-  for (const [file, targets] of graph) {
-    const fromOwner = ownerOf(file, activePolicy);
-    if (!fromOwner) {
-      violations.push(`unowned:${file}`);
-      continue;
-    }
-    const [fromName, fromSlice] = fromOwner;
-    const fromRank = layerIndex.get(fromSlice.layer);
-
-    for (const target of targets) {
-      const toOwner = ownerOf(target, activePolicy);
-      if (!toOwner) {
-        violations.push(`unowned:${target}`);
-        continue;
-      }
-      const [toName, toSlice] = toOwner;
-      const toRank = layerIndex.get(toSlice.layer);
-
-      if (fromSlice.layer !== "lib" && fromSlice.layer !== "shared") {
-        const consumers = consumersByTarget.get(target) ?? new Set<string>();
-        consumers.add(fromName);
-        consumersByTarget.set(target, consumers);
-      }
-
-      if (fromName === toName) {
-        if (crossesUnits(file, target, fromSlice)) {
-          violations.push(`unit:${file} -> ${target}`);
-        }
-        continue;
-      }
-
-      if (fromRank === undefined || toRank === undefined) {
-        violations.push(`unknown-layer-edge:${file} -> ${target}`);
-        continue;
-      }
-      if (toRank > fromRank) {
-        violations.push(
-          `direction:${file} (${fromSlice.layer}) -> ${target} (${toSlice.layer})`,
-        );
-      }
-      if (!toSlice.public.includes("*") && !toSlice.public.includes(target)) {
-        violations.push(`private:${file} -> ${target}`);
-      }
-      if (!fromSlice.neighbours.includes(toName)) {
-        violations.push(
-          `neighbour:${fromName} (${file}) -> ${toName} (${target})`,
-        );
-      }
-    }
-  }
-
-  // Rule of Three: count distinct non-shared consuming slices (never tests or lib/shared).
-  for (const file of graph.keys()) {
-    const owner = ownerOf(file, activePolicy);
-    if (!owner) {
-      continue;
-    }
-    const [, slice] = owner;
-    const consumers = consumersByTarget.get(file)?.size ?? 0;
-
-    if (slice.layer === "lib" || slice.layer === "shared") {
-      if (consumers < 3) {
-        violations.push(`rule-three:underused:${file}`);
-      }
-    } else if (
-      slice.layer === "slices" &&
-      !slice.public.includes("*") &&
-      !slice.public.includes(file) &&
-      !(slice.retained && file in slice.retained) &&
-      consumers >= 3
-    ) {
-      violations.push(`rule-three:extract:${file}`);
-    }
-  }
-
-  for (const cycle of findCycles(graph)) {
-    violations.push(`cycle:${cycle.join(" -> ")}`);
-  }
-
-  return violations.sort((a, b) => a.localeCompare(b));
-}
-
-test("architecture policy is valid and drives oxlint overrides", () => {
-  expect(validatePolicySemantics(policy)).toEqual([]);
-
-  const configSource = readFileSync(join(ROOT, "oxlint.config.ts"), "utf8");
-  expect(configSource).toContain("./tests/architecture-policy.json");
-  expect(configSource).toContain("./tools/oxlint/architecture-overrides.ts");
-  expect(configSource).toContain("buildArchitectureOverrides(");
-
-  const overrides = buildArchitectureOverrides(policy);
-  for (const slice of Object.values(policy.slices)) {
-    expect(
-      overrides.some((entry) => entry.files.includes(`${slice.dir}/**/*.ts`)),
-    ).toBe(true);
-  }
-  const bridgeOverride = overrides.find(
-    (entry) =>
-      entry.rules["effect-af/no-run-effect-outside-entrypoint"] === "off",
-  );
-  expect(bridgeOverride?.files).toEqual([...policy.hostBridges]);
-  expect(domainSliceNames(policy).length).toBeGreaterThan(0);
+  expect(tooLong).toEqual([]);
 });
 
-test("folder structure, directory ownership, file extensions, and required files", () => {
-  const violations: string[] = [];
-  const sliceEntries = Object.entries(policy.slices);
+test("each package imports only what it can, by a public name", async () => {
+  expect(checkImports(await readGraph(), dependencies, policy)).toEqual([]);
+}, 30_000);
 
-  for (const dir of [
-    ...listDirectories(SRC),
-    ...["src", "clients"].flatMap((name) =>
-      listDirectories(join(ABILITIES, name)),
-    ),
-  ]) {
-    const base = dir.split("/").at(-1) ?? "";
-    if (!KEBAB_DIR.test(base)) {
-      violations.push(`directory-case:${dir}`);
-    }
-    const owner = sliceEntries.find(
-      ([, slice]) => dir === slice.dir || dir.startsWith(`${slice.dir}/`),
+test("the check of the imports sees each way to import", async () => {
+  const api = new API({ cwd: ROOT });
+  try {
+    const { sourceFile } = await api.createSourceFile(
+      join(ROOT, "any.ts"),
+      [
+        'import type { A } from "a";',
+        'export * from "b";',
+        'type C = import("c").C;',
+        'const d = () => import("d");',
+        'const e = require("e");',
+        "const f = (path: string) => require(path);",
+      ].join("\n"),
     );
-    if (!owner) {
-      violations.push(`undeclared-dir:${dir}`);
-      continue;
-    }
-    const [, slice] = owner;
-    if (
-      slice.layer === "slices" &&
-      dir !== slice.dir &&
-      dir !== `${slice.dir}/internal` &&
-      !dir.startsWith(`${slice.dir}/internal/`)
-    ) {
-      violations.push(`non-internal-slice-dir:${dir}`);
-    }
+    const found = ["a", "b", "c", "d", "e"];
+    expect(specifiersIn(sourceFile, "any.ts")).toEqual([...found, NOT_LITERAL]);
+    expect(specifiersIn(sourceFile, policy.loaders[0] ?? "")).toEqual(found);
+  } finally {
+    await api.close();
   }
-
-  for (const file of sourceFiles()) {
-    const abs = join(ROOT, file);
-    const stat = lstatSync(abs);
-    if (stat.isSymbolicLink() || !stat.isFile()) {
-      violations.push(`non-regular-file:${file}`);
-      continue;
-    }
-    if (!SOURCE_EXTENSION.test(file)) {
-      violations.push(`unexpected-extension:${file}`);
-      continue;
-    }
-    const owner = ownerOf(file, policy);
-    if (!owner) {
-      violations.push(`unowned:${file}`);
-      continue;
-    }
-    const [, slice] = owner;
-    if (slice.layer === "slices") {
-      const rel = file.slice(slice.dir.length + 1);
-      if (rel.includes("/") && !rel.startsWith("internal/")) {
-        violations.push(`non-internal-slice-file:${file}`);
-      }
-    }
-  }
-
-  for (const file of [...policy.rootAllowed, ...policy.hostBridges]) {
-    const abs = join(ROOT, file);
-    if (!existsSync(abs) || !statSync(abs).isFile()) {
-      violations.push(`missing-entrypoint:${file}`);
-    }
-  }
-
-  for (const [name, slice] of sliceEntries) {
-    const absDir = join(ROOT, slice.dir);
-    if (slice.required.length > 0 && !existsSync(absDir)) {
-      violations.push(`missing-slice-dir:${name}:${slice.dir}`);
-      continue;
-    }
-    if (!existsSync(absDir)) {
-      continue;
-    }
-    for (const req of slice.required) {
-      const full = join(absDir, req);
-      if (!existsSync(full) || !statSync(full).isFile()) {
-        violations.push(`missing-required:${slice.dir}/${req}`);
-      }
-    }
-  }
-
-  expect(violations).toEqual([]);
 });
 
-test("AST dependency graph, boundaries, Rule of Three, cycles, and file size caps", async () => {
-  const files = sourceFiles().filter((file) => SOURCE_EXTENSION.test(file));
-  const violations: string[] = [];
-
-  for (const file of files) {
-    const content = readFileSync(join(ROOT, file), "utf8");
-    const nonBlank = content
-      .split(/\r?\n/)
-      .filter((line) => line.trim().length > 0).length;
-    if (nonBlank > policy.maxNonBlankLines) {
-      violations.push(
-        `size:${file} (${String(nonBlank)} > ${String(policy.maxNonBlankLines)} non-blank lines)`,
-      );
-    }
-  }
-
-  const graph = await buildSourceGraph(files, violations);
-  violations.push(...evaluateBoundaries(graph, policy));
-
-  expect(violations).toEqual([]);
+test("TypeScript checks each portable package without Bun and Node", () => {
+  const { include } = Schema.decodeUnknownSync(
+    Schema.Struct({ include: Schema.Array(Schema.String) }),
+  )(
+    Bun.JSONC.parse(readFileSync(join(ROOT, "tsconfig.portable.json"), "utf8")),
+  );
+  expect(include).toEqual(policy.portable);
 });
 
-test("Rule of Three counts distinct consuming slices and respects retained exceptions", () => {
-  const fixturePolicy: Policy = {
-    layers: ["lib", "shared", "contracts", "config", "slices", "app"],
-    maxNonBlankLines: 1000,
-    softLineLimit: 500,
-    rootAllowed: ["src/main.ts"],
-    hostBridges: ["src/main.ts"],
-    loaders: [],
-    slices: {
-      lib: {
-        layer: "lib",
-        dir: "src/lib",
-        required: [],
-        public: ["*"],
-        neighbours: [],
-      },
-      shared: {
-        layer: "shared",
-        dir: "src/shared",
-        required: [],
-        public: ["*"],
-        neighbours: ["lib"],
-      },
-      alpha: {
-        layer: "slices",
-        dir: "src/alpha",
-        required: [],
-        public: ["src/alpha/service.ts"],
-        neighbours: ["lib", "shared", "beta"],
-      },
-      beta: {
-        layer: "slices",
-        dir: "src/beta",
-        required: [],
-        public: ["src/beta/service.ts"],
-        neighbours: ["lib", "shared"],
-      },
-      gamma: {
-        layer: "slices",
-        dir: "src/gamma",
-        required: [],
-        public: ["src/gamma/service.ts"],
-        neighbours: ["lib", "shared", "beta"],
-      },
-      app: {
-        layer: "app",
-        dir: "src/app",
-        required: [],
-        public: ["src/app/layer.ts"],
-        neighbours: ["lib", "shared", "alpha", "beta", "gamma"],
-      },
-    },
-  };
-
-  const singleSliceConsumers: SourceGraph = new Map([
-    ["src/lib/helper.ts", new Set()],
-    ["src/shared/model.ts", new Set(["src/lib/helper.ts"])],
-    ["src/alpha/service.ts", new Set(["src/lib/helper.ts"])],
-    ["src/alpha/internal/a.ts", new Set(["src/lib/helper.ts"])],
-    ["src/alpha/internal/b.ts", new Set(["src/lib/helper.ts"])],
-  ]);
-  expect(evaluateBoundaries(singleSliceConsumers, fixturePolicy)).toContain(
-    "rule-three:underused:src/lib/helper.ts",
-  );
-
-  const threeSliceConsumers: SourceGraph = new Map([
-    ["src/lib/helper.ts", new Set()],
-    ["src/beta/internal/store.ts", new Set()],
-    [
-      "src/alpha/service.ts",
-      new Set(["src/lib/helper.ts", "src/beta/internal/store.ts"]),
-    ],
-    [
-      "src/beta/service.ts",
-      new Set(["src/lib/helper.ts", "src/beta/internal/store.ts"]),
-    ],
-    [
-      "src/gamma/service.ts",
-      new Set(["src/lib/helper.ts", "src/beta/internal/store.ts"]),
-    ],
-  ]);
-  const threeViolations = evaluateBoundaries(
-    threeSliceConsumers,
-    fixturePolicy,
-  );
-  expect(threeViolations).not.toContain(
-    "rule-three:underused:src/lib/helper.ts",
-  );
-  expect(threeViolations).toContain(
-    "rule-three:extract:src/beta/internal/store.ts",
-  );
-
-  const betaSlice = fixturePolicy.slices["beta"];
-  if (!betaSlice) {
-    throw new Error("Missing beta fixture slice");
+test("Suco from Git has the versions that its packages ask for", () => {
+  const root = packages.get("");
+  const inRoot = { ...root?.dependencies, ...root?.peerDependencies };
+  for (const { dependencies: own, peerDependencies } of packages.values()) {
+    const others = Object.entries({ ...own, ...peerDependencies }).filter(
+      ([name, version]) => name !== "suco" && version !== "*",
+    );
+    expect(inRoot).toMatchObject(Object.fromEntries(others));
   }
-  const retainedPolicy: Policy = {
-    ...fixturePolicy,
-    slices: {
-      ...fixturePolicy.slices,
-      beta: {
-        ...betaSlice,
-        retained: { "src/beta/internal/store.ts": "store" },
-      },
-    },
-  };
+});
+
+test("each package has a name and an entry, and people can import it", () => {
+  const root = packages.get("");
+  for (const target of Object.values(root?.exports ?? {})) {
+    expect(existsSync(join(ROOT, target)), target).toBe(true);
+  }
+  const folders = filesOf("{packages,providers}/**/*.ts").map((file) =>
+    file.split("/").slice(0, 2).join("/"),
+  );
+  for (const folder of new Set(folders)) {
+    const [kind, name = ""] = folder.split("/");
+    const found = packages.get(folder);
+    expect(found?.name).toBe(`@suco/${name}`);
+    if (kind === "providers") {
+      expect(root?.exports[`./${name}`]).toBe(`./${folder}/index.ts`);
+      expect(found?.exports["."]).toBe("./index.ts");
+    }
+  }
+});
+
+const fixture: Policy = {
+  maxNonBlankLines: 1000,
+  hostBridges: [],
+  loaders: [],
+  portable: ["packages/core"],
+  slices: {
+    runs: { dir: "packages/core/src/runs", imports: [] },
+    ability: { dir: "packages/core/src/ability", imports: ["runs"] },
+    cli: { dir: "packages/cli/src", imports: ["ability"], isApp: true },
+  },
+  provider: { imports: ["ability"] },
+};
+const CORE = ["runs", "ability"].map(
+  (name) => `packages/core/src/${name}/index.ts`,
+);
+
+test("the check of the files finds each kind of mistake", () => {
+  const problemsWith = (...files: ReadonlyArray<string>) =>
+    checkFiles([...CORE, ...files], fixture);
+  const ability = ["index.ts", "src/a/contract.ts", "src/a/live.ts"].map(
+    (path) => `providers/one/${path}`,
+  );
+  expect(problemsWith("packages/cli/src/any.ts", ...ability)).toEqual([]);
+  expect(problemsWith("packages/new/src/index.ts")).toEqual([
+    "unowned: packages/new/src/index.ts",
+  ]);
+  expect(problemsWith("packages/core/src/runs/helper.ts")).toEqual([
+    "misplaced: packages/core/src/runs/helper.ts",
+  ]);
+  expect(problemsWith("packages/core/src/runs/internal/a.js")).toEqual([
+    "not TypeScript: packages/core/src/runs/internal/a.js",
+  ]);
+  expect(problemsWith("packages/core/src/runs/internal/Aa/b.ts")).toEqual([
+    "not kebab-case: packages/core/src/runs/internal/Aa/b.ts",
+  ]);
   expect(
-    evaluateBoundaries(threeSliceConsumers, retainedPolicy).filter((entry) =>
-      entry.startsWith("rule-three:"),
-    ),
-  ).toEqual([]);
+    problemsWith(...ability, "providers/one/client/helper.ts").toSorted(),
+  ).toEqual([
+    "misplaced: providers/one/client/helper.ts",
+    "missing: providers/one/client/index.ts",
+  ]);
+  expect(problemsWith("providers/two/src/b/contract.ts")).toEqual([
+    "missing: providers/two/index.ts",
+    "missing: providers/two/src/b/live.ts",
+  ]);
+  expect(
+    checkFiles(CORE, { ...fixture, portable: ["providers/gone"] }),
+  ).toEqual(["missing: providers/gone"]);
 });
 
-test("a unit reaches another unit only by its entry file", () => {
-  const graph: SourceGraph = new Map([
-    ["packages/abilities/src/a/contract.ts", new Set()],
-    [
-      "packages/abilities/src/a/live.ts",
-      new Set(["packages/abilities/src/a/contract.ts"]),
-    ],
-    [
-      "packages/abilities/src/b/live.ts",
-      new Set([
-        "packages/abilities/src/a/contract.ts",
-        "packages/abilities/src/a/live.ts",
+const CONTRACT = "providers/one/src/a/contract.ts";
+const LIVE = "providers/one/src/a/live.ts";
+const CLIENT = "providers/one/client/index.ts";
+const PRIVATE = "providers/one/client/internal/http.ts";
+const OTHER = "providers/two/index.ts";
+const [RUNS = "", ABILITY = ""] = CORE;
+
+test.each<[string, string, string, string | undefined]>([
+  // Allowed.
+  ["", ABILITY, "../runs/index.ts", RUNS],
+  ["", LIVE, "./contract.ts", CONTRACT],
+  ["", LIVE, "../../client/index.ts", CLIENT],
+  ["", "providers/one/src/b/live.ts", "../a/contract.ts", CONTRACT],
+  ["", "providers/one/index.ts", "./src/a/live.ts", LIVE],
+  ["", "providers/one/index.ts", "./client/index.ts", CLIENT],
+  ["", LIVE, "suco", ABILITY],
+  ["", LIVE, "suco/two", OTHER],
+  ["", "packages/cli/src/a.ts", "suco/two", OTHER],
+  ["", LIVE, "node:path", undefined],
+  ["", LIVE, "effect/http", undefined],
+  // Not allowed.
+  ["runs cannot use ability", RUNS, "../ability/index.ts", ABILITY],
+  ["one cannot use runs", LIVE, "suco/runs", RUNS],
+  [
+    "private",
+    ABILITY,
+    "../runs/internal/run.ts",
+    "packages/core/src/runs/internal/run.ts",
+  ],
+  ["private", "providers/one/src/b/live.ts", "../a/live.ts", LIVE],
+  ["private", LIVE, "../../client/internal/http.ts", PRIVATE],
+  ["private", PRIVATE, "../../src/a/contract.ts", CONTRACT],
+  ["private", "providers/one/index.ts", "./client/internal/http.ts", PRIVATE],
+  [
+    "private",
+    "providers/one/index.ts",
+    "./src/a/b.ts",
+    "providers/one/src/a/b.ts",
+  ],
+  ["path to another package", LIVE, "../../../two/index.ts", OTHER],
+  ["own public name", LIVE, "suco/one", "providers/one/index.ts"],
+  ["not portable", ABILITY, "node:path", undefined],
+  ["not portable", ABILITY, "bun", undefined],
+  ["not in this repository", LIVE, "./gone.ts", undefined],
+  ["not in this repository", LIVE, "suco/gone", undefined],
+  ["absolute path", LIVE, "/etc/passwd", undefined],
+  ["absolute path", "packages/cli/src/a.ts", "file:///suco/a.ts", PRIVATE],
+])("the check of the imports says '%s'", (problem, file, specifier, target) => {
+  const found = target === undefined ? { specifier } : { specifier, target };
+  const problems = checkImports(
+    new Map([[file, [found]]]),
+    {
+      "": ["effect"],
+      "packages/core": [],
+      "packages/cli": [],
+      "providers/one": [],
+    },
+    fixture,
+  ).filter((text) => !text.startsWith("not in the package.json"));
+  expect(problems).toEqual(
+    problem === "" ? [] : [`${problem}: ${file} -> ${specifier}`],
+  );
+});
+
+test("the check of the imports finds a circle and wrong dependencies", () => {
+  expect(
+    checkImports(
+      new Map([
+        [LIVE, [{ specifier: "./contract.ts", target: CONTRACT }]],
+        [
+          CONTRACT,
+          [
+            { specifier: "./live.ts", target: LIVE },
+            { specifier: "@scope/a/b" },
+          ],
+        ],
       ]),
-    ],
-  ]);
-  expect(
-    evaluateBoundaries(graph, policy).filter((entry) =>
-      entry.startsWith("unit:"),
+      { "": [], "providers/one": ["left-over"] },
+      fixture,
     ),
   ).toEqual([
-    "unit:packages/abilities/src/b/live.ts -> packages/abilities/src/a/live.ts",
+    `cycle: ${LIVE} -> ${CONTRACT} -> ${LIVE}`,
+    `not in the package.json of its package: ${CONTRACT} -> @scope/a/b`,
+    `not in the root package.json: ${CONTRACT} -> @scope/a/b`,
+    "unused dependency: providers/one left-over",
   ]);
 });
 
-test("a package reaches the core only by its public names", () => {
-  const violations: string[] = [];
-  const file = "packages/abilities/src/inspect-runs/live.ts";
-  for (const specifier of [
-    "suco",
-    "suco/runs",
-    "../write-file/contract.ts",
-    "../../../../src/runs/index.ts",
-  ]) {
-    resolveImportTarget(file, specifier, violations);
-  }
-  expect(violations).toEqual([
-    `outside-package:${file}:../../../../src/runs/index.ts`,
-  ]);
-});
-
-test("documentation path references exist on disk", () => {
-  const docs = [
-    "AGENTS.md",
-    "README.md",
-    ...listFiles(join(ROOT, "docs")).filter((f) => f.endsWith(".md")),
-    ...listFiles(join(ROOT, ".guides/effect")).filter((f) => f.endsWith(".md")),
-  ];
-  const missing: string[] = [];
-
-  for (const doc of docs) {
-    const full = join(ROOT, doc);
-    if (!existsSync(full) || !statSync(full).isFile()) {
-      continue;
-    }
-    const lines = readFileSync(full, "utf8").split(/\r?\n/);
-    let inTargetLayoutBlock = false;
-    let prevLineProhibits = false;
-
-    for (const line of lines) {
-      if (line.includes("TARGET-LAYOUT")) {
-        inTargetLayoutBlock = !inTargetLayoutBlock;
-        prevLineProhibits = false;
-        continue;
-      }
-      const lineProhibits = /\b(?:Never create|Do not create|Avoid)\b/i.test(
-        line,
-      );
-      if (inTargetLayoutBlock || lineProhibits || prevLineProhibits) {
-        prevLineProhibits = lineProhibits && line.trim().length > 0;
-        continue;
-      }
-      prevLineProhibits = false;
-
-      const matches = [
-        ...line.matchAll(/`((?:src|packages|tests)\/[^`\s]+)`/g),
-        ...line.matchAll(/\]\(((?:src|packages|tests)\/[^)\s]+)\)/g),
-      ];
-
-      for (const match of matches) {
-        const raw = match[1];
-        if (!raw || raw.includes("<") || raw.includes("*")) {
-          continue;
-        }
-        const cleaned = raw
-          .replace(/#.*$/, "")
-          .replace(/:\d+(?::\d+)?$/, "")
-          .replace(/\/+$/, "");
-        if (!cleaned || cleaned === "src") {
-          continue;
-        }
-        if (!existsSync(join(ROOT, cleaned))) {
-          missing.push(`${doc}:${cleaned}`);
-        }
-      }
-    }
-  }
-
+test("the paths in the documentation exist", () => {
+  const PATH =
+    /(?:`|\]\()(?:bun |(?:\.\.\/)+)?((?:src|packages|providers|tests|tools)\/[^`\s)#:]+)/gu;
+  const missing = filesOf(
+    "*.md",
+    "{packages,providers}/**/*.md",
+    ".guides/effect/**/*.md",
+    "skills/**/*.md",
+  ).flatMap((doc) =>
+    [...readFileSync(join(ROOT, doc), "utf8").matchAll(PATH)]
+      .map(([, path = ""]) => path)
+      .filter((path) => !/[<*{]/u.test(path) && !existsSync(join(ROOT, path)))
+      .map((path) => `${doc}: ${path}`),
+  );
   expect(missing).toEqual([]);
 });

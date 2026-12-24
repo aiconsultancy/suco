@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { cpSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
-import { withAbilities, write } from "./fixtures/own-abilities.ts";
+import {
+  withAbilities,
+  write,
+} from "../packages/library/tests/fixtures/own-abilities.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 

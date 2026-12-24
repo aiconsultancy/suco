@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
-import { FileNotWritten, WriteFile } from "suco/abilities/write-file";
+import { FileNotWritten, WriteFile } from "suco/files";
 
 export class SiteNotBuilt extends Schema.TaggedError<SiteNotBuilt>()(
   "SiteNotBuilt",

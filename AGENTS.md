@@ -21,16 +21,46 @@ mise run effect-source
 - On a brand-new greenfield checkout before `bun.lock` exists, run
   `mise exec -- bun install` once and track `bun.lock`; thereafter use
   `make deps` (`bun install --frozen-lockfile`).
-- `make check` runs `effect-tsgo tsrs --noEmit` (across `tsconfig.json` and
-  `tsconfig.tools.json`), `effect-tsgo oxlint` (with `effecttsgo/*`, verified
-  built-in Oxlint rules, `tools/oxlint/architecture-overrides.ts`, and
-  `tools/oxlint/effect-af.ts`), `oxfmt --check`, and `bun test` (including
+- `make check` runs `effect-tsgo tsrs --noEmit` (for each
+  `tsconfig*.json`), `effect-tsgo oxlint` (with `effecttsgo/*`, verified
+  built-in Oxlint rules and `tools/oxlint/effect-af.ts`), `oxfmt --check`, and `bun test` (including
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts`).
 - `make typecheck-tsc` runs the fallback Go-native TypeScript 7 compiler.
 - `mise run effect-source` clones `Effect-TS/effect` at the exact installed
   version into `.local/effect` (Git-ignored, read-only reference; never import).
 - Never bypass hooks (`--no-verify`) or weaken type/lint/architecture rules to
   pass a gate.
+
+## Packages
+
+Each folder in `packages/` is a part of the framework. Each folder in `providers/` has the
+abilities of one area. All of them have their own `package.json`, sources and tests.
+
+| Folder             | What it has                                                               | What it can use       |
+| ------------------ | ------------------------------------------------------------------------- | --------------------- |
+| `packages/core`    | What an ability is, its runs, its state, the catalogue and shared indexes | Nothing               |
+| `packages/local`   | Keeps runs and state on this computer, in SQLite                          | core                  |
+| `packages/library` | Abilities in folders: loads, adds, trusts and shares them                 | core                  |
+| `packages/alchemy` | Makes abilities a part of an Alchemy program                              | core                  |
+| `packages/cli`     | The `suco` command and its MCP server. Only it puts all others together   | All                   |
+| `providers/<name>` | The abilities of one area, and the client that they share                 | core, other providers |
+
+- **Public names.** Import another package only by its name, such as `suco`, `suco/runs` or
+  `suco/files`, as an ability of a user does. The root `package.json` lists the names in
+  `exports`. Never use a path to another package, except in a test.
+- **One source for the rules.** `tests/architecture-policy.json` says what can use what.
+  `tools/architecture.ts` checks it, and also where files are and what each `package.json`
+  declares. Change the policy only if the design changes, and not to pass the check.
+- **Portable.** The packages in `portable` of the policy also run in a Cloudflare Worker, so
+  they cannot use Bun or Node.
+- **A provider** has an `index.ts` that exports each contract, each `Live`, the client and
+  `provider`. With `clients`, only its own abilities get that client. The client is in
+  `client/` and reads its own settings.
+- **A new provider** also needs a `package.json`, a name in `exports` of the root
+  `package.json` and a line in `packages/cli/src/providers.ts`. Then run `bun install`.
+- **Dependencies.** Put a package from npm in the `package.json` that uses it and also in the
+  root. `bun add` from a Git repository installs only what the root lists, and it cannot
+  install a `workspace:` dependency, so the root has none.
 
 ## Abilities
 
@@ -39,39 +69,34 @@ this word in code and docs. Do not call it a skill: a skill is a `SKILL.md`
 file.
 
 - **Reuse first.** Before you write a script or a shell command, run
-  `bun src/main.ts list <words>`. Use `show <name>` to read a contract and
+  `bun packages/cli/src/main.ts list <words>`. Use `show <name>` to read a contract and
   `run <name> --input '<json>'` to run it. `find-shared-abilities` finds those of other
   people. The user must agree before you add one.
 - **Use the parts of Alchemy first.** Suco works with [Alchemy](https://alchemy.run) and
   does not copy it. Before you build something for the cloud, such as a schedule, an
-  approval, a database or a durable workflow, look for it in Alchemy. `src/alchemy` makes
+  approval, a database or a durable workflow, look for it in Alchemy. `packages/alchemy` makes
   abilities a part of an Alchemy program. All that a Worker imports from Suco must load
   there: no `bun:` modules, and no random value, timer or request while a module loads.
   `tests/worker.test.ts` fails if it does not. People who use Suco only on their computer
   must not need `@alchemy.run/ai`.
 - **Compose next.** If two or more abilities do the job together, add a
-  composite. `packages/abilities/src/check-hosts` is the example.
-- **Create last.** Scaffold with `create-ability`, then add its `Live` and its contract
-  to the lists in `packages/abilities/index.ts`. The catalogue works out the start
-  order. A test fails if you do not register it.
-- **The abilities of Suco are a package.** `packages/abilities` is separate from the core
-  in `src`. It imports the core only by its public names, such as `suco` and `suco/runs`,
-  as an ability of a user does. In the core, only `src/app` imports the package. Put a
-  client that several abilities share in `clients/`, and let it read its own settings.
-  The command imports the package by its path, and `package.json` of the core does not
-  list it: `bun add` cannot install a `workspace:` dependency from a Git repository.
+  composite. `providers/hosts/src/check-hosts` is the example.
+- **Create last.** Scaffold with `create-ability` in the provider that it belongs to. Then
+  export its contract and its `Live` from the `index.ts` of the provider, and add the `Live`
+  to `provider` there. The catalogue works out the start order. A test fails if you do not
+  register it.
 - **One folder per ability.** `contract.ts` says what the ability does.
-  `live.ts` holds its behaviour. Import other abilities only by `contract.ts`;
-  lint fails if you import another ability's `live.ts`.
-- **Abilities of a user.** `src/library` loads them from `~/.agents/abilities`. They
-  import only what `modules` in `src/app/abilities.ts` lists. A problem with one of them must not stop
+  `live.ts` holds its behaviour. In the same provider, import other abilities only by
+  `contract.ts`. A test fails if you import another ability's `live.ts`.
+- **Abilities of a user.** `packages/library` loads them from `~/.agents/abilities`. They
+  import only what `modules` in `packages/cli/src/abilities.ts` lists. A problem with one of them must not stop
   Suco, and it must not replace an ability of Suco. `suco add` copies abilities there
   from a Git repository, and must never run their code or replace the work of the user.
   The name of such an ability starts with its owner, as in `laranja/say-hello`.
 - **Abilities of a project.** They are in `.agents/abilities` of a project, and everybody
   who works on it can change them. So Suco runs only its own copy, which `suco trust`
   makes. No code of a project runs before that, also not to read a contract. In a
-  project, use the `suco` command, and not `bun /path/to/suco/src/main.ts`. With `bun`,
+  project, use the `suco` command, and not `bun /path/to/suco/packages/cli/src/main.ts`. With `bun`,
   Bun runs what `bunfig.toml` of the project names before Suco starts.
 - **Errors are part of the contract.** Declare each expected failure in
   `errors`. A composite also declares the sub-ability failures it passes on.
@@ -81,11 +106,11 @@ file.
 - **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A
   composite inherits the most severe label of the abilities it uses. Suco does
   not ask for approval: the calling agent's harness decides from the label.
-- **Start time.** A plugin compiles Suco to a binary, which `src/app/binary.ts` finds by
+- **Start time.** A plugin compiles Suco to a binary, which `packages/cli/src/binary.ts` finds by
   a hash of the sources. Without one, as in development, each command loads all modules
-  that `src/app/boot.ts` imports, and that is most of its time. Import
+  that `packages/cli/src/boot.ts` imports, and that is most of its time. Import
   `@effect/platform-bun/BunServices`, not the package. Load what one command needs with
-  `import()`, as `src/app/cli.ts` does for the MCP server.
+  `import()`, as `packages/cli/src/cli.ts` does for the MCP server.
 - **State.** To remember something between calls, declare `state` in the contract
   and add `StateUnavailable` to `errors`. Only the ability's own handler gets it, as
   its second argument: `state.get` and `state.modify`. `watch-hosts` is the example.
@@ -102,8 +127,8 @@ file.
 - **History of agents.** `find-repeated-work` reads private history. Each word that it gives
   must come from the lists in its `steps.ts`. Add only names of public tools there.
 - **State with rules or history.** Model it as a Domain aggregate in its own slice,
-  as `src/runs` does. For state of one process, use a `Ref` in `live.ts`. The slice
-  stores the result with `src/storage`, and several processes can use the same file. So
+  as `packages/core/src/runs` does. For state of one process, use a `Ref` in `live.ts`.
+  `packages/local` stores the result, and several processes can use the same file. So
   put each rule in the aggregate, decide inside the transaction, and keep nothing about
   it in memory.
 
@@ -112,24 +137,18 @@ file.
 Read `node_modules/effect/AGENTS.md` and `.guides/effect/README.md` before
 writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 
-- **Vertical-slice folders (no top-level mechanism folders):** Never create top-level `src/services/`, `src/schemas/`, `src/layers/`, or `src/errors/`.
-  Each domain slice lives in `src/<slice>/` with root files restricted to
-  `index.ts`, `service.ts`, `errors.ts`, `schemas.ts` and private helpers under
-  `internal/`. A client in `packages/abilities/clients/<name>/` has the same rules.
-- **Layer order:** `lib -> shared -> contracts -> config -> slices -> abilities -> app`.
-  Dependencies point downward only: the optional `contracts` layer holds shared
-  transport/wire schemas and errors depending only on `lib` and `shared` (never
-  slice implementations). Cross-slice imports require both target `public`
-  membership (`index.ts` or `service.ts`) and source `neighbours` declaration
-  in `tests/architecture-policy.json`, which drives both Oxlint overrides and
-  `tests/architecture.test.ts`.
+- **Slices:** `packages/core` has one folder for each slice in `src/`. Each other package is
+  one slice. A slice has only `index.ts`, `service.ts`, `errors.ts` and `schemas.ts`, and
+  private files in `internal/`. The `client/` of a provider has the same rules. Only the
+  files of `packages/cli` have no fixed names. In the same package, another slice can import only `index.ts` or `service.ts`. Never create folders
+  such as `services/`, `schemas/`, `layers/` or `errors/`.
 - **Services & Layers:** Define one `Context.Service` class per capability in
   its owner slice (`"suco/<slice>/<Name>"`) with `static readonly layer`
   (and `layerTest`), `R = never` methods, and `Ref` for in-memory state. Never
   use `AsyncLocalStorage`, manual `deps` bags, or module-level mutable state.
-- **Single composition root & entrypoint:** Only `src/app/` composes cross-slice
-  Layers. Only `src/main.ts` (plus any explicitly policy-declared `hostBridges`,
-  and `tests/**`) invokes `Effect.run*` or `Layer.launch`.
+- **Single composition root & entrypoint:** Only `packages/cli` composes the Layers of
+  other packages. In `packages/` and `providers/`, only `packages/cli/src/main.ts` (the
+  `hostBridges` of the policy) and tests invoke `Effect.run*` or `Layer.launch`.
 - **Boundaries & errors:** Decode every external input with Effect `Schema`
   (`Schema.decodeUnknownEffect`; no `as` casts or `JSON.parse`). Model expected
   failures with `Schema.TaggedError` and recover via `Effect.catchTag`. At outer
@@ -137,14 +156,14 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   so fiber interruption is never swallowed. Use `effect/http` instead of raw
   `fetch()`, `Config` + `ConfigProvider` instead of `process.env`, and
   `Effect.acquireRelease` + `Scope` for every resource.
-- **File size & complexity:** Keep `src/` files `<= 500` lines (hard cap `1,000`
+- **File size & complexity:** Keep source files `<= 500` lines (hard cap `1,000`
   non-blank lines), complexity `<= 15`, nesting depth `<= 3`.
 - **Testing:** Use `bun:test` returning `Effect.runPromise(...)`, fresh Layers
   per test, `Layer.mock` for partial fakes, `TestClock` from `effect/testing`,
   and real temp SQLite/FS fixtures. Set `SUCO_DATA` to `memory` or a temporary
   directory, so that a test does not write in the user's run history. Test an
   ability that calls an outside API against an emulator of it, as
-  `packages/abilities/tests/linear.test.ts` does. An emulator can accept what the API
+  `providers/linear/tests/linear.test.ts` does. An emulator can accept what the API
   refuses, so also check requests against the API's own schema. Zero
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.

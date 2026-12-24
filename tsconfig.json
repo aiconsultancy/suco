@@ -40,8 +40,8 @@
     ]
   },
   "include": [
-    "src/**/*.ts",
     "packages/**/*.ts",
+    "providers/**/*.ts",
     "tests/**/*.ts",
     "scripts/**/*.ts",
     "plugins/**/*.ts"

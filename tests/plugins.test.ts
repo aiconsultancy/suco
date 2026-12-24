@@ -19,19 +19,23 @@ import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import claude from "../.claude-plugin/plugin.json";
 import codex from "../.codex-plugin/plugin.json";
-import { buildBinary } from "../plugins/build.ts";
-import opencode from "../plugins/opencode.ts";
 import {
   binaryDirectory,
   binaryPath,
   currentBinary,
-} from "../src/app/binary.ts";
-import { contract, HELLO, live } from "./fixtures/own-abilities.ts";
+} from "../packages/cli/src/binary.ts";
+import {
+  contract,
+  HELLO,
+  live,
+} from "../packages/library/tests/fixtures/own-abilities.ts";
+import { buildBinary } from "../plugins/build.ts";
+import opencode from "../plugins/opencode.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const COPY_ENTRIES = [
-  "src",
   "packages",
+  "providers",
   "plugins",
   "skills",
   ".claude-plugin",
@@ -65,7 +69,10 @@ const copyPlugin = () => {
   mkdirSync(modules);
   for (const entry of readdirSync(join(ROOT, "node_modules"))) {
     if (entry !== ".suco") {
-      symlinkSync(join(ROOT, "node_modules", entry), join(modules, entry));
+      // The packages import each other by the name `suco`.
+      const target =
+        entry === "suco" ? plugin.path : join(ROOT, "node_modules", entry);
+      symlinkSync(target, join(modules, entry));
     }
   }
   return plugin;
@@ -246,7 +253,7 @@ test("a hostile project cannot change a start from source or from the binary", a
   }
 
   using project = await hostileProject();
-  const main = join(plugin.path, "src/main.ts");
+  const main = join(plugin.path, "packages/cli/src/main.ts");
   expect(suco(home.path, project.path, main, "list", "ping")).toMatchObject({
     stdout: expect.stringContaining('"ping-host"'),
     exitCode: 0,
@@ -278,10 +285,10 @@ test("a binary is not used after a source file or the lockfile changes", () => {
   change("bun.lock", (text) => text.slice(0, -1));
   expect(currentBinary(plugin.path)).toBe(built);
 
-  change("src/app/cli.ts", (text) =>
+  change("packages/cli/src/cli.ts", (text) =>
     text.replace("List abilities", "Shew abilities"),
   );
-  const main = join(plugin.path, "src/main.ts");
+  const main = join(plugin.path, "packages/cli/src/main.ts");
   expect(suco(home.path, home.path, main, "--help").stdout).toContain(
     "Shew abilities",
   );
@@ -303,7 +310,7 @@ test("Suco starts from source if the binary cannot be built or started", async (
   writeFileSync(binaryPath(plugin.path) ?? "", "not a program", {
     mode: 0o755,
   });
-  const main = join(plugin.path, "src/main.ts");
+  const main = join(plugin.path, "packages/cli/src/main.ts");
   expect(suco(home.path, home.path, main, "list", "ping")).toMatchObject({
     stdout: expect.stringContaining('"ping-host"'),
     exitCode: 0,
