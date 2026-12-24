@@ -249,8 +249,8 @@ as for abilities after the underscore. Choose a distinct name within your namesp
 Helpers can use other helpers. They have the same import restrictions as abilities
 and run with the same permissions. They do not appear in the index or as tools.
 When a helper changes, update all its installed consumers together. Running
-`suco add owner/repo` updates the collection. For project abilities installed
-with `suco trust`, keep helpers inside each ability folder.
+`suco add owner/repo` updates the collection. `suco trust` also copies the helpers of an
+ability. If one of them changes, Suco asks you to trust the ability again.
 
 ### Find abilities of other people
 

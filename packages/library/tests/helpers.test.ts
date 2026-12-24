@@ -69,7 +69,7 @@ test(
 );
 
 test(
-  "share validates private imports and trust refuses private dependencies",
+  "share validates private imports",
   () =>
     withAbilities({}, (suco, home, _start, sucoIn) =>
       Effect.gen(function* () {
@@ -87,12 +87,57 @@ test(
         const share = () => sucoIn(project, "share");
         expect(share()).toMatchObject({ exitCode: 0, stderr: "" });
         expect(share().stdout).not.toContain("_text");
-        expect(sucoIn(project, "trust", "say-hello").exitCode).toBe(1);
         yield* commit(project, {
           ".agents/abilities/_words/en.ts": 'import "unknown-package";',
         });
         expect(share().stderr).toContain("unknown-package");
         expect(suco("add", "./shared").stderr).toContain("unknown-package");
+      }),
+    ),
+  60_000,
+);
+
+test(
+  "trust covers the shared helpers of an ability",
+  () =>
+    withAbilities({}, (_suco, home, _start, sucoIn) =>
+      Effect.gen(function* () {
+        const project = home + "/work";
+        const change = (path: string, text: string) =>
+          write(project + "/.agents/abilities", { [path]: text });
+        yield* commit(project, inFolder(".agents/abilities", files));
+        const suco = (...args: ReadonlyArray<string>) =>
+          sucoIn(project, ...args);
+        const run = () =>
+          suco("run", "say-hello", "--input", '{"subject":"you"}');
+
+        const trusted = suco("trust", "say-hello");
+        expect(trusted).toMatchObject({ exitCode: 0, stderr: "" });
+        expect(run()).toMatchObject({
+          stdout: expect.stringContaining("Hi you"),
+          stderr: "",
+        });
+
+        // Only another helper imports this one.
+        yield* change("_words/en.ts", 'export const word="Hey";');
+        expect(run().stdout).toBe("");
+        expect(run().stderr).toContain("then run: suco trust say-hello");
+        expect(suco("trust", "say-hello").exitCode).toBe(0);
+        expect(run().stdout).toContain("Hey you");
+
+        // Two helpers can import each other.
+        yield* change(
+          "_words/en.ts",
+          'import "../_text/main.ts"; export const word="Yo";',
+        );
+        expect(run().stdout).toBe("");
+        expect(suco("trust", "say-hello").exitCode).toBe(0);
+        expect(run().stdout).toContain("Yo you");
+
+        expect(suco("trust", "_words").exitCode).toBe(1);
+        rmSync(project + "/.agents/abilities/_words", { recursive: true });
+        expect(run().stdout).toBe("");
+        expect(suco("trust", "say-hello").exitCode).toBe(1);
       }),
     ),
   60_000,

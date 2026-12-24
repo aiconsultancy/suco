@@ -259,7 +259,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
 
   const copy = Effect.gen(function* () {
     const { names, dependencies } = yield* choose(
-      options.isSucos ? { ...offer, helpers: [] } : offer,
+      offer,
       options.names,
       namespace,
       options.provided,

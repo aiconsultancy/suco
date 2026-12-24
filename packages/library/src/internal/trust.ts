@@ -34,15 +34,41 @@ export const trustAbilities = Effect.fnUntraced(function* (
   });
 });
 
+/** Whether the copies of `name` and of all that it imports are the same as in the project. */
+const isCurrent = Effect.fnUntraced(function* (
+  { source, directory }: ProjectAbilities,
+  name: string,
+) {
+  const paths = yield* Path.Path;
+  // This grows while the loop reads it.
+  const folders = new Set([name]);
+  for (const folder of folders) {
+    const copy = paths.join(directory, folder);
+    // Without a copy, this reads no files of the project.
+    const { digest, needs = [] } = yield* readOrigin(copy);
+    if (
+      digest !== (yield* digestOf(copy)) ||
+      digest !== (yield* digestOf(paths.join(source, folder)))
+    ) {
+      return false;
+    }
+    for (const needed of needs) {
+      folders.add(needed);
+    }
+  }
+  return true;
+});
+
 /**
  * The copies that are still the same as in the project. There is a warning for each
  * other ability. If its name `isTaken`, trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
-  { source, directory }: ProjectAbilities,
+  abilities: ProjectAbilities,
   isTaken: (name: string) => boolean,
 ) {
   const paths = yield* Path.Path;
+  const { source, directory } = abilities;
   const { names } = yield* offerOf(source);
   const folders = yield* Effect.forEach(names, (name) => {
     const theirs = paths.join(source, name);
@@ -55,14 +81,7 @@ export const trustedFolders = Effect.fnUntraced(function* (
     if (isTaken(name)) {
       return leaveOut("Another ability has this name");
     }
-    return Effect.gen(function* () {
-      // Without a copy, this reads no files of the project.
-      const { digest } = yield* readOrigin(copy);
-      return (
-        digest === (yield* digestOf(copy)) &&
-        digest === (yield* digestOf(theirs))
-      );
-    }).pipe(
+    return isCurrent(abilities, name).pipe(
       Effect.orElseSucceed(() => false),
       Effect.flatMap((isTrusted) =>
         isTrusted
@@ -71,7 +90,9 @@ export const trustedFolders = Effect.fnUntraced(function* (
             quote(theirs).pipe(
               Effect.orDie,
               Effect.flatMap((path) =>
-                leaveOut(`Read ${path}, then run: suco trust ${name}`),
+                leaveOut(
+                  `Read ${path} and what it imports, then run: suco trust ${name}`,
+                ),
               ),
             ),
       ),

@@ -11,5 +11,6 @@ code, so each rule here protects the user.
   starts with it, as in `laranja/say-hello`.
 - **Abilities of a project.** They are in `.agents/abilities` of a project, and everybody
   who works on it can change them. When Suco loads them for use, it runs only its own copy,
-  which `suco trust` makes, also to read a contract. Only `suco share` runs the files in the
+  which `suco trust` makes, also to read a contract. If the ability or a folder that it
+  imports has changed in the project, Suco leaves it out until the user trusts it again. Only `suco share` runs the files in the
   project, for the person who shares them.
