@@ -78,7 +78,7 @@ export const abilityFiles = (
     ],
     nextSteps: [
       `Replace the placeholder Schemas in ${folder}/src/${name}/contract.ts, then implement live.ts and its test.`,
-      `Export the contract and ${id}Live from ${folder}/index.ts, and add ${id}Live to \`provider\` there. If the provider is new, also give it a package.json, an entry in \`exports\` of the root package.json and a line in packages/cli/src/providers.ts, and then run \`bun install\`.`,
+      `Export the contract and ${id}Live from ${folder}/index.ts, and add ${id}Live to \`provider\` there. If the provider is new, also give it an entry in \`exports\` of package.json and a line in packages/cli/src/providers.ts.`,
       "Run `make format` and `make check`.",
     ],
   };

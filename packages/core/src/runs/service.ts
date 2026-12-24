@@ -140,7 +140,7 @@ export const readHistory = <E>(
   );
 
 export class RunLog extends Context.Service<RunLog, RunLogContract>()(
-  "@suco/core/runs/service/RunLog",
+  "suco/packages/core/src/runs/service/RunLog",
 ) {
   /** Records nothing. Use it to test one ability on its own. */
   static readonly layerNoop = Layer.succeed(

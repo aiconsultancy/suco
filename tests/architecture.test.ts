@@ -128,22 +128,12 @@ const readPackage = Schema.decodeUnknownSync(
     }),
   ),
 );
-const packages = new Map(
-  filesOf("package.json", "{packages,providers}/*/package.json").map((file) => [
-    dirname(file).replace(/^\.$/u, ""),
-    readPackage(readFileSync(join(ROOT, file), "utf8")),
-  ]),
-);
-const dependencies: Dependencies = Object.fromEntries(
-  [...packages].map(([folder, found]) => [
-    folder,
-    Object.keys({
-      ...found.dependencies,
-      ...found.optionalDependencies,
-      ...found.peerDependencies,
-    }),
-  ]),
-);
+const root = readPackage(readFileSync(join(ROOT, "package.json"), "utf8"));
+const dependencies: Dependencies = Object.keys({
+  ...root.dependencies,
+  ...root.optionalDependencies,
+  ...root.peerDependencies,
+});
 
 test("each file is in a place that has a meaning, and is not too long", () => {
   expect(checkFiles(sources, policy)).toEqual([]);
@@ -204,33 +194,13 @@ test("TypeScript checks each portable package without Bun and Node", () => {
   expect(include).toEqual(policy.portable);
 });
 
-test("Suco from Git has the versions that its packages ask for", () => {
-  const root = packages.get("");
-  const inRoot = { ...root?.dependencies, ...root?.peerDependencies };
-  for (const { dependencies: own, peerDependencies } of packages.values()) {
-    const others = Object.entries({ ...own, ...peerDependencies }).filter(
-      ([name, version]) => name !== "suco" && version !== "*",
-    );
-    expect(inRoot).toMatchObject(Object.fromEntries(others));
-  }
-});
-
-test("each package has a name and an entry, and people can import it", () => {
-  const root = packages.get("");
-  for (const target of Object.values(root?.exports ?? {})) {
+test("people can import each entry and each provider", () => {
+  for (const target of Object.values(root.exports)) {
     expect(existsSync(join(ROOT, target)), target).toBe(true);
   }
-  const folders = filesOf("{packages,providers}/**/*.ts").map((file) =>
-    file.split("/").slice(0, 2).join("/"),
-  );
-  for (const folder of new Set(folders)) {
-    const [kind, name = ""] = folder.split("/");
-    const found = packages.get(folder);
-    expect(found?.name).toBe(`@suco/${name}`);
-    if (kind === "providers") {
-      expect(root?.exports[`./${name}`]).toBe(`./${folder}/index.ts`);
-      expect(found?.exports["."]).toBe("./index.ts");
-    }
+  const isIndex = (file: string) => /^providers\/[^/]+\/index\.ts$/u.test(file);
+  for (const index of sources.filter(isIndex)) {
+    expect(root.exports[`./${index.split("/")[1] ?? ""}`]).toBe(`./${index}`);
   }
 });
 
@@ -338,20 +308,15 @@ test.each<[string, string, string, string | undefined]>([
   const found = target === undefined ? { specifier } : { specifier, target };
   const problems = checkImports(
     new Map([[file, [found]]]),
-    {
-      "": ["effect"],
-      "packages/core": [],
-      "packages/cli": [],
-      "providers/one": [],
-    },
+    ["effect"],
     fixture,
-  ).filter((text) => !text.startsWith("not in the package.json"));
+  );
   expect(problems).toEqual(
     problem === "" ? [] : [`${problem}: ${file} -> ${specifier}`],
   );
 });
 
-test("the check of the imports finds a circle and wrong dependencies", () => {
+test("the check of the imports finds a circle and a package that is not declared", () => {
   expect(
     checkImports(
       new Map([
@@ -364,14 +329,12 @@ test("the check of the imports finds a circle and wrong dependencies", () => {
           ],
         ],
       ]),
-      { "": [], "providers/one": ["left-over"] },
+      [],
       fixture,
     ),
   ).toEqual([
     `cycle: ${LIVE} -> ${CONTRACT} -> ${LIVE}`,
-    `not in the package.json of its package: ${CONTRACT} -> @scope/a/b`,
-    `not in the root package.json: ${CONTRACT} -> @scope/a/b`,
-    "unused dependency: providers/one left-over",
+    `not in package.json: ${CONTRACT} -> @scope/a/b`,
   ]);
 });
 

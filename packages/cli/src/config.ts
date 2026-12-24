@@ -22,7 +22,7 @@ export interface AppConfigContract {
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()(
-  "@suco/cli/config/AppConfig",
+  "suco/packages/cli/src/config/AppConfig",
 ) {
   static readonly layer = Layer.effect(
     AppConfig,

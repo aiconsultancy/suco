@@ -75,10 +75,14 @@ test("scaffolded abilities typecheck, whatever their name", () =>
       const fs = yield* FileSystem.FileSystem;
       const createAbility = yield* CreateAbility;
       const repository = yield* fs.makeTempDirectoryScoped();
-      yield* fs.symlink(`${ROOT}/node_modules`, `${repository}/node_modules`);
-      yield* fs.copyFile(
-        `${ROOT}/tsconfig.json`,
+      // A checkout of Suco: its `package.json` gives the name `suco` to its sources.
+      for (const name of ["node_modules", "packages"]) {
+        yield* fs.symlink(`${ROOT}/${name}`, `${repository}/${name}`);
+      }
+      yield* fs.copyFile(`${ROOT}/package.json`, `${repository}/package.json`);
+      yield* fs.writeFileString(
         `${repository}/tsconfig.json`,
+        `{"extends":"${ROOT}/tsconfig.json","include":["providers"]}`,
       );
       for (const name of ["read-dns", "schema", "effect", "run-log"]) {
         yield* createAbility({

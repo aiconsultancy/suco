@@ -70,10 +70,7 @@ const copyPlugin = () => {
   mkdirSync(modules);
   for (const entry of readdirSync(join(ROOT, "node_modules"))) {
     if (entry !== ".suco") {
-      // The packages import each other by the name `suco`.
-      const target =
-        entry === "suco" ? plugin.path : join(ROOT, "node_modules", entry);
-      symlinkSync(target, join(modules, entry));
+      symlinkSync(join(ROOT, "node_modules", entry), join(modules, entry));
     }
   }
   return plugin;

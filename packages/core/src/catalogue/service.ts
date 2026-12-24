@@ -50,7 +50,7 @@ const makeCatalogue = (
 
 /** The abilities that agents and people can find and run. */
 export class Catalogue extends Context.Service<Catalogue, CatalogueContract>()(
-  "@suco/core/catalogue/service/Catalogue",
+  "suco/packages/core/src/catalogue/service/Catalogue",
 ) {
   /**
    * Start `implementations` in dependency order. Their own order is free. One of

@@ -12,10 +12,6 @@
   "bin": {
     "suco": "packages/cli/src/main.ts"
   },
-  "workspaces": [
-    "packages/*",
-    "providers/*"
-  ],
   "type": "module",
   "exports": {
     ".": "./packages/core/src/ability/index.ts",
