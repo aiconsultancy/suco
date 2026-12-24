@@ -28,7 +28,8 @@ mise run effect-source
 - `make typecheck-tsc` runs the fallback Go-native TypeScript 7 compiler.
 - `mise run effect-source` runs the ability `fetch-effect-source`, which clones
   `Effect-TS/effect` at the exact installed version into `.local/effect` (Git-ignored,
-  read-only reference; never import).
+  read-only reference; never import). Read the ability, then trust it once with
+  `bun packages/cli/src/main.ts trust fetch-effect-source`.
 - Never bypass hooks (`--no-verify`) or weaken type/lint/architecture rules to
   pass a gate.
 

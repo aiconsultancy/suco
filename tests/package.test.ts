@@ -53,7 +53,9 @@ beforeAll(async () => {
       throw new Error(stderr);
     }
   }
-  cpSync(join(ROOT, "dist/npm"), suco, { recursive: true });
+  const built = join(ROOT, "dist/npm");
+  cpSync(built, suco, { recursive: true });
+  rmSync(built, { recursive: true });
   // Only what the package declares, so that a missing dependency is found.
   const { dependencies, peerDependencies } = await manifest();
   Object.keys({ ...dependencies, ...peerDependencies })

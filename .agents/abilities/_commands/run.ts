@@ -28,7 +28,9 @@ export const makeRun = Effect.map(
         // TypeScript prints its errors on stdout.
         return code === 0
           ? output
-          : yield* failed(`${problem}\n${output}`.trim());
+          : yield* failed(
+              `${problem}\n${output}`.trim() || `Exit code ${String(code)}`,
+            );
       }).pipe(
         Effect.catchTag("PlatformError", ({ message }) => failed(message)),
         Effect.scoped,

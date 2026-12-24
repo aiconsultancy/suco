@@ -11,14 +11,14 @@ const Contents = Schema.fromJsonString(
   Schema.Struct({ inputs: Schema.Record(Schema.String, Schema.Json) }),
 );
 
-/** The packages from npm in the binary: their names, and their folders. */
+/** The packages from npm in the binary: their folders, and their names. */
 const packagesIn = (files: ReadonlyArray<string>) =>
   new Map(
     files.toSorted().flatMap((file) => {
       const found = PACKAGE.exec(file);
       return found === null
         ? []
-        : [[found.groups?.["name"] ?? "", found[0]] as const];
+        : [[found[0], found.groups?.["name"] ?? ""] as const];
     }),
   );
 
@@ -69,7 +69,7 @@ export const BuildBinaryLive = BuildBinary.live(
             reason: "Bun does not say which packages the binary contains",
           });
         }
-        const licences = yield* Effect.forEach(packages, ([name, directory]) =>
+        const licences = yield* Effect.forEach(packages, ([directory, name]) =>
           fs
             .readFileString(paths.join(directory, "LICENSE"))
             .pipe(Effect.map((text) => `# ${name}\n\n${text}`)),
@@ -81,7 +81,7 @@ export const BuildBinaryLive = BuildBinary.live(
         }).pipe(Effect.catchTag("FileExists", Effect.die));
         const files = ["-C", folder, "suco", "NOTICES.md"];
         yield* run("tar", "-czf", archive, "LICENSE", ...files);
-        return { archive, bun, packages: [...packages.keys()] };
+        return { archive, bun, packages: [...packages.values()] };
       }).pipe(
         Effect.catchTags({
           HttpClientError: ({ message }) =>
