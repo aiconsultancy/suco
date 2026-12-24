@@ -365,7 +365,7 @@ emulator. The key goes to that address.
 
 ## Subspace
 
-The built-in names are deprecated. [Migrate to the optional collection](SUBSPACE.md)
+The built-in names are deprecated. [Migrate to the optional collection](https://github.com/aiconsultancy/suco/blob/main/SUBSPACE.md)
 during the transition release. Both sets of names can run side by side.
 The table and examples below describe the built-ins.
 

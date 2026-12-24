@@ -59,7 +59,7 @@ Worker layer. If you import the provider, its live implementations or
 This revision supports the package export and the token-only Worker layer.
 
 ```sh
-bun add github:aiconsultancy/suco#1cfa9c395fbd5b1b9127d8833e66ed519989f795
+bun add github:aiconsultancy/suco#7b329aab23974ea198ddede084cac6f30a0110b2
 ```
 
 Keep that pin until you have migrated the application. The local collection
