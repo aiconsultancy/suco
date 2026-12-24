@@ -71,7 +71,8 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
         yield* reject(name, "Another ability has this name");
       } else {
         names.add(name);
-        if (keys.has(key)) {
+        // Abilities that use this contract would get the last one that has it.
+        if (!required && keys.has(key)) {
           yield* reject(name, "Another ability has this contract");
         } else {
           keys.add(key);
