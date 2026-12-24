@@ -39,6 +39,7 @@ const filesOf = (...patterns: ReadonlyArray<string>) =>
 const sources = filesOf("{packages,providers}/**/*")
   .filter(
     (file) =>
+      file !== "providers/AGENTS.md" &&
       !/^[^/]+\/[^/]+\/(?:tests\/|(?:package\.json|[A-Z]+\.md)$)/u.test(file),
   )
   .toSorted();

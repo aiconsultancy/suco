@@ -36,6 +36,16 @@ mise run effect-source
 Each folder in `packages/` is a part of the framework. Each folder in `providers/` has the
 abilities of one area. All of them have their own `package.json`, sources and tests.
 
+**Read the rules of a task before you start it, also if you work in another folder:**
+
+| Task                                                                                 | Rules                        |
+| ------------------------------------------------------------------------------------ | ---------------------------- |
+| Write or test an ability, also in `.agents/abilities`, or add a provider             | `providers/AGENTS.md`        |
+| Change how Suco loads, adds, trusts or shares abilities, also in `packages/cli`      | `packages/library/AGENTS.md` |
+| Change a slice of core, or how state and history are kept, also in `packages/local`  | `packages/core/AGENTS.md`    |
+| Change what a Worker imports: `packages/alchemy` and all in `portable` of the policy | `packages/alchemy/AGENTS.md` |
+| Change the command, its start or the MCP server                                      | `packages/cli/AGENTS.md`     |
+
 | Folder             | What it has                                                               | What it can use       |
 | ------------------ | ------------------------------------------------------------------------- | --------------------- |
 | `packages/core`    | What an ability is, its runs, its state, the catalogue and shared indexes | Nothing               |
@@ -53,11 +63,6 @@ abilities of one area. All of them have their own `package.json`, sources and te
   declares. Change the policy only if the design changes, and not to pass the check.
 - **Portable.** The packages in `portable` of the policy also run in a Cloudflare Worker, so
   they cannot use Bun or Node.
-- **A provider** has an `index.ts` that exports each contract, each `Live`, the client and
-  `provider`. With `clients`, only its own abilities get that client. The client is in
-  `client/` and reads its own settings.
-- **A new provider** also needs a `package.json`, a name in `exports` of the root
-  `package.json` and a line in `packages/cli/src/providers.ts`. Then run `bun install`.
 - **Dependencies.** Put a package from npm in the `package.json` that uses it and also in the
   root. `bun add` from a Git repository installs only what the root lists, and it cannot
   install a `workspace:` dependency, so the root has none.
@@ -74,63 +79,11 @@ file.
   people. The user must agree before you add one.
 - **Use the parts of Alchemy first.** Suco works with [Alchemy](https://alchemy.run) and
   does not copy it. Before you build something for the cloud, such as a schedule, an
-  approval, a database or a durable workflow, look for it in Alchemy. `packages/alchemy` makes
-  abilities a part of an Alchemy program. All that a Worker imports from Suco must load
-  there: no `bun:` modules, and no random value, timer or request while a module loads.
-  `tests/worker.test.ts` fails if it does not. People who use Suco only on their computer
-  must not need `@alchemy.run/ai`.
-- **Compose next.** If two or more abilities do the job together, add a
-  composite. `providers/hosts/src/check-hosts` is the example.
-- **Create last.** Scaffold with `create-ability` in the provider that it belongs to. Then
-  export its contract and its `Live` from the `index.ts` of the provider, and add the `Live`
-  to `provider` there. The catalogue works out the start order. A test fails if you do not
-  register it.
-- **One folder per ability.** `contract.ts` says what the ability does.
-  `live.ts` holds its behaviour. In the same provider, import other abilities only by
-  `contract.ts`. A test fails if you import another ability's `live.ts`.
-- **Abilities of a user.** `packages/library` loads them from `~/.agents/abilities`. They
-  import only what `modules` in `packages/cli/src/abilities.ts` lists. A problem with one of them must not stop
-  Suco, and it must not replace an ability of Suco. `suco add` copies abilities there
-  from a Git repository, and must never run their code or replace the work of the user.
-  The name of such an ability starts with its owner, as in `laranja/say-hello`.
-- **Abilities of a project.** They are in `.agents/abilities` of a project, and everybody
-  who works on it can change them. So Suco runs only its own copy, which `suco trust`
-  makes. No code of a project runs before that, also not to read a contract. In a
-  project, use the `suco` command, and not `bun /path/to/suco/packages/cli/src/main.ts`. With `bun`,
-  Bun runs what `bunfig.toml` of the project names before Suco starts.
-- **Errors are part of the contract.** Declare each expected failure in
-  `errors`. A composite also declares the sub-ability failures it passes on.
-- **`uses` must match the code.** The typecheck fails if `live.ts` calls an
-  ability that `uses` does not list, or if `uses` lists one it does not need. At
-  run time an ability can reach only the abilities in its `uses`.
-- **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A
-  composite inherits the most severe label of the abilities it uses. Suco does
-  not ask for approval: the calling agent's harness decides from the label.
-- **Start time.** A plugin compiles Suco to a binary, which `packages/cli/src/binary.ts` finds by
-  a hash of the sources. Without one, as in development, each command loads all modules
-  that `packages/cli/src/boot.ts` imports, and that is most of its time. Import
-  `@effect/platform-bun/BunServices`, not the package. Load what one command needs with
-  `import()`, as `packages/cli/src/cli.ts` does for the MCP server.
-- **State.** To remember something between calls, declare `state` in the contract
-  and add `StateUnavailable` to `errors`. Only the ability's own handler gets it, as
-  its second argument: `state.get` and `state.modify`. `watch-hosts` is the example.
-  Do the slow work first and call `modify` last, because it locks the file. Do not
-  store secrets, or a copy of what another system tracks. If you change the Schema
-  of `state`, make sure that it still decodes what is stored.
-- **Secrets.** Declare each key or password in `secrets` of the contract, with what it is,
-  and add `SecretMissing` to `errors`. The handler gets it in its second argument. Do not
-  read it in another way: Suco hides only declared secrets in results and errors. Do not
-  write one to a log.
-- **Kept results.** `keepResults: <count>` keeps the last results with their inputs, and
-  `read-results` reads them. Use it if a later call has to compare. They are plain text on
-  the disk, so do not use it for personal data.
-- **History of agents.** `find-repeated-work` reads private history. Each word that it gives
-  must come from the lists in its `steps.ts`. Add only names of public tools there.
-- **State with rules or history.** Model it as a Domain aggregate in its own slice,
-  as `packages/core/src/runs` does. For state of one process, use a `Ref` in `live.ts`.
-  `packages/local` stores the result, and several processes can use the same file. So
-  put each rule in the aggregate, decide inside the transaction, and keep nothing about
-  it in memory.
+  approval, a database or a durable workflow, look for it in Alchemy.
+- **Then compose, and create last**, as `providers/AGENTS.md` says.
+- **In a project, use the `suco` command**, and not
+  `bun /path/to/suco/packages/cli/src/main.ts`. With `bun`, Bun runs what `bunfig.toml` of
+  the project names before Suco starts.
 
 ## Effect 4 & Folder-Structure Rules
 
@@ -161,10 +114,7 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 - **Testing:** Use `bun:test` returning `Effect.runPromise(...)`, fresh Layers
   per test, `Layer.mock` for partial fakes, `TestClock` from `effect/testing`,
   and real temp SQLite/FS fixtures. Set `SUCO_DATA` to `memory` or a temporary
-  directory, so that a test does not write in the user's run history. Test an
-  ability that calls an outside API against an emulator of it, as
-  `providers/linear/tests/linear.test.ts` does. An emulator can accept what the API
-  refuses, so also check requests against the API's own schema. Zero
+  directory, so that a test does not write in the user's run history. Zero
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.
 
