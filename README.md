@@ -517,12 +517,19 @@ bun link        # `suco` now runs this checkout
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).
 An invalid value stops startup. Logs go to stderr.
 
-`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
-publish it.
-
 `make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
 commands in random orders. If it finds a bug, it prints the shortest steps and a
 command that repeats them.
+
+## Release
+
+`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
+publish it. To release a version:
+
+1. Change `version` in `package.json` in a pull request, and merge it.
+2. Tag that commit on `main`, for example `git tag v0.2.0 && git push origin v0.2.0`.
+3. The `Release` workflow tests the package and sends it to npm. Look at it in "Staged
+   Packages" on npmjs.com, then approve it. Nobody can install it before that.
 
 ## Licence
 
