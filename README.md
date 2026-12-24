@@ -102,8 +102,8 @@ a day, it can be forgotten like the others.
 An older Suco used `history-1.sqlite`, or a higher number, and `history.lock`. Suco
 does not read or delete these files. You can delete them when no older Suco runs.
 
-The rules of a run are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
-aggregate, in `packages/core/src/runs/internal/run.ts`. Suco keeps the state of each run as one row.
+Suco keeps the state of each run as one row. A run starts once, and ends once after that: the
+statements that keep it refuse each other change.
 
 ## Kept results
 

@@ -40,9 +40,7 @@
     "check": "bun run typecheck && bun run lint && bun test"
   },
   "dependencies": {
-    "@alchemy.run/domain": "2.0.0-beta.88",
     "@effect/platform-bun": "4.2.2",
-    "alchemy": "2.0.0-beta.88",
     "effect": "4.2.2"
   },
   "devDependencies": {
@@ -54,6 +52,7 @@
     "@emulators/linear": "0.15.0",
     "@oxlint/plugins": "1.98.0",
     "@types/bun": "1.5.0",
+    "alchemy": "2.0.0-beta.88",
     "graphql": "17.1.0",
     "oxfmt": "0.84.0",
     "oxlint": "1.98.0",

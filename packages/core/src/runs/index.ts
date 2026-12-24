@@ -13,7 +13,5 @@ export {
   readHistory,
   recordWith,
   rootRunsOf,
-  Run,
-  type RunChange,
   warnNotRecorded,
 } from "./service.ts";

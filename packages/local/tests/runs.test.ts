@@ -1,10 +1,13 @@
 import { expect, test } from "bun:test";
-import * as Verify from "@alchemy.run/domain/Verify";
-import { BunServices } from "@effect/platform-bun";
 import { Effect, Fiber, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { RecordedAbility, RootRunId, RunId, RunLog } from "suco/runs";
-import { Run, StartRun } from "../../core/src/runs/internal/run.ts";
+import {
+  RecordedAbility,
+  RootRunId,
+  RunId,
+  RunLog,
+  type RunNode,
+} from "suco/runs";
 import { memoryHistoryLayer } from "../src/index.ts";
 import { memoryRunsLayer } from "../src/internal/runs.ts";
 import { RunStore } from "../src/internal/store.ts";
@@ -103,17 +106,18 @@ test("the history is in the order that runs started, not the order they arrived"
       const random = yield* SecureRandom.SecureRandom;
       const newIds = (count: number) =>
         Effect.replicateEffect(random.uuidV7(), count);
-      const start = (ability: string, id: string, root: string) => {
-        const rootId = RootRunId.make(root);
-        const command = StartRun.make({
-          runId: RunId.make(id),
-          rootId,
-          ability: RecordedAbility.make(ability),
-          parentId: null,
-          startedAt: "2026-01-01T00:00:00.000Z",
-        });
-        return store.apply(() => [{ rootId, command }]);
-      };
+      const start = (ability: string, id: string, root: string) =>
+        store.apply(() => [
+          {
+            runId: RunId.make(id),
+            rootId: RootRunId.make(root),
+            ability: RecordedAbility.make(ability),
+            parentId: null,
+            startedAt: "2026-01-01T00:00:00.000Z",
+            status: "running",
+            reason: null,
+          },
+        ]);
 
       const ids = yield* newIds(7);
       yield* Effect.forEach(ids.toReversed(), (id) => start("late", id, id));
@@ -158,13 +162,35 @@ test("an interrupted run is recorded as interrupted", () =>
     }).pipe(Effect.provide(freshLayer())),
   ));
 
-test(
-  "a run keeps its rules in every history Domain explores",
-  () =>
-    Effect.runPromise(
-      Verify.aggregate(Run, {
-        source: new URL("../../core/src/runs/internal/run.ts", import.meta.url),
-      }).pipe(Effect.asVoid, Effect.provide(BunServices.layer)),
-    ),
-  60_000,
-);
+test("a run starts once, and ends once after that", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const store = yield* RunStore;
+      const id = "01900000-0000-7000-8000-000000000001";
+      const lost = "01900000-0000-7000-8000-000000000002";
+      const run = (runId: string, status: RunNode["status"]): RunNode => ({
+        runId: RunId.make(runId),
+        rootId: RootRunId.make(runId),
+        ability: RecordedAbility.make("work"),
+        parentId: null,
+        startedAt: "2026-01-01T00:00:00.000Z",
+        status,
+        reason: status === "failed" ? "Broken" : null,
+      });
+      const statuses = store
+        .latest("work")
+        .pipe(
+          Effect.map((runs) =>
+            runs.flatMap(({ steps }) => steps.map((step) => step.status)),
+          ),
+        );
+      // The end of a run is refused if its start was lost.
+      yield* store.apply(() => [run(lost, "succeeded")]);
+      expect(yield* statuses).toEqual([]);
+      yield* store.apply(() => [run(id, "running"), run(id, "failed")]);
+      yield* store.apply(() => [run(id, "running"), run(id, "succeeded")]);
+      expect(yield* store.latest("work")).toMatchObject([
+        { steps: [{ status: "failed", reason: "Broken" }] },
+      ]);
+    }).pipe(Effect.provide(memoryRunsLayer(1_000_000))),
+  ));

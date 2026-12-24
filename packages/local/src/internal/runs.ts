@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
-import { DateTime, Effect, Layer, Option, Schema } from "effect";
-import { HISTORY_LIMIT, rootRunsOf, Run, RunNode } from "suco/runs";
+import { DateTime, Effect, Layer, Schema } from "effect";
+import { HISTORY_LIMIT, rootRunsOf, RunNode } from "suco/runs";
 import { type LocalDatabase, localDatabase, memoryDatabase } from "./files.ts";
-import { type Change, RunStore, type RunStoreContract } from "./store.ts";
+import { RunStore, type RunStoreContract } from "./store.ts";
 
 /** The process of a run that is `running` for longer was probably killed. */
 const LONGEST_RUN = { days: 1 };
@@ -23,12 +23,15 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS runs_of_ability ON runs (ability, rootId);
 `;
 
-const SELECT = "SELECT * FROM runs WHERE rootId = ? AND runId = ?";
-const SAVE = `
+// A run starts once. It ends once, and not if its start was lost.
+const START = `
   INSERT INTO runs
     (rootId, runId, parentId, ability, startedAt, status, reason) VALUES
     ($rootId, $runId, $parentId, $ability, $startedAt, $status, $reason)
-  ON CONFLICT DO UPDATE SET status = excluded.status, reason = excluded.reason`;
+  ON CONFLICT DO NOTHING`;
+const END = `
+  UPDATE runs SET status = $status, reason = $reason
+  WHERE rootId = $rootId AND runId = $runId AND status = 'running'`;
 // IDs sort by the time that a run started.
 const LATEST = `
   SELECT * FROM runs WHERE rootId IN (
@@ -54,7 +57,7 @@ const FORGET = "DELETE FROM runs WHERE rootId = ?";
  */
 const forgetOldest = (
   db: Database,
-  changes: ReadonlyArray<Change>,
+  changes: ReadonlyArray<RunNode>,
   since: string,
 ) => {
   const changed = new Set<string>(changes.map(({ rootId }) => rootId));
@@ -80,7 +83,6 @@ const forgetOldest = (
   }
 };
 
-const storedRun = Schema.decodeUnknownOption(RunNode);
 const storedRuns = Schema.decodeUnknownEffect(Schema.Array(RunNode));
 
 const runsIn =
@@ -91,12 +93,12 @@ const runsIn =
       yield* use((db) => {
         const changeAll = db.transaction(() => {
           const changes = take();
-          for (const { rootId, command } of changes) {
-            const run = storedRun(db.query(SELECT).get(rootId, command.runId));
-            const next = Run.predict(Option.getOrNull(run), command, { now });
-            // The end of a run is refused if its start was lost.
-            if (next._tag === "Accepted" && next.state !== null) {
-              db.query(SAVE).run(next.state);
+          for (const run of changes) {
+            const { rootId, runId, status, reason } = run;
+            if (status === "running") {
+              db.query(START).run(run);
+            } else {
+              db.query(END).run({ rootId, runId, status, reason });
             }
           }
           // The space that this frees is used again, so the file stops growing.

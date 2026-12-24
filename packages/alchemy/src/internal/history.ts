@@ -2,7 +2,6 @@ import {
   Array,
   Cause,
   Clock,
-  DateTime,
   Duration,
   Effect,
   Layer,
@@ -16,8 +15,6 @@ import {
   readHistory,
   recordWith,
   rootRunsOf,
-  Run,
-  type RunChange,
   RunLog,
   RunNode,
   warnNotRecorded,
@@ -94,30 +91,29 @@ export const sqlHistory = (
           { discard: true },
         );
 
-      const save = ({ ability, rootId, command }: RunChange) =>
+      const save = (run: RunNode) =>
         Effect.gen(function* () {
           // Other runs can change `trees` only while this one waits.
-          const now = yield* DateTime.now;
-          const isRoot = command.runId === String(rootId);
+          const { ability, rootId, runId } = run;
+          const isRoot = runId === String(rootId);
           const tree = trees.get(rootId) ?? new Map<string, RunNode>();
           if (!isRoot && !trees.has(rootId)) {
             return yield* warnNotRecorded(ability, "Its root run has ended");
           }
-          const next = Run.predict(tree.get(command.runId) ?? null, command, {
-            now,
-          });
-          if (next._tag !== "Accepted" || next.state === null) {
+          // A run starts once, and ends once after that.
+          const before = tree.get(runId)?.status;
+          if (before !== (run.status === "running" ? undefined : "running")) {
             return;
           }
           if (isRoot) {
             // It goes last: if a write stops halfway, the root run has not ended.
-            tree.delete(command.runId);
+            tree.delete(runId);
           }
-          tree.set(command.runId, next.state);
+          tree.set(runId, run);
           if (!isRoot) {
             return;
           }
-          if (next.state.status === "running") {
+          if (run.status === "running") {
             trees.set(rootId, tree);
           } else {
             trees.delete(rootId);
