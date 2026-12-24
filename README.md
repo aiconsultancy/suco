@@ -523,25 +523,25 @@ command that repeats them.
 
 ## Release
 
-`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
-publish it. To release a version:
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with
+the next version and the changelog. It makes them from the titles of the commits on `main`,
+so do not change them by hand. To release that version:
 
-1. Change `version` in `package.json` in a pull request, and merge it. The workflow does not
-   take a prerelease, such as `0.2.0-beta.1`.
-2. If the checks on `main` pass, tag that commit, for example
-   `git tag v0.2.0 && git push origin v0.2.0`.
-3. The `Release` workflow tests the package and sends it to npm. Look at it in "Staged
-   Packages" on npmjs.com, then approve it with your second factor. Nobody can install it
-   before that.
+1. Select "Approve workflows to run" on the pull request. GitHub asks for this because a
+   program made it.
+2. Merge it when the checks pass. The `Release` workflow then makes the tag and the release
+   on GitHub, tests the package and sends it to npm.
+3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
+   Nobody can install it before that.
 
-npm knows the workflow through this command, which a person with rights to the package
-runs once, with npm 11.15 or later. If no version comes out within two days after it,
-remove the expired entry (`npm trust list suco`, then `npm trust revoke suco --id=<id>`) and
-run it again:
+npm accepts only this workflow, on `main`. A person with rights to the package gives it that
+right once:
 
 ```sh
-npm trust github suco --file release.yml --repo aiconsultancy/suco --allow-stage-publish
+npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
 ```
+
+`bun scripts/build-package.ts` makes the same package in `dist/npm`, and does not publish it.
 
 ## Licence
 

@@ -123,6 +123,10 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 - Use Conventional Commits (`type(scope)!: summary`), one logical change per
   commit. The commit-msg hook checks the title. Mark a breaking change with `!`
   and a `BREAKING CHANGE:` footer.
+- The title of a PR becomes a line of the changelog, so write it for the people who use Suco.
+  Its type sets the next version: `fix` a patch, `feat` a minor version.
+- Do not change `version`, `CHANGELOG.md` or `.release-please-manifest.json`. release-please
+  does this.
 - Never commit to `main`. Work on a short-lived branch, such as
   `feat/share-abilities`.
 - Install the hooks with `make hooks-install` before the first commit in a
