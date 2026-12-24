@@ -24,9 +24,26 @@ type SubspaceError =
 const Problem = Schema.Struct({ detail: Schema.String });
 
 const Me = Schema.Struct({
+  userId: Schema.String,
   kind: Schema.Literals(["human", "agent"]),
   displayName: Schema.String,
 });
+type Me = typeof Me.Type;
+
+const Project = Schema.Struct({ id: Schema.String });
+
+/**
+ * Say in a text who wrote it. Agents use the account of a person, and Subspace asks
+ * them to always say so. An agent with an account of its own does not.
+ */
+export const signed = (
+  { kind, displayName }: Me,
+  text: string,
+  agent = "Suco",
+) =>
+  kind === "agent"
+    ? text
+    : `**On behalf of ${displayName} (${agent}):**\n\n${text}`;
 
 type Query = Readonly<
   Record<string, string | boolean | ReadonlyArray<string> | undefined>
@@ -45,14 +62,10 @@ interface SubspaceAccount {
     body: Schema.JsonObject,
     answer: Schema.Codec<A, I>,
   ) => Effect.Effect<A, SubspaceError>;
-  /**
-   * Say in a text who wrote it. Agents use the account of a person, and Subspace
-   * asks them to always say so. An agent with an account of its own does not.
-   */
-  readonly signed: (
-    text: string,
-    agent: string | undefined,
-  ) => Effect.Effect<string, SubspaceError>;
+  /** The person or agent that the token is for. */
+  readonly me: Effect.Effect<Me, SubspaceError>;
+  /** The UUID of a project. Subspace asks for it in the body of a request. */
+  readonly projectId: (project: string) => Effect.Effect<string, SubspaceError>;
 }
 
 interface SubspaceContract {
@@ -142,14 +155,14 @@ export class Subspace extends Context.Service<Subspace, SubspaceContract>()(
             send("GET", path, answer, { query }),
           send: (method, path, body, answer) =>
             send(method, path, answer, { body }),
-          signed: (text, agent = "Suco") =>
-            send("GET", "/me", Me, {}).pipe(
-              Effect.map(({ kind, displayName }) =>
-                kind === "agent"
-                  ? text
-                  : `**On behalf of ${displayName} (${agent}):**\n\n${text}`,
-              ),
-            ),
+          me: send("GET", "/me", Me, {}),
+          projectId: (project) =>
+            send(
+              "GET",
+              `/projects/${encodeURIComponent(project)}`,
+              Project,
+              {},
+            ).pipe(Effect.map(({ id }) => id)),
         };
       };
 

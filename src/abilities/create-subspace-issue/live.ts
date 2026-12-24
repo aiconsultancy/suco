@@ -1,9 +1,7 @@
-import { Effect, Schedule, Schema } from "effect";
+import { Effect, Schedule } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { Subspace, SubspaceIssue } from "../../subspace/index.ts";
+import { signed, Subspace, SubspaceIssue } from "../../subspace/index.ts";
 import { CreateSubspaceIssue } from "./contract.ts";
-
-const Project = Schema.Struct({ id: Schema.String });
 
 export const CreateSubspaceIssueLive = CreateSubspaceIssue.live(
   Effect.gen(function* () {
@@ -15,15 +13,15 @@ export const CreateSubspaceIssueLive = CreateSubspaceIssue.live(
       { secrets },
     ) {
       const account = subspace.as(secrets.SUBSPACE_TOKEN);
-      const { id } = yield* account.get(
-        `/projects/${encodeURIComponent(project)}`,
-        Project,
-      );
       const body = {
         ...issue,
-        projectId: id,
+        projectId: yield* account.projectId(project),
         // An issue without a description must also say who wrote it.
-        description: yield* account.signed(description ?? issue.summary, agent),
+        description: signed(
+          yield* account.me,
+          description ?? issue.summary,
+          agent,
+        ),
         ...(parent === undefined ? {} : { parentId: parent }),
         // Subspace creates one issue for this key, so a second try is safe.
         idempotencyKey: yield* random.uuidV4(),

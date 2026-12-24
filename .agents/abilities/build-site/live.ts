@@ -10,10 +10,15 @@ import { EnsureSubspaceIssue } from "suco/abilities/ensure-subspace-issue";
 import { FindLinearIssues } from "suco/abilities/find-linear-issues";
 import { FindRepeatedWork } from "suco/abilities/find-repeated-work";
 import { FindSharedAbilities } from "suco/abilities/find-shared-abilities";
+import { FindSubspaceDecisions } from "suco/abilities/find-subspace-decisions";
 import { FindSubspaceIssues } from "suco/abilities/find-subspace-issues";
+import { FindSubspaceProjects } from "suco/abilities/find-subspace-projects";
 import { InspectRuns } from "suco/abilities/inspect-runs";
 import { PingHost } from "suco/abilities/ping-host";
+import { PostSubspaceProjectUpdate } from "suco/abilities/post-subspace-project-update";
+import { ProposeSubspaceDecision } from "suco/abilities/propose-subspace-decision";
 import { ReadResults } from "suco/abilities/read-results";
+import { ReadSubspaceDecision } from "suco/abilities/read-subspace-decision";
 import { ReadSubspaceIssue } from "suco/abilities/read-subspace-issue";
 import { UpdateSubspaceIssue } from "suco/abilities/update-subspace-issue";
 import { ValidateConfig } from "suco/abilities/validate-config";
@@ -41,6 +46,11 @@ const SHELF: ReadonlyArray<AbilityContract> = [
   CreateSubspaceIssue,
   UpdateSubspaceIssue,
   CommentOnSubspaceIssue,
+  FindSubspaceProjects,
+  PostSubspaceProjectUpdate,
+  FindSubspaceDecisions,
+  ReadSubspaceDecision,
+  ProposeSubspaceDecision,
   CreateAbility,
   InspectRuns,
   ReadResults,

@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { Subspace } from "../../subspace/index.ts";
+import { signed, Subspace } from "../../subspace/index.ts";
 import { CommentOnSubspaceIssue } from "./contract.ts";
 
 const Added = Schema.Struct({
@@ -19,7 +19,7 @@ export const CommentOnSubspaceIssueLive = CommentOnSubspaceIssue.live(
       return yield* account.send(
         "POST",
         `/issues/${encodeURIComponent(issue)}/comments`,
-        { body: yield* account.signed(body, agent), needsAttention },
+        { body: signed(yield* account.me, body, agent), needsAttention },
         Added,
       );
     });

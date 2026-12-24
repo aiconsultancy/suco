@@ -87,6 +87,63 @@ export const SubspaceComment = Schema.Struct({
   createdAt: Schema.String,
 });
 
+export const SubspaceHealth = Schema.Literals([
+  "onTrack",
+  "atRisk",
+  "offTrack",
+]);
+
+export const SubspaceProjectStatus = Schema.Literals([
+  "backlog",
+  "planned",
+  "started",
+  "paused",
+  "completed",
+  "canceled",
+]);
+
+export const SubspaceProject = Schema.Struct({
+  /** Such as `NAV`. */
+  key: Schema.String,
+  name: Schema.String,
+  description: Schema.NullOr(Schema.String),
+  status: SubspaceProjectStatus,
+  /** From the last update of the project. */
+  health: Schema.NullOr(SubspaceHealth),
+  leadName: Schema.NullOr(Schema.String),
+  targetDate: Schema.NullOr(Schema.String),
+});
+
+export const SubspaceDecisionStatus = Schema.Literals([
+  "proposed",
+  "accepted",
+  "rejected",
+  "superseded",
+  "withdrawn",
+]);
+
+/** A decision as Subspace lists it. */
+export const SubspaceDecision = Schema.Struct({
+  /** Such as `D-00012-NAV`. */
+  identifier: Schema.String,
+  projectKey: Schema.String,
+  title: Schema.String,
+  status: SubspaceDecisionStatus,
+  decidedOn: Schema.String,
+});
+
+/** One of the answers that a person can select for a decision. */
+export const SubspaceDecisionOption = Schema.Struct({
+  /** Such as `use-sqlite`. */
+  id: Schema.String.check(
+    Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,39}$/u, {
+      message: "Expected up to 40 lowercase letters, digits and hyphens",
+    }),
+  ),
+  label: line(160),
+  description: Schema.optionalKey(line(400)),
+});
+
 /** One page of a list. `nextCursor` gets the next one. */
 export const pageOf = <Item extends Schema.Constraint>(item: Item) =>
   Schema.Struct({

@@ -10,11 +10,17 @@ export {
   SUBSPACE_SECRETS,
   SubspaceAgent,
   SubspaceComment,
+  SubspaceDecision,
+  SubspaceDecisionOption,
+  SubspaceDecisionStatus,
+  SubspaceHealth,
   SubspaceIssue,
   SubspacePriority,
+  SubspaceProject,
+  SubspaceProjectStatus,
   SubspaceReference,
   SubspaceSummary,
   SubspaceText,
   SubspaceTitle,
 } from "./schemas.ts";
-export { Subspace } from "./service.ts";
+export { signed, Subspace } from "./service.ts";

@@ -3,27 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as BunServices from "@effect/platform-bun/BunServices";
-import { ConfigProvider, Effect, Fiber, Layer, Schema } from "effect";
-import { SecureRandom } from "effect/crypto";
-import { FetchHttpClient } from "effect/http";
+import { Effect, Fiber, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { CommentOnSubspaceIssue } from "../../src/abilities/comment-on-subspace-issue/contract.ts";
-import { CommentOnSubspaceIssueLive } from "../../src/abilities/comment-on-subspace-issue/live.ts";
 import { CreateSubspaceIssue } from "../../src/abilities/create-subspace-issue/contract.ts";
-import { CreateSubspaceIssueLive } from "../../src/abilities/create-subspace-issue/live.ts";
 import { EnsureSubspaceIssue } from "../../src/abilities/ensure-subspace-issue/contract.ts";
-import { EnsureSubspaceIssueLive } from "../../src/abilities/ensure-subspace-issue/live.ts";
 import { FindSubspaceIssues } from "../../src/abilities/find-subspace-issues/contract.ts";
-import { FindSubspaceIssuesLive } from "../../src/abilities/find-subspace-issues/live.ts";
 import { ReadSubspaceIssue } from "../../src/abilities/read-subspace-issue/contract.ts";
-import { ReadSubspaceIssueLive } from "../../src/abilities/read-subspace-issue/live.ts";
 import { UpdateSubspaceIssue } from "../../src/abilities/update-subspace-issue/contract.ts";
-import { UpdateSubspaceIssueLive } from "../../src/abilities/update-subspace-issue/live.ts";
-import { AppConfig } from "../../src/config/index.ts";
-import { RunLog } from "../../src/runs/index.ts";
-import { NewSubspaceIssue, Subspace } from "../../src/subspace/index.ts";
+import { NewSubspaceIssue } from "../../src/subspace/index.ts";
 import { serve } from "../fixtures/linear.ts";
+import { abilitiesWith, connected } from "../fixtures/subspace-abilities.ts";
 import { subspaceServer, TOKEN } from "../fixtures/subspace.ts";
 
 const MAIN = fileURLToPath(new URL("../../src/main.ts", import.meta.url));
@@ -33,35 +23,6 @@ afterAll(() => {
 });
 
 type Settings = Readonly<Record<string, string>>;
-
-/** The Subspace abilities with these settings, and no others. */
-const abilitiesWith = (env: Settings) =>
-  EnsureSubspaceIssueLive.layer.pipe(
-    Layer.provideMerge(
-      Layer.mergeAll(
-        FindSubspaceIssuesLive.layer,
-        ReadSubspaceIssueLive.layer,
-        CreateSubspaceIssueLive.layer,
-        UpdateSubspaceIssueLive.layer,
-        CommentOnSubspaceIssueLive.layer,
-      ),
-    ),
-    Layer.provide([
-      Subspace.layer,
-      RunLog.layerNoop,
-      SecureRandom.layerWebCrypto,
-    ]),
-    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- the app uses the same client
-    Layer.provide([AppConfig.layer, FetchHttpClient.layer, BunServices.layer]),
-    Layer.provide(
-      ConfigProvider.layer(
-        ConfigProvider.fromEnv({ env: { SUBSPACE_HOME: directory, ...env } }),
-      ),
-    ),
-  );
-
-const connected = (url: string) =>
-  abilitiesWith({ SUBSPACE_API_URL: url, SUBSPACE_TOKEN: TOKEN });
 
 const disk = { project: "NAV", title: "Disk is full", summary: "On db-1" };
 

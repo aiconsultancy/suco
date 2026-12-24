@@ -349,17 +349,22 @@ emulator. The key goes to that address.
 
 ## Subspace
 
-These abilities work with the issues of [Subspace](https://github.com/aiconsultancy/subspace),
-the shared issue tracker for people and agents:
+These abilities work with [Subspace](https://github.com/aiconsultancy/subspace), where people
+and agents share their issues, projects and decisions:
 
-| Ability                     | What it does                                               |
-| --------------------------- | ---------------------------------------------------------- |
-| `find-subspace-issues`      | Lists issues, by project, text, tracker or assignee        |
-| `read-subspace-issue`       | Reads one issue, with its comments and the issues below it |
-| `ensure-subspace-issue`     | Reports a problem once, also if it occurs again            |
-| `create-subspace-issue`     | Creates an issue or a tracker                              |
-| `update-subspace-issue`     | Changes the state, the assignee and the texts              |
-| `comment-on-subspace-issue` | Adds a comment                                             |
+| Ability                        | What it does                                               |
+| ------------------------------ | ---------------------------------------------------------- |
+| `find-subspace-issues`         | Lists issues, by project, text, tracker or assignee        |
+| `read-subspace-issue`          | Reads one issue, with its comments and the issues below it |
+| `ensure-subspace-issue`        | Reports a problem once, also if it occurs again            |
+| `create-subspace-issue`        | Creates an issue or a tracker                              |
+| `update-subspace-issue`        | Changes the state, the assignee and the texts              |
+| `comment-on-subspace-issue`    | Adds a comment                                             |
+| `find-subspace-projects`       | Lists projects, with their status and health               |
+| `post-subspace-project-update` | Tells the people of a project how it goes                  |
+| `find-subspace-decisions`      | Lists what the team decided, or what it asks you           |
+| `read-subspace-decision`       | Reads one decision, with its reasons and your answer       |
+| `propose-subspace-decision`    | Asks you to decide                                         |
 
 ```sh
 suco run ensure-subspace-issue --input \
@@ -375,7 +380,8 @@ suco run ensure-subspace-issue --input \
   An agent with an account of its own in Subspace writes as itself.
 - **Two people at once.** An update names the `version` that you read. If another person changed
   the issue after that, the update fails, and changes nothing.
-- No ability archives or deletes an issue.
+- **You decide.** An agent can only propose a decision. You accept or reject it in Subspace.
+- No ability archives or deletes anything in Subspace.
 
 ## Add an ability
 

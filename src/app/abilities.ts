@@ -13,10 +13,15 @@ import { EnsureSubspaceIssueLive } from "../abilities/ensure-subspace-issue/live
 import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
 import { FindRepeatedWorkLive } from "../abilities/find-repeated-work/live.ts";
 import { FindSharedAbilitiesLive } from "../abilities/find-shared-abilities/live.ts";
+import { FindSubspaceDecisionsLive } from "../abilities/find-subspace-decisions/live.ts";
 import { FindSubspaceIssuesLive } from "../abilities/find-subspace-issues/live.ts";
+import { FindSubspaceProjectsLive } from "../abilities/find-subspace-projects/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
+import { PostSubspaceProjectUpdateLive } from "../abilities/post-subspace-project-update/live.ts";
+import { ProposeSubspaceDecisionLive } from "../abilities/propose-subspace-decision/live.ts";
 import { ReadResultsLive } from "../abilities/read-results/live.ts";
+import { ReadSubspaceDecisionLive } from "../abilities/read-subspace-decision/live.ts";
 import { ReadSubspaceIssueLive } from "../abilities/read-subspace-issue/live.ts";
 import { UpdateSubspaceIssueLive } from "../abilities/update-subspace-issue/live.ts";
 import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
@@ -88,6 +93,16 @@ const modules: Modules = {
     import("../abilities/update-subspace-issue/contract.ts"),
   "suco/abilities/comment-on-subspace-issue": () =>
     import("../abilities/comment-on-subspace-issue/contract.ts"),
+  "suco/abilities/find-subspace-projects": () =>
+    import("../abilities/find-subspace-projects/contract.ts"),
+  "suco/abilities/post-subspace-project-update": () =>
+    import("../abilities/post-subspace-project-update/contract.ts"),
+  "suco/abilities/find-subspace-decisions": () =>
+    import("../abilities/find-subspace-decisions/contract.ts"),
+  "suco/abilities/read-subspace-decision": () =>
+    import("../abilities/read-subspace-decision/contract.ts"),
+  "suco/abilities/propose-subspace-decision": () =>
+    import("../abilities/propose-subspace-decision/contract.ts"),
   "suco/abilities/validate-config": () =>
     import("../abilities/validate-config/contract.ts"),
   "suco/abilities/watch-hosts": () =>
@@ -201,6 +216,11 @@ export const catalogueLayer = Layer.unwrap(
           EnsureSubspaceIssueLive,
           UpdateSubspaceIssueLive,
           CommentOnSubspaceIssueLive,
+          FindSubspaceProjectsLive,
+          PostSubspaceProjectUpdateLive,
+          FindSubspaceDecisionsLive,
+          ReadSubspaceDecisionLive,
+          ProposeSubspaceDecisionLive,
         ],
         others,
       ),

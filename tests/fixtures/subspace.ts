@@ -84,7 +84,17 @@ const PROJECTS = [
   { id: "00000000-0000-4000-8000-000000000002", key: "OPS" },
 ];
 
+/** As Suco sent it, with what Subspace adds. */
+interface Decision extends Body {
+  readonly identifier: string;
+  readonly projectKey: string;
+  readonly status: string;
+  /** The identifiers of its issues. */
+  readonly about: ReadonlyArray<string>;
+}
+
 interface Issue {
+  readonly id: string;
   readonly identifier: string;
   readonly projectKey: string;
   readonly type: string;
@@ -122,6 +132,16 @@ export const subspaceServer = Effect.gen(function* () {
   );
   const issues: Array<Issue> = [];
   const created = new Map<unknown, Issue>();
+  const decisions: Array<Decision> = [];
+  const projects = PROJECTS.map((project) => ({
+    ...project,
+    name: project.key,
+    description: null,
+    status: "started",
+    health: "onTrack",
+    leadName: "Ada",
+    targetDate: null,
+  }));
   const comments: Array<{ body: unknown; createdAt: string; id: string }> = [];
   /** Each change that was asked for, as Suco sent it. */
   const sent: Array<Body> = [];
@@ -188,6 +208,7 @@ export const subspaceServer = Effect.gen(function* () {
       PROJECTS.find(({ id }) => id === body["projectId"])?.key ?? "";
     const number = issues.filter((each) => each.projectKey === projectKey);
     const issue: Issue = {
+      id: `00000000-0000-4000-8000-${String(issues.length).padStart(12, "1")}`,
       identifier: `${projectKey}-${String(number.length + 1)}`,
       projectKey,
       type: textOf(body["type"], "issue"),
@@ -254,30 +275,123 @@ export const subspaceServer = Effect.gen(function* () {
     }
   };
 
-  const answer = (operation: string, name: string, url: URL, body: Body) => {
+  const ofDecisions = (
+    operation: string,
+    name: string,
+    { searchParams: query }: URL,
+    body: Body,
+  ) => {
+    if (operation === "POST /decisions") {
+      const project = PROJECTS.find(({ id }) => id === body["projectId"]);
+      const linked = Array.isArray(body["issueIds"]) ? body["issueIds"] : [];
+      const isAgent = server.kind === "agent";
+      if (isAgent && linked.length > 1 && !("primaryIssueId" in body)) {
+        return problem(400, "Choose the primary work issue for this proposal.");
+      }
+      if (isAgent && "assigneeId" in body) {
+        return problem(400, "Let the API assign the decision.");
+      }
+      const decision: Decision = {
+        context: "",
+        why: "",
+        alternatives: "",
+        implications: "",
+        selectedOptionId: null,
+        customAnswer: null,
+        answerNotes: null,
+        ...body,
+        projectKey: project?.key ?? "",
+        identifier: `D-0000${String(decisions.length + 1)}-${String(project?.key)}`,
+        status: textOf(body["status"], "proposed"),
+        about: issues
+          .filter(({ id }) => linked.includes(id))
+          .map(({ identifier }) => identifier),
+      };
+      decisions.push(decision);
+      return Response.json(decision, { status: 201 });
+    }
+    if (operation === "GET /decisions") {
+      const issue = query.get("issue");
+      return pageOf(
+        decisions.filter(
+          (each) =>
+            (query.get("project") ?? each.projectKey) === each.projectKey &&
+            (query.get("status") ?? each.status) === each.status &&
+            (issue === null || each.about.includes(issue)) &&
+            textOf(each["title"], "").includes(query.get("q") ?? "") &&
+            (query.get("assignedToMe") === null ||
+              each["assigneeId"] === ADA.id),
+        ),
+        query.get("cursor"),
+      );
+    }
+    const decision = decisions.find(({ identifier }) => identifier === name);
+    return decision === undefined
+      ? problem(404, "Decision not found.")
+      : Response.json(decision);
+  };
+
+  const ofProjects = (
+    operation: string,
+    name: string,
+    { searchParams: query }: URL,
+    body: Body,
+  ) => {
+    if (operation === "GET /projects") {
+      return pageOf(
+        projects.filter(
+          ({ key, status }) =>
+            key.includes(query.get("q")?.toUpperCase() ?? "") &&
+            (query.get("status") ?? status) === status,
+        ),
+        query.get("cursor"),
+      );
+    }
+    const project = projects.find(({ key }) => key === name.toUpperCase());
+    if (project === undefined) {
+      return problem(404, "Project not found.");
+    }
     switch (operation) {
-      case "GET /me":
-        return Response.json({ ...ADA, userId: ADA.id, kind: server.kind });
-      case "GET /users":
-        return pageOf(USERS, url.searchParams.get("cursor"));
+      case "GET /projects/{reference}/workflow-states":
+        return pageOf(STATES, null);
+      case "POST /projects/{reference}/updates":
+        project.health = textOf(body["health"], "");
+        return Response.json(
+          { update: { id: "1", createdAt: "2026-12-24T10:00:00.000Z" } },
+          { status: 201 },
+        );
+      default:
+        return Response.json(project);
+    }
+  };
+
+  const ofIssues = (operation: string, name: string, url: URL, body: Body) => {
+    switch (operation) {
       case "GET /issues":
         return list(url);
       case "POST /issues/idempotent":
         return Response.json(create(body), { status: 201 });
-      case "GET /projects/{reference}/workflow-states":
-        return pageOf(STATES, null);
-      case "GET /projects/{reference}": {
-        const project = PROJECTS.find(({ key }) => key === name.toUpperCase());
-        return project === undefined
-          ? problem(404, "Project not found.")
-          : Response.json(project);
-      }
       default: {
         const issue = issues.find(({ identifier }) => identifier === name);
         return issue === undefined
           ? problem(404, "Issue not found.")
           : ofIssue(operation, issue, url, body);
       }
+    }
+  };
+
+  const answer = (operation: string, name: string, url: URL, body: Body) => {
+    switch (/\/\w+/u.exec(operation)?.[0]) {
+      case "/me":
+        return Response.json({ ...ADA, userId: ADA.id, kind: server.kind });
+      case "/users":
+        return pageOf(USERS, url.searchParams.get("cursor"));
+      case "/projects":
+        return ofProjects(operation, name, url, body);
+      case "/decisions":
+        return ofDecisions(operation, name, url, body);
+      default:
+        return ofIssues(operation, name, url, body);
     }
   };
 
@@ -311,5 +425,5 @@ export const subspaceServer = Effect.gen(function* () {
     return reply;
   });
 
-  return { url: new URL(address).origin, issues, sent, server };
+  return { url: new URL(address).origin, issues, decisions, sent, server };
 });

@@ -1,12 +1,15 @@
 import { Effect, Schema } from "effect";
-import { pageOf, Subspace, SubspaceIssue } from "../../subspace/index.ts";
+import {
+  pageOf,
+  signed,
+  Subspace,
+  SubspaceIssue,
+} from "../../subspace/index.ts";
 import {
   SubspaceStateNotFound,
   SubspaceUserNotFound,
   UpdateSubspaceIssue,
 } from "./contract.ts";
-
-const Me = Schema.Struct({ userId: Schema.String });
 
 const Users = pageOf(
   Schema.Struct({
@@ -51,7 +54,7 @@ export const UpdateSubspaceIssueLive = UpdateSubspaceIssue.live(
 
       const userId = Effect.fnUntraced(function* (username: string) {
         if (username === "me") {
-          return (yield* account.get("/me", Me)).userId;
+          return (yield* account.me).userId;
         }
         // Subspace searches in names and email addresses, but not in usernames.
         let cursor: string | null | undefined;
@@ -82,7 +85,7 @@ export const UpdateSubspaceIssueLive = UpdateSubspaceIssue.live(
         ...(parent === undefined ? {} : { parentId: parent }),
         ...(description === undefined
           ? {}
-          : { description: yield* account.signed(description, agent) }),
+          : { description: signed(yield* account.me, description, agent) }),
       };
       return yield* account.send("PATCH", path, body, SubspaceIssue);
     });
