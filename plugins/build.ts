@@ -54,11 +54,7 @@ const removeOthers = (directory: string, current: string) => {
 };
 
 /** Compile the sources in `root` to the file `outfile`, and say if this worked. */
-export const compile = (
-  root: string,
-  outfile: string,
-  stderr: "ignore" | "inherit" = "ignore",
-): boolean =>
+const compile = (root: string, outfile: string, ...flags: Array<string>) =>
   Bun.spawnSync(
     [
       process.execPath,
@@ -68,8 +64,9 @@ export const compile = (
       ...COMPILE_FLAGS,
       "--outfile",
       outfile,
+      ...flags,
     ],
-    { cwd: root, stdin: "ignore", stdout: "ignore", stderr },
+    { cwd: root, stdin: "ignore", stdout: "ignore", stderr: "inherit" },
   ).exitCode === 0;
 
 /**
@@ -118,6 +115,13 @@ export const startBackgroundBuild = (root: string): void => {
   }
 };
 
+// Without a file, this makes the binary of the plugins. `build-binary` gives one.
 if (import.meta.main) {
-  buildBinary(resolve(import.meta.dir, ".."));
+  const root = resolve(import.meta.dir, "..");
+  const [outfile, ...flags] = process.argv.slice(2);
+  if (outfile === undefined) {
+    buildBinary(root);
+  } else if (!compile(root, outfile, ...flags)) {
+    process.exitCode = 1;
+  }
 }

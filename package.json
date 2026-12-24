@@ -37,9 +37,9 @@
   },
   "scripts": {
     "start": "bun --no-install packages/cli/src/main.ts",
-    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.abilities.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.portable.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.build.json",
-    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.abilities.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.portable.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.build.json",
-    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings packages providers tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
+    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.portable.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.build.json",
+    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.portable.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.build.json",
+    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings packages providers .agents/abilities tests tools plugins && bun x --bun --no-install oxfmt --check",
     "format": "bun x --bun --no-install oxfmt --write .",
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun test"

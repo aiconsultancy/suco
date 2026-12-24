@@ -20,7 +20,11 @@ test(
     withAbilities({}, (_suco, home, _start, sucoIn) =>
       Effect.gen(function* () {
         const project = `${home}/work`;
-        for (const folder of ["site", ".agents/abilities"]) {
+        for (const folder of [
+          "site",
+          ".agents/abilities/build-site",
+          ".agents/abilities/check-site",
+        ]) {
           cpSync(`${ROOT}${folder}`, `${project}/${folder}`, {
             recursive: true,
           });
