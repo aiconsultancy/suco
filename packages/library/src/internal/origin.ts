@@ -10,7 +10,8 @@ const Origin = Schema.Struct({
   commit: Schema.optionalKey(Schema.String),
   /** Of all files when they were added, to see if the user changed them. */
   digest: Schema.String,
-  needs: Schema.String.pipe(Schema.Array, Schema.optionalKey),
+  /** The digest of each other folder that it imports, also through another one. */
+  imports: Schema.Record(Schema.String, Schema.String).pipe(Schema.optionalKey),
 }).pipe(Schema.fromJsonString);
 
 /** One value for the names and contents of all files in `folder`. */
@@ -38,12 +39,12 @@ export const digestOf = Effect.fnUntraced(function* (folder: string) {
 export const writeOrigin = Effect.fnUntraced(function* (
   folder: string,
   from: { readonly repository: string; readonly commit?: string },
-  needs: ReadonlyArray<string> = [],
+  imports: Readonly<Record<string, string>>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const digest = yield* digestOf(folder);
-  const text = yield* Schema.encodeEffect(Origin)({ ...from, digest, needs });
+  const text = yield* Schema.encodeEffect(Origin)({ ...from, digest, imports });
   yield* fs.writeFileString(paths.join(folder, FILE), `${text}\n`);
 });
 
