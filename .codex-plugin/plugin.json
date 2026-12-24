@@ -5,7 +5,7 @@
     "name": "AI Consultancy"
   },
   "repository": "https://github.com/aiconsultancy/suco",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "mcpServers": {
     "suco": {
       "command": "bun",

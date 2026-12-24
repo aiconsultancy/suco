@@ -467,3 +467,7 @@ An invalid value stops startup. Logs go to stderr.
 `make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
 commands in random orders. If it finds a bug, it prints the shortest steps and a
 command that repeats them.
+
+## Licence
+
+[Apache License 2.0](LICENSE)
