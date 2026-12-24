@@ -93,10 +93,17 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
       });
       const { tools } = yield* client.listTools();
       const tool = (name: string) => tools.find((t) => t.name === name);
-      expect(tool("code")?.annotations).toMatchObject({
-        readOnlyHint: false,
-        destructiveHint: false,
-      });
+      for (const [name, destructiveHint] of [
+        ["code", false],
+        ["create-ability", false],
+        ["write-file", false],
+        ["replace-file", true],
+      ] as const) {
+        expect(tool(name)?.annotations).toMatchObject({
+          readOnlyHint: false,
+          destructiveHint,
+        });
+      }
       expect(tool("check-hosts")?.description).toContain("Effect: destroys.");
       expect(tool("ping-host")?.annotations).toMatchObject({
         readOnlyHint: true,

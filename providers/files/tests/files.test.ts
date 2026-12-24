@@ -42,6 +42,7 @@ test("write-file creates folders and never replaces a file, and replace-file doe
 
       yield* replaceFile({ path, contents: "two" });
       expect(yield* fs.readFileString(path)).toBe("two");
+      yield* replaceFile({ path: `${path}.d/new.txt`, contents: "new" });
       for (const write of [writeFile, replaceFile]) {
         expect(
           yield* Effect.flip(write({ path: `${path}/c.txt`, contents: "" })),
