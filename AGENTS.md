@@ -124,7 +124,7 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   commit. The commit-msg hook checks the title. Mark a breaking change with `!`
   and a `BREAKING CHANGE:` footer.
 - The title of a PR becomes a line of the changelog, so write it for the people who use Suco.
-  Its type sets the next version: `fix` and `perf` make a patch, `feat` a minor version. A
+  Its type sets the next version: `fix`, `perf` and `revert` make a patch, `feat` a minor version. A
   breaking change makes a minor version before 1.0.0, and a major version after it.
 - Do not change `version`, `CHANGELOG.md` or `.release-please-manifest.json`. release-please
   does this in its own PR. Only a maintainer merges that PR, because this makes a release.
@@ -166,7 +166,7 @@ accept a small chance that two merges race and turn `main` red as the price of
 speed.
 
 - **Green on its own.** A PR merges when its review attestation is recorded and
-  **Quality checks** and **PR title** have passed for its current head. Only the PR of
+  **Quality checks** and **PR title** have passed for its current head. A PR of
   release-please needs no attestation. A failed,
   cancelled, pending or missing check has not passed. Do not update a branch only
   to run checks against the latest `main`, and do not wait for other PRs.
