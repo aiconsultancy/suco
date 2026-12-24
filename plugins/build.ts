@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { binaryPath } from "../packages/cli/src/binary.ts";
+import { bunFlags } from "./flags.ts";
 
 /** After this time, a build that has not finished never will. */
 const BUILD_MS = 10 * 60 * 1000;
@@ -23,13 +24,6 @@ const COMPILE_FLAGS = [
   "--no-compile-autoload-tsconfig",
   "--no-compile-autoload-package-json",
 ] as const;
-
-const bunFlags = (root: string): ReadonlyArray<string> => [
-  "--no-install",
-  "--no-env-file",
-  `--config=${join(root, "bunfig.toml")}`,
-  `--tsconfig-override=${join(root, "tsconfig.json")}`,
-];
 
 const discard = (path: string) => {
   try {

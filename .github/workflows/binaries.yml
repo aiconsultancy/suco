@@ -14,6 +14,7 @@ on:
       - .agents/abilities/_commands/**
       - .agents/abilities/build-binary/**
       - plugins/build.ts
+      - plugins/flags.ts
       - packages/cli/src/main.ts
       - bun.lock
       - mise.toml

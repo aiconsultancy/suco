@@ -8,18 +8,13 @@ const FILES = ["bun.lock", "package.json", "tsconfig.json"] as const;
 const FOLDERS = ["packages", "providers"] as const;
 /** What a package has besides its sources. */
 const NOT_SOURCE = /[\\/](?:tests|node_modules)[\\/]/u;
-/** Where `execv` is. Other systems cannot use the binary. */
-const LIBC: Readonly<Record<string, ReadonlyArray<string>>> = {
-  darwin: ["libSystem.B.dylib"],
-  linux: ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"],
-};
 
 export const binaryDirectory = (root: string): string =>
   join(root, "node_modules", ".suco");
 
 /** Expected path of the compiled binary for these sources, lockfile and Bun. */
 export const binaryPath = (root: string): string | undefined => {
-  if (!(process.platform in LIBC)) {
+  if (process.platform !== "linux" && process.platform !== "darwin") {
     return undefined;
   }
   try {
@@ -59,29 +54,11 @@ export const currentBinary = (root: string): string | undefined => {
   return path !== undefined && existsSync(path) ? path : undefined;
 };
 
-/** Replace this process with `binary` via POSIX `execv`; returns on failure. */
-export const execBinary = (
-  binary: string,
-  args: ReadonlyArray<string>,
-  // oxlint-disable-next-line typescript/no-restricted-types -- this runs before Effect starts
-): Promise<void> =>
-  import("bun:ffi").then(({ dlopen, FFIType, ptr }) => {
-    for (const lib of LIBC[process.platform] ?? []) {
-      try {
-        const { execv } = dlopen(lib, {
-          execv: { args: [FFIType.cstring, FFIType.ptr], returns: FFIType.i32 },
-        }).symbols;
-        const buffers = [binary, ...args].map((arg) => Buffer.from(`${arg}\0`));
-        const argv = new BigUint64Array(buffers.length + 1);
-        for (const [i, buf] of buffers.entries()) {
-          argv[i] = BigInt(ptr(buf));
-        }
-        if (buffers[0] !== undefined) {
-          execv(buffers[0], ptr(argv));
-        }
-        return;
-      } catch {
-        // Try the next C library name.
-      }
-    }
-  });
+/** Replace this process with `binary`. It returns only if that fails. */
+export const execBinary = (binary: string, args: ReadonlyArray<string>) => {
+  try {
+    process.execve?.(binary, [binary, ...args]);
+  } catch {
+    // The sources can always start, for example if the file is gone by now.
+  }
+};

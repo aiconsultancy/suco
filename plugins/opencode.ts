@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
+import { bunFlags } from "./flags.ts";
 
 const pathOf = (file: string) =>
   fileURLToPath(new URL(`../${file}`, import.meta.url));
@@ -33,14 +34,7 @@ const setup = Effect.fn("setup")(function* ({ mcp, skill }: Context) {
         type: "local",
         // Bun reads settings from the folder that it starts in, which is the
         // user's project. A project must not run code in Suco or change it.
-        command: [
-          "bun",
-          "--no-install",
-          "--no-env-file",
-          `--config=${pathOf("bunfig.toml")}`,
-          `--tsconfig-override=${pathOf("tsconfig.json")}`,
-          pathOf("plugins/start.ts"),
-        ],
+        command: ["bun", ...bunFlags(pathOf(".")), pathOf("plugins/start.ts")],
       });
     }),
   );
