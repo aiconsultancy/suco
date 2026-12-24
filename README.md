@@ -543,8 +543,20 @@ so do not change them by hand. To release that version:
    Nobody can install it before that.
 
 npm accepts only this workflow, in the environment `npm` of this repository, which only
-`main` can use. A person with rights to the package and a second factor allowed this once,
-with npm 11.15 or later:
+`main` can use. Before the first release, a person with a second factor sets this up once,
+with npm 11.15 or later.
+
+npm shows the email address of your account in each package that you publish, and keeps it
+there. Look at it first with `npm profile get email`. Then make the package, because npm
+cannot allow a workflow for one that does not exist:
+
+```sh
+cd "$(mktemp -d)"
+echo '{"name":"suco","version":"0.0.1"}' > package.json
+npm stage publish
+```
+
+Do not approve this version. Reject it when the first release is out. Now allow the workflow:
 
 ```sh
 npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
