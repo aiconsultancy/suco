@@ -35,6 +35,7 @@ export const contractOf = (contract: AbilityContract) => ({
   ...(Object.keys(contract.secrets).length === 0
     ? {}
     : { secrets: contract.secrets }),
+  ...(contract.keepResults === 0 ? {} : { keepResults: contract.keepResults }),
   ...Option.match(contract.state, {
     onNone: () => ({}),
     onSome: ({ schema, scope }) => ({

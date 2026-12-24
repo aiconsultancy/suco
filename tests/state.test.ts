@@ -290,23 +290,43 @@ test(
           };
         };
         const reachable = { localhost: true };
+        const result = { at: "2026", input: {}, output: 1 };
         yield* AbilityStates.pipe(
           Effect.flatMap((states) =>
-            states
-              .slot("watch-hosts", "project")
-              .modify(() =>
-                Effect.succeed([undefined, Option.some({ reachable })]),
-              ),
+            Effect.forEach(
+              [
+                ["watch-hosts", { reachable }],
+                ["watch-hosts.results", [result]],
+                // An earlier version of it kept this.
+                ["write-file.results", [result]],
+                ["ping-host.results", "not a list"],
+              ] as const,
+              ([slot, stored]) =>
+                states
+                  .slot(slot, "project")
+                  .modify(() =>
+                    Effect.succeed([undefined, Option.some(stored)]),
+                  ),
+            ),
           ),
           Effect.provide(countersIn(directory, ROOT)),
         );
 
-        const kept = (value: string) => ({
+        const kept = (value: string, results = "") => ({
           exitCode: 0,
-          stdout: `{"scope":"project","state":${value}}`,
+          stdout: `{"scope":"project","state":${value},"results":[${results}]}`,
           stderr: "",
         });
-        const before = kept('{"reachable":{"localhost":true}}');
+        const one = '{"at":"2026","input":{},"output":1}';
+        const before = kept('{"reachable":{"localhost":true}}', one);
+        expect(suco("write-file").stdout).toBe(`{"results":[${one}]}`);
+        expect(suco("write-file", "--clear")).toMatchObject({
+          exitCode: 0,
+          stdout: "{}",
+        });
+        expect(suco("write-file").exitCode).toBe(1);
+        expect(suco("ping-host").stderr).toContain("StateUnavailable");
+        expect(suco("ping-host", "--clear").exitCode).toBe(0);
         expect(suco("watch-hosts")).toEqual(before);
         expect(suco("watch-hosts", "--clear")).toEqual(kept("null"));
         expect(suco("watch-hosts")).toEqual(kept("null"));

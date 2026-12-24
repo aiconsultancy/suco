@@ -110,17 +110,28 @@ const state = Command.make(
     function* (args) {
       const catalogue = yield* Catalogue;
       const found = yield* catalogue.get(args.ability);
-      const { scope, stored, clear } = yield* Effect.fromOption(
-        found.state,
-      ).pipe(
-        Effect.mapError(() =>
-          AbilityHasNoState.make({ ability: args.ability }),
-        ),
-      );
+      const [state] = Option.toArray(found.state);
+      const hasResults = found.contract.keepResults >= 1;
       if (args.clear) {
-        yield* clear;
+        yield* state?.clear ?? Effect.void;
+        yield* found.results.clear;
       }
-      yield* print({ scope, state: Option.getOrNull(yield* stored) });
+      const results = yield* found.results.stored;
+      if (
+        state === undefined &&
+        !hasResults &&
+        results.length === 0 &&
+        !args.clear
+      ) {
+        return yield* AbilityHasNoState.make({ ability: args.ability });
+      }
+      yield* print({
+        ...(state && {
+          scope: state.scope,
+          state: Option.getOrNull(yield* state.stored),
+        }),
+        ...((hasResults || results.length > 0) && { results }),
+      });
     },
     Effect.catchTag(
       ["AbilityNotFound", "AbilityHasNoState", "StateUnavailable"],

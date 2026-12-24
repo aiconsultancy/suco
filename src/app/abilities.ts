@@ -9,6 +9,7 @@ import { EnsureLinearIssueLive } from "../abilities/ensure-linear-issue/live.ts"
 import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
+import { ReadResultsLive } from "../abilities/read-results/live.ts";
 import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
 import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
 import { WriteFileLive } from "../abilities/write-file/live.ts";
@@ -50,6 +51,8 @@ const modules: Modules = {
     import("../abilities/inspect-runs/contract.ts"),
   "suco/abilities/ping-host": () =>
     import("../abilities/ping-host/contract.ts"),
+  "suco/abilities/read-results": () =>
+    import("../abilities/read-results/contract.ts"),
   "suco/abilities/validate-config": () =>
     import("../abilities/validate-config/contract.ts"),
   "suco/abilities/watch-hosts": () =>
@@ -144,6 +147,7 @@ export const catalogueLayer = Layer.unwrap(
           WatchHostsLive,
           CreateAbilityLive,
           InspectRunsLive,
+          ReadResultsLive,
           FindLinearIssuesLive,
           CreateLinearIssueLive,
           EnsureLinearIssueLive,

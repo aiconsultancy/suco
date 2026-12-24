@@ -11,13 +11,14 @@ import { RunLog } from "../runs/service.ts";
 import {
   AbilityStates,
   type StateScope,
-  type StateUnavailable,
+  StateUnavailable,
 } from "../state/service.ts";
 import {
   AbilityContractViolation,
   AbilityFailed,
   InvalidAbilityInput,
 } from "./errors.ts";
+import { type KeptResult, resultsOf } from "./internal/results.ts";
 import {
   type AbilitySecrets,
   checkedBefore,
@@ -65,6 +66,8 @@ export interface AbilityContract<
   readonly error: Failure;
   /** What it remembers between calls. */
   readonly state: Option.Option<StateDeclaration>;
+  /** How many of its latest results Suco keeps. */
+  readonly keepResults: number;
   /** The secrets that it and the abilities it uses need, and what each is. */
   readonly secrets: SecretDeclarations;
 }
@@ -100,6 +103,12 @@ export interface BoundAbility extends AnyAbility {
     readonly stored: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
     readonly clear: Effect.Effect<void, StateUnavailable>;
   }>;
+  /** What it kept. An earlier version of it can have kept some too. */
+  readonly results: {
+    /** Oldest first. */
+    readonly stored: Effect.Effect<ReadonlyArray<KeptResult>, StateUnavailable>;
+    readonly clear: Effect.Effect<void, StateUnavailable>;
+  };
 }
 
 /** Marks what `live` returns. */
@@ -274,6 +283,11 @@ export const Ability = <
       readonly scope?: StateScope;
     };
     /**
+     * How many of its latest results Suco keeps for each project, with the input
+     * of each. `read-results` reads them. They are stored as plain text.
+     */
+    readonly keepResults?: number;
+    /**
      * The secrets that the ability needs, and what each is, as in
      * `{ LINEAR_API_KEY: "a personal API key of Linear" }`.
      */
@@ -308,6 +322,7 @@ export const Ability = <
     errors,
     error,
     state: Option.fromUndefinedOr(state),
+    keepResults: options.keepResults ?? 0,
     secrets: Object.assign(
       {},
       ...uses.map((used) => used.secrets),
@@ -323,6 +338,7 @@ export const Ability = <
   const checkError = Schema.encodeUnknownEffect(error);
 
   const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input));
+  const encodeInput = Schema.encodeUnknownEffect(checkedBefore(input));
   const encodeOutput = Schema.encodeUnknownEffect(checkedBefore(output));
   const encodeError = Schema.encodeUnknownEffect(checkedBefore(error));
 
@@ -339,6 +355,7 @@ export const Ability = <
           clear: modify(() => Effect.succeed([undefined, Option.none()])),
         };
       }),
+      results: resultsOf(states, name),
       invoke: (json) =>
         decodeInput(json).pipe(
           Effect.mapError((cause) =>
@@ -395,12 +412,31 @@ export const Ability = <
         > = yield* build.pipe(showOnly(uses));
         const secrets = yield* readSecrets(options.secrets);
         const hide = yield* hideSecrets(secrets);
+        const hideInInput = hide(input);
         const hideInOutput = hide(output);
         const hideInError = hide(error);
-        const own = {
-          ...connectState(yield* AbilityStates, name, state),
-          secrets,
-        };
+        const states = yield* AbilityStates;
+        const own = { ...connectState(states, name, state), secrets };
+        const { keep } = resultsOf(states, name);
+        /** The work is done, so a result that cannot be kept is no failure. */
+        const keepResult = (
+          given: Schema.Struct<I>["Type"],
+          result: Schema.Struct<O>["Type"],
+        ) =>
+          contract.keepResults >= 1
+            ? Effect.all({
+                input: Effect.flatMap(hideInInput(given), encodeInput),
+                output: encodeOutput(result),
+              }).pipe(
+                Effect.mapError(({ message }) =>
+                  StateUnavailable.make({ ability: name, reason: message }),
+                ),
+                Effect.flatMap((kept) => keep(kept, contract.keepResults)),
+                Effect.catch(({ reason }) =>
+                  Effect.logWarning(`A result of ${name} is not kept`, reason),
+                ),
+              )
+            : Effect.void;
         return Tag.of((value) =>
           log
             .record(
@@ -423,6 +459,7 @@ export const Ability = <
                     Effect.catch(violation("output")),
                   ),
                 ),
+                Effect.tap((result) => keepResult(value, result)),
               ),
             )
             .pipe(Effect.withSpan(`ability ${name}`)),

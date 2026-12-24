@@ -62,8 +62,8 @@ for approval, so set the approval rules in your agent.
 
 ## Run history
 
-Suco keeps the name, start time and result of each run, but not its input or
-output. `inspect-runs` shows the last five runs of an ability with every step:
+Suco keeps the name, start time and outcome of each run, but not its input or
+output, unless the ability [keeps its results](#kept-results). `inspect-runs` shows the last five runs of an ability with every step:
 
 ```sh
 bun src/main.ts run inspect-runs --input '{"ability":"check-hosts"}'
@@ -94,6 +94,32 @@ does not read or delete these files. You can delete them when no older Suco runs
 
 The rules of a run are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
 aggregate, in `src/runs/internal/run.ts`. Suco keeps the state of each run as one row.
+
+## Kept results
+
+An ability can keep what it returned, so that a later session or another ability can use it:
+
+```ts
+export class WatchHosts extends Ability("watch-hosts", {
+  // …
+  keepResults: 20, // the last 20, for each project
+}) {}
+```
+
+```sh
+bun src/main.ts run read-results --input '{"ability":"watch-hosts","limit":5}'
+```
+
+`read-results` gives the time, input and output of the last calls that did not fail. Another
+ability can use it like each other one, in its `uses`. The results are beside the state of
+the ability: in `SUCO_DATA`, or in the database of an Alchemy program.
+`suco state watch-hosts` shows both, and `--clear` removes both.
+
+- They are plain text on your disk. [Declared secrets](#secrets) are hidden in them, but
+  nothing else is. So do not keep results that have personal data.
+- All kept results of one ability have at most 1.5 MB. The oldest go first. A larger result
+  is not kept.
+- If a result cannot be kept, there is a warning in the log, and the ability does not fail.
 
 ## Your own abilities
 

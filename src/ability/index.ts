@@ -6,6 +6,7 @@ export {
 } from "./errors.ts";
 export { StateUnavailable } from "../state/service.ts";
 export { errorNamesOf, labelOf } from "./internal/label.ts";
+export { KeptResult, keptResults } from "./internal/results.ts";
 export { type AbilitySecrets, checkedBefore } from "./internal/secrets.ts";
 export type { AbilityState } from "./internal/state.ts";
 export {

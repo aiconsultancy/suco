@@ -21,4 +21,5 @@ export class WatchHosts extends Ability("watch-hosts", {
     fields: { reachable: Schema.Record(Schema.String, Schema.Boolean) },
     initial: { reachable: {} },
   },
+  keepResults: 20,
 }) {}
