@@ -45,7 +45,7 @@ abilities of one area. All of them have their own sources and tests, and one `pa
 | Write or test an ability, also in `.agents/abilities`, or add a provider             | `providers/AGENTS.md`        |
 | Change how Suco loads, adds, trusts or shares abilities, also in `packages/cli`      | `packages/library/AGENTS.md` |
 | Change a slice of core, or how state and history are kept, also in `packages/local`  | `packages/core/AGENTS.md`    |
-| Change what a Worker imports: `packages/alchemy` and all in `portable` of the policy | `packages/alchemy/AGENTS.md` |
+| Change what a Worker imports: `packages/alchemy` and all in `tsconfig.portable.json` | `packages/alchemy/AGENTS.md` |
 | Change the command, its start or the MCP server                                      | `packages/cli/AGENTS.md`     |
 
 | Folder             | What it has                                                               | What it can use       |
@@ -60,10 +60,9 @@ abilities of one area. All of them have their own sources and tests, and one `pa
 - **Public names.** Import another package only by its name, such as `suco`, `suco/runs` or
   `suco/files`, as an ability of a user does. The root `package.json` lists the names in
   `exports`. Never use a path to another package, except in a test.
-- **One source for the rules.** `tests/architecture-policy.json` says what can use what.
-  `tools/architecture.ts` checks it, and also where files are and what `package.json`
-  declares. Change the policy only if the design changes, and not to pass the check.
-- **Portable.** The packages in `portable` of the policy also run in a Cloudflare Worker, so
+- **One source for the rules.** `tests/architecture.test.ts` says what can use what, and where
+  files are. Change that only if the design changes, and not to pass the check.
+- **Portable.** The packages in `tsconfig.portable.json` also run in a Cloudflare Worker, so
   they cannot use Bun or Node.
 - **Dependencies.** Suco is one npm package, so all packages from npm are in the one
   `package.json`.
@@ -104,8 +103,8 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   (and `layerTest`), `R = never` methods, and `Ref` for in-memory state. Never
   use `AsyncLocalStorage`, manual `deps` bags, or module-level mutable state.
 - **Single composition root & entrypoint:** Only `packages/cli` composes the Layers of
-  other packages. In `packages/` and `providers/`, only `packages/cli/src/main.ts` (the
-  `hostBridges` of the policy) and tests invoke `Effect.run*` or `Layer.launch`.
+  other packages. In `packages/` and `providers/`, only `packages/cli/src/main.ts` (see
+  `oxlint.config.ts`) and tests invoke `Effect.run*` or `Layer.launch`.
 - **Boundaries & errors:** Decode every external input with Effect `Schema`
   (`Schema.decodeUnknownEffect`; no `as` casts or `JSON.parse`). Model expected
   failures with `Schema.TaggedError` and recover via `Effect.catchTag`. At outer

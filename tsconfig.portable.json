@@ -1,5 +1,5 @@
 {
-  // `include` is the same as `portable` in tests/architecture-policy.json. They have no types of Bun and Node.
+  // These packages also run in a Cloudflare Worker, so they have no types of Bun and Node.
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": [] },
   "include": [

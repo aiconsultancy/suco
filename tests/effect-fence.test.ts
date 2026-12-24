@@ -108,7 +108,23 @@ const CASES: ReadonlyArray<{
     rules: { [RESTRICTED]: 1, "effect-af(test-returns-promise)": 5 },
   },
   {
-    path: "packages/w/src/bridge.ts",
+    path: "packages/w/src/circle.ts",
+    code: [
+      'import type { B } from "./other.ts";',
+      "export interface A { readonly b: B }",
+    ],
+    rules: { "import(no-cycle)": 1 },
+  },
+  {
+    path: "packages/w/src/other.ts",
+    code: [
+      'import type { A } from "./circle.ts";',
+      "export interface B { readonly a: A }",
+    ],
+    rules: { "import(no-cycle)": 1 },
+  },
+  {
+    path: "packages/cli/src/main.ts",
     code: [
       'import { Effect } from "effect";',
       "export const run = () => Effect.runPromise(Effect.succeed(1));",
@@ -139,11 +155,6 @@ beforeAll(() => {
     mkdirSync(dirname(join(workDir, file)), { recursive: true });
     cpSync(join(ROOT, file), join(workDir, file));
   }
-  mkdirSync(join(workDir, "tests"), { recursive: true });
-  writeFileSync(
-    join(workDir, "tests/architecture-policy.json"),
-    JSON.stringify({ hostBridges: ["packages/w/src/bridge.ts"] }),
-  );
   for (const { path, code } of CASES) {
     mkdirSync(dirname(join(workDir, path)), { recursive: true });
     writeFileSync(join(workDir, path), code.join("\n") + "\n");
