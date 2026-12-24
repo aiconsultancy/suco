@@ -73,11 +73,14 @@ test(
         yield* write(`${project}/${FOLDER}`, next);
         const changed = run();
         expect(changed.exitCode).toBe(1);
-        expect(changed.stderr).toContain("then run: suco trust say-hello");
+        expect(changed.stderr).toContain("then run: suco trust greet");
         expect(existsSync(ran)).toBe(false);
         expect(run(`${home}/tree`).stdout).toContain('"Hello you"');
 
+        // This is not trust in the ability that uses it.
         expect(sucoIn(project, "trust", "say-hello").exitCode).toBe(0);
+        expect(run().stdout).toBe("");
+        expect(sucoIn(project, "trust", "greet").exitCode).toBe(0);
         expect(run().stdout).toContain('"Hi you"');
       }),
     ),

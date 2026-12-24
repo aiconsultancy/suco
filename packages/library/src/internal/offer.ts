@@ -103,6 +103,22 @@ export const findOffer = Effect.fnUntraced(function* (checkout: string) {
   return Option.none();
 });
 
+/** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is not `y.ts`. */
+const PATH = /^\.\.?\/[^?#%\\]*$/u;
+
+/**
+ * Only a file whose imports Suco checks. Bun can run any other as code, also a text file, and
+ * for a folder it reads a `package.json`, which can name a file anywhere else.
+ */
+const canImport = Effect.fnUntraced(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const isFile = yield* fs.stat(path).pipe(
+    Effect.map(({ type }) => type === "File"),
+    Effect.orElseSucceed(() => false),
+  );
+  return isFile && CODE.test(path);
+});
+
 /**
  * Read what the ability `name` in `root` imports, without running it. Returns the
  * names of the folders next to it that it needs, and what it must not import.
@@ -134,12 +150,16 @@ export const importsOf = Effect.fnUntraced(function* (
         }),
     });
     for (const { path: specifier } of imports) {
-      if (/^\.\.?\//u.test(specifier)) {
-        const target = paths.resolve(paths.dirname(path), specifier);
+      const target = paths.resolve(paths.dirname(path), specifier);
+      const isPath = PATH.test(specifier);
+      const isAllowed = isPath
+        ? yield* canImport(target)
+        : isBuiltin(specifier) || isProvided(provided, specifier);
+      if (!isAllowed) {
+        refused.add(specifier);
+      } else if (isPath) {
         const [folder = ""] = paths.relative(root, target).split(paths.sep);
         needs.add(folder);
-      } else if (!isBuiltin(specifier) && !isProvided(provided, specifier)) {
-        refused.add(specifier);
       }
     }
   }
