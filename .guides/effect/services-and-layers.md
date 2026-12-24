@@ -10,5 +10,5 @@
 - Keep in-memory state in a `Ref` that the layer creates.
 - Compose slice layers only in `packages/cli/src/layer.ts`. Build a parameterised layer once and bind it to a constant.
 
-To add a slice, create `index.ts` and the other root files that it needs, then declare the slice and its
-`imports` in `tests/architecture-policy.json`.
+To add a slice, create `index.ts` and the other root files that it needs, then say what the slice can use
+in `CAN_USE` in `tests/architecture.test.ts`.

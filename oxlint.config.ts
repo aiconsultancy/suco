@@ -1,6 +1,5 @@
 import { effectNative, strict } from "@effect/tsgo/oxlint-presets";
 import { defineConfig, type OxlintConfig } from "oxlint";
-import policy from "./tests/architecture-policy.json" with { type: "json" };
 
 const BANNED_PACKAGES = [
   ...["node:async_hooks", "async_hooks"].map((name) => ({
@@ -281,7 +280,8 @@ export default defineConfig({
       rules: { "effecttsgo/strict-effect-provide": "off" },
     },
     {
-      files: policy.hostBridges,
+      // The only file, besides tests, that can run an Effect.
+      files: ["packages/cli/src/main.ts"],
       rules: { "eslint/no-restricted-properties": ["error", CATCH_CAUSE_BAN] },
     },
     {
