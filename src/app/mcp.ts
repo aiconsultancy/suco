@@ -6,8 +6,9 @@ import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
 Before you write a script or a shell command, look for a tool here that does the job.
-If no ability fits, compose existing abilities or call create-ability to scaffold a new one, so the next agent can reuse it.
-inspect-runs shows what recent runs of an ability did, step by step.`;
+If no ability fits, compose existing abilities, look for one of other people with find-shared-abilities, or call create-ability to scaffold a new one, so the next agent can reuse it.
+inspect-runs shows what recent runs of an ability did, step by step.
+If an ability fails with SecretMissing, tell the user what to set and where. Do not ask for the value.`;
 
 const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
