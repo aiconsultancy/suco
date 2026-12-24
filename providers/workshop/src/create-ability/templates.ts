@@ -58,8 +58,28 @@ test("${name} returns its result", () =>
   ));
 `;
 
-/** `description` is a quoted string literal. */
-export const abilityFiles = (
+/** An ability of a project. `description` is a quoted string literal. */
+export const projectFiles = (name: string, description: string) => {
+  const id = identifierOf(name);
+  const folder = `.agents/abilities/${name}`;
+  return {
+    files: [
+      {
+        path: `${folder}/contract.ts`,
+        contents: contract(name, id, description),
+      },
+      { path: `${folder}/live.ts`, contents: live(id) },
+    ],
+    nextSteps: [
+      `Replace the placeholder Schemas in ${folder}/contract.ts, and set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. Then implement live.ts. Both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\` and \`suco/<provider>\`.`,
+      "To use another ability, import its contract, put it in `uses: [PingHost]` and in `errors` what it can fail with, and get it with `const pingHost = yield* PingHost` in live.ts. `suco show ping-host` gives the `import` of one of Suco. For one of this project it is `../<name>/contract.ts`.",
+      `Show the user what the code does. After a yes, run \`suco trust ${name}\` in the project, and then \`suco run ${name} --input '{"subject":"example"}'\`. Trust it again after each change. An agent that is connected gets it as a tool from the next start of Suco.`,
+    ],
+  };
+};
+
+/** An ability of Suco itself. `description` is a quoted string literal. */
+export const providerFiles = (
   provider: string,
   name: string,
   description: string,

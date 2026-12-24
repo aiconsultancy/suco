@@ -1,7 +1,7 @@
 import { Effect, Exit, FileSystem, Path, Schema } from "effect";
 import { WriteFile } from "suco/files";
 import { CreateAbility } from "./contract.ts";
-import { abilityFiles } from "./templates.ts";
+import { projectFiles, providerFiles } from "./templates.ts";
 
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
@@ -13,7 +13,10 @@ export const CreateAbilityLive = CreateAbility.live(
 
     return Effect.fn(function* ({ repository, provider, name, description }) {
       const literal = yield* quote(description).pipe(Effect.orDie);
-      const { files, nextSteps } = abilityFiles(provider, name, literal);
+      const { files, nextSteps } =
+        provider === undefined
+          ? projectFiles(name, literal)
+          : providerFiles(provider, name, literal);
       const created = yield* Effect.forEach(files, ({ path, contents }) =>
         Effect.acquireRelease(
           writeFile({
