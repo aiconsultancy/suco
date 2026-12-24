@@ -3,7 +3,7 @@ import { makeRun } from "../_commands/run.ts";
 import { RunChecks } from "./contract.ts";
 
 const CHECKS = ["typecheck", "lint", "test"];
-const IMPORTANT = /\berror\b|^\(fail\)|^Expected|^Received|would reformat/u;
+const IMPORTANT = /\b(?:error|panic)\b|^\(fail\)|^\s*(?:Expected|Received)\b/u;
 /** The first problems are often the cause of the others. */
 const LINES = 30;
 

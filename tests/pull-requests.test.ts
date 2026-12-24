@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Effect, Layer } from "effect";
+import { Effect, Layer, PlatformError } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import { RunLog } from "suco/runs";
 import { CheckPullRequest } from "../.agents/abilities/check-pull-request/contract.ts";
@@ -12,6 +12,7 @@ import { MergePullRequestLive } from "../.agents/abilities/merge-pull-request/li
 
 type Pull = typeof PullRequest.Type;
 const HEAD = "a".repeat(40);
+const DOCS = "N/A (documentation only)";
 const review = (head: string, reviewer: string) => `
 - Reviewed head (full SHA): ${head}
 - Independent reviewer or session, and model: ${reviewer}
@@ -19,6 +20,7 @@ const review = (head: string, reviewer: string) => `
 `;
 const check = (name: string, conclusion: string, startedAt = "1") => ({
   name,
+  workflowName: name === "PR title" ? name : "Checks",
   conclusion,
   startedAt,
   status: conclusion === "" ? "IN_PROGRESS" : "COMPLETED",
@@ -34,6 +36,8 @@ const good: Pull = {
   mergeable: "MERGEABLE",
   headRefOid: HEAD,
   headRefName: "fix/a",
+  baseRefName: "main",
+  files: [{ path: "a.ts" }],
   commits: by("1+a@users.noreply.github.com"),
   statusCheckRollup: [title, check("Quality checks", "SUCCESS")],
 };
@@ -76,9 +80,35 @@ test.each<
   ["has no reviewer yet", { body: review(HEAD, "pending") }, 0, "The reviewer"],
   [
     "changes only documentation",
-    { body: "N/A (documentation only)" },
+    { body: review(DOCS, ""), files: [{ path: "README.md" }] },
     0,
     undefined,
+  ],
+  [
+    "says so, but changes code",
+    { body: review(DOCS, "") },
+    0,
+    "more than documentation",
+  ],
+  [
+    "says so in a comment",
+    { body: `<!-- ${DOCS} -->${review("pending", "")}` },
+    0,
+    "A review of",
+  ],
+  ["has a longer commit", { body: review(`${HEAD}b`, "A") }, 0, "A review of"],
+  ["has a base that is not main", { baseRefName: "feat/b" }, 0, "feat/b"],
+  [
+    "has a green check of another workflow with the same name",
+    {
+      statusCheckRollup: [
+        title,
+        check("Quality checks", "FAILURE"),
+        { ...check("Quality checks", "SUCCESS", "2"), workflowName: "Other" },
+      ],
+    },
+    0,
+    "FAILURE",
   ],
   [
     "is a release",
@@ -100,35 +130,58 @@ test.each<
   expect(state.ready).toBe(waiting === 0 && missing === undefined);
 });
 
-test("merge-pull-request merges nothing that is not ready", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const merge = yield* MergePullRequest;
-      expect(
-        yield* Effect.flip(merge({ number: 1, summary: "a" })),
-      ).toMatchObject({ _tag: "NotReadyToMerge", missing: ["a review"] });
-    }).pipe(
-      Effect.provide(
-        MergePullRequestLive.layer.pipe(
-          Layer.provide(
-            CheckPullRequest.live(
-              Effect.succeed(() =>
-                Effect.succeed({
-                  title: "",
-                  head: HEAD,
-                  ready: false,
-                  waiting: [],
-                  missing: ["a review"],
-                }),
-              ),
-            ).layer,
+test.each([
+  [false, { _tag: "NotReadyToMerge", missing: ["a review"] }],
+  // It merges only the commit that it checked.
+  [
+    true,
+    {
+      _tag: "CommandFailed",
+      command: `gh pr merge 1 --squash --match-head-commit ${HEAD} --subject fix: a (#1) --body text`,
+    },
+  ],
+])(
+  "merge-pull-request, if the pull request is ready: %s",
+  (ready, expected) => {
+    const checked = CheckPullRequest.live(
+      Effect.succeed(() =>
+        Effect.succeed({
+          title: "fix: a",
+          head: HEAD,
+          ready,
+          waiting: [],
+          missing: ready ? [] : ["a review"],
+        }),
+      ),
+    );
+    // No command starts, so the first one is in the error.
+    const spawner = ChildProcessSpawner.make(() =>
+      Effect.fail(
+        // oxlint-disable-next-line effecttsgo/unstable-api-usage -- the Effect version is pinned
+        PlatformError.systemError({
+          _tag: "NotFound",
+          module: "ChildProcess",
+          method: "spawn",
+        }),
+      ),
+    );
+    return Effect.runPromise(
+      Effect.gen(function* () {
+        const merge = yield* MergePullRequest;
+        expect(
+          yield* Effect.flip(merge({ number: 1, summary: "text" })),
+        ).toMatchObject(expected);
+      }).pipe(
+        Effect.provide(
+          MergePullRequestLive.layer.pipe(
+            Layer.provide([
+              checked.layer.pipe(Layer.provide(RunLog.layerNoop)),
+              Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+              RunLog.layerNoop,
+            ]),
           ),
-          // It dies if the ability starts a command.
-          Layer.provide(
-            Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {}),
-          ),
-          Layer.provide(RunLog.layerNoop),
         ),
       ),
-    ),
-  ));
+    );
+  },
+);

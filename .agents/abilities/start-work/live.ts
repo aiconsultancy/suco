@@ -19,11 +19,18 @@ export const StartWorkLive = StartWork.live(
       }
       const absolute = ["--path-format=absolute", "--git-common-dir"];
       const main = paths.dirname(yield* git("rev-parse", ...absolute));
-      const folder = `${main}.${paths.basename(branch)}`;
+      const folder = `${main}.${branch.replace("/", "-")}`;
       yield* git("fetch", "--quiet", "origin", "main");
       const from = ["--no-track", "-b", branch, folder, "origin/main"];
       yield* git("worktree", "add", "--quiet", ...from);
-      yield* run("bun", "install", "--frozen-lockfile", "--cwd", folder);
+      yield* run("bun", "install", "--frozen-lockfile", "--cwd", folder).pipe(
+        Effect.tapError(() =>
+          git("worktree", "remove", "--force", folder).pipe(
+            Effect.andThen(git("branch", "-D", branch)),
+            Effect.ignore,
+          ),
+        ),
+      );
       return { folder };
     });
   }),
