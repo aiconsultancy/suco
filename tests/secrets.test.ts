@@ -9,6 +9,7 @@ import {
 } from "effect";
 import {
   Ability,
+  keptResults,
   SecretMissing,
   StateUnavailable,
 } from "../src/ability/index.ts";
@@ -56,6 +57,7 @@ class Tell extends Ability("tell", {
   output: { sent: Schema.String },
   errors: [SecretMissing, Refused],
   uses: [Send],
+  keepResults: 1,
   secrets: { TELL_LIST: "the address of the list" },
 }) {}
 
@@ -96,9 +98,9 @@ const CountLive = Count.live(
 const withSecrets = (secrets: Readonly<Record<string, string>>) =>
   TellLive.layer.pipe(
     Layer.provideMerge(Layer.mergeAll(SendLive.layer, CountLive.layer)),
+    Layer.provideMerge(memoryStatesLayer),
     Layer.provide([
       RunLog.layerNoop,
-      memoryStatesLayer,
       ConfigProvider.layer(ConfigProvider.fromEnv({ env: secrets })),
     ]),
   );
@@ -277,3 +279,15 @@ test("only the secrets of the contract are there", () => {
   );
   expect(wrong.contract.name).toBe("send");
 });
+
+test("an ability hides the secrets of those that it uses in its own results", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const tell = yield* Tell;
+      const kept = yield* keptResults;
+      yield* tell({ text: `my ${TOKEN}` });
+      expect(yield* kept("tell")).toMatchObject([
+        { input: { text: "my <redacted>" } },
+      ]);
+    }).pipe(Effect.provide(withSecrets({ SEND_TOKEN: TOKEN }))),
+  ));

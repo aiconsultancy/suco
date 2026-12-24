@@ -9,7 +9,13 @@
   "mcpServers": {
     "suco": {
       "command": "bun",
-      "args": ["--no-install", "plugins/start.ts"],
+      "args": [
+        "--no-install",
+        "--no-env-file",
+        "--config=bunfig.toml",
+        "--tsconfig-override=tsconfig.json",
+        "plugins/start.ts"
+      ],
       "cwd": ".",
       "env_vars": [
         "PWD",

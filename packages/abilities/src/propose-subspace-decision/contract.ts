@@ -33,7 +33,13 @@ export class ProposeSubspaceDecision extends Ability(
           ),
           /** The `id` of the option that you recommend. */
           recommended: Schema.String,
-        }),
+        }).check(
+          Schema.makeFilter(
+            ({ options, recommended }) =>
+              options.some(({ id }) => id === recommended) ||
+              "Expected `recommended` to be the `id` of an option",
+          ),
+        ),
       ),
       issues: Schema.optionalKey(
         Schema.Array(SubspaceReference).check(Schema.isMaxLength(100)),

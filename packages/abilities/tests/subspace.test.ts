@@ -177,8 +177,18 @@ test("an update changes only what it names, and only the version it is for", () 
           parent: "NAV-2",
           description: "**On behalf of Ada (Claude Opus 5.6):**\n\nNew",
         });
-        yield* updateIssue({ issue, version: 5, parent: null });
-        expect((yield* readIssue({ issue })).parent).toBeNull();
+        const summary = "No space is left";
+        yield* updateIssue({
+          issue,
+          version: 5,
+          parent: null,
+          summary,
+          priority: 1,
+        });
+        expect(yield* readIssue({ issue })).toMatchObject({
+          parent: null,
+          issue: { summary, priority: 1 },
+        });
       }).pipe(Effect.provide(connected(url)));
     }).pipe(Effect.scoped),
   ));

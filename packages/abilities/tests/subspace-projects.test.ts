@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { DateTime, Effect } from "effect";
+import { DateTime, Effect, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { CreateSubspaceIssue } from "../src/create-subspace-issue/contract.ts";
 import { FindSubspaceDecisions } from "../src/find-subspace-decisions/contract.ts";
@@ -125,7 +125,7 @@ test("a decision is proposed to the user, and then read with the answer", () =>
         });
 
         for (const [search, found] of [
-          [{}, [proposal.identifier, own.identifier]],
+          [{}, [own.identifier, proposal.identifier]],
           [{ mine: true }, [proposal.identifier]],
           [{ project: "OPS" }, [own.identifier]],
           [{ issue: "OPS-1" }, [own.identifier]],
@@ -137,4 +137,27 @@ test("a decision is proposed to the user, and then read with the answer", () =>
         }
       }).pipe(Effect.provide(connected(url)));
     }).pipe(Effect.scoped, Effect.provide(TestClock.layer())),
+  ));
+
+test("a proposal can only recommend one of its own options", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const decode = Schema.decodeUnknownEffect(
+        ProposeSubspaceDecision.contract.input,
+      );
+      const proposal = {
+        project: "NAV",
+        title: "How do we get space?",
+        decision: "Add a disk",
+        choices: {
+          options: [
+            { id: "add-disk", label: "Add a disk" },
+            { id: "delete-logs", label: "Delete logs" },
+          ],
+          recommended: "buy-a-boat",
+        },
+      };
+      const { message } = yield* Effect.flip(decode(proposal));
+      expect(message).toContain("the `id` of an option");
+    }),
   ));

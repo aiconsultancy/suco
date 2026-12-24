@@ -97,13 +97,15 @@ export const sqlHistory = (
 
       const save = ({ ability, rootId, command }: RunChange) =>
         Effect.gen(function* () {
+          // Other runs can change `trees` only while this one waits.
+          const now = yield* DateTime.now;
           const isRoot = command.runId === String(rootId);
           const tree = trees.get(rootId) ?? new Map<string, RunNode>();
           if (!isRoot && !trees.has(rootId)) {
             return yield* warnNotRecorded(ability, "Its root run has ended");
           }
           const next = Run.predict(tree.get(command.runId) ?? null, command, {
-            now: yield* DateTime.now,
+            now,
           });
           if (next._tag !== "Accepted" || next.state === null) {
             return;

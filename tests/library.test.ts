@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
 import {
   contract,
   HELLO,
   live,
+  sayHello,
   withAbilities,
 } from "./fixtures/own-abilities.ts";
 
@@ -145,3 +147,25 @@ test("each ability of Suco can be used in a folder", () => {
       }),
   );
 }, 30_000);
+
+test(
+  "suco says that it cannot read the folder of the user's abilities",
+  () =>
+    withAbilities(sayHello, (suco, home, _start, sucoIn) =>
+      Effect.sync(() => {
+        const folder = `${home}/.agents/abilities`;
+        // Something else can have the name of that folder.
+        const project = `${home}/project`;
+        mkdirSync(`${project}/.git`, { recursive: true });
+        writeFileSync(`${project}/.agents`, "");
+        expect(sucoIn(project, "list")).toMatchObject({ stderr: "" });
+
+        chmodSync(folder, 0o000);
+        const { stderr, exitCode } = suco("list");
+        chmodSync(folder, 0o755);
+        expect(exitCode).toBe(0);
+        expect(stderr).toContain(`cannot read the abilities in ${folder}`);
+      }),
+    ),
+  30_000,
+);

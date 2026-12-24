@@ -40,13 +40,28 @@ export const hasCode = Effect.fnUntraced(function* (folder: string) {
   );
 });
 
+/** The names in `directory`. One that is not there, or is a file, has none. */
+export const entriesOf = Effect.fnUntraced(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs
+    .readDirectory(directory)
+    .pipe(
+      Effect.catch((error) =>
+        (error.reason._tag === "NotFound" || error.reason._tag === "BadResource"
+          ? Effect.void
+          : Effect.logWarning(
+              `Suco cannot read the abilities in ${directory}`,
+              error.message,
+            )
+        ).pipe(Effect.as<Array<string>>([])),
+      ),
+    );
+});
 /** The abilities in `root`, which has one folder for each. */
 export const offerOf = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const entries = yield* fs
-    .readDirectory(root)
-    .pipe(Effect.orElseSucceed(() => []));
+  const entries = yield* entriesOf(root);
   const folders = yield* Effect.filter(
     entries.filter((name) => isAbilityName(name)).toSorted(),
     (name) =>

@@ -99,12 +99,12 @@ interface Issue {
   readonly projectKey: string;
   readonly type: string;
   title: string;
-  readonly summary: string;
+  summary: string;
   description: string;
   state: (typeof STATES)[number];
   assignee: typeof ADA | null;
   parentId: string | null;
-  readonly priority: number;
+  priority: number;
   readonly blocked: false;
   version: number;
 }
@@ -233,6 +233,8 @@ export const subspaceServer = Effect.gen(function* () {
     }
     issue.title = textOf(body["title"], issue.title);
     issue.description = textOf(body["description"], issue.description);
+    issue.summary = textOf(body["summary"], issue.summary);
+    issue.priority = Number(body["priority"] ?? issue.priority);
     issue.state =
       STATES.find(({ id }) => id === body["stateId"]) ?? issue.state;
     if ("assigneeId" in body) {
@@ -313,15 +315,17 @@ export const subspaceServer = Effect.gen(function* () {
     if (operation === "GET /decisions") {
       const issue = query.get("issue");
       return pageOf(
-        decisions.filter(
-          (each) =>
-            (query.get("project") ?? each.projectKey) === each.projectKey &&
-            (query.get("status") ?? each.status) === each.status &&
-            (issue === null || each.about.includes(issue)) &&
-            textOf(each["title"], "").includes(query.get("q") ?? "") &&
-            (query.get("assignedToMe") === null ||
-              each["assigneeId"] === ADA.id),
-        ),
+        decisions
+          .toReversed()
+          .filter(
+            (each) =>
+              (query.get("project") ?? each.projectKey) === each.projectKey &&
+              (query.get("status") ?? each.status) === each.status &&
+              (issue === null || each.about.includes(issue)) &&
+              textOf(each["title"], "").includes(query.get("q") ?? "") &&
+              (query.get("assignedToMe") === null ||
+                each["assigneeId"] === ADA.id),
+          ),
         query.get("cursor"),
       );
     }

@@ -14,7 +14,10 @@ type Change<A, E> = (
 /** What one ability remembers, as JSON. */
 export interface StateSlot {
   readonly read: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
-  /** No other call or process changes the state during `change`. */
+  /**
+   * Store what `change` returns, if nothing else changed the state meanwhile. A
+   * store without locks runs `change` again if something did.
+   */
   readonly modify: <A, E>(
     change: Change<A, E>,
   ) => Effect.Effect<A, E | StateUnavailable>;

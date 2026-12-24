@@ -411,7 +411,8 @@ export const Ability = <
           AbilityState<Schema.Struct<S>["Type"]> & OwnSecrets<K>
         > = yield* build.pipe(showOnly(uses));
         const secrets = yield* readSecrets(options.secrets);
-        const hide = yield* hideSecrets(secrets);
+        // It can get a secret of an ability that it uses in its own input.
+        const hide = yield* hideSecrets(yield* readSecrets(contract.secrets));
         const hideInInput = hide(input);
         const hideInOutput = hide(output);
         const hideInError = hide(error);

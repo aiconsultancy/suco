@@ -21,7 +21,12 @@ import {
   type Modules,
   provideModules,
 } from "./internal/modules.ts";
-import { type AbilityFolder, findOffer, hasCode } from "./internal/offer.ts";
+import {
+  type AbilityFolder,
+  entriesOf,
+  findOffer,
+  hasCode,
+} from "./internal/offer.ts";
 
 export { addAbilities } from "./internal/add.ts";
 export {
@@ -77,9 +82,7 @@ const directoriesIn = Effect.fnUntraced(function* (
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const names = yield* fs
-    .readDirectory(directory)
-    .pipe(Effect.orElseSucceed(() => []));
+  const names = yield* entriesOf(directory);
   return yield* Effect.filter(
     names
       .filter((name) => is(name))
