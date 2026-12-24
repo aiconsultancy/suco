@@ -15,11 +15,15 @@ const Origin = Schema.Struct({
 }).pipe(Schema.fromJsonString);
 
 /** One value for the names and contents of all files in `folder`. */
-export const digestOf = Effect.fnUntraced(function* (folder: string) {
+export const digestOf = Effect.fnUntraced(function* (
+  folder: string,
+  checked?: ReadonlyArray<string>,
+) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const { digestHex } = yield* Digest.Digest;
-  const entries = yield* fs.readDirectory(folder, { recursive: true });
+  const entries =
+    checked ?? (yield* fs.readDirectory(folder, { recursive: true }));
   const lines: Array<string> = [];
   for (const entry of entries.toSorted()) {
     const path = paths.join(folder, entry);
@@ -38,13 +42,11 @@ export const digestOf = Effect.fnUntraced(function* (folder: string) {
 /** Write in `folder` where it comes from. */
 export const writeOrigin = Effect.fnUntraced(function* (
   folder: string,
-  from: { readonly repository: string; readonly commit?: string },
-  imports: Readonly<Record<string, string>>,
+  origin: typeof Origin.Type,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const digest = yield* digestOf(folder);
-  const text = yield* Schema.encodeEffect(Origin)({ ...from, digest, imports });
+  const text = yield* Schema.encodeEffect(Origin)(origin);
   yield* fs.writeFileString(paths.join(folder, FILE), `${text}\n`);
 });
 

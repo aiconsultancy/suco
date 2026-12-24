@@ -1,4 +1,4 @@
-import { Effect, Path, Schema } from "effect";
+import { Cache, Effect, Path, Schema } from "effect";
 import { copyAbilities } from "./add.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
@@ -35,53 +35,51 @@ export const trustAbilities = Effect.fnUntraced(function* (
 });
 
 /**
- * Whether `name` and all that it imports are as they were when the user trusted `name`, in
- * the copies and in the project. Trust in another ability can replace a copy that they share.
- */
-const isCurrent = Effect.fnUntraced(function* (
-  { source, directory }: ProjectAbilities,
-  name: string,
-) {
-  const paths = yield* Path.Path;
-  // Without a copy, this reads no files of the project.
-  const { digest, imports } = yield* readOrigin(paths.join(directory, name));
-  if (imports === undefined) {
-    return false;
-  }
-  for (const [folder, trusted] of [
-    [name, digest],
-    ...Object.entries(imports),
-  ] as const) {
-    if (
-      trusted !== (yield* digestOf(paths.join(directory, folder))) ||
-      trusted !== (yield* digestOf(paths.join(source, folder)))
-    ) {
-      return false;
-    }
-  }
-  return true;
-});
-
-/**
  * The copies that are still the same as in the project. A warning names the others. If the
  * name of an ability `isTaken`, trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
-  abilities: ProjectAbilities,
+  { source, directory }: ProjectAbilities,
   isTaken: (name: string) => boolean,
 ) {
   const paths = yield* Path.Path;
-  const { names } = yield* offerOf(abilities.source);
+  const { names, helpers } = yield* offerOf(source);
+  // A shared helper only needs one read per tree, never across starts.
+  const digests = yield* Cache.make({
+    capacity: 2 * (names.length + helpers.length),
+    lookup: (folder: string) => digestOf(folder),
+  });
+  const isCurrent = Effect.fnUntraced(function* (name: string) {
+    // Without a trusted copy, do not read project code.
+    const copy = paths.join(directory, name);
+    const { digest, imports } = yield* readOrigin(copy);
+    if (imports === undefined) {
+      return false;
+    }
+    for (const [folder, expected] of [
+      [name, digest],
+      ...Object.entries(imports),
+    ] as const) {
+      const installed = paths.join(directory, folder);
+      const project = paths.join(source, folder);
+      if (
+        expected !== (yield* Cache.get(digests, installed)) ||
+        expected !== (yield* Cache.get(digests, project))
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
+
   const taken: Array<string> = [];
   const untrusted: Array<string> = [];
   const trusted: Array<AbilityFolder> = [];
   for (const name of names) {
     if (isTaken(name)) {
       taken.push(name);
-    } else if (
-      yield* isCurrent(abilities, name).pipe(Effect.orElseSucceed(() => false))
-    ) {
-      trusted.push({ name, folder: paths.join(abilities.directory, name) });
+    } else if (yield* isCurrent(name).pipe(Effect.orElseSucceed(() => false))) {
+      trusted.push({ name, folder: paths.join(directory, name) });
     } else {
       untrusted.push(name);
     }
@@ -93,12 +91,12 @@ export const trustedFolders = Effect.fnUntraced(function* (
   }
   if (untrusted.length > 0) {
     // The project chooses this path, which can have line breaks.
-    const source = yield* quote(abilities.source).pipe(Effect.orDie);
+    const quoted = yield* quote(source).pipe(Effect.orDie);
     // No command for all of them: it would invite to trust what nobody has read.
     const name = untrusted.length === 1 ? untrusted[0] : "<name>";
     yield* Effect.logWarning(
       `Suco leaves out abilities of this project that you do not trust as they are now: ${untrusted.join(", ")}.`,
-      `Read what you need, and what it imports, in ${source}, then run: suco trust ${name}`,
+      `Read what you need, and what it imports, in ${quoted}, then run: suco trust ${name}`,
     );
   }
   return trusted;
