@@ -33,15 +33,13 @@ jobs:
         run: |
           test_tmp=$(mktemp -d "$RUNNER_TEMP/suco-tests.XXXXXX")
           printf 'TMPDIR=%s\n' "$test_tmp" >> "$GITHUB_ENV"
-      - name: Run pre-commit hooks (hygiene, gitleaks, workflow-check, check)
+      - name: Run pre-commit hooks (hygiene, gitleaks, workflow-check, typecheck, lint, tests)
         env:
           # This job also runs on main, after a merge.
           PREK_SKIP: no-commit-to-branch
         run: mise run hooks
       - name: Verify Go-native TypeScript 7 parity
         run: mise run typecheck-tsc
-      - name: Run full test suite
-        run: mise run test
       - name: Drive real processes in random orders
         run: mise run e2e
 
