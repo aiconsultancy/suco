@@ -1,6 +1,7 @@
-import { Array, Cause, Context, Effect, Layer, Schema } from "effect";
+import { Cause, Context, Effect, Layer, Schema } from "effect";
 import {
   type AbilityContract,
+  type BoundAbility,
   type AbilityImplementation,
   type AbilityKey,
   AbilityName,
@@ -12,47 +13,8 @@ const PATIENCE = "5 seconds";
 
 const isAbilityName = Schema.is(AbilityName);
 
-const reject = ({ name }: AbilityContract, reason: string) =>
-  Effect.fail(AbilityRejected.make({ ability: name, reason }));
-
-/** Put every ability after the abilities it uses. */
-const inDependencyOrder = Effect.fnUntraced(function* <
-  T extends { readonly contract: AbilityContract },
->(items: ReadonlyArray<T>) {
-  const names = new Set<string>();
-  for (const { contract } of items) {
-    if (!isAbilityName(contract.name)) {
-      return yield* reject(contract, "The name is not kebab-case.");
-    }
-    if (names.has(contract.name)) {
-      return yield* reject(contract, "Another ability has this name.");
-    }
-    names.add(contract.name);
-  }
-
-  const placed = new Set<string>();
-  const ordered: Array<T> = [];
-  let waiting = items;
-  while (Array.isReadonlyArrayNonEmpty(waiting)) {
-    const ready = waiting.filter(({ contract }) =>
-      contract.uses.every(({ key }) => placed.has(key)),
-    );
-    if (ready.length === 0) {
-      const [{ contract }] = waiting;
-      const missing = contract.uses.filter(({ key }) => !placed.has(key));
-      return yield* reject(
-        contract,
-        `It uses ${missing.map((used) => used.name).join(", ")}, which is not registered or is part of a cycle.`,
-      );
-    }
-    ordered.push(...ready);
-    for (const { contract } of ready) {
-      placed.add(contract.key);
-    }
-    waiting = waiting.filter(({ contract }) => !placed.has(contract.key));
-  }
-  return ordered;
-});
+const leaveOut = (name: string, reason: unknown) =>
+  Effect.logWarning(`The ability ${name} is left out`, reason);
 
 /**
  * Start each ability after the abilities it uses. A problem with one of
@@ -64,7 +26,6 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
   >,
   optional: ReadonlyArray<AbilityImplementation<never, never>>,
 ) {
-  const ordered = yield* inDependencyOrder(implementations);
   const scope = yield* Effect.scope;
   // Abilities of one provider get the same clients.
   const memoMap = yield* Layer.makeMemoMap;
@@ -86,58 +47,68 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
     const uses = contract.uses.map((used) => usable.get(used.key) ?? used);
     const known: AbilityContract = { ...contract, uses };
     usable.set(known.key, known);
-    return { ...ability, contract: known };
+    abilities.push({ ...ability, contract: known });
   });
 
-  const abilities = yield* Effect.forEach(ordered, start);
-  const names = new Set(ordered.map(({ contract }) => contract.name));
-  const keys = new Set(ordered.map(({ contract }) => contract.key));
-  const leaveOut = (name: string, reason: unknown) =>
-    Effect.logWarning(`The ability ${name} is left out`, reason);
-
-  const refuse = (name: string, reason: string) =>
-    leaveOut(name, reason).pipe(Effect.as(false));
-
+  const abilities: BoundAbility[] = [];
+  const names = new Set<string>();
+  const keys = new Set<string>();
   // The first of a name counts, also if it does not start.
-  let waiting = yield* Effect.filter(
-    optional,
-    ({ contract: { name, key } }) => {
-      if (names.has(name)) {
-        return refuse(name, "Another ability has this name");
+  const register = Effect.fnUntraced(function* (
+    items: typeof implementations,
+    required: boolean,
+  ) {
+    const waiting = new Set<(typeof items)[number]>();
+    const reject = (ability: string, reason: string) =>
+      required
+        ? Effect.fail(AbilityRejected.make({ ability, reason }))
+        : leaveOut(ability, reason);
+    for (const item of items) {
+      const { name, key } = item.contract;
+      if (required && !isAbilityName(name)) {
+        yield* reject(name, "The name is not kebab-case");
+      } else if (names.has(name)) {
+        yield* reject(name, "Another ability has this name");
+      } else {
+        names.add(name);
+        // Abilities that use this contract would get the last one that has it.
+        if (!required && keys.has(key)) {
+          yield* reject(name, "Another ability has this contract");
+        } else {
+          keys.add(key);
+          waiting.add(item);
+        }
       }
-      names.add(name);
-      // Abilities that use this contract would get the last one that has it.
-      if (keys.has(key)) {
-        return refuse(name, "Another ability has this contract");
+    }
+    while (waiting.size > 0) {
+      const ready = [...waiting].filter(({ contract }) =>
+        contract.uses.every((used) => usable.has(used.key)),
+      );
+      if (ready.length === 0) {
+        for (const { contract } of waiting) {
+          const missing = contract.uses.filter(({ key }) => !usable.has(key));
+          yield* reject(
+            contract.name,
+            `It uses ${missing.map(({ name }) => name).join(", ")}, which is not available or is part of a cycle`,
+          );
+        }
+        return;
       }
-      keys.add(key);
-      return Effect.succeed(true);
-    },
-  );
-  while (waiting.length > 0) {
-    const ready = waiting.filter(({ contract }) =>
-      contract.uses.every(({ key }) => usable.has(key)),
-    );
-    if (ready.length === 0) {
-      yield* Effect.forEach(waiting, ({ contract }) =>
-        leaveOut(contract.name, "It uses an ability that is not available"),
-      );
-      break;
+      for (const item of ready) {
+        waiting.delete(item);
+        yield* required
+          ? start(item)
+          : start(item).pipe(
+              Effect.timeout(PATIENCE),
+              Effect.catchCauseIf(
+                (cause) => !Cause.hasInterruptsOnly(cause),
+                (cause) => leaveOut(item.contract.name, cause),
+              ),
+            );
+      }
     }
-    for (const item of ready) {
-      const { contract } = item;
-      yield* start(item).pipe(
-        Effect.timeout(PATIENCE),
-        Effect.map((ability) => {
-          abilities.push(ability);
-        }),
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterruptsOnly(cause),
-          (cause) => leaveOut(contract.name, cause),
-        ),
-      );
-    }
-    waiting = waiting.filter((item) => !ready.includes(item));
-  }
+  });
+  yield* register(implementations, true);
+  yield* register(optional, false);
   return abilities;
 });

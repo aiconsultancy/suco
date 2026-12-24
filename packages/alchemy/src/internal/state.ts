@@ -8,16 +8,6 @@ const TRIES = 20;
 const Json = Schema.fromJsonString(Schema.Unknown);
 const decodeJson = Schema.decodeEffect(Json);
 const encodeJson = Schema.encodeEffect(Json);
-/** Do `change` with a value, if there is one. */
-const ifSome = <A, B, E>(
-  option: Option.Option<A>,
-  change: (value: A) => Effect.Effect<B, E>,
-) =>
-  Option.match(option, {
-    onNone: () => Effect.succeedNone,
-    onSome: (value) => change(value).pipe(Effect.asSome),
-  });
-
 const Rows = Schema.Array(Schema.Struct({ value: Schema.String }));
 const decodeRows = Schema.decodeUnknownEffect(Rows);
 
@@ -67,27 +57,28 @@ export const sqlState = Layer.effect(
           unavailable,
         );
         const parse = (text: Option.Option<string>) =>
-          ifSome(text, decodeJson).pipe(unavailable);
+          text.pipe(
+            Option.map(decodeJson),
+            Effect.transposeOption,
+            unavailable,
+          );
 
         /** Put `after` in place of `before`. False if that is not there now. */
         const swap = Effect.fnUntraced(function* (
           before: Option.Option<string>,
           after: Option.Option<string>,
         ) {
-          const [from, to] = [
-            Option.getOrNull(before),
-            Option.getOrNull(after),
-          ];
+          const from = Option.getOrNull(before);
+          const to = Option.getOrNull(after);
           if (from === to) {
             return true;
           }
           const isBefore = sql`${isSlot} AND ${sql("value")} = ${from}`;
           const returning = sql`RETURNING ${sql("value")}`;
           if (to === null) {
-            return (
-              (yield* sql`DELETE FROM ${table} WHERE ${isBefore} ${returning}`)
-                .length > 0
-            );
+            const removed =
+              yield* sql`DELETE FROM ${table} WHERE ${isBefore} ${returning}`;
+            return removed.length > 0;
           }
           const changed =
             from === null
@@ -104,7 +95,11 @@ export const sqlState = Layer.effect(
             Effect.gen(function* () {
               const before = yield* readText;
               const [result, next] = yield* change(yield* parse(before));
-              const after = yield* ifSome(next, encodeJson).pipe(unavailable);
+              const after = yield* next.pipe(
+                Option.map(encodeJson),
+                Effect.transposeOption,
+                unavailable,
+              );
               return (yield* swap(before, after))
                 ? Option.some(result)
                 : Option.none();
@@ -116,15 +111,13 @@ export const sqlState = Layer.effect(
                   Schedule.upTo({ times: TRIES - 1 }),
                 ),
               }),
-              Effect.flatMap(
-                Option.match({
-                  onSome: Effect.succeed,
-                  onNone: () =>
-                    StateUnavailable.make({
-                      ability,
-                      reason: "Too many other calls change it at this time",
-                    }),
-                }),
+              Effect.flatMap((result) =>
+                Effect.fromOption(result, () =>
+                  StateUnavailable.make({
+                    ability,
+                    reason: "Too many other calls change it at this time",
+                  }),
+                ),
               ),
             ),
         };

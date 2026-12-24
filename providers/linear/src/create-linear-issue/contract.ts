@@ -1,28 +1,17 @@
-import { Schema } from "effect";
-import { Ability, SecretMissing } from "suco";
+import { Ability } from "suco";
 import {
   LINEAR_SECRETS,
-  LinearAccessDenied,
+  LINEAR_ERRORS,
   LinearIssue,
-  LinearRequestFailed,
-  LinearTeamNotFound,
+  NEW_ISSUE,
 } from "../../client/index.ts";
 
 export class CreateLinearIssue extends Ability("create-linear-issue", {
   description:
     "Create an issue in a Linear team. `team` is the key in its issue numbers, such as ENG. `description` is Markdown. After `LinearRequestFailed` the issue can exist, so do not repeat the call: use `ensure-linear-issue`.",
   effect: "writes",
-  input: {
-    team: Schema.NonEmptyString,
-    title: Schema.NonEmptyString,
-    description: Schema.optionalKey(Schema.String),
-  },
+  input: NEW_ISSUE,
   output: LinearIssue.fields,
-  errors: [
-    SecretMissing,
-    LinearAccessDenied,
-    LinearRequestFailed,
-    LinearTeamNotFound,
-  ],
+  errors: LINEAR_ERRORS,
   secrets: LINEAR_SECRETS,
 }) {}

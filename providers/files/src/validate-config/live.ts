@@ -40,13 +40,11 @@ export const ValidateConfigLive = ValidateConfig.live(
       // YAML 1.2 contains JSON, so one parser reads both formats.
       const config = yield* Effect.fromResult(Yaml.parse(text)).pipe(
         Effect.flatMap(decodeJson),
-        Effect.mapError((cause) =>
-          ConfigInvalid.make({ path, issue: cause.message }),
+        Effect.tap((value) =>
+          Schema.decodeEffect(Schema.toType(schema))(value, {
+            onExcessProperty: "error",
+          }),
         ),
-      );
-      yield* Schema.decodeEffect(Schema.toType(schema))(config, {
-        onExcessProperty: "error",
-      }).pipe(
         Effect.mapError((cause) =>
           ConfigInvalid.make({ path, issue: cause.message }),
         ),

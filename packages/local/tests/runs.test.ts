@@ -187,10 +187,22 @@ test("a run starts once, and ends once after that", () =>
       // The end of a run is refused if its start was lost.
       yield* store.apply(() => [run(lost, "succeeded")]);
       expect(yield* statuses).toEqual([]);
-      yield* store.apply(() => [run(id, "running"), run(id, "failed")]);
+      yield* store.apply(() => [
+        run(id, "running"),
+        { ...run(id, "running"), startedAt: "2026-02-02T00:00:00.000Z" },
+        run(id, "failed"),
+      ]);
       yield* store.apply(() => [run(id, "running"), run(id, "succeeded")]);
       expect(yield* store.latest("work")).toMatchObject([
-        { steps: [{ status: "failed", reason: "Broken" }] },
+        {
+          steps: [
+            {
+              startedAt: "2026-01-01T00:00:00.000Z",
+              status: "failed",
+              reason: "Broken",
+            },
+          ],
+        },
       ]);
     }).pipe(Effect.provide(memoryRunsLayer(1_000_000))),
   ));

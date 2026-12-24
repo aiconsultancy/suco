@@ -4,6 +4,7 @@ import {
   Layer,
   Option,
   Predicate,
+  Result,
   Schema,
   type Scope,
 } from "effect";
@@ -146,44 +147,27 @@ export type AbilityHandler<
   I extends Fields,
   O extends Fields,
   E extends ReadonlyArray<Schema.Top>,
+  Own extends [] | [unknown] = [],
 > = (
   input: Schema.Struct<I>["Type"],
+  ...own: Own
 ) => Effect.Effect<Schema.Struct<O>["Type"], E[number]["Type"]>;
 
-/** A handler that also gets what only its own ability can use. */
-type HandlerWith<
-  I extends Fields,
-  O extends Fields,
-  E extends ReadonlyArray<Schema.Top>,
-  Own,
-> = (
-  input: Schema.Struct<I>["Type"],
-  own: Own,
-) => ReturnType<AbilityHandler<I, O, E>>;
+/** An implementation gets only the state and secrets that it declares. */
+type Own<S extends Fields, K extends SecretDeclarations> = ([S] extends [never]
+  ? unknown
+  : AbilityState<Schema.Struct<S>["Type"]>) &
+  ([K] extends [never] ? unknown : { readonly secrets: AbilitySecrets<K> });
 
-interface OwnSecrets<K extends SecretDeclarations> {
-  readonly secrets: AbilitySecrets<K>;
-}
-
-/** What `live` takes. It gets the state and the secrets that the contract declares. */
 type Behaviour<
   I extends Fields,
   O extends Fields,
   E extends ReadonlyArray<Schema.Top>,
   S extends Fields,
   K extends SecretDeclarations,
-> = [S] extends [never]
-  ? [K] extends [never]
-    ? AbilityHandler<I, O, E>
-    : HandlerWith<I, O, E, OwnSecrets<K>>
-  : [K] extends [never]
-    ? HandlerWith<I, O, E, AbilityState<Schema.Struct<S>["Type"]>>
-    : HandlerWith<
-        I,
-        O,
-        E,
-        AbilityState<Schema.Struct<S>["Type"]> & OwnSecrets<K>
-      >;
+> = [S | K] extends [never]
+  ? AbilityHandler<I, O, E>
+  : AbilityHandler<I, O, E, [own: Own<S, K>]>;
 
 const KEY_PREFIX = "suco/abilities/";
 /**
@@ -402,25 +386,19 @@ export const Ability = <
         };
       }),
       results: resultsOf(states, name),
-      invoke: (json) =>
-        decodeInput(json).pipe(
-          Effect.mapError((cause) =>
-            InvalidAbilityInput.make({ ability: name, issue: cause.message }),
+      invoke: Effect.fnUntraced(function* (json) {
+        const value = yield* decodeInput(json).pipe(
+          Effect.mapError(({ message }) =>
+            InvalidAbilityInput.make({ ability: name, issue: message }),
           ),
-          Effect.flatMap((value) =>
-            handler(value).pipe(
-              Effect.catch((failure) =>
-                encodeError(failure).pipe(
-                  Effect.orDie,
-                  Effect.flatMap((encoded) =>
-                    AbilityFailed.make({ ability: name, error: encoded }),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Effect.flatMap((result) => encodeOutput(result).pipe(Effect.orDie)),
-        ),
+        );
+        const result = yield* Effect.result(handler(value));
+        if (Result.isFailure(result)) {
+          const error = yield* encodeError(result.failure).pipe(Effect.orDie);
+          return yield* AbilityFailed.make({ ability: name, error });
+        }
+        return yield* encodeOutput(result.success).pipe(Effect.orDie);
+      }),
     };
     return ability;
   });
@@ -446,12 +424,7 @@ export const Ability = <
         const log = yield* RunLog;
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
-        const handler: HandlerWith<
-          I,
-          O,
-          E,
-          AbilityState<Schema.Struct<S>["Type"]> & OwnSecrets<K>
-        > = yield* build.pipe(showOnly(uses));
+        const handler = yield* build.pipe(showOnly(uses));
         const secrets = yield* readSecrets(options.secrets);
         // It can get a secret of an ability that it uses in its own input.
         const hide = yield* hideSecrets(yield* readSecrets(contract.secrets));

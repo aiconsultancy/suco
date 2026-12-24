@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { SecretMissing } from "suco";
 
 /** Linear refused the API key. */
 export class LinearAccessDenied extends Schema.TaggedError<LinearAccessDenied>()(
@@ -16,3 +17,10 @@ export class LinearTeamNotFound extends Schema.TaggedError<LinearTeamNotFound>()
   "LinearTeamNotFound",
   { team: Schema.String },
 ) {}
+
+export const LINEAR_ERRORS = [
+  SecretMissing,
+  LinearAccessDenied,
+  LinearRequestFailed,
+  LinearTeamNotFound,
+] as const;

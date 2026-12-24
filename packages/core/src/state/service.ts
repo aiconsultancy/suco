@@ -1,4 +1,11 @@
-import { Context, Effect, Layer, Option, SynchronizedRef } from "effect";
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  SynchronizedRef,
+  HashMap,
+} from "effect";
 import { StateUnavailable } from "./errors.ts";
 
 export { StateUnavailable };
@@ -47,28 +54,21 @@ export const AbilityStates = Context.Reference<AbilityStatesContract>(
 export const memoryStatesLayer = Layer.effect(
   AbilityStates,
   Effect.gen(function* () {
-    const states = yield* SynchronizedRef.make<ReadonlyMap<string, unknown>>(
-      new Map(),
+    const states = yield* SynchronizedRef.make(
+      HashMap.empty<string, unknown>(),
     );
     return {
       slot: (ability) => ({
         read: SynchronizedRef.get(states).pipe(
-          Effect.map((all) => Option.fromUndefinedOr(all.get(ability))),
+          Effect.map(HashMap.get(ability)),
         ),
         modify: (change) =>
           SynchronizedRef.modifyEffect(states, (all) =>
-            change(Option.fromUndefinedOr(all.get(ability))).pipe(
-              Effect.map(([result, next]) => {
-                const others = [...all].filter(([key]) => key !== ability);
-                return [
-                  result,
-                  new Map(
-                    Option.isSome(next)
-                      ? [...others, [ability, next.value]]
-                      : others,
-                  ),
-                ] as const;
-              }),
+            change(HashMap.get(all, ability)).pipe(
+              Effect.map(
+                ([result, next]) =>
+                  [result, HashMap.modifyAt(all, ability, () => next)] as const,
+              ),
             ),
           ),
       }),

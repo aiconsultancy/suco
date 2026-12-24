@@ -17,3 +17,9 @@ export const LINEAR_SECRETS = {
   LINEAR_API_KEY:
     "a personal API key of Linear, from Settings > Security & access",
 };
+
+export const NEW_ISSUE = {
+  team: Schema.NonEmptyString,
+  title: Schema.NonEmptyString,
+  description: Schema.optionalKey(Schema.String),
+};
