@@ -4,6 +4,7 @@ export {
   InvalidAbilityInput,
   SecretMissing,
 } from "./errors.ts";
+export type { RunLog } from "../runs/service.ts";
 export { StateUnavailable } from "../state/service.ts";
 export { errorNamesOf, labelOf } from "./internal/label.ts";
 export { Provider } from "./internal/provider.ts";
@@ -26,5 +27,7 @@ export {
   type AbilityKey,
   type AnyAbility,
   type BoundAbility,
+  type DeclaredAbility,
   isImplementation,
+  type LiveAbility,
 } from "./service.ts";

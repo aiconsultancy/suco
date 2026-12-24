@@ -1,0 +1,20 @@
+{
+  // For an npm package. The typecheck fails if TypeScript cannot write the types of a
+  // public ability in a file, for programs that do not compile the sources of Suco.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "declaration": true,
+    "rootDir": ".",
+    "outDir": "lib",
+    "allowImportingTsExtensions": false,
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "providers/*/index.ts",
+    "providers/*/{src,client}/**/*.ts"
+  ]
+}

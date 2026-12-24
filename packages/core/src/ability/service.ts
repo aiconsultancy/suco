@@ -114,13 +114,23 @@ export interface BoundAbility extends AnyAbility {
 /** Marks what `live` returns. */
 const Implementation: unique symbol = Symbol("suco/ability/Implementation");
 
-/** What `live` returns, and what the catalogue registers. */
+/** What the catalogue registers. */
 export interface AbilityImplementation<Err, R> extends AnyAbility {
   readonly [Implementation]: true;
   readonly layer: Layer.Layer<never, Err, R>;
   readonly bound: Effect.Effect<BoundAbility, never, AbilityKey<string>>;
   /** The same ability, for a user who knows it by another name. */
   readonly withName: (name: string) => AbilityImplementation<Err, R>;
+}
+
+/** What `live` returns, with the ability that its layer provides. */
+export interface LiveAbility<
+  Name extends string,
+  Err,
+  R,
+> extends AbilityImplementation<Err, R> {
+  readonly layer: Layer.Layer<AbilityKey<Name>, Err, R>;
+  readonly bound: Effect.Effect<BoundAbility, never, AbilityKey<Name>>;
 }
 
 /**
@@ -235,6 +245,42 @@ type MatchesUses<
       readonly "remove from `uses`": Exclude<Declared, Used>;
     };
 
+/**
+ * What `Ability` returns, for a class that extends it. It has a name so that
+ * TypeScript can write the types of an ability in a file.
+ */
+export interface DeclaredAbility<
+  Name extends string,
+  I extends PureFields,
+  O extends PureFields,
+  E extends ReadonlyArray<TaggedError>,
+  Uses extends ReadonlyArray<AnyAbility>,
+  S extends PureFields,
+  K extends SecretDeclarations,
+> extends Context.ServiceClass<
+  AbilityKey<Name>,
+  string,
+  AbilityHandler<I, O, E>
+> {
+  readonly contract: AbilityContract<
+    Name,
+    Schema.Codec<Schema.Struct<I>["Type"], Schema.Struct<I>["Encoded"]>,
+    Schema.Codec<Schema.Struct<O>["Type"], Schema.Struct<O>["Encoded"]>,
+    Schema.Codec<E[number]["Type"], unknown>
+  >;
+  /** The same as `yield*` on the class. */
+  readonly handler: Effect.Effect<
+    AbilityHandler<I, O, E>,
+    never,
+    AbilityKey<Name>
+  >;
+  /** Give the ability its behaviour. */
+  readonly live: <Err, R>(
+    build: Effect.Effect<Behaviour<I, O, E, S, K>, Err, R> &
+      MatchesUses<R, Uses>,
+  ) => LiveAbility<Name, Err, Exclude<R | RunLog, Scope.Scope>>;
+}
+
 const SEVERITY: Readonly<Record<AbilityEffect, number>> = {
   reads: 0,
   writes: 1,
@@ -293,7 +339,7 @@ export const Ability = <
      */
     readonly secrets?: K;
   },
-) => {
+): DeclaredAbility<Name, I, O, E, Uses, S, K> => {
   const input = structOf(options.input);
   const output = structOf(options.output);
   const errors = options.errors ?? [];
@@ -381,11 +427,7 @@ export const Ability = <
 
   return class extends Tag {
     static readonly contract = contract;
-    static readonly handler: Effect.Effect<
-      AbilityHandler<I, O, E>,
-      never,
-      AbilityKey<Name>
-    > = Tag;
+    static readonly handler = Tag;
 
     static live<Err, R>(
       build: Effect.Effect<Behaviour<I, O, E, S, K>, Err, R> &
