@@ -69,6 +69,8 @@ test("kept results enforce UTF-8 byte limits, redact secrets, and skip non-JSON 
   Effect.runPromise(
     Effect.gen(function* () {
       const measure = yield* Measure;
+      yield* Effect.forEach([1, 2, 3, 4], (size) => measure({ size }));
+      expect(yield* sizesOf(10)).toEqual(["xx", "xxx", "xxxx"]);
       yield* Effect.forEach([800_000, 700_000, 1], (size) => measure({ size }));
       expect((yield* sizesOf(3)).map(({ length }) => length)).toEqual([
         700_000, 1,
