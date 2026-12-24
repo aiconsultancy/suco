@@ -44,7 +44,11 @@ const packageJson = () => {
   const { name, version, description, license, homepage, repository } =
     manifest;
   const { effect, ...dependencies } = manifest.dependencies;
-  const { "./server": server, ...sources } = manifest.exports;
+  const {
+    "./server": server,
+    "./package.json": self,
+    ...sources
+  } = manifest.exports;
   const entries = Object.entries(sources).map(([key, source]) => [
     key,
     entryOf(key, source),
@@ -58,7 +62,11 @@ const packageJson = () => {
     repository,
     type: manifest.type,
     bin: manifest.bin,
-    exports: { ...Object.fromEntries(entries), "./server": server },
+    exports: {
+      ...Object.fromEntries(entries),
+      "./server": server,
+      "./package.json": self,
+    },
     dependencies,
     // A program and Suco must use the same copy of Effect.
     peerDependencies: { ...manifest.peerDependencies, effect: `~${effect}` },

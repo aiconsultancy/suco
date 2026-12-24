@@ -1,6 +1,5 @@
 {
   "name": "@suco/hosts",
-  "version": "0.1.0",
   "private": true,
   "description": "Abilities that check if hosts answer.",
   "license": "Apache-2.0",

@@ -1,6 +1,5 @@
 {
   "name": "@suco/files",
-  "version": "0.1.0",
   "private": true,
   "description": "Abilities that read, check and write files.",
   "license": "Apache-2.0",

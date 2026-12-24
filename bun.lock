@@ -34,7 +34,6 @@
     },
     "packages/alchemy": {
       "name": "@suco/alchemy",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -48,7 +47,6 @@
     },
     "packages/cli": {
       "name": "@suco/cli",
-      "version": "0.1.0",
       "dependencies": {
         "@effect/platform-bun": "4.2.2",
         "suco": "workspace:*",
@@ -59,7 +57,6 @@
     },
     "packages/core": {
       "name": "@suco/core",
-      "version": "0.1.0",
       "dependencies": {
         "@alchemy.run/domain": "2.0.0-beta.88",
       },
@@ -69,7 +66,6 @@
     },
     "packages/library": {
       "name": "@suco/library",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -79,7 +75,6 @@
     },
     "packages/local": {
       "name": "@suco/local",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -89,7 +84,6 @@
     },
     "providers/files": {
       "name": "@suco/files",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -99,7 +93,6 @@
     },
     "providers/history": {
       "name": "@suco/history",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -109,7 +102,6 @@
     },
     "providers/hosts": {
       "name": "@suco/hosts",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -119,7 +111,6 @@
     },
     "providers/linear": {
       "name": "@suco/linear",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -129,7 +120,6 @@
     },
     "providers/subspace": {
       "name": "@suco/subspace",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },
@@ -139,7 +129,6 @@
     },
     "providers/workshop": {
       "name": "@suco/workshop",
-      "version": "0.1.0",
       "dependencies": {
         "suco": "workspace:*",
       },

@@ -2,6 +2,7 @@ import { Cause, Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
+import { version } from "suco/package.json";
 import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
@@ -78,7 +79,7 @@ export const mcpTools = Layer.unwrap(
 
 export const mcpServer = McpServer.runStdio({
   name: "suco",
-  version: "0.1.0",
+  version,
   instructions: INSTRUCTIONS,
   protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
   registrations: mcpTools,

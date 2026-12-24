@@ -32,7 +32,8 @@
     "./linear": "./providers/linear/index.ts",
     "./subspace": "./providers/subspace/index.ts",
     "./workshop": "./providers/workshop/index.ts",
-    "./server": "./plugins/opencode.ts"
+    "./server": "./plugins/opencode.ts",
+    "./package.json": "./package.json"
   },
   "scripts": {
     "start": "bun --no-install packages/cli/src/main.ts",
