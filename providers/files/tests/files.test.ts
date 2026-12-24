@@ -2,13 +2,19 @@ import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer, type Schema } from "effect";
 import { RunLog } from "suco/runs";
+import { ReplaceFile } from "../src/replace-file/contract.ts";
+import { ReplaceFileLive } from "../src/replace-file/live.ts";
 import { ValidateConfig } from "../src/validate-config/contract.ts";
 import { ValidateConfigLive } from "../src/validate-config/live.ts";
 import { WriteFile } from "../src/write-file/contract.ts";
 import { WriteFileLive } from "../src/write-file/live.ts";
 
 const freshLayer = () =>
-  Layer.mergeAll(WriteFileLive.layer, ValidateConfigLive.layer).pipe(
+  Layer.mergeAll(
+    WriteFileLive.layer,
+    ReplaceFileLive.layer,
+    ValidateConfigLive.layer,
+  ).pipe(
     Layer.provide(RunLog.layerNoop),
     Layer.provideMerge(BunServices.layer),
   );
@@ -21,31 +27,26 @@ const PORT_SCHEMA = {
   additionalProperties: false,
 };
 
-test("write-file creates folders, guards overwrite, and reports invalid destinations", () =>
+test("write-file creates folders and never replaces a file, and replace-file does", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const writeFile = yield* WriteFile;
+      const replaceFile = yield* ReplaceFile;
       const path = `${yield* fs.makeTempDirectoryScoped()}/a/b.txt`;
-      yield* writeFile({ path, contents: "one", overwrite: false });
+      yield* writeFile({ path, contents: "one" });
       expect(
-        (yield* Effect.flip(
-          writeFile({ path, contents: "two", overwrite: false }),
-        ))._tag,
+        (yield* Effect.flip(writeFile({ path, contents: "two" })))._tag,
       ).toBe("FileExists");
       expect(yield* fs.readFileString(path)).toBe("one");
 
-      yield* writeFile({ path, contents: "two", overwrite: true });
+      yield* replaceFile({ path, contents: "two" });
       expect(yield* fs.readFileString(path)).toBe("two");
-      expect(
-        (yield* Effect.flip(
-          writeFile({
-            path: `${path}/c.txt`,
-            contents: "three",
-            overwrite: true,
-          }),
-        ))._tag,
-      ).toBe("FileNotWritten");
+      for (const write of [writeFile, replaceFile]) {
+        expect(
+          yield* Effect.flip(write({ path: `${path}/c.txt`, contents: "" })),
+        ).toMatchObject({ _tag: "FileNotWritten" });
+      }
     }).pipe(Effect.scoped, Effect.provide(freshLayer())),
   ));
 

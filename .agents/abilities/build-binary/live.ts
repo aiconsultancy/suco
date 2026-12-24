@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { WriteFile } from "suco/files";
+import { ReplaceFile } from "suco/files";
 import { makeRun } from "../_commands/run.ts";
 import { BinaryNotBuilt, BuildBinary } from "./contract.ts";
 
@@ -29,7 +29,7 @@ export const BuildBinaryLive = BuildBinary.live(
     // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
     const http = yield* HttpClient.HttpClient;
     const run = yield* makeRun;
-    const writeFile = yield* WriteFile;
+    const replaceFile = yield* ReplaceFile;
 
     /** The licence of Bun, with those of the libraries in it. */
     const licenceOfBun = (version: string) =>
@@ -74,11 +74,10 @@ export const BuildBinaryLive = BuildBinary.live(
             .readFileString(paths.join(directory, "LICENSE"))
             .pipe(Effect.map((text) => `# ${name}\n\n${text}`)),
         );
-        yield* writeFile({
+        yield* replaceFile({
           path: paths.join(folder, "NOTICES.md"),
           contents: [yield* licenceOfBun(bun), ...licences].join("\n\n"),
-          overwrite: true,
-        }).pipe(Effect.catchTag("FileExists", Effect.die));
+        });
         const files = ["-C", folder, "suco", "NOTICES.md"];
         yield* run("tar", "-czf", archive, "LICENSE", ...files);
         return { archive, bun, packages: [...packages.values()] };

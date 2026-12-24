@@ -75,7 +75,7 @@ const StateOut = Schema.Struct({
 });
 
 const GOOD =
-  "check-hosts succeeded, validate-config succeeded, write-file succeeded";
+  "check-hosts succeeded, validate-config succeeded, replace-file succeeded";
 const BAD = "check-hosts failed, validate-config failed";
 
 const TALLY_CONTRACT = `import { Schema } from "effect";

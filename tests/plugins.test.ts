@@ -150,7 +150,7 @@ const callMcpWrite = async (
         method: "tools/call",
         params: {
           name: "write-file",
-          arguments: { path: "note.txt", contents: "hello", overwrite: false },
+          arguments: { path: "note.txt", contents: "hello" },
         },
       },
     ];
