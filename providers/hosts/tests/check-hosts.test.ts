@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer, Ref, Schema } from "effect";
-import { ValidateConfigLive, WriteFileLive } from "suco/files";
+import { ReplaceFileLive, ValidateConfigLive } from "suco/files";
 import { RunLog } from "suco/runs";
 import { memoryStatesLayer } from "suco/state";
 import { CheckHosts, HostReport } from "../src/check-hosts/contract.ts";
@@ -30,7 +30,7 @@ test("check-hosts writes report / propagates errors and watch-hosts reports only
         Layer.provide(
           Layer.mergeAll(
             ValidateConfigLive.layer,
-            WriteFileLive.layer,
+            ReplaceFileLive.layer,
             ping.layer,
           ),
         ),

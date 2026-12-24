@@ -6,7 +6,7 @@ export const WriteFileLive = WriteFile.live(
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
 
-    return ({ path, contents, overwrite }) => {
+    return ({ path, contents }) => {
       const notWritten = (cause: {
         readonly reason: { readonly _tag: string };
       }) => FileNotWritten.make({ path, reason: cause.reason._tag });
@@ -17,7 +17,7 @@ export const WriteFileLive = WriteFile.live(
           Effect.mapError(notWritten),
           Effect.andThen(
             fs
-              .writeFileString(path, contents, { flag: overwrite ? "w" : "wx" })
+              .writeFileString(path, contents, { flag: "wx" })
               .pipe(
                 Effect.mapError((cause) =>
                   cause.reason._tag === "AlreadyExists"

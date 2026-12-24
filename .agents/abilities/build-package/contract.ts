@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
 import { CommandFailed } from "suco/commands";
-import { FileNotWritten, WriteFile } from "suco/files";
+import { FileNotWritten, ReplaceFile } from "suco/files";
 
 export class PackageNotBuilt extends Schema.TaggedError<PackageNotBuilt>()(
   "PackageNotBuilt",
@@ -15,5 +15,5 @@ export class BuildPackage extends Ability("build-package", {
   input: {},
   output: { folder: Schema.String, version: Schema.String },
   errors: [PackageNotBuilt, CommandFailed, FileNotWritten],
-  uses: [WriteFile],
+  uses: [ReplaceFile],
 }) {}

@@ -66,7 +66,7 @@ export const BuildSiteLive = BuildSite.live(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
-    const writeFile = yield* files.WriteFile;
+    const replaceFile = yield* files.ReplaceFile;
 
     const build = Effect.gen(function* () {
       const template = yield* fs.readFileString(
@@ -101,11 +101,10 @@ export const BuildSiteLive = BuildSite.live(
     return () =>
       Effect.gen(function* () {
         const contents = yield* build;
-        yield* writeFile({
+        yield* replaceFile({
           path: paths.join(TARGET, "index.html"),
           contents,
-          overwrite: true,
-        }).pipe(Effect.catchTag("FileExists", Effect.die));
+        });
         return { folder: TARGET, labels: SHELF.length + OWN.length };
       });
   }),

@@ -108,7 +108,7 @@ scenario(
           new RegExp(`${name} is left out[^\\n]*${reason}`, "u"),
         );
       }
-      expect(suco("show", "write-file").stdout).toContain('"overwrite"');
+      expect(suco("show", "write-file").stdout).toContain('"contents"');
     }),
   { ...good, ...bad },
 );
@@ -116,7 +116,9 @@ scenario(
 const providers = [...new Bun.Glob("*/index.ts").scanSync(PROVIDERS)].map(
   (path) => path.split("/")[0],
 );
-const imports = providers.map((name) => `import "suco/${name}";`).join("\n");
+const imports = ["commands", ...providers]
+  .map((name) => `import "suco/${name}";`)
+  .join("\n");
 
 scenario(
   "each provider of Suco can be used in a folder",
