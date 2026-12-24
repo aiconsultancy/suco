@@ -26,8 +26,9 @@ mise run effect-source
   built-in Oxlint rules and `tools/oxlint/effect-af.ts`), `oxfmt --check`, and `bun test` (including
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts`).
 - `make typecheck-tsc` runs the fallback Go-native TypeScript 7 compiler.
-- `mise run effect-source` clones `Effect-TS/effect` at the exact installed
-  version into `.local/effect` (Git-ignored, read-only reference; never import).
+- `mise run effect-source` runs the ability `fetch-effect-source`, which clones
+  `Effect-TS/effect` at the exact installed version into `.local/effect` (Git-ignored,
+  read-only reference; never import).
 - Never bypass hooks (`--no-verify`) or weaken type/lint/architecture rules to
   pass a gate.
 
@@ -77,6 +78,9 @@ file.
   `bun packages/cli/src/main.ts list <words>`. Use `show <name>` to read a contract and
   `run <name> --input '<json>'` to run it. `find-shared-abilities` finds those of other
   people. The user must agree before you add one.
+- **The scripts of this repository are abilities**, in `.agents/abilities`. Write a new one
+  so too, and not in a `scripts/` folder. Only the checks, the Git hooks and what starts Suco
+  stay as they are, because they must also work when Suco does not.
 - **Use the parts of Alchemy first.** Suco works with [Alchemy](https://alchemy.run) and
   does not copy it. Before you build something for the cloud, such as a schedule, an
   approval, a database or a durable workflow, look for it in Alchemy.

@@ -1,5 +1,5 @@
 {
-  // For the npm package, which `scripts/build-package.ts` makes. The typecheck fails if TypeScript cannot write the types of a
+  // For the npm package, which the ability `build-package` makes. The typecheck fails if TypeScript cannot write the types of a
   // public ability in a file, for programs that do not compile the sources of Suco.
   "extends": "./tsconfig.json",
   "compilerOptions": {

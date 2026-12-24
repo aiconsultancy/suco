@@ -11,7 +11,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/binaries.yml
-      - scripts/build-binary.ts
+      - .agents/abilities/_commands/**
+      - .agents/abilities/build-binary/**
       - plugins/build.ts
       - packages/cli/src/main.ts
       - bun.lock
@@ -47,7 +48,9 @@ jobs:
       - name: Install locked dependencies
         run: mise exec bun -- bun install --frozen-lockfile
       - name: Compile
-        run: mise exec bun -- bun scripts/build-binary.ts
+        run: |
+          mise exec bun -- bun packages/cli/src/main.ts trust build-binary
+          mise exec bun -- bun packages/cli/src/main.ts run build-binary
       - name: Run it without Bun
         shell: bash
         run: |

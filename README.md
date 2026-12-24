@@ -553,7 +553,14 @@ npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --a
 If no version comes out within two days after this command, npm drops it. Then remove the
 old entry (`npm trust list suco`, `npm trust revoke suco --id=<id>`) and run it again.
 
-`bun scripts/build-package.ts` makes the same package in `dist/npm`, and does not publish it.
+Suco builds itself with its own abilities, which are in `.agents/abilities`. Read them, then
+make the same files here. This does not publish them:
+
+```sh
+suco trust build-package build-binary
+suco run build-package     # the npm package, in dist/npm
+suco run build-binary      # the binary for this computer
+```
 
 ## Licence
 

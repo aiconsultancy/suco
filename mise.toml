@@ -49,7 +49,7 @@ run = "bun run typecheck && bun run lint && bun test"
 
 [tasks.effect-source]
 description = "Clone Effect-TS/effect at the installed effect version into .local/effect"
-run = "bun scripts/effect-source.ts"
+run = "bun packages/cli/src/main.ts run fetch-effect-source"
 
 [tasks.hooks-install]
 description = "Install prek pre-commit and commit-msg hooks"

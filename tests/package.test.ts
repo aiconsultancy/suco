@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -9,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { buildPackage } from "../scripts/build-package.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 /** Suco does not install this. Only `suco/alchemy` needs it. */
@@ -22,13 +22,14 @@ afterAll(() => {
   rmSync(program, { recursive: true, force: true });
 });
 
-const run = (...command: Array<string>) => {
+const runIn = (cwd: string, ...command: Array<string>) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(command, {
-    cwd: program,
+    cwd,
     env: { PATH: process.env["PATH"], HOME: program, SUCO_DATA: "memory" },
   });
   return { stdout: String(stdout), stderr: String(stderr), exitCode };
 };
+const run = (...command: Array<string>) => runIn(program, ...command);
 
 const install = (name: string) => {
   const link = join(program, "node_modules", name);
@@ -39,7 +40,20 @@ const install = (name: string) => {
 const manifest = () => Bun.file(join(suco, "package.json")).json();
 
 beforeAll(async () => {
-  await buildPackage(suco);
+  for (const command of ["trust", "run"]) {
+    const main = join(ROOT, "packages/cli/src/main.ts");
+    const { stderr, exitCode } = runIn(
+      ROOT,
+      process.execPath,
+      main,
+      command,
+      "build-package",
+    );
+    if (exitCode !== 0) {
+      throw new Error(stderr);
+    }
+  }
+  cpSync(join(ROOT, "dist/npm"), suco, { recursive: true });
   // Only what the package declares, so that a missing dependency is found.
   const { dependencies, peerDependencies } = await manifest();
   Object.keys({ ...dependencies, ...peerDependencies })
