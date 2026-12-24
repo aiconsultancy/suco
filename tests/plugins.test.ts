@@ -272,6 +272,18 @@ test("compiled binary isolates hostile projects for all agents and loads user ab
 
   using project = hostileProject();
   const main = join(sharedPlugin.path, "packages/cli/src/main.ts");
+  expect(
+    runCmd(
+      home.path,
+      project.path,
+      sharedBinary,
+      "code",
+      'return search("ping-host")[0].name',
+    ),
+  ).toMatchObject({
+    stdout: expect.stringContaining('"ping-host"'),
+    exitCode: 0,
+  });
   expect(runCmd(home.path, project.path, main, "list", "ping")).toMatchObject({
     stdout: expect.stringContaining('"ping-host"'),
     exitCode: 0,

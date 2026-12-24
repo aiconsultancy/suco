@@ -3,16 +3,30 @@ import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { version } from "suco/package.json";
+import { CodeFailed, makeCode } from "./code.ts";
 import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
-Before you write a script or a shell command, look for a tool here that does the job.
+Before you write a script or a shell command, look for a tool here that does the job. To call several, or one in a loop, use code.
 If no ability fits, compose existing abilities, look for one of other people with find-shared-abilities, or call create-ability to scaffold a new one, so the next agent can reuse it.
 inspect-runs shows what recent runs of an ability did, step by step.
 If an ability fails with SecretMissing, tell the user what to set and where. Do not ask for the value.`;
 
 const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+
+const CodeInput = Schema.Struct({ program: Schema.String });
+const decodeCode = Schema.decodeUnknownEffect(CodeInput);
+const encodeCodeFailed = Schema.encodeEffect(CodeFailed);
+const codeTool = decodeTool({
+  name: "code",
+  description: `Combine the abilities of Suco in a short JavaScript program, with loops, filters and parallel calls. Return the JSON that you need, and not each answer.
+Call one with its exact name: await tools["ping-host"]({ host }). search("words") gives the contracts that match, and search("") lists all.
+If an ability fails, catch (e) gives e._tag and its fields. There are no files, network, packages or timers. Call an ability that destroys as its own tool.
+Example: const hosts = ["a.example", "b.example"]; const answers = await Promise.all(hosts.map((host) => tools["ping-host"]({ host }))); return hosts.filter((_, i) => !answers[i].reachable);`,
+  inputSchema: Schema.toJsonSchemaDocument(CodeInput).schema,
+  annotations: { readOnlyHint: false, destructiveHint: false },
+}).pipe(Effect.orDie);
 
 const toolOf = (ability: AbilityContract) => {
   const { name, input, output } = contractOf(ability);
@@ -45,6 +59,7 @@ const resultOf = (json: Schema.Json, isError: boolean) =>
 export const mcpTools = Layer.unwrap(
   Effect.gen(function* () {
     const catalogue = yield* Catalogue;
+    const runCode = yield* makeCode;
     const tools = yield* Effect.forEach(catalogue.abilities, ({ contract }) =>
       toolOf(contract),
     );
@@ -56,23 +71,43 @@ export const mcpTools = Layer.unwrap(
       ]),
     );
 
-    return McpServer.toolSource({
-      owns: (name) => byTool.has(name),
-      list: Effect.succeed(tools),
-      call: (name, payload) =>
-        Effect.fromNullishOr(byTool.get(name)).pipe(
-          Effect.mapError(() => new Cause.NoSuchElementError(name)),
-          Effect.flatMap((ability) =>
-            ability.invoke(payload).pipe(
-              Effect.flatMap((output) => resultOf(output, false)),
-              Effect.catchTags({
-                AbilityFailed: ({ error }) => resultOf(error, true),
-                InvalidAbilityInput: ({ issue }) =>
-                  McpSchema.InvalidParams.make({ message: issue }),
-              }),
+    const callCode = (payload: unknown) =>
+      decodeCode(payload).pipe(
+        Effect.mapError(({ message }) =>
+          McpSchema.InvalidParams.make({ message }),
+        ),
+        Effect.flatMap(({ program }) =>
+          runCode(program).pipe(
+            Effect.flatMap((output) => resultOf(output, false)),
+            Effect.catchTag("CodeFailed", (error) =>
+              encodeCodeFailed(error).pipe(
+                Effect.orDie,
+                Effect.flatMap((json) => resultOf(json, true)),
+              ),
             ),
           ),
         ),
+      );
+
+    return McpServer.toolSource({
+      owns: (name) => name === "code" || byTool.has(name),
+      list: Effect.succeed([...tools, yield* codeTool]),
+      call: (name, payload) =>
+        name === "code"
+          ? callCode(payload)
+          : Effect.fromNullishOr(byTool.get(name)).pipe(
+              Effect.mapError(() => new Cause.NoSuchElementError(name)),
+              Effect.flatMap((ability) =>
+                ability.invoke(payload).pipe(
+                  Effect.flatMap((output) => resultOf(output, false)),
+                  Effect.catchTags({
+                    AbilityFailed: ({ error }) => resultOf(error, true),
+                    InvalidAbilityInput: ({ issue }) =>
+                      McpSchema.InvalidParams.make({ message: issue }),
+                  }),
+                ),
+              ),
+            ),
     });
   }),
 );

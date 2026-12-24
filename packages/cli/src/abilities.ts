@@ -23,7 +23,10 @@ const { abilities: ownAbilities } = Provider("builtins", {
 
 /** What the abilities in folders get from Suco. */
 const provided: Provided = {
-  names: new Set(ownAbilities.map(({ contract }) => contract.name)),
+  names: new Set([
+    "code",
+    ...ownAbilities.map(({ contract }) => contract.name),
+  ]),
   modules: {
     effect: Effect.promise(() => import("effect")),
     "effect/encoding": Effect.promise(() => import("effect/encoding")),

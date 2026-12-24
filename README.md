@@ -54,8 +54,32 @@ reads `.env`, `bunfig.toml` and `tsconfig.json` from the folder that it starts i
 project could run its own code in Suco or change where your keys go. The `suco` command and
 the plugins prevent that.
 
-Each tool carries read-only and destructive hints. Suco does not block or ask
-for approval, so set the approval rules in your agent.
+Each tool carries read-only and destructive hints. Set the approval rules in your agent.
+
+## Combine abilities in code
+
+An agent can combine abilities in a short JavaScript program, with loops, filters and
+parallel calls. It uses the MCP tool `code`. You can do the same in a terminal:
+
+```sh
+suco code '
+  const hosts = ["github.com", "example.org", "example.invalid"];
+  const answers = await Promise.all(hosts.map((host) => tools["ping-host"]({ host })));
+  return hosts.filter((_, i) => !answers[i].reachable);
+'
+```
+
+This gives `{ "value": ["example.invalid"] }`. `suco code -` reads the program from stdin.
+
+- `search("")` lists the abilities. `search("words")` gives the contracts that match.
+- If an ability fails, `catch (e)` gives `e._tag` and the fields of the error.
+- A program can only call abilities. It has no files, network, packages or timers.
+- It cannot call an ability with the effect `destroys`, such as `write-file`. The agent
+  calls that one as its own tool, so that it can ask you.
+- It stops after 5 seconds without an ability that runs, or after one hour. The output can
+  be 1 MB.
+- `inspect-runs` with `{"ability":"code"}` shows what the latest programs called. Suco does
+  not keep their text.
 
 ## Words
 

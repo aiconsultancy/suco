@@ -89,6 +89,12 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
   expect(readdirSync(join(suco, "providers"))).not.toContain("subspace");
 
   const main = join(suco, "packages/cli/src/main.ts");
+  expect(
+    run(process.execPath, main, "code", 'return search("ping-host")[0].name'),
+  ).toMatchObject({
+    stdout: expect.stringContaining('"ping-host"'),
+    exitCode: 0,
+  });
   expect(run(process.execPath, main, "list", "subspace")).toMatchObject({
     exitCode: 0,
     stdout: "[]\n",

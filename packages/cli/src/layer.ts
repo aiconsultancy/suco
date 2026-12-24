@@ -79,7 +79,7 @@ export const hostLayer = Digest.layerWebCrypto.pipe(
 /** The abilities. To build this runs the code of those that the user added. */
 export const appLayer = catalogueLayer.pipe(
   Layer.provideMerge(statesLayer),
-  Layer.provide(historyLayer),
+  Layer.provideMerge(historyLayer),
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
   Layer.provide(FetchHttpClient.layer),
   Layer.provide(SecureRandom.layerWebCrypto),
