@@ -94,6 +94,15 @@ test("the npm package has only what a user needs", () => {
   ).toEqual([]);
 });
 
+test("a fresh npm install has no Subspace provider or tools", async () => {
+  expect(Object.hasOwn((await manifest()).exports, "./subspace")).toBe(false);
+  expect(readdirSync(join(suco, "providers"))).not.toContain("subspace");
+  const main = join(suco, "packages/cli/src/main.ts");
+  const result = run(process.execPath, main, "list", "subspace");
+  expect(result.exitCode).toBe(0);
+  expect(JSON.parse(result.stdout)).toEqual([]);
+});
+
 test("the command of the npm package works", () => {
   const { stdout, stderr } = run(
     process.execPath,

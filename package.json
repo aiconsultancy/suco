@@ -30,7 +30,6 @@
     "./history": "./providers/history/index.ts",
     "./hosts": "./providers/hosts/index.ts",
     "./linear": "./providers/linear/index.ts",
-    "./subspace": "./providers/subspace/index.ts",
     "./workshop": "./providers/workshop/index.ts",
     "./server": "./plugins/opencode.ts",
     "./package.json": "./package.json"

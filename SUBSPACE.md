@@ -1,9 +1,9 @@
 # Move to the optional Subspace collection
 
 The [collection](https://github.com/aiconsultancy/subspace/tree/059a83f7d3ef405e37347ec269077b0212d9a8e2/abilities)
-provides the eleven issue, project and decision abilities. During the transition
-release the original names and the installed names work together. Migrate one
-caller at a time. Suco does not install code on your behalf.
+provides the eleven issue, project and decision abilities. The built-in names have been retired.
+Use [v0.1.0](https://github.com/aiconsultancy/suco/releases/tag/v0.1.0) if you
+still need both sets of names. Suco does not install code on your behalf.
 
 ## Install and check
 
@@ -59,7 +59,7 @@ Worker layer. If you import the provider, its live implementations or
 This revision supports the package export and the token-only Worker layer.
 
 ```sh
-bun add github:aiconsultancy/suco#7b329aab23974ea198ddede084cac6f30a0110b2
+bun add github:aiconsultancy/suco#v0.1.0
 ```
 
 Keep that pin until you have migrated the application. The local collection
@@ -67,7 +67,7 @@ uses Node.js for sign-in and is unsuitable for a Worker bundle.
 
 ## Roll back
 
-During the overlap, switch callers back to the original names and restart
-their hosts. To uninstall, remove only the installed ability folders under
+Return to the transition revision before switching callers back to the original
+names. Restart their hosts. To uninstall, remove only the installed ability folders under
 `~/.agents/abilities/aiconsultancy/` after checking for local edits. Keep
 `_subspace` while any installed ability imports it. Leave run history intact.

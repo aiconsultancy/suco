@@ -118,15 +118,6 @@
         "effect": "*",
       },
     },
-    "providers/subspace": {
-      "name": "@suco/subspace",
-      "dependencies": {
-        "suco": "workspace:*",
-      },
-      "peerDependencies": {
-        "effect": "*",
-      },
-    },
     "providers/workshop": {
       "name": "@suco/workshop",
       "dependencies": {
@@ -365,8 +356,6 @@
     "@suco/linear": ["@suco/linear@workspace:providers/linear"],
 
     "@suco/local": ["@suco/local@workspace:packages/local"],
-
-    "@suco/subspace": ["@suco/subspace@workspace:providers/subspace"],
 
     "@suco/workshop": ["@suco/workshop@workspace:providers/workshop"],
 

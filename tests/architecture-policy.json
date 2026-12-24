@@ -6,8 +6,7 @@
     "packages/core",
     "packages/alchemy",
     "providers/history",
-    "providers/linear",
-    "providers/subspace"
+    "providers/linear"
   ],
   "slices": {
     "runs": {

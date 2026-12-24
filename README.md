@@ -370,46 +370,12 @@ suco run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
 `LINEAR_API_URL` replaces `https://api.linear.app/graphql`, for example with an
 emulator. The key goes to that address.
 
-## Subspace
+## Optional collections
 
-The built-in names are deprecated. [Migrate to the optional collection](https://github.com/aiconsultancy/suco/blob/main/SUBSPACE.md)
-during the transition release. Both sets of names can run side by side.
-The table and examples below describe the built-ins.
-
-These abilities work with [Subspace](https://github.com/aiconsultancy/subspace), where people
-and agents share their issues, projects and decisions:
-
-| Ability                        | What it does                                               |
-| ------------------------------ | ---------------------------------------------------------- |
-| `find-subspace-issues`         | Lists issues, by project, text, tracker or assignee        |
-| `read-subspace-issue`          | Reads one issue, with its comments and the issues below it |
-| `ensure-subspace-issue`        | Reports a problem once, also if it occurs again            |
-| `create-subspace-issue`        | Creates an issue or a tracker                              |
-| `update-subspace-issue`        | Changes the state, the assignee and the texts              |
-| `comment-on-subspace-issue`    | Adds a comment                                             |
-| `find-subspace-projects`       | Lists projects, with their status and health               |
-| `post-subspace-project-update` | Tells the people of a project how it goes                  |
-| `find-subspace-decisions`      | Lists what the team decided, or what it asks you           |
-| `read-subspace-decision`       | Reads one decision, with its reasons and your answer       |
-| `propose-subspace-decision`    | Asks you to decide                                         |
-
-```sh
-suco run ensure-subspace-issue --input \
-  '{"project":"NAV","title":"Disk is full","summary":"db-1 has no space left"}'
-```
-
-- **Sign in.** If Subspace is set up on your computer, there is nothing to do: Suco asks the
-  helper of Subspace in `~/.subspace` for a token, and does not keep it. This needs Node.js. In
-  other places, such as a server, set the [secret](#secrets) `SUBSPACE_TOKEN`, and
-  `SUBSPACE_API_URL` to the address of your Subspace. In a Cloudflare Worker, provide
-  `Subspace.layerWithToken` in place of `Subspace.layer`: it needs no files and no programs.
-- **Who wrote it.** Suco uses your account. So each text that it writes starts with a line such
-  as "On behalf of George (Claude Opus 5.5)". Without `agent` in the input, it says "Suco".
-  An agent with an account of its own in Subspace writes as itself.
-- **Two people at once.** An update names the `version` that you read. If another person changed
-  the issue after that, the update fails, and changes nothing.
-- **You decide.** An agent can only propose a decision. You accept or reject it in Subspace.
-- No ability archives or deletes anything in Subspace.
+Install [Subspace](https://github.com/aiconsultancy/subspace/tree/main/abilities)
+with `suco add aiconsultancy/subspace` after reviewing the code. See the
+[migration guide](https://github.com/aiconsultancy/suco/blob/main/SUBSPACE.md)
+for CLI, MCP, user abilities and package consumers.
 
 ## Add an ability
 
@@ -467,8 +433,8 @@ Effect.fnUntraced(function* ({ host }) {
   a function.
 
 The program must provide the `layer` of each ability, for example `InspectRunsLive.layer` from
-`suco/history`, and what it needs. `suco/linear` and `suco/subspace` also have the client that
-their abilities need, such as `Linear.layer` and, in a Worker, `Subspace.layerWithToken`. `sqlHistory` keeps the run history and
+`suco/history`, and what it needs. `suco/linear` exports `Linear.layer` for its abilities.
+`sqlHistory` keeps the run history and
 `sqlState` keeps the state, in the SQL database of your program. In a Cloudflare Worker that
 is D1:
 

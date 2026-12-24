@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { Digest } from "effect/crypto";
 import { UserDirectories } from "effect/persistence";
+import { Provider } from "suco";
 import { Catalogue } from "suco/catalogue";
 import {
   addAbilities,
@@ -15,7 +16,10 @@ import {
 import { projectOf } from "suco/local";
 import { exportsOfProviders, providers } from "./providers.ts";
 
-const ownAbilities = providers.flatMap(({ abilities }) => abilities);
+// Combine the requirements of every provider before building the catalogue.
+const { abilities: ownAbilities } = Provider("builtins", {
+  abilities: providers.map(({ abilities }) => abilities).flat(),
+});
 
 /** What the abilities in folders get from Suco. */
 const provided: Provided = {
