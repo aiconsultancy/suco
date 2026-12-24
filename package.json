@@ -16,8 +16,8 @@
   },
   "scripts": {
     "start": "bun --no-install src/main.ts",
-    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json",
-    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json",
+    "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.abilities.json",
+    "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.abilities.json",
     "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings src tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
     "format": "bun x --bun --no-install oxfmt --write .",
     "test": "bun test",

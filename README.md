@@ -221,6 +221,20 @@ This writes the contract, the behaviour and a test, and prints the next steps.
 See [AGENTS.md](AGENTS.md) for the rules and `src/abilities/check-hosts` for a
 composite.
 
+## Website
+
+`site/` is the source of the website. Two abilities of this project build and check it, so
+[trust them](#abilities-of-a-project) first:
+
+```sh
+bun src/main.ts trust build-site check-site
+bun src/main.ts run build-site              # writes site/dist
+bun src/main.ts run check-site
+```
+
+`build-site` makes the labels in the page from the contracts, so build again after you
+change one.
+
 ## Develop
 
 `make check` runs the typecheck, lint, format check and tests. `make hooks-install`

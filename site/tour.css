@@ -1,0 +1,522 @@
+/* The tour: one scene at a time, each on its own juice. */
+.tour {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding-block: clamp(36px, 3.4vw, 48px) clamp(28px, 2.6vw, 40px);
+  scroll-margin-top: -28px;
+}
+main > section.tour {
+  margin-top: 0;
+}
+.flood {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: circle(0);
+}
+[data-juice="teal"] {
+  --field: var(--teal);
+}
+[data-juice="amber"] {
+  --field: var(--amber);
+}
+[data-juice="ink"] {
+  --field: #101012;
+}
+[data-juice="vermilion"] {
+  --field: var(--vermilion);
+}
+[data-juice="blue"] {
+  --field: #2f5cf0;
+}
+[data-juice="orange"] {
+  --field: var(--orange);
+}
+.tour,
+.flood {
+  background: var(--field);
+}
+.tour {
+  color: var(--ink);
+}
+.tour:has(.scene[data-juice="ink"]:not([hidden])),
+.tour:has(.scene[data-juice="blue"]:not([hidden])) {
+  color: var(--cream);
+}
+.tour.live {
+  transition: color 0.35s 0.12s;
+}
+.tour :focus-visible {
+  outline-color: currentColor;
+}
+.tour h3:focus {
+  outline: none;
+}
+.tour-head {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 16px clamp(32px, 6vw, 96px);
+  align-items: end;
+  padding-bottom: clamp(24px, 2.6vw, 36px);
+}
+.tour-head h2 {
+  font-size: clamp(2.5rem, 5.2vw, 4.75rem);
+}
+.tour-head p {
+  max-width: 52ch;
+  line-height: 1.5;
+}
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 5vw, 88px);
+  align-items: center;
+  padding-block: 40px;
+}
+.live .scene {
+  min-height: 540px;
+  padding-block: 0;
+}
+.scene[hidden] {
+  display: none;
+}
+.tour:not(.live) .play,
+.tour:not(.live) .btn,
+.tour:not(.live) .tries {
+  display: none;
+}
+.say h3 {
+  font-size: clamp(2rem, 4vw, 3.75rem);
+  font-weight: 850;
+  line-height: 0.96;
+  letter-spacing: -0.05em;
+}
+.say p {
+  margin-top: 20px;
+  max-width: 44ch;
+  font-size: 1.125rem;
+}
+.say .btn {
+  margin-top: 26px;
+}
+.say .gain {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 3px solid;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.say .pour {
+  min-height: 84px;
+  padding-inline: 44px;
+  border-radius: 999px;
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+
+/* The counter is where you play. */
+.counter {
+  padding: clamp(20px, 2.6vw, 36px);
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--cream);
+}
+.counter label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.counter input {
+  width: 100%;
+  padding: 0.35em 0.5em 0.4em;
+  border: 2px solid #55555c;
+  border-radius: 12px;
+  background: #101012;
+  color: var(--cream);
+  font: 600 clamp(1.375rem, 2.6vw, 2.25rem) / 1.2 var(--mono);
+  letter-spacing: -0.03em;
+}
+.counter input:focus-visible {
+  border-color: var(--field);
+  outline: 0;
+}
+.scene pre {
+  overflow-x: auto;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.tries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.tries button {
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 2px solid;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: 600 0.9375rem/1.2 var(--font);
+  cursor: pointer;
+}
+.tries button:active,
+.tries button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--cream);
+}
+.counter .tries button {
+  border-color: #55555c;
+  font: 500 0.875rem/1.2 var(--mono);
+}
+.counter .tries button:active {
+  border-color: var(--cream);
+}
+[data-juice="blue"] .tries button:active,
+[data-juice="blue"] .tries button[aria-pressed="true"] {
+  border-color: var(--cream);
+  background: var(--cream);
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .tries button:hover:not(:disabled) {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+}
+.tries button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Find */
+.found {
+  margin: 18px 0 6px;
+  font-weight: 600;
+  color: var(--teal);
+}
+.find {
+  min-height: 500px;
+}
+.find li {
+  padding: 14px 0;
+  border-top: 1px solid #3a3a3f;
+}
+.find li b {
+  display: block;
+  font-size: clamp(1.375rem, 2.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.find li span {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #cfc8bb;
+}
+
+/* Check */
+.stamp {
+  display: table;
+  margin: 28px 0 22px;
+  padding: 0.05em 0.22em 0.1em;
+  border: 0.07em solid;
+  border-radius: 0.14em;
+  color: var(--vermilion);
+  font-size: clamp(2.25rem, 5.6vw, 4.75rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  transform: rotate(-4deg);
+}
+.stamp.good {
+  color: var(--teal);
+}
+.check pre {
+  min-height: 11em;
+  color: #cfc8bb;
+}
+
+/* The glass */
+.pouring {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: clamp(20px, 3vw, 48px);
+  align-items: center;
+}
+.pouring .tag {
+  grid-column: 1 / -1;
+}
+.glass {
+  position: relative;
+}
+.glass svg {
+  position: relative;
+  transform-origin: 26% 96%;
+}
+.puddle {
+  position: absolute;
+  bottom: -2%;
+  left: -6%;
+  width: 62%;
+  height: 7%;
+  border-radius: 50%;
+  background: var(--amber);
+  scale: 0;
+}
+.glass svg {
+  width: 100%;
+  max-height: 500px;
+  overflow: visible;
+}
+.glass text {
+  fill: var(--ink);
+  font: 800 27px var(--font);
+  letter-spacing: -0.045em;
+  text-anchor: middle;
+}
+.glass .does {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.glass .light text {
+  fill: #ffffff;
+}
+.wall {
+  fill: none;
+  stroke: rgb(255 244 232 / 0.7);
+  stroke-width: 7;
+  stroke-linejoin: round;
+}
+.base {
+  fill: rgb(255 244 232 / 0.7);
+}
+.juice {
+  fill: var(--juice);
+  transition: fill 0.3s;
+}
+.stream {
+  opacity: 0;
+}
+.stream.on {
+  opacity: 1;
+}
+.receipt {
+  align-self: center;
+  min-width: 0;
+}
+.steps {
+  font: 0.9375rem/1.2 var(--mono);
+}
+.steps li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+}
+.steps li[class] {
+  margin-left: 6px;
+  padding-left: 14px;
+  border-left: 10px solid var(--c);
+}
+.steps li:last-child {
+  margin-bottom: 20px;
+}
+.tag {
+  font-size: clamp(1.875rem, 5vw, 4.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.06em;
+}
+.pouring:has(.tag) .glass svg {
+  max-height: 420px;
+}
+.tag[data-effect] {
+  justify-self: start;
+  padding: 0.04em 0.22em 0.12em;
+  border-radius: 0.16em;
+  font-size: clamp(1.875rem, 4vw, 3.5rem);
+  background: var(--teal);
+  color: var(--ink);
+}
+.tag[data-effect="writes"] {
+  background: var(--amber);
+}
+.tag[data-effect="destroys"] {
+  background: var(--vermilion);
+}
+
+/* The seal */
+.sealing {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  gap: 28px;
+  align-items: center;
+}
+.sealing pre {
+  min-height: 19em;
+  padding: 20px 24px;
+}
+.seal {
+  width: 100%;
+  overflow: visible;
+}
+.half {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.seal[data-state="good"] .half {
+  fill: #14624a;
+  stroke: #14624a;
+}
+.seal[data-state="good"] .word {
+  stroke: #14624a;
+}
+.seal[data-state="broken"] .left {
+  transform: translate(-26px, 8px) rotate(-11deg);
+}
+.seal[data-state="broken"] .right {
+  transform: translate(26px, -4px) rotate(9deg);
+}
+.seal text {
+  fill: var(--cream);
+  font: 700 21px var(--font);
+}
+/* Its edge keeps it readable where the seal is broken. */
+.seal .word {
+  stroke: var(--ink);
+  stroke-width: 12px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  text-anchor: middle;
+}
+
+/* The way through */
+.course {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 3px solid;
+}
+.course ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(14px, 2.2vw, 34px);
+  margin-right: auto;
+}
+.course li button {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 300 clamp(1.25rem, 2.7vw, 2.5rem) / 1.1 var(--font);
+  letter-spacing: -0.05em;
+  cursor: pointer;
+}
+.course li button:hover {
+  font-weight: 550;
+}
+.course li button[aria-current] {
+  font-weight: 900;
+}
+.course [hidden] {
+  display: none;
+}
+.course .btn.line {
+  border: 2px solid;
+}
+.tour:has(.scene[data-juice="ink"]:not([hidden])) .btn.dark,
+.tour:has(.scene[data-juice="blue"]:not([hidden])) .btn.dark {
+  background: var(--cream);
+  color: var(--ink);
+}
+.tour:has(.scene[data-juice="ink"]:not([hidden])) .btn.dark::before,
+.tour:has(.scene[data-juice="blue"]:not([hidden])) .btn.dark::before {
+  background: var(--amber);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .layer {
+    transition: transform 1.1s var(--spring);
+  }
+  .stream {
+    transition: opacity 0.2s;
+  }
+  .half {
+    transform-origin: 0 0;
+    transition:
+      transform 0.7s var(--spring),
+      fill 0.3s;
+  }
+  .turn {
+    animation: turn 26s linear infinite;
+  }
+  .course li button {
+    transition: font-weight 0.4s var(--ease);
+  }
+  .enter .say h3,
+  .enter .say p,
+  .enter .say .tries,
+  .enter .say .btn {
+    animation: arrive 0.6s 0.1s var(--ease) both;
+  }
+  .enter .say p {
+    animation-delay: 0.18s;
+  }
+  .enter .say .gain {
+    animation-delay: 0.3s;
+  }
+  .enter .play {
+    animation: arrive 0.8s 0.16s var(--ease) both;
+    --by: 70px;
+  }
+  .steps li {
+    animation: arrive 0.35s var(--ease);
+    --by: 12px;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 var(--by, 34px);
+  }
+}
+
+@media (max-width: 1000px) {
+  .tour-head,
+  .scene {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live .scene {
+    min-height: 0;
+  }
+}
+@media (max-width: 560px) {
+  .pouring,
+  .sealing {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .glass svg {
+    max-height: 340px;
+  }
+}

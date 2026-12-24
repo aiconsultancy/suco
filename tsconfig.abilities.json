@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "suco": ["./src/ability/index.ts"],
+      "suco/abilities/*": ["./src/abilities/*/contract.ts"]
+    }
+  },
+  "include": [".agents/abilities/**/*.ts"]
+}

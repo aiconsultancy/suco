@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Suco: freshly squeezed abilities for AI agents</title>
+    <meta
+      name="description"
+      content="Suco is a library of small, typed programs that Claude Code, Codex and OpenCode can find, run and mix."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#1d1d1f" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tour.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+    <script type="module" src="liquid.js"></script>
+    <script type="module" src="tour.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap bar">
+        <a class="brand" href="#top" aria-label="Suco home">
+          <img src="suco.svg" width="112" height="28" alt="Suco" />
+        </a>
+        <a class="maker" href="https://aicd.io">
+          by <img src="aicd.svg" width="72" height="18" alt="AICD" />
+        </a>
+        <nav aria-label="Main">
+          <a href="#tour">Tour</a>
+          <a href="#blend">Blend</a>
+          <a href="#labels">Labels</a>
+          <a href="#make">Make</a>
+          <a class="cta" href="#install">Install</a>
+        </nav>
+        <button class="theme" type="button" aria-label="Use the light theme">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <path d="M12 4a8 8 0 0 1 0 16Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap" id="top">
+        <svg class="tubes" viewBox="-1 1 246 83" aria-hidden="true">
+          <defs>
+            <path
+              id="s"
+              d="M68 25 H45.5 a12.5 12.5 0 0 0 0 25 H54.5 a12.5 12.5 0 0 1 0 25 H32"
+            />
+            <path id="u" d="M32 18 V57 A18 18 0 0 0 68 57 V18" />
+            <path id="c" d="M67.68 32.32 A25 25 0 1 0 67.68 67.68" />
+            <circle id="o" cx="50" cy="50" r="25" />
+            <clipPath id="s-level"><path d="M-9 34 H109 V99 H-9Z" /></clipPath>
+            <clipPath id="u-level"><path d="M-9 34 H109 V99 H-9Z" /></clipPath>
+            <clipPath id="c-level"><path d="M-9 34 H109 V99 H-9Z" /></clipPath>
+            <clipPath id="o-level"><path d="M-9 34 H109 V99 H-9Z" /></clipPath>
+          </defs>
+          <g
+            class="tube"
+            data-level="s"
+            transform="translate(-26 0)"
+            data-tube="vermilion"
+          >
+            <use href="#s" class="rim" />
+            <use href="#s" class="hollow" />
+            <g clip-path="url(#s-level)"><use href="#s" class="fill" /></g>
+            <use href="#s" class="glint" />
+          </g>
+          <g
+            class="tube"
+            data-level="u"
+            transform="translate(32 0)"
+            data-tube="amber"
+          >
+            <path class="straw" d="M44 66 L57 6 L69 3" />
+            <use href="#u" class="rim" />
+            <use href="#u" class="hollow" />
+            <g clip-path="url(#u-level)"><use href="#u" class="fill" /></g>
+            <use href="#u" class="glint" />
+          </g>
+          <g
+            class="tube"
+            data-level="c"
+            transform="translate(98 0)"
+            data-tube="teal"
+          >
+            <use href="#c" class="rim" />
+            <use href="#c" class="hollow" />
+            <g clip-path="url(#c-level)"><use href="#c" class="fill" /></g>
+            <use href="#c" class="glint" />
+          </g>
+          <g
+            class="tube"
+            data-level="o"
+            transform="translate(161.6 0)"
+            data-tube="blue"
+          >
+            <g class="slice">
+              <circle cx="50" cy="50" r="16.4" fill="#fff4e8" />
+              <g
+                fill="#ff8a2b"
+                stroke="#ff8a2b"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              >
+                {{segments}}
+              </g>
+            </g>
+            <use href="#o" class="rim" />
+            <use href="#o" class="hollow" />
+            <g clip-path="url(#o-level)"><use href="#o" class="fill" /></g>
+            <use href="#o" class="glint" />
+            <path
+              class="leaf"
+              d="M55 20 C56 7 69 3 84 4 C83 16 70 25 55 20 Z"
+            />
+          </g>
+        </svg>
+
+        <div class="pitch">
+          <h1>
+            Freshly
+            <span class="squeezed">squeezed<i></i><i></i><i></i></span>
+            <span class="thin">abilities for AI&nbsp;agents.</span>
+          </h1>
+          <div>
+            <p class="gloss"><i lang="pt">Suco</i> is Portuguese for juice.</p>
+            <p class="lede">
+              It's a library of small, typed programs that your agent can find,
+              run and mix. Each one has a label that says what goes in, what
+              comes out and what can go wrong.
+            </p>
+            <div class="actions">
+              <a class="btn" href="#tour">Take the tour</a>
+              <a class="btn line" href="#install">Install Suco</a>
+            </div>
+            <p class="works">Works with Claude Code, Codex and OpenCode.</p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="tour"
+        id="tour"
+        aria-labelledby="tour-h"
+        data-juice="teal"
+      >
+        <div class="flood" aria-hidden="true"></div>
+        <div class="wrap">
+          <header class="tour-head">
+            <h2 id="tour-h">Pull up a stool.</h2>
+            <p>
+              You're the agent. It's 3 a.m., the site is slow, and somebody has
+              to find out which servers still answer. The answers are Suco's
+              own, some of them shortened.
+            </p>
+          </header>
+
+          <article class="scene" data-juice="teal" data-name="Find">
+            <div class="say">
+              <h3 tabindex="-1">Look on the shelf first.</h3>
+              <p>
+                You could write another ping script. Or you could search for one
+                that already works.
+              </p>
+              <p class="gain">
+                You run a tested program, tonight and every night.
+              </p>
+            </div>
+            <div class="play counter find">
+              <label for="find">Search the shelf</label>
+              <input
+                id="find"
+                type="search"
+                value="hosts"
+                autocomplete="off"
+                spellcheck="false"
+              />
+              <p class="found" role="status"></p>
+              <ul></ul>
+            </div>
+          </article>
+
+          <article class="scene" data-juice="amber" data-name="Check">
+            <div class="say">
+              <h3 tabindex="-1">Sneak something past the label.</h3>
+              <p>
+                <code>ping-host</code> takes a host name. Try to give it
+                anything else and see how far you get.
+              </p>
+              <p class="gain">Bad input stops before the ability runs.</p>
+            </div>
+            <div class="play counter check">
+              <label for="host">Host for <code>ping-host</code></label>
+              <input
+                id="host"
+                type="text"
+                value="-f; rm -rf /"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+              />
+              <div class="tries">
+                <button type="button">web-1.internal</button>
+                <button type="button">-f; rm -rf /</button>
+                <button type="button">10.0.0.7</button>
+                <button type="button">$(whoami)</button>
+              </div>
+              <p class="stamp" role="status"></p>
+              <pre></pre>
+            </div>
+          </article>
+
+          <article class="scene" data-juice="ink" data-name="Pour">
+            <div class="say">
+              <h3 tabindex="-1">Pour the whole thing.</h3>
+              <p>
+                <code>check-hosts</code> reads your list, pings 16 hosts at a
+                time and writes the report. It's three abilities in one glass,
+                and you make one call.
+              </p>
+              <button class="btn pour" type="button">Pour</button>
+              <p class="gain">
+                Every step is on record, so you can see what happened.
+              </p>
+            </div>
+            <div class="play pouring">
+              <div class="glass"></div>
+              <div class="receipt">
+                <ol class="steps" aria-label="The steps of this run"></ol>
+                <pre role="status"></pre>
+              </div>
+            </div>
+          </article>
+
+          <article class="scene" data-juice="vermilion" data-name="Spill">
+            <div class="say">
+              <h3 tabindex="-1">Now knock it over.</h3>
+              <p>Things break at 3 a.m. Choose what goes wrong.</p>
+              <div class="tries">
+                <button type="button" data-spill="missing">
+                  The list is gone
+                </button>
+                <button type="button" data-spill="number">
+                  The list is a number
+                </button>
+                <button type="button" data-spill="disk">
+                  The report can't be saved
+                </button>
+              </div>
+              <p class="gain">
+                Every failure has a name, so you know what to fix.
+              </p>
+            </div>
+            <div class="play pouring">
+              <p class="tag"></p>
+              <div class="glass"><i class="puddle"></i></div>
+              <pre class="receipt" role="status"></pre>
+            </div>
+          </article>
+
+          <article class="scene" data-juice="blue" data-name="Mix">
+            <div class="say">
+              <h3 tabindex="-1">Mix your own.</h3>
+              <p>
+                Pick up to four. Your new ability gets its warning from whatever
+                is in the glass.
+              </p>
+              <div class="tries shelf-picks"></div>
+              <p class="gain">
+                The strongest warning wins. A mix can't hide it.
+              </p>
+            </div>
+            <div class="play pouring">
+              <p class="tag" role="status"></p>
+              <div class="glass"></div>
+              <pre class="receipt"></pre>
+            </div>
+          </article>
+
+          <article class="scene" data-juice="orange" data-name="Seal">
+            <div class="say">
+              <h3 tabindex="-1">Check the seal.</h3>
+              <p>
+                Projects can bring abilities too. Suco runs none of them until
+                you trust them, so read them first. Then it runs its own copy.
+              </p>
+              <button class="btn dark" type="button"></button>
+              <p class="gain">
+                No project gets to run its abilities behind your back.
+              </p>
+            </div>
+            <div class="play sealing">
+              <svg class="seal" viewBox="-130 -130 260 260" aria-hidden="true">
+                <path id="ring" d="M0 -88 A88 88 0 1 1 -0.1 -88" fill="none" />
+                <g class="left half">
+                  <path
+                    d="M0 -122 A122 122 0 0 0 0 122 L14 84 L-12 46 L12 6 L-14 -34 L10 -78 Z"
+                  />
+                </g>
+                <g class="right half">
+                  <path
+                    d="M0 -122 A122 122 0 0 1 0 122 L14 84 L-12 46 L12 6 L-14 -34 L10 -78 Z"
+                  />
+                </g>
+                <g class="turn">
+                  <text>
+                    <textPath href="#ring" textLength="540"></textPath>
+                  </text>
+                </g>
+                <text class="word" y="13"></text>
+              </svg>
+              <pre class="counter" role="status"></pre>
+            </div>
+          </article>
+
+          <nav class="course" aria-label="Steps of the tour"></nav>
+        </div>
+      </section>
+
+      <section class="wrap blend" id="blend" aria-labelledby="blend-h">
+        <div class="intro">
+          <h2 id="blend-h">
+            Skills, Alchemy, Suco. <span class="thin">Better blended.</span>
+          </h2>
+          <p>
+            A skill is words that your agent reads.
+            <a href="https://alchemy.run">Alchemy</a> is your cloud, written as
+            one typed program. Suco is what your agent can do. Pick a job and
+            see who does it.
+          </p>
+        </div>
+        <div class="venn">
+          <svg
+            viewBox="0 0 640 600"
+            role="img"
+            aria-label="Three circles that overlap: skills, Alchemy and Suco"
+          >
+            <defs>
+              <clipPath id="in-skills">
+                <circle cx="220" cy="210" r="190" />
+              </clipPath>
+              <clipPath id="in-alchemy">
+                <circle cx="420" cy="210" r="190" />
+              </clipPath>
+              <clipPath id="in-suco">
+                <circle cx="320" cy="385" r="190" />
+              </clipPath>
+              <pattern
+                id="pulp"
+                width="20"
+                height="20"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="10" cy="10" r="2.4" fill="#1d1d1f" opacity="0.32" />
+              </pattern>
+              <mask id="picked"></mask>
+            </defs>
+            <g class="juices">
+              <circle
+                class="from-left"
+                cx="220"
+                cy="210"
+                r="190"
+                fill="#2ec4b6"
+              />
+              <circle
+                class="from-right"
+                cx="420"
+                cy="210"
+                r="190"
+                fill="#3d6bff"
+              />
+              <circle
+                class="from-below"
+                cx="320"
+                cy="385"
+                r="190"
+                fill="#ff7a1f"
+              />
+            </g>
+            <g class="blends">
+              <g clip-path="url(#in-skills)">
+                <circle cx="420" cy="210" r="190" fill="#1a93d9" />
+                <circle cx="320" cy="385" r="190" fill="#ffb020" />
+              </g>
+              <g clip-path="url(#in-alchemy)">
+                <circle cx="320" cy="385" r="190" fill="#a8326e" />
+                <g clip-path="url(#in-skills)">
+                  <circle cx="320" cy="385" r="190" fill="#ff5a36" />
+                </g>
+              </g>
+            </g>
+            <g mask="url(#picked)" class="region">
+              <rect width="640" height="600" fill="#fff4e8" />
+              <rect width="640" height="600" fill="url(#pulp)" />
+            </g>
+            <g class="names">
+              <text x="122" y="190">Skills</text>
+              <text x="514" y="190">Alchemy</text>
+              <text x="320" y="505">Suco</text>
+            </g>
+          </svg>
+          <div class="jobs">
+            <ul>
+              <li>
+                <button type="button" data-in="skills">
+                  Write it the way we write
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="suco">
+                  Which servers stopped answering?
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="alchemy">
+                  Give the app a bucket and a queue
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="skills suco">
+                  Report the bug, but only once
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="alchemy suco">
+                  Deploy, and name what failed
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="skills alchemy">
+                  Add a service the way we lay them out
+                </button>
+              </li>
+              <li>
+                <button type="button" data-in="skills alchemy suco">
+                  Take the night shift
+                </button>
+              </li>
+            </ul>
+            <div class="answers" role="status">
+              <div data-for="skills">
+                <h3>A skill</h3>
+                <p>
+                  Taste and judgement are hard to type. Write them down in plain
+                  words and let the agent read them.
+                </p>
+              </div>
+              <div data-for="suco">
+                <h3>Suco</h3>
+                <p>
+                  This has a right answer, and you want it in the same shape
+                  each time. <code>watch-hosts</code> remembers the last check
+                  and reports only what changed.
+                </p>
+              </div>
+              <div data-for="alchemy">
+                <h3>Alchemy</h3>
+                <p>
+                  Say what should exist. Alchemy shows you the plan, then makes
+                  it so, on AWS, Cloudflare and others.
+                </p>
+              </div>
+              <div data-for="skills suco">
+                <h3>A skill and Suco</h3>
+                <p>
+                  The skill says when a bug is worth a ticket.
+                  <code>ensure-linear-issue</code> opens it, and doesn't open a
+                  second one. Both are folders that you share through Git.
+                </p>
+              </div>
+              <div data-for="alchemy suco">
+                <h3>Alchemy and Suco</h3>
+                <p>
+                  Both are typed programs, written with Effect. Put your deploy
+                  in an ability, and the agent gets one button with a label on
+                  it.
+                </p>
+              </div>
+              <div data-for="skills alchemy">
+                <h3>A skill and Alchemy</h3>
+                <p>
+                  The skill explains how you name and arrange things. The agent
+                  then writes the Alchemy code to match, and you review it like
+                  any other code.
+                </p>
+              </div>
+              <div data-for="skills alchemy suco">
+                <h3>All three</h3>
+                <p>
+                  Suco itself is made this way. A skill tells the agent when to
+                  look on the shelf, abilities do the work, and Alchemy's Domain
+                  package holds the rules of every run.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap" id="labels" aria-labelledby="labels-h">
+        <div class="intro">
+          <h2 id="labels-h">
+            Always read the <span class="boxed">label</span>.
+          </h2>
+          <p>
+            This is everything that comes with Suco. Every label comes from the
+            code that runs, and Suco checks each input and result against it. A
+            wrong answer stops there, before your agent believes it.
+          </p>
+        </div>
+        <div class="shelf">
+          <nav aria-label="Abilities">
+            <ul>
+              {{shelf}}
+            </ul>
+          </nav>
+          <div class="labels">{{labels}}</div>
+        </div>
+      </section>
+
+      <section class="wrap" id="make" aria-labelledby="make-h">
+        <div class="intro">
+          <h2 id="make-h"><span class="squash">Squeeze</span> your own.</h2>
+          <p>
+            Two files in a folder. The contract is the label, and the behaviour
+            does the work. An ability can call only what its label lists. If it
+            has to remember something for next time, the label says that too.
+          </p>
+        </div>
+        <div class="pair">
+          <figure class="frame c0">
+            <figcaption>
+              ~/.agents/abilities/say-hello/<b>contract.ts</b>
+            </figcaption>
+            <pre>
+import { Schema } from "effect";
+import { Ability } from "suco";
+
+export class SayHello extends Ability("say-hello", {
+  description: "Say hello to somebody.",
+  effect: "reads",
+  input: { name: Schema.String },
+  output: { text: Schema.String },
+}) {}</pre>
+          </figure>
+          <figure class="frame c1">
+            <figcaption>
+              ~/.agents/abilities/say-hello/<b>live.ts</b>
+            </figcaption>
+            <pre>
+import { Effect } from "effect";
+import { SayHello } from "./contract.ts";
+
+export const SayHelloLive = SayHello.live(
+  Effect.succeed(({ name }) =>
+    Effect.succeed({ text: `Hello ${name}` }),
+  ),
+);</pre>
+          </figure>
+        </div>
+      </section>
+
+      <section class="wrap" id="share" aria-labelledby="share-h">
+        <h2 id="share-h" class="pass">
+          <span>Pass</span> <span>the</span> <span>jug.</span>
+        </h2>
+        <dl class="share">
+          <div>
+            <dt><code>~/.agents/abilities</code></dt>
+            <dd>
+              Yours. Put a folder here and every agent with Suco has it, in
+              every project.
+            </dd>
+          </div>
+          <div>
+            <dt><code>suco add owner/repo</code></dt>
+            <dd>
+              Somebody else's. Suco copies them from any Git repository and
+              notes the exact commit. If you have changed one, it stops and
+              leaves yours alone.
+            </dd>
+          </div>
+          <div>
+            <dt><code>suco trust say-hello</code></dt>
+            <dd>
+              Your team's, kept in the project. If a file changes, that ability
+              stops until you trust it again.
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="field" aria-labelledby="own-h">
+        <svg
+          class="wave"
+          viewBox="0 0 1200 60"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M-300 32 q 75 -40 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 t 150 0 V61 H-300 Z"
+          />
+        </svg>
+        <div class="wrap split">
+          <div>
+            <h2 id="own-h">We drink our own juice.</h2>
+            <p>
+              Two abilities made this page. <code>build-site</code> read
+              {{count}} contracts and printed the labels.
+              <code>check-site</code> then looked for dead links and missing
+              files, and made sure that your browser loads nothing from another
+              server.
+            </p>
+            <p>
+              They live in Suco's own repository, so we had to
+              <code>suco trust</code> them like anybody else.
+            </p>
+            <p>
+              <a
+                href="https://github.com/aiconsultancy/suco/tree/main/.agents/abilities"
+                >Read their code</a
+              >
+            </p>
+          </div>
+          <div class="own-labels">{{own}}</div>
+        </div>
+      </section>
+
+      <section class="wrap" id="install" aria-labelledby="install-h">
+        <div class="intro">
+          <h2 id="install-h">
+            <span class="drip" aria-label="Pour"
+              ><span>P</span><span>o</span><span>u</span><span>r</span></span
+            >
+            it into your agent.
+          </h2>
+          <p>
+            You need <a href="https://bun.sh">Bun</a> 1.5 or later. Suco is at
+            version 0.1, and we test it on Linux.
+          </p>
+        </div>
+        <div class="installs">
+          <div>
+            <h3>Claude Code</h3>
+            <pre>
+claude plugin marketplace add aiconsultancy/suco
+claude plugin install suco@aiconsultancy</pre>
+          </div>
+          <div>
+            <h3>Codex</h3>
+            <pre>
+codex plugin marketplace add git@github.com:aiconsultancy/suco.git
+codex plugin add suco@aiconsultancy</pre>
+          </div>
+          <div>
+            <h3>OpenCode</h3>
+            <pre>opencode plugin add github:aiconsultancy/suco</pre>
+          </div>
+          <div>
+            <h3>Command line</h3>
+            <pre>
+git clone git@github.com:aiconsultancy/suco.git
+cd suco &amp;&amp; bun install &amp;&amp; bun link
+suco list</pre>
+          </div>
+        </div>
+        <p class="note">
+          Suco runs with your rights and does not ask before it acts. Every
+          label says if an ability reads, writes or destroys, so your agent can
+          ask you first. Set that up in your agent.
+        </p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p class="cheers" lang="pt" aria-label="Saúde! Portuguese for cheers">
+        Saúde!
+      </p>
+      <div class="wrap foot">
+        <a href="https://aicd.io"
+          ><img src="aicd.svg" width="160" height="40" alt="AICD"
+        /></a>
+        <ul>
+          <li>
+            <a href="https://github.com/aiconsultancy/suco">Suco on GitHub</a>
+          </li>
+          <li>
+            <a href="https://github.com/aiconsultancy/laranja">Laranja</a>
+          </li>
+          <li>
+            <a href="https://github.com/aiconsultancy/subspace">Subspace</a>
+          </li>
+          <li>
+            <a href="https://github.com/aiconsultancy/stargate">Stargate</a>
+          </li>
+          <li><a href="mailto:hello@aicd.io">hello@aicd.io</a></li>
+        </ul>
+        <p>© 2026 AICD Limited, UK. MIT licence. No cookies and no tracking.</p>
+      </div>
+    </footer>
+
+    <script type="application/json" id="data">{{data}}</script>
+  </body>
+</html>
