@@ -4,7 +4,8 @@ name: Release
 # maintainer approves it there, with a second factor.
 on:
   push:
-    tags: ["v*"]
+    # Not a prerelease such as v0.2.0-beta.1: npm asks for another dist-tag for those.
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -77,7 +78,11 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.24.0
-          registry-url: https://registry.npmjs.org
           package-manager-cache: false
       - name: Stage the package
-        run: npm stage publish ./suco-*.tgz
+        env:
+          TAG: ${{ github.ref_name }}
+        # Without `--registry`, the package.json in the file can name another one.
+        run: >-
+          npm stage publish --registry=https://registry.npmjs.org --provenance
+          "./suco-${TAG#v}.tgz"

@@ -526,10 +526,20 @@ command that repeats them.
 `bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
 publish it. To release a version:
 
-1. Change `version` in `package.json` in a pull request, and merge it.
-2. Tag that commit on `main`, for example `git tag v0.2.0 && git push origin v0.2.0`.
+1. Change `version` in `package.json` in a pull request, and merge it. The workflow does not
+   take a prerelease, such as `0.2.0-beta.1`.
+2. If the checks on `main` pass, tag that commit, for example
+   `git tag v0.2.0 && git push origin v0.2.0`.
 3. The `Release` workflow tests the package and sends it to npm. Look at it in "Staged
-   Packages" on npmjs.com, then approve it. Nobody can install it before that.
+   Packages" on npmjs.com, then approve it with your second factor. Nobody can install it
+   before that.
+
+npm knows the workflow through this command, which a person with rights to the package
+runs once. If no version comes out within two days after it, run it again:
+
+```sh
+npm trust github suco --file release.yml --repo aiconsultancy/suco --allow-stage-publish
+```
 
 ## Licence
 
