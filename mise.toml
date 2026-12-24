@@ -37,7 +37,7 @@ run = "bun test"
 
 [tasks.e2e]
 description = "Drive real suco processes in random orders with tear"
-run = "bun x --bun --no-install tear test tests/e2e/history.tear.ts --runs 20"
+run = "bun x --bun --no-install tear test tests/e2e/*.tear.ts --runs 20"
 
 [tasks.check]
 description = "Run typecheck, lint, format check, and tests"
