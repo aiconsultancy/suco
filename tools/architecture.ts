@@ -33,8 +33,8 @@ export interface Import {
 /** Each source file, with what it imports. */
 export type Graph = ReadonlyMap<string, readonly Import[]>;
 
-/** What the `package.json` of a package declares, by the folder of the package. */
-export type Dependencies = Readonly<Record<string, readonly string[]>>;
+/** The names of the npm packages that `package.json` declares. */
+export type Dependencies = readonly string[];
 
 interface Slice extends SlicePolicy {
   readonly name: string;
@@ -237,7 +237,6 @@ export const checkImports = (
   policy: Policy,
 ): string[] => {
   const problems = cyclesIn(graph).map((cycle) => `cycle: ${cycle}`);
-  const used = new Set<string>();
 
   for (const [file, imports] of graph) {
     const home = packageOf(file);
@@ -254,13 +253,18 @@ export const checkImports = (
           say(problem);
         }
       }
-      if (/^(?:bun|node)(?::|$)/u.test(specifier)) {
-        if (policy.portable.includes(home)) {
-          say("not portable");
-        }
+      const name = packageNameOf(specifier);
+      const isRuntime = /^(?:bun|node)(?::|$)/u.test(specifier);
+      // `package.json` also has packages that need Bun, such as `@effect/platform-bun`.
+      if (
+        policy.portable.includes(home) &&
+        (isRuntime || name.endsWith("-bun"))
+      ) {
+        say("not portable");
+      }
+      if (isRuntime) {
         continue;
       }
-      const name = packageNameOf(specifier);
       const isPath = specifier.startsWith(".");
       if (target === undefined && (isPath || name === "suco")) {
         say("not in this repository");
@@ -268,20 +272,8 @@ export const checkImports = (
       if (isPath) {
         continue;
       }
-      used.add(`${home} ${name}`);
-      if (dependencies[home]?.includes(name) !== true) {
-        say("not in the package.json of its package");
-      }
-      // Bun installs only what the root has if Suco comes from Git.
-      if (name !== "suco" && dependencies[""]?.includes(name) !== true) {
-        say("not in the root package.json");
-      }
-    }
-  }
-  for (const [home, names] of Object.entries(dependencies)) {
-    for (const name of names) {
-      if (home !== "" && !used.has(`${home} ${name}`)) {
-        problems.push(`unused dependency: ${home} ${name}`);
+      if (name !== "suco" && !dependencies.includes(name)) {
+        say("not in package.json");
       }
     }
   }

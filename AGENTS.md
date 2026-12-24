@@ -36,7 +36,7 @@ mise run effect-source
 ## Packages
 
 Each folder in `packages/` is a part of the framework. Each folder in `providers/` has the
-abilities of one area. All of them have their own `package.json`, sources and tests.
+abilities of one area. All of them have their own sources and tests, and one `package.json`.
 
 **Read the rules of a task before you start it, also if you work in another folder:**
 
@@ -61,13 +61,12 @@ abilities of one area. All of them have their own `package.json`, sources and te
   `suco/files`, as an ability of a user does. The root `package.json` lists the names in
   `exports`. Never use a path to another package, except in a test.
 - **One source for the rules.** `tests/architecture-policy.json` says what can use what.
-  `tools/architecture.ts` checks it, and also where files are and what each `package.json`
+  `tools/architecture.ts` checks it, and also where files are and what `package.json`
   declares. Change the policy only if the design changes, and not to pass the check.
 - **Portable.** The packages in `portable` of the policy also run in a Cloudflare Worker, so
   they cannot use Bun or Node.
-- **Dependencies.** Put a package from npm in the `package.json` that uses it and also in the
-  root. `bun add` from a Git repository installs only what the root lists, and it cannot
-  install a `workspace:` dependency, so the root has none.
+- **Dependencies.** Suco is one npm package, so all packages from npm are in the one
+  `package.json`.
 
 ## Abilities
 

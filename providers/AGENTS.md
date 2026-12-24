@@ -8,9 +8,8 @@ repository also apply.
 - **A provider** has an `index.ts` that exports each contract, each `Live`, `provider`, and
   the client if it has one. With `clients`, only its own abilities get that client. The
   client is in `client/` and reads its own settings.
-- **A new provider** also needs a `package.json`, a name in `exports` of the root
-  `package.json` and an import and an entry in `packages` in
-  `packages/cli/src/providers.ts`. Then run `bun install`.
+- **A new provider** also needs a name in `exports` of `package.json`, and an import and
+  an entry in `packages` in `packages/cli/src/providers.ts`.
 
 ## An ability
 
