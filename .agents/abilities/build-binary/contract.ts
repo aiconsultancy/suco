@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
-import { FileNotWritten, WriteFile } from "suco/files";
+import { FileNotWritten, ReplaceFile } from "suco/files";
 import { CommandFailed } from "../_commands/run.ts";
 
 export class BinaryNotBuilt extends Schema.TaggedError<BinaryNotBuilt>()(
@@ -19,5 +19,5 @@ export class BuildBinary extends Ability("build-binary", {
     packages: Schema.Array(Schema.String),
   },
   errors: [BinaryNotBuilt, CommandFailed, FileNotWritten],
-  uses: [WriteFile],
+  uses: [ReplaceFile],
 }) {}

@@ -95,9 +95,9 @@ const RUN = [
   { name: "ping-host", at: 22 },
   { name: "ping-host", at: 26 },
   { name: "ping-host", at: 28 },
-  { name: "write-file", at: 2032 },
+  { name: "replace-file", at: 2032 },
 ];
-const PARTS = ["validate-config", "ping-host", "write-file"];
+const PARTS = ["validate-config", "ping-host", "replace-file"];
 const inGlass = (names) =>
   names.map((name) => ({ name, note: effectOf(name) }));
 {
@@ -170,7 +170,7 @@ const SPILLS = {
   },
   disk: {
     done: ["validate-config", "ping-host"],
-    failed: "write-file",
+    failed: "replace-file",
     next: "The pings worked. Only the place for the report is wrong.",
     error: {
       _tag: "FileNotWritten",

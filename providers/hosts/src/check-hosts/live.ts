@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { ConfigInvalid, ValidateConfig, WriteFile } from "suco/files";
+import { ConfigInvalid, ReplaceFile, ValidateConfig } from "suco/files";
 import { PingHost } from "../ping-host/contract.ts";
 import { CheckHosts, HostList, HostReport } from "./contract.ts";
 
@@ -23,7 +23,7 @@ export const CheckHostsLive = CheckHosts.live(
   Effect.gen(function* () {
     const validateConfig = yield* ValidateConfig;
     const pingHost = yield* PingHost;
-    const writeFile = yield* WriteFile;
+    const replaceFile = yield* ReplaceFile;
 
     return Effect.fn(function* ({ configPath, reportPath }) {
       const { config } = yield* validateConfig({
@@ -51,9 +51,7 @@ export const CheckHostsLive = CheckHosts.live(
       };
 
       const contents = yield* encodeReport(report).pipe(Effect.orDie);
-      yield* writeFile({ path: reportPath, contents, overwrite: true }).pipe(
-        Effect.catchTag("FileExists", Effect.die),
-      );
+      yield* replaceFile({ path: reportPath, contents });
       return report;
     });
   }),
