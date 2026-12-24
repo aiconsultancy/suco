@@ -104,6 +104,7 @@ test("withName renames abilities and namespaces isolate MCP tools, state, and hi
     const { tools } = yield* client.listTools();
     expect(tools.map(({ name }) => name).toSorted()).toEqual([
       "aicd_count",
+      "code",
       "inspect-runs",
       "laranja_count",
     ]);
@@ -125,6 +126,17 @@ test("withName renames abilities and namespaces isolate MCP tools, state, and hi
     expect(yield* (yield* Effect.fromOption(state)).stored).toMatchObject({
       value: { total: 2 },
     });
+    expect(
+      yield* call("code", {
+        program: 'return await tools["laranja/count"]({})',
+      }),
+    ).toEqual({ value: { total: 3 } });
+    expect(
+      (yield* client.callTool({
+        name: "code",
+        arguments: { program: 'return await tools["laranja_count"]({})' },
+      })).isError,
+    ).toBe(true);
   }).pipe(
     Effect.scoped,
     Effect.provide(
@@ -134,7 +146,7 @@ test("withName renames abilities and namespaces isolate MCP tools, state, and hi
           .map((owner): unknown => counterOf(owner))
           .filter(isImplementation),
       ).pipe(
-        Layer.provide(memoryHistoryLayer(1_000_000)),
+        Layer.provideMerge(memoryHistoryLayer(1_000_000)),
         Layer.provide(SecureRandom.layerWebCrypto),
         Layer.provide(memoryStatesLayer),
       ),

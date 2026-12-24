@@ -41,7 +41,8 @@
   },
   "dependencies": {
     "@effect/platform-bun": "4.2.2",
-    "effect": "4.2.2"
+    "effect": "4.2.2",
+    "psychoscript": "0.20.0"
   },
   "devDependencies": {
     "@alchemy.run/ai": "2.0.0-beta.88",

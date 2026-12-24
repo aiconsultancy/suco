@@ -97,6 +97,23 @@ const run = Command.make(
   Command.provide(appLayer),
 );
 
+const code = Command.make(
+  "code",
+  { program: Argument.String("program") },
+  Effect.fn(function* ({ program }) {
+    const { makeCode, readProgram } = yield* Effect.promise(
+      () => import("./code.ts"),
+    );
+    const runCode = yield* makeCode;
+    return yield* runCode(program === "-" ? yield* readProgram : program);
+  }, respond),
+).pipe(
+  Command.withDescription(
+    "Combine abilities in JavaScript. Use - to read from stdin",
+  ),
+  Command.provide(appLayer),
+);
+
 const state = Command.make(
   "state",
   {
@@ -188,6 +205,16 @@ const mcp = Command.make("mcp", {}, () =>
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, state, add, trust, share, mcp]),
+  Command.withSubcommands([
+    list,
+    show,
+    run,
+    code,
+    state,
+    add,
+    trust,
+    share,
+    mcp,
+  ]),
   Command.run({ version }),
 );

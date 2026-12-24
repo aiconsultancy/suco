@@ -1,8 +1,9 @@
-import { Cause, Effect, Layer, Schema } from "effect";
+import { Cause, Effect, Layer, Result, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { version } from "suco/package.json";
+import { CodeFailed, makeCode } from "./code.ts";
 import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
@@ -13,6 +14,19 @@ If an ability fails with SecretMissing, tell the user what to set and where. Do 
 
 const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+
+const CodeInput = Schema.Struct({ program: Schema.String });
+const decodeCode = Schema.decodeUnknownEffect(CodeInput);
+const encodeFailure = Schema.encodeEffect(CodeFailed);
+const codeTool = decodeTool({
+  name: "code",
+  description: `Combine Suco abilities in JavaScript with loops, filters and parallel calls. No direct files, network, imports or timers.
+search("") lists abilities. search("words") gives matching contracts. Use exact names including namespaces: await tools["owner/name"](input). Call destructive abilities as separate tools.
+Catch failures with try { ... } catch (e) { return [e._tag, e] }. Return JSON. Suco includes console logs.
+Example: return await Promise.all(["127.0.0.1", "::1"].map(host => tools["ping-host"]({ host })))`,
+  inputSchema: Schema.toJsonSchemaDocument(CodeInput).schema,
+  annotations: { readOnlyHint: false, destructiveHint: false },
+}).pipe(Effect.orDie);
 
 const toolOf = (ability: AbilityContract) => {
   const { name, input, output } = contractOf(ability);
@@ -45,6 +59,7 @@ const resultOf = (json: Schema.Json, isError: boolean) =>
 export const mcpTools = Layer.unwrap(
   Effect.gen(function* () {
     const catalogue = yield* Catalogue;
+    const runCode = yield* makeCode;
     const tools = yield* Effect.forEach(catalogue.abilities, ({ contract }) =>
       toolOf(contract),
     );
@@ -56,23 +71,40 @@ export const mcpTools = Layer.unwrap(
       ]),
     );
 
-    return McpServer.toolSource({
-      owns: (name) => byTool.has(name),
-      list: Effect.succeed(tools),
-      call: (name, payload) =>
-        Effect.fromNullishOr(byTool.get(name)).pipe(
-          Effect.mapError(() => new Cause.NoSuchElementError(name)),
-          Effect.flatMap((ability) =>
-            ability.invoke(payload).pipe(
-              Effect.flatMap((output) => resultOf(output, false)),
-              Effect.catchTags({
-                AbilityFailed: ({ error }) => resultOf(error, true),
-                InvalidAbilityInput: ({ issue }) =>
-                  McpSchema.InvalidParams.make({ message: issue }),
-              }),
-            ),
-          ),
+    const callCode = Effect.fnUntraced(function* (payload: unknown) {
+      const { program } = yield* decodeCode(payload).pipe(
+        Effect.mapError(({ message }) =>
+          McpSchema.InvalidParams.make({ message }),
         ),
+      );
+      const result = yield* Effect.result(runCode(program));
+      return Result.isSuccess(result)
+        ? yield* resultOf(result.success, false)
+        : yield* resultOf(
+            yield* encodeFailure(result.failure).pipe(Effect.orDie),
+            true,
+          );
+    });
+
+    return McpServer.toolSource({
+      owns: (name) => name === "code" || byTool.has(name),
+      list: Effect.succeed([...tools, yield* codeTool]),
+      call: (name, payload) =>
+        name === "code"
+          ? callCode(payload)
+          : Effect.fromNullishOr(byTool.get(name)).pipe(
+              Effect.mapError(() => new Cause.NoSuchElementError(name)),
+              Effect.flatMap((ability) =>
+                ability.invoke(payload).pipe(
+                  Effect.flatMap((output) => resultOf(output, false)),
+                  Effect.catchTags({
+                    AbilityFailed: ({ error }) => resultOf(error, true),
+                    InvalidAbilityInput: ({ issue }) =>
+                      McpSchema.InvalidParams.make({ message: issue }),
+                  }),
+                ),
+              ),
+            ),
     });
   }),
 );

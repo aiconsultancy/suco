@@ -65,7 +65,9 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
         : leaveOut(ability, reason);
     for (const item of items) {
       const { name, key } = item.contract;
-      if (required && !isAbilityName(name)) {
+      if (name === "code") {
+        yield* reject(name, "Suco reserves code for JavaScript programs");
+      } else if (required && !isAbilityName(name)) {
         yield* reject(name, "The name is not kebab-case");
       } else if (names.has(name)) {
         yield* reject(name, "Another ability has this name");
