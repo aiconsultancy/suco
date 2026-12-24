@@ -7,6 +7,7 @@ import {
   shareProjectAbilities,
   trustProjectAbilities,
 } from "./abilities.ts";
+import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
 
@@ -101,11 +102,9 @@ const code = Command.make(
   "code",
   { program: Argument.String("program") },
   Effect.fn(function* ({ program }) {
-    const { makeCode, readProgram } = yield* Effect.promise(
-      () => import("./code.ts"),
-    );
     const runCode = yield* makeCode;
-    return yield* runCode(program === "-" ? yield* readProgram : program);
+    const stdin = Effect.promise(() => Bun.stdin.text());
+    return yield* runCode(program === "-" ? yield* stdin : program);
   }, respond),
 ).pipe(
   Command.withDescription(

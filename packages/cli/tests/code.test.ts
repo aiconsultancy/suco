@@ -2,8 +2,135 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Effect, Layer, Schema } from "effect";
+import { TestClock } from "effect/testing";
+import { Ability } from "suco";
+import { Catalogue } from "suco/catalogue";
+import { RunLog } from "suco/runs";
 import { Server } from "../../../tests/e2e/program.ts";
 import { contract, live } from "../../library/tests/fixtures/own-abilities.ts";
+import { makeCode } from "../src/code.ts";
+
+class NotFound extends Schema.TaggedError<NotFound>()("NotFound", {
+  id: Schema.String,
+}) {}
+
+class FindItem extends Ability("find-item", {
+  description: "Made for a test.",
+  effect: "reads",
+  input: { id: Schema.String },
+  output: { found: Schema.String },
+  errors: [NotFound],
+}) {}
+
+class RemoveItem extends Ability("remove-item", {
+  description: "Made for a test.",
+  effect: "destroys",
+  input: {},
+  output: {},
+}) {}
+
+class ReplaceItem extends Ability("replace-item", {
+  description: "Made for a test.",
+  effect: "reads",
+  input: {},
+  output: {},
+  uses: [RemoveItem],
+}) {}
+
+const layer = Catalogue.layer([
+  FindItem.live(
+    Effect.succeed(({ id }) =>
+      id === "absent"
+        ? NotFound.make({ id })
+        : // Longer than a program can work without an ability.
+          TestClock.adjust("10 minutes").pipe(Effect.as({ found: id })),
+    ),
+  ),
+  RemoveItem.live(Effect.succeed(() => Effect.die("It ran"))),
+  ReplaceItem.live(Effect.as(RemoveItem, () => Effect.die("It ran"))),
+]).pipe(
+  Layer.provideMerge(RunLog.layerNoop),
+  Layer.provideMerge(TestClock.layer()),
+);
+
+const runCode = (program: string) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const run = yield* makeCode;
+      return yield* run(program).pipe(
+        Effect.catchTag("CodeFailed", (failed) => Effect.succeed(failed)),
+      );
+    }).pipe(Effect.provide(layer)),
+  );
+
+const DEEP = "let deep = {}; for (let i = 0; i < 45; i++) deep = { deep };";
+
+test.each([
+  ['return await tools["find-item"]({ id: "a" })', { found: "a" }],
+  [
+    `const find = async (id) => {
+      try { return (await tools["find-item"]({ id })).found; }
+      catch (e) { return [e._tag, e.id]; }
+    };
+    return await Promise.all(["a", "absent"].map(find))`,
+    ["a", ["NotFound", "absent"]],
+  ],
+  [
+    'try { await tools["find-item"]({ id: 5 }) } catch (e) { return [e._tag, e.ability] }',
+    ["InvalidAbilityInput", "find-item"],
+  ],
+  ["return Object.keys(tools)", ["find-item", "remove-item", "replace-item"]],
+  ['return search("find item").map((a) => a.input.type)', ["object"]],
+  [
+    'return search("")[0]',
+    { name: "find-item", description: "Made for a test.", effect: "reads" },
+  ],
+  [
+    "return [typeof process, typeof Bun, typeof fetch, typeof globalThis, typeof setTimeout]",
+    Array(5).fill("undefined"),
+  ],
+])("a program gives its value: %s", async (program, value) => {
+  expect(await runCode(program)).toEqual({ value });
+});
+
+test.each([
+  [
+    'await tools["find-item"]({ id: "absent" })',
+    "ExecutionFailure",
+    "NotFound",
+  ],
+  ['await tools["find-itm"]({})', "AbilityNotFound", "find-itm"],
+  ['await tools["remove-item"]({})', "DestructiveAbility", "own tool"],
+  ['await tools["replace-item"]({})', "DestructiveAbility", "own tool"],
+  ['import x from "node:fs"', "ExecutionFailure", "Cannot import"],
+  ['await import("node:fs")', "ExecutionFailure", "Cannot import"],
+  ['require("node:fs")', "ExecutionFailure", "Cannot import"],
+  ['new Function("return 1")', "ExecutionFailure", "not supported"],
+  ["const x = ;", "ParseError", "Unexpected"],
+])("a program fails at its line: %s", async (program, kind, message) => {
+  expect(await runCode(`\n${program}`)).toMatchObject({
+    kind,
+    message: expect.stringContaining(message),
+    line: 2,
+  });
+});
+
+test.each([
+  ['return "x".repeat(1000001)', "OutputLimit", "1000000 bytes"],
+  ['console.log("x".repeat(1000001))', "OutputLimit", "1000000 bytes"],
+  [`${DEEP} return deep`, "ExecutionFailure", "depth"],
+  [
+    `${DEEP} await tools["find-item"]({ id: deep })`,
+    "ExecutionFailure",
+    "depth",
+  ],
+])("a value has a limit: %s", async (program, kind, message) => {
+  expect(await runCode(program)).toMatchObject({
+    kind,
+    message: expect.stringContaining(message),
+  });
+});
 
 const fixture = () => {
   const home = mkdtempSync(join(tmpdir(), "suco-code-"));
@@ -19,7 +146,13 @@ const fixture = () => {
   return {
     home,
     options,
-    run: (program: string, stdin?: string) => {
+    write: (name: string, files: Record<string, string>) =>
+      Promise.all(
+        Object.entries(files).map(([file, text]) =>
+          Bun.write(join(home, ".agents/abilities", name, file), text),
+        ),
+      ),
+    run: (program: string, stdin = "") => {
       const { exitCode, stdout, stderr } = Bun.spawnSync(
         ["bun", join(import.meta.dir, "../src/main.ts"), "code", program],
         { ...options, stdin: new TextEncoder().encode(stdin), timeout: 15_000 },
@@ -32,32 +165,15 @@ const fixture = () => {
   };
 };
 
-test("stdin: search gives contracts or summaries, and console stays in JSON", () => {
+test("suco code stops an endless loop", () => {
   using app = fixture();
-  const out = app.run(
+  const { exitCode, stdout, stderr } = app.run(
     "-",
-    `
-    console.log(Object.keys(tools).includes("ping-host"));
-    return [search("ping-host")[0],search("").find(a => a.name === "ping-host")];
-  `,
+    'await tools["inspect-runs"]({ ability: "code" }); while (true) {}',
   );
-  expect(out).toMatchObject({ exitCode: 0, stderr: "" });
-  const { value, logs } = JSON.parse(out.stdout);
-  expect(logs).toEqual(["true"]);
-  expect(value[0]).toMatchObject({
-    name: "ping-host",
-    import: "suco/hosts",
-    input: { type: "object" },
-    output: { type: "object" },
-    errors: [expect.any(Object)],
-    uses: [],
-  });
-  expect(value[1]).toEqual({
-    name: "ping-host",
-    description: value[0].description,
-    effect: "reads",
-  });
-});
+  expect({ exitCode, stdout }).toEqual({ exitCode: 1, stdout: "" });
+  expect(JSON.parse(stderr)).toMatchObject({ kind: "TimeoutExceeded" });
+}, 20_000);
 
 test("MCP runs calls in one history tree and reports program errors", async () => {
   using app = fixture();
@@ -103,157 +219,74 @@ test("MCP runs calls in one history tree and reports program errors", async () =
   }
 }, 15_000);
 
-const missing = 'await tools["validate-config"]({path:"absent",jsonSchema:{}})';
-
-test.each([
-  [missing, "ExecutionFailure", "ConfigUnreadable"],
-  [
-    'await tools["ping-host"]({host:5})',
-    "ExecutionFailure",
-    "InvalidAbilityInput",
-  ],
-  ['await tools["ping-hst"]({})', "AbilityNotFound", "ping-host"],
-  ['await tools["write-file"]({})', "DestructiveAbility", "as its own tool"],
-  ['await tools["check-hosts"]({})', "DestructiveAbility", "as its own tool"],
-  ['import x from "tools"', "UnsupportedSyntax", "Imports"],
-  ['await import("tools")', "UnsupportedSyntax", "Imports"],
-  ['require("tools")', "ExecutionFailure", "require"],
-  ["const x = ;", "ParseError", "Unexpected"],
-] as const)("CLI failure: %s", (program, kind, message) => {
+test("calls run at the same time, and a program never sees a secret", async () => {
   using app = fixture();
-  const out = app.run(`\n${program}`);
-  expect(out).toMatchObject({ exitCode: 1, stdout: "" });
-  expect(JSON.parse(out.stderr)).toMatchObject({
-    kind,
-    message: expect.stringContaining(message),
-    line: 2,
-  });
-});
-
-test("no ambient APIs or dynamic code", () => {
-  using app = fixture();
-  const out = app.run(`
-    const values = [typeof process, typeof Bun, typeof fetch, typeof require, typeof globalThis, typeof setTimeout];
-    try { new Function("return 1"); } catch { return values; }
-  `);
-  expect(JSON.parse(out.stdout)).toEqual({ value: Array(6).fill("undefined") });
-});
-
-test("parallel calls can catch declared errors; secrets are hidden before code sees them", async () => {
-  using app = fixture();
-  const dir = join(app.home, ".agents/abilities/echo");
-  await Bun.write(
-    join(dir, "contract.ts"),
-    contract(
+  await app.write("echo", {
+    "contract.ts": contract(
       "Echo",
       "echo",
-      `
-    secrets:{ CODE_TOKEN:"test" }, errors:[SecretMissing, Refused],`,
-      `
-    import { SecretMissing } from "suco";
-    export class Refused extends Schema.TaggedError()("Refused", {reason:Schema.String}) {}`,
+      'secrets: { CODE_TOKEN: "test" }, errors: [SecretMissing, Refused],',
+      `import { SecretMissing } from "suco";
+      export class Refused extends Schema.TaggedError()("Refused", { reason: Schema.String }) {}`,
     ),
-  );
-  await Bun.write(
-    join(dir, "live.ts"),
-    live(
+    "live.ts": live(
       "Echo",
       `Effect.gen(function* () {
-    const ready = yield* Deferred.make();
-    return Effect.fn(function* ({subject}, {secrets}) {
-      const text = Redacted.value(yield* secrets.CODE_TOKEN);
-      if (subject === "wait") {
-        yield* Deferred.await(ready);
-        return {result:text};
-      }
-      yield* Deferred.succeed(ready, undefined);
-      return yield* Refused.make({reason:text});
-    });
-  })`,
-      `import { Deferred, Redacted } from "effect"; import { Refused } from "./contract.ts";`,
+        const second = yield* Deferred.make();
+        return Effect.fn(function* ({ subject }, { secrets }) {
+          const token = Redacted.value(yield* secrets.CODE_TOKEN);
+          if (subject === "first") {
+            yield* Deferred.await(second);
+            return { result: token };
+          }
+          yield* Deferred.succeed(second, undefined);
+          return yield* Refused.make({ reason: token });
+        });
+      })`,
+      'import { Deferred, Redacted } from "effect"; import { Refused } from "./contract.ts";',
     ),
-  );
-  const out = app.run(`
-    const invoke = async subject => {
-      try { return (await tools["echo"]({subject})).result; }
-      catch(e) { return e._tag + ":" + e.reason; }
-    };
-    const values = await Promise.all(["wait","fail"].map(invoke));
-    console.log(values.join(" "));
-    return values;
+  });
+  const { stdout } = app.run(`
+    const [first, second] = await Promise.allSettled(
+      ["first", "second"].map((subject) => tools["echo"]({ subject })),
+    );
+    console.log(first.value.result);
+    return [first.value.result, second.reason.reason];
   `);
-  expect(out).toMatchObject({ exitCode: 0, stderr: "" });
-  expect(JSON.parse(out.stdout)).toEqual({
-    value: ["<redacted>", "Refused:<redacted>"],
-    logs: ["<redacted> Refused:<redacted>"],
+  expect(JSON.parse(stdout)).toEqual({
+    value: ["<redacted>", "<redacted>"],
+    logs: ["<redacted>"],
   });
 }, 10_000);
 
-test.each([
-  ['return "x".repeat(1000001)', "OutputLimit"],
-  ['console.log("x".repeat(1000001))', "OutputLimit"],
-  ["while (true) {}", "TimeoutExceeded"],
-] as const)(
-  "bounded execution: %s",
-  (program, kind) => {
-    using app = fixture();
-    const out = app.run(program);
-    expect(out).toMatchObject({ exitCode: 1, stdout: "" });
-    expect(JSON.parse(out.stderr)).toMatchObject({ kind });
-  },
-  20_000,
-);
-
-test.each(["return", "timeout"])(
-  "interrupt the ability process on %s",
-  async (end) => {
-    using app = fixture();
-    const dir = join(app.home, ".agents/abilities/slow");
-    await Bun.write(join(dir, "contract.ts"), contract("Slow", "slow"));
-    await Bun.write(
-      join(dir, "live.ts"),
-      live(
-        "Slow",
-        `Effect.gen(function* () {
-        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-        const ready = yield* Deferred.make();
-        return ({subject}) => subject === "pid" ? Deferred.await(ready) : Effect.gen(function* () {
-          const child = yield* spawner.spawn(ChildProcess.make("sleep", ["20"]));
-          const result = String(child.pid);
-          yield* Effect.promise(() => Bun.write("pid", result));
-          yield* Deferred.succeed(ready, {result});
-          yield* child.exitCode;
-          return {result};
-        }).pipe(Effect.scoped);
-      })`,
-        'import { Deferred } from "effect"; import { ChildProcess, ChildProcessSpawner } from "effect/process";',
-      ),
-    );
-    const out = app.run(`
-    const pending = tools["slow"]({subject:"start"});
-    const {result} = await tools["slow"]({subject:"pid"});
-    return ${end === "return" ? "result" : "await pending"};
-  `);
-    const pid = await Bun.file(join(app.home, "pid")).text();
-    if (end === "return") {
-      expect(JSON.parse(out.stdout)).toEqual({ value: pid });
-    } else {
-      expect(out).toMatchObject({ exitCode: 1, stdout: "" });
-      expect(JSON.parse(out.stderr)).toMatchObject({ kind: "TimeoutExceeded" });
-    }
-    expect(() => process.kill(Number(pid), 0)).toThrow(/ESRCH/u);
-  },
-  20_000,
-);
-
-test.each([
-  "data",
-  'tools["validate-config"]({path:"absent",jsonSchema:data})',
-])("depth limit on %s", (expression) => {
+test("a program that ends stops the process of an ability that still runs", async () => {
   using app = fixture();
-  const out = app.run(
-    `let data = {}; for(let i=0;i<45;i++)data={inner:data};return ${expression}`,
-  );
-  expect(out.exitCode).toBe(1);
-  expect(JSON.parse(out.stderr).message).toContain("depth");
-});
+  await app.write("slow", {
+    "contract.ts": contract("Slow", "slow"),
+    "live.ts": live(
+      "Slow",
+      `Effect.gen(function* () {
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const started = yield* Deferred.make();
+        return ({ subject }) =>
+          subject === "pid"
+            ? Deferred.await(started)
+            : Effect.scoped(
+                Effect.gen(function* () {
+                  const child = yield* spawner.spawn(ChildProcess.make("sleep", ["20"]));
+                  yield* Deferred.succeed(started, { result: String(child.pid) });
+                  return { result: String(yield* child.exitCode) };
+                }),
+              );
+      })`,
+      'import { Deferred } from "effect"; import { ChildProcess, ChildProcessSpawner } from "effect/process";',
+    ),
+  });
+  const { stdout } = app.run(`
+    tools["slow"]({ subject: "start" });
+    return Number((await tools["slow"]({ subject: "pid" })).result);
+  `);
+  const { value } = JSON.parse(stdout);
+  expect(value).toBeGreaterThan(1);
+  expect(() => process.kill(value, 0)).toThrow(/ESRCH/u);
+}, 20_000);

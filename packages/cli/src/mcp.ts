@@ -1,4 +1,4 @@
-import { Cause, Effect, Layer, Result, Schema } from "effect";
+import { Cause, Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
@@ -7,7 +7,7 @@ import { CodeFailed, makeCode } from "./code.ts";
 import { contractOf } from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
-Before you write a script or a shell command, look for a tool here that does the job.
+Before you write a script or a shell command, look for a tool here that does the job. To call several, or one in a loop, use code.
 If no ability fits, compose existing abilities, look for one of other people with find-shared-abilities, or call create-ability to scaffold a new one, so the next agent can reuse it.
 inspect-runs shows what recent runs of an ability did, step by step.
 If an ability fails with SecretMissing, tell the user what to set and where. Do not ask for the value.`;
@@ -17,13 +17,13 @@ const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 const CodeInput = Schema.Struct({ program: Schema.String });
 const decodeCode = Schema.decodeUnknownEffect(CodeInput);
-const encodeFailure = Schema.encodeEffect(CodeFailed);
+const encodeCodeFailed = Schema.encodeEffect(CodeFailed);
 const codeTool = decodeTool({
   name: "code",
-  description: `Combine Suco abilities in JavaScript with loops, filters and parallel calls. No direct files, network, imports or timers.
-search("") lists abilities. search("words") gives matching contracts. Use exact names including namespaces: await tools["owner/name"](input). Call destructive abilities as separate tools.
-Catch failures with try { ... } catch (e) { return [e._tag, e] }. Return JSON. Suco includes console logs.
-Example: return await Promise.all(["127.0.0.1", "::1"].map(host => tools["ping-host"]({ host })))`,
+  description: `Combine the abilities of Suco in a short JavaScript program, with loops, filters and parallel calls. Return the JSON that you need, and not each answer.
+Call one with its exact name: await tools["ping-host"]({ host }). search("words") gives the contracts that match, and search("") lists all.
+If an ability fails, catch (e) gives e._tag and its fields. There are no files, network, packages or timers. Call an ability that destroys as its own tool.
+Example: const hosts = ["a.example", "b.example"]; const answers = await Promise.all(hosts.map((host) => tools["ping-host"]({ host }))); return hosts.filter((_, i) => !answers[i].reachable);`,
   inputSchema: Schema.toJsonSchemaDocument(CodeInput).schema,
   annotations: { readOnlyHint: false, destructiveHint: false },
 }).pipe(Effect.orDie);
@@ -71,20 +71,23 @@ export const mcpTools = Layer.unwrap(
       ]),
     );
 
-    const callCode = Effect.fnUntraced(function* (payload: unknown) {
-      const { program } = yield* decodeCode(payload).pipe(
+    const callCode = (payload: unknown) =>
+      decodeCode(payload).pipe(
         Effect.mapError(({ message }) =>
           McpSchema.InvalidParams.make({ message }),
         ),
+        Effect.flatMap(({ program }) =>
+          runCode(program).pipe(
+            Effect.flatMap((output) => resultOf(output, false)),
+            Effect.catchTag("CodeFailed", (error) =>
+              encodeCodeFailed(error).pipe(
+                Effect.orDie,
+                Effect.flatMap((json) => resultOf(json, true)),
+              ),
+            ),
+          ),
+        ),
       );
-      const result = yield* Effect.result(runCode(program));
-      return Result.isSuccess(result)
-        ? yield* resultOf(result.success, false)
-        : yield* resultOf(
-            yield* encodeFailure(result.failure).pipe(Effect.orDie),
-            true,
-          );
-    });
 
     return McpServer.toolSource({
       owns: (name) => name === "code" || byTool.has(name),
