@@ -179,7 +179,7 @@ test("the history is kept between commands, or the user is told why not", () => 
   const byDefault = sucoWith({ XDG_STATE_HOME: join(directory, "state") });
   expect(byDefault(...ping).exitCode).toBe(1);
   expect(readdirSync(join(directory, "state", "suco"))).toContain(
-    "history-1.sqlite",
+    "history.sqlite",
   );
 
   // Without a choice by the user, a home that is read-only is no reason to stop.

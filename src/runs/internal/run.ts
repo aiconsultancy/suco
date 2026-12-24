@@ -1,18 +1,13 @@
 import * as Domain from "@alchemy.run/domain";
 import { Schema } from "effect";
-import { RecordedAbility, RootRunId, RunId } from "../schemas.ts";
+import { RunId, RunNode } from "../schemas.ts";
 
-const lineage = { ability: RecordedAbility, rootId: RootRunId };
-const start = {
-  ...lineage,
-  parentId: Schema.NullOr(RunId),
-  startedAt: Schema.String,
-};
+const { rootId, parentId, ability, startedAt } = RunNode.fields;
+const start = { rootId, parentId, ability, startedAt };
 
 export class RunStarted extends Domain.Event("RunStarted", start) {}
-export class RunSucceeded extends Domain.Event("RunSucceeded", lineage) {}
+export class RunSucceeded extends Domain.Event("RunSucceeded", {}) {}
 export class RunFailed extends Domain.Event("RunFailed", {
-  ...lineage,
   reason: Schema.String,
 }) {}
 
@@ -35,44 +30,47 @@ export class FailRun extends Domain.Command("FailRun", {
   rejects: [RunNotRunning],
 }) {}
 
-const RunState = Schema.Union([
-  Schema.TaggedStruct("Unstarted", {}),
-  Schema.TaggedStruct("Running", lineage),
-  Schema.TaggedStruct("Finished", { succeeded: Schema.Boolean }),
-]);
-
 /** One execution of an ability. It starts once and finishes once. */
 export class Run extends Domain.Aggregate("Run", {
   id: RunId,
-  state: RunState,
-  initial: { _tag: "Unstarted" },
+  state: Schema.NullOr(RunNode),
+  initial: null,
   commands: [StartRun, SucceedRun, FailRun],
   keyOf: (command) => command.runId,
   decide: {
-    StartRun: (run, { ability, rootId, parentId, startedAt }) =>
-      run._tag === "Unstarted"
-        ? [RunStarted.make({ ability, rootId, parentId, startedAt })]
+    StartRun: (run, { rootId, parentId, ability, startedAt }) =>
+      run === null
+        ? [RunStarted.make({ rootId, parentId, ability, startedAt })]
         : RunAlreadyStarted.make(),
     SucceedRun: (run) =>
-      run._tag === "Running"
-        ? [RunSucceeded.make({ ability: run.ability, rootId: run.rootId })]
-        : RunNotRunning.make(),
+      run?.status === "running" ? [RunSucceeded.make()] : RunNotRunning.make(),
     FailRun: (run, { reason }) =>
-      run._tag === "Running"
-        ? [RunFailed.make({ ability: run.ability, rootId: run.rootId, reason })]
+      run?.status === "running"
+        ? [RunFailed.make({ reason })]
         : RunNotRunning.make(),
   },
   evolve: {
-    RunStarted: (_, { ability, rootId }) => ({
-      _tag: "Running" as const,
-      ability,
+    RunStarted: (_, { rootId, parentId, ability, startedAt }, { id }) => ({
+      runId: id,
       rootId,
+      parentId,
+      ability,
+      startedAt,
+      status: "running" as const,
+      reason: null,
     }),
-    RunSucceeded: () => ({ _tag: "Finished" as const, succeeded: true }),
-    RunFailed: () => ({ _tag: "Finished" as const, succeeded: false }),
+    RunSucceeded: (run) =>
+      run === null ? null : { ...run, status: "succeeded" as const },
+    RunFailed: (run, { reason }) =>
+      run === null ? null : { ...run, status: "failed" as const, reason },
   },
   transitions: {
     AFinishedRunStaysFinished: ({ before, after }) =>
-      before._tag !== "Finished" || after._tag === "Finished",
+      before === null ||
+      before.status === "running" ||
+      after?.status === before.status,
+    ARunKeepsItsPlace: ({ before, after }) =>
+      before === null ||
+      (after?.rootId === before.rootId && after.parentId === before.parentId),
   },
 }) {}

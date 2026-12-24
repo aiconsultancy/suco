@@ -79,19 +79,20 @@ bun src/main.ts run inspect-runs --input '{"ability":"check-hosts"}'
 Several processes can use the same directory. Suco writes the history in the
 background, so a slow or broken disk does not delay an ability or make it fail.
 A run that Suco cannot record gives a warning in the log. A command exits when its
-history is written, which takes about 10 ms for each step. If you stop it before
-that, the rest of its history is lost. `inspect-runs` fails if the history is not up
-to date in three seconds.
+history is written. If another process locks the history for more than a second at
+that moment, or you stop the command again, the rest of its history is lost.
+`inspect-runs` fails if the history is not up to date in three seconds.
 
-When Suco starts and the history is larger than about 100 MB (13,000 runs, with
-each step counted), it starts again in a new file, unless another process uses the
-history.
+The history is in `history.sqlite`. It keeps about 20 MB, which is 70,000 runs with
+each step counted, and then forgets the oldest, but not one that still runs. With
+`memory` the limit is the same. A run stays `running` if its process was killed. After
+a day, it can be forgotten like the others.
 
-If a process is killed, its last run can take a minute to appear. A run stays
-`running` if its end was not recorded.
+An older Suco used `history-1.sqlite`, or a higher number, and `history.lock`. Suco
+does not read or delete these files. You can delete them when no older Suco runs.
 
-Runs are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
-aggregate. `src/storage` hosts Domain models on a SQLite file.
+The rules of a run are an [Alchemy Domain](https://www.npmjs.com/package/@alchemy.run/domain)
+aggregate, in `src/runs/internal/run.ts`. Suco keeps the state of each run as one row.
 
 ## Your own abilities
 

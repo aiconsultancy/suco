@@ -55,7 +55,7 @@
       "dir": "src/runs",
       "required": ["index.ts", "service.ts", "schemas.ts"],
       "public": ["src/runs/index.ts", "src/runs/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config"],
+      "neighbours": ["lib", "shared", "contracts", "config", "storage"],
       "retained": {}
     },
     "state": {

@@ -168,7 +168,7 @@ export const runCommand = async (
 
 /** Hold SQLite's write lock, as a slow process does. */
 export const holdLock = async (directory: string, millis: number) => {
-  using database = new Database(`${directory}/history-1.sqlite`);
+  using database = new Database(`${directory}/history.sqlite`);
   database.exec("PRAGMA busy_timeout = 1000; BEGIN IMMEDIATE");
   await Bun.sleep(millis);
   database.exec("ROLLBACK");

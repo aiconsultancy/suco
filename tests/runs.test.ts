@@ -1,18 +1,17 @@
 import { expect, test } from "bun:test";
-import * as Domain from "@alchemy.run/domain";
 import * as Verify from "@alchemy.run/domain/Verify";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Fiber, Layer, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
-import { RunLog, runsModelLayer } from "../src/runs/index.ts";
-import { Runs, RunsApi } from "../src/runs/internal/model.ts";
+import { RunLog, RunStore } from "../src/runs/index.ts";
+import { Run, StartRun } from "../src/runs/internal/run.ts";
 import { RecordedAbility, RootRunId, RunId } from "../src/runs/schemas.ts";
 
 class Broken extends Schema.TaggedError<Broken>()("Broken", {}) {}
 
 const freshLayer = () =>
   RunLog.layer.pipe(
-    Layer.provide(runsModelLayer.pipe(Layer.provide(Domain.InMemory))),
+    Layer.provide(RunStore.layerMemory(1_000_000)),
     Layer.provide(SecureRandom.layerWebCrypto),
   );
 
@@ -99,50 +98,44 @@ test("one large composite does not push other runs out of the history", () =>
 test("the history is in the order that runs started, not the order they arrived", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const runs = yield* RunsApi.clientInProcess;
+      const store = yield* RunStore;
       const random = yield* SecureRandom.SecureRandom;
-      const ids = yield* Effect.replicateEffect(random.uuidV7(), 7);
-      const ability = RecordedAbility.make("late");
-      const start = (id: string, rootId: string) =>
-        runs
-          .StartRun({
-            runId: RunId.make(id),
-            rootId: RootRunId.make(rootId),
-            ability,
-            parentId: null,
-            startedAt: "2026-01-01T00:00:00.000Z",
-          })
-          .pipe(Effect.map(({ stream, version }) => ({ stream, version })));
+      const newIds = (count: number) =>
+        Effect.replicateEffect(random.uuidV7(), count);
+      const start = (ability: string, id: string, root: string) => {
+        const rootId = RootRunId.make(root);
+        const command = StartRun.make({
+          runId: RunId.make(id),
+          rootId,
+          ability: RecordedAbility.make(ability),
+          parentId: null,
+          startedAt: "2026-01-01T00:00:00.000Z",
+        });
+        return store.apply(() => [{ rootId, command }]);
+      };
 
-      const roots = yield* Effect.forEach(ids.toReversed(), (id) =>
-        start(id, id),
+      const ids = yield* newIds(7);
+      yield* Effect.forEach(ids.toReversed(), (id) => start("late", id, id));
+      const history = yield* store.latest("late");
+      expect(history.map(({ rootId }) => String(rootId))).toEqual(
+        ids.slice(-5),
       );
-      const history = yield* runs.AbilityHistory.get(ability, {
-        atLeast: roots,
-      });
-      expect(history?.rootIds.map(String)).toEqual(ids.slice(-5));
 
-      const [first = "", second = "", third = ""] =
-        yield* Effect.replicateEffect(random.uuidV7(), 3);
-      const steps = yield* Effect.forEach([third, first, second], (id) =>
-        start(id, first),
+      const [first = "", second = "", third = ""] = yield* newIds(3);
+      yield* Effect.forEach([third, first, second], (id) =>
+        start("steps", id, first),
       );
-      const tree = yield* runs.RunTree.get(RootRunId.make(first), {
-        atLeast: steps,
-      });
-      expect(tree?.runs.map(({ runId }) => String(runId))).toEqual([
+      const [tree] = yield* store.latest("steps");
+      expect(tree?.steps.map(({ runId }) => String(runId))).toEqual([
         first,
         second,
         third,
       ]);
     }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.merge(
-          runsModelLayer.pipe(Layer.provide(Domain.InMemory)),
-          SecureRandom.layerWebCrypto,
-        ),
-      ),
+      Effect.provide([
+        RunStore.layerMemory(1_000_000),
+        SecureRandom.layerWebCrypto,
+      ]),
     ),
   ));
 
@@ -168,12 +161,11 @@ test("an interrupted run is recorded as interrupted", () =>
   ));
 
 test(
-  "the run model keeps its rules in every history Domain explores",
+  "a run keeps its rules in every history Domain explores",
   () =>
     Effect.runPromise(
-      Verify.model(Runs, {
-        apis: [RunsApi],
-        source: new URL("../src/runs/internal/model.ts", import.meta.url),
+      Verify.aggregate(Run, {
+        source: new URL("../src/runs/internal/run.ts", import.meta.url),
       }).pipe(Effect.asVoid, Effect.provide(BunServices.layer)),
     ),
   60_000,

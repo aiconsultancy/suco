@@ -2,32 +2,28 @@ import {
   Cause,
   Context,
   DateTime,
-  Deferred,
   Effect,
   Exit,
   Layer,
   Option,
   Predicate,
   Queue,
-  Ref,
+  Semaphore,
 } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { RunHistoryUnavailable } from "./errors.ts";
-import { Runs, RunsApi } from "./internal/model.ts";
+import { FailRun, StartRun, SucceedRun } from "./internal/run.ts";
+import { type Change, RunStore } from "./internal/store.ts";
 import { RecordedAbility, type RootRun, RootRunId, RunId } from "./schemas.ts";
 
-/** What a command returns. A read can wait for the events of a receipt. */
-interface Receipt {
-  readonly stream: string;
-  readonly version: number;
-}
-
-/** How long one write or read of the history can take before it is given up. */
+/** How long a read of the history can take before it is given up. */
 const PATIENCE = "3 seconds";
 
-/** Limits on what a process remembers when the history cannot keep up. */
+/** How many changes can wait when the history cannot keep up. */
 const MAX_WAITING = 10_000;
-const MAX_UNREAD = 1_000;
+
+/** How many changes are kept together. More would stop other fibers for longer. */
+const BATCH = 100;
 
 interface RunPosition {
   readonly runId: RunId;
@@ -78,11 +74,10 @@ const stopRequest = Effect.callback<void>((resume) => {
   return Effect.sync(ignore);
 });
 
-const historyKey = (ability: string) => `AbilityHistory/${ability}`;
-const treeKey = (rootId: RootRunId) => `RunTree/${rootId}`;
-
-/** The model, without a host. The composition root chooses where it runs. */
-export const runsModelLayer = Runs.layer(Layer.empty);
+/** A change that is not kept yet. */
+interface Waiting extends Change {
+  readonly ability: string;
+}
 
 export class RunLog extends Context.Service<RunLog, RunLogContract>()(
   "suco/runs/RunLog",
@@ -90,102 +85,87 @@ export class RunLog extends Context.Service<RunLog, RunLogContract>()(
   static readonly layer = Layer.effect(
     RunLog,
     Effect.gen(function* () {
-      const runs = yield* RunsApi.clientInProcess;
-      // A request that fails also ends the others of its client.
-      const views = yield* RunsApi.clientInProcess;
+      const store = yield* RunStore;
       const random = yield* SecureRandom.SecureRandom;
       // Abilities do not wait for their history, which can be slow or fail.
-      const writes = yield* Queue.bounded<Effect.Effect<void>>(MAX_WAITING);
-      const written = Effect.gen(function* () {
-        const done = yield* Deferred.make<undefined>();
-        yield* Queue.offer(
-          writes,
-          done.pipe(Deferred.succeed(undefined), Effect.asVoid),
+      const waiting = yield* Queue.bounded<Waiting>(MAX_WAITING);
+
+      const notRecorded = (ability: string, reason: unknown) =>
+        Effect.logWarning(
+          `A run of ${ability} is not recorded`,
+          Cause.fail(reason),
         );
-        yield* Deferred.await(done);
-      });
-      yield* Queue.take(writes).pipe(
-        Effect.flatMap(Effect.exit),
-        Effect.forever,
-        Effect.forkScoped,
-      );
+
+      /** Keep a change later. If too many wait, this one is lost. */
+      const later = (change: Waiting) =>
+        Effect.suspend(() =>
+          Queue.offerUnsafe(waiting, change)
+            ? Effect.void
+            : notRecorded(change.ability, "Too many runs wait"),
+        );
 
       /**
-       * A process exits when its writes are done, or when the user stops it again.
-       * The first write that fails then is the last one to be tried.
+       * Changes wait while another process has the lock, because they are taken
+       * after that. Any other failure loses them.
        */
-      const phase = yield* Ref.make<"open" | "closing" | "closed">("open");
+      const writeBatch = Effect.suspend(() => {
+        const batch: Array<Waiting> = [];
+        const take = () => {
+          while (batch.length < BATCH) {
+            const next = Queue.takeUnsafe(waiting);
+            if (next === undefined || Exit.isFailure(next)) {
+              break;
+            }
+            batch.push(next.value);
+          }
+          return batch;
+        };
+        return store.apply(take).pipe(
+          Effect.catchIf(
+            ({ locked }) => !locked || batch.length > 0,
+            (failure) => {
+              const lost = batch.length > 0 ? batch : take();
+              return Effect.forEach(
+                new Set(lost.map(({ ability }) => ability)),
+                (ability) => notRecorded(ability, failure),
+                { discard: true },
+              );
+            },
+          ),
+        );
+      });
+      const writing = yield* Semaphore.make(1);
+      // What it logs is about this service, and not about who asks for it.
+      const context = yield* Effect.context();
+      const writeAll = writing
+        .withPermit(
+          Effect.whileLoop({
+            while: () => Queue.sizeUnsafe(waiting) > 0,
+            body: () => writeBatch.pipe(Effect.andThen(Effect.yieldNow)),
+            step: () => undefined,
+          }),
+        )
+        .pipe(Effect.provideContext(context));
+      // A process exits when its history is kept, or when the user stops it again.
       yield* Effect.addFinalizer(() =>
-        Ref.set(phase, "closing").pipe(
-          Effect.andThen(
-            Effect.raceFirst(
-              written,
-              stopRequest.pipe(
-                Effect.andThen(Queue.size(writes)),
-                Effect.flatMap((size) =>
-                  Effect.logWarning(`${String(size)} history writes are lost`),
-                ),
-              ),
-            ),
+        writeAll.pipe(
+          Effect.ignore,
+          Effect.raceFirst(stopRequest),
+          Effect.andThen(Queue.size(waiting)),
+          Effect.flatMap((size) =>
+            size === 0
+              ? Effect.void
+              : Effect.logWarning(`${String(size)} history writes are lost`),
           ),
         ),
       );
-
-      const notRecorded = (ability: string, cause: Cause.Cause<unknown>) =>
-        Effect.logWarning(`A run of ${ability} is not recorded`, cause);
-
-      /** Write later. If too many writes wait, this one is lost. */
-      const later = (ability: string, write: Effect.Effect<void>) =>
-        Effect.suspend(() =>
-          Queue.offerUnsafe(writes, write)
-            ? Effect.void
-            : notRecorded(ability, Cause.die("Too many runs wait")),
-        );
-      /** Whether the write succeeded. */
-      const attempt = <E>(ability: string, write: Effect.Effect<void, E>) =>
-        Effect.gen(function* () {
-          if ((yield* Ref.get(phase)) === "closed") {
-            return yield* Effect.die("The process stops");
-          }
-          yield* write.pipe(Effect.timeout(PATIENCE), Effect.orDie);
-          return true;
-        }).pipe(
-          Effect.catchCauseIf(
-            (cause) => !Cause.hasInterruptsOnly(cause),
-            (cause) =>
-              Ref.update(phase, (now) =>
-                now === "open" ? now : "closed",
-              ).pipe(
-                Effect.andThen(notRecorded(ability, cause)),
-                Effect.as(false),
-              ),
-          ),
-        );
-
-      // Views follow the writes, a little later. A read waits for these.
-      const unread = yield* Ref.make<
-        ReadonlyArray<{ readonly key: string; readonly receipt: Receipt }>
-      >([]);
-      const wrote = (key: string) => (receipt: Receipt) =>
-        Ref.update(unread, (all) =>
-          [...all, { key, receipt }].slice(-MAX_UNREAD),
-        );
-      const upToDate = Effect.fnUntraced(function* <A, E>(
-        key: string,
-        read: (options: {
-          readonly atLeast: ReadonlyArray<Receipt>;
-        }) => Effect.Effect<A, E>,
-      ) {
-        const all = yield* Ref.get(unread);
-        const waited = new Set(all.filter((write) => write.key === key));
-        const state = yield* read({
-          atLeast: [...waited].map(({ receipt }) => receipt),
-        });
-        yield* Ref.update(unread, (now) =>
-          now.filter((write) => !waited.has(write)),
-        );
-        return state;
-      });
+      // At exit this stops first, so its wait for a lock is not added to that one.
+      yield* Queue.peek(waiting).pipe(
+        Effect.andThen(writeAll),
+        Effect.ignore,
+        Effect.forever,
+        Effect.forkScoped,
+      );
 
       const record = <A, E>(ability: string, run: Effect.Effect<A, E>) =>
         Effect.gen(function* () {
@@ -196,12 +176,11 @@ export class RunLog extends Context.Service<RunLog, RunLogContract>()(
             onNone: () => RootRunId.make(id),
             onSome: (position) => position.rootId,
           });
-          const now = yield* DateTime.now;
-          const start = runs.StartRun({
+          const start = StartRun.make({
             runId,
             rootId,
             ability: RecordedAbility.make(ability),
-            startedAt: DateTime.formatIso(now),
+            startedAt: DateTime.formatIso(yield* DateTime.now),
             parentId: Option.match(parent, {
               onNone: () => null,
               onSome: (position) => position.runId,
@@ -209,18 +188,11 @@ export class RunLog extends Context.Service<RunLog, RunLogContract>()(
           });
           const finish = (exit: Exit.Exit<A, E>) =>
             Exit.isSuccess(exit)
-              ? runs.SucceedRun({ runId })
-              : runs.FailRun({ runId, reason: reasonOf(exit.cause) });
-          const started = yield* Ref.make(false);
+              ? SucceedRun.make({ runId })
+              : FailRun.make({ runId, reason: reasonOf(exit.cause) });
 
           return yield* Effect.acquireUseRelease(
-            start.pipe(
-              Effect.tap(wrote(treeKey(rootId))),
-              Effect.tap(wrote(historyKey(ability))),
-              (write) => attempt(ability, write),
-              Effect.flatMap((succeeded) => Ref.set(started, succeeded)),
-              (write) => later(ability, write),
-            ),
+            later({ ability, rootId, command: start }),
             () =>
               run.pipe(
                 Effect.provideService(
@@ -228,48 +200,24 @@ export class RunLog extends Context.Service<RunLog, RunLogContract>()(
                   Option.some({ runId, rootId }),
                 ),
               ),
-            (_, exit) =>
-              finish(exit).pipe(
-                Effect.tap(wrote(treeKey(rootId))),
-                (write) => attempt(ability, write),
-                Effect.when(Ref.get(started)),
-                Effect.asVoid,
-                (write) => later(ability, write),
-              ),
+            (_, exit) => later({ ability, rootId, command: finish(exit) }),
           );
         });
 
-      const recent = Effect.fn("RunLog.recent")(
-        function* (ability: string) {
-          yield* written;
-          const history = yield* upToDate(historyKey(ability), (options) =>
-            views.AbilityHistory.get(RecordedAbility.make(ability), options),
-          );
-          const trees = yield* Effect.forEach(
-            history?.rootIds ?? [],
-            (rootId) =>
-              upToDate(treeKey(rootId), (options) =>
-                views.RunTree.get(rootId, options),
-              ).pipe(
-                Effect.map((tree) => ({ rootId, steps: tree?.runs ?? [] })),
-              ),
-          );
-          // The steps of a run in another process can arrive later than its root.
-          return trees.filter(({ steps }) => steps.length > 0);
-        },
-        (read, ability) =>
-          read.pipe(
-            Effect.timeout(PATIENCE),
-            Effect.orDie,
-            Effect.catchCauseIf(
-              (cause) => !Cause.hasInterruptsOnly(cause),
-              (cause) =>
-                Effect.logWarning(
-                  `The history of ${ability} is unavailable`,
-                  cause,
-                ).pipe(Effect.andThen(RunHistoryUnavailable.make({ ability }))),
-            ),
+      const recent = Effect.fn("RunLog.recent")((ability: string) =>
+        writeAll.pipe(
+          Effect.andThen(store.latest(ability)),
+          Effect.timeout(PATIENCE),
+          Effect.orDie,
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterruptsOnly(cause),
+            (cause) =>
+              Effect.logWarning(
+                `The history of ${ability} is unavailable`,
+                cause,
+              ).pipe(Effect.andThen(RunHistoryUnavailable.make({ ability }))),
           ),
+        ),
       );
 
       return RunLog.of({ record, recent });
