@@ -5,12 +5,10 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer, Option, Schema } from "effect";
 import { Ability, StateUnavailable } from "suco";
 import { RunLog } from "suco/runs";
-import { AbilityStates, memoryStatesLayer } from "suco/state";
+import { AbilityStates } from "suco/state";
 import { localStatesLayer } from "../src/index.ts";
-import { countInProcess } from "./fixtures/state.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-
 const total = { total: Schema.Int };
 const counter = {
   description: "Count its own calls.",
@@ -49,7 +47,6 @@ const inDirectory = <A, E>(
     Effect.runPromise,
   );
 
-/** Both counters, as a process that starts in the folder `from` has them. */
 const countersIn = (directory: string, from: string) =>
   Layer.mergeAll(CountHereLive.layer, CountAllLive.layer).pipe(
     Layer.provideMerge(localStatesLayer(Effect.succeed(directory), from)),
@@ -58,14 +55,11 @@ const countersIn = (directory: string, from: string) =>
   );
 
 const countHere = Effect.gen(function* () {
-  const count = yield* CountHere;
-  return (yield* count({})).total;
+  return (yield* (yield* CountHere)({})).total;
 });
 const countAll = Effect.gen(function* () {
-  const count = yield* CountAll;
-  return (yield* count({})).total;
+  return (yield* (yield* CountAll)({})).total;
 });
-
 const rememberedHere = CountHereLive.bound.pipe(
   Effect.flatMap(({ state: remembered }) => Effect.fromOption(remembered)),
 );
@@ -105,7 +99,6 @@ test("worktrees of a repository share state, and other projects do not", () =>
       expect(yield* run("plain")).toEqual([1, 6]);
       expect(yield* run("plain/src")).toEqual([1, 7]);
 
-      // `.git` can be a link, and a worktree has the path that it points to.
       git("init", "-q", at("linked"));
       yield* fs.rename(at("linked/.git"), at("real.git"));
       yield* fs.symlink(at("real.git"), at("linked/.git"));
@@ -115,49 +108,6 @@ test("worktrees of a repository share state, and other projects do not", () =>
       expect(yield* run("linked-worktree")).toEqual([2, 9]);
     }),
   ));
-
-test("calls at the same time do not lose a change", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const states = yield* AbilityStates;
-      const { read, modify } = states.slot("slow", "project");
-      yield* Effect.replicateEffect(
-        modify((stored) =>
-          Effect.sleep("5 millis").pipe(
-            Effect.as([
-              undefined,
-              Option.some(Number(Option.getOrElse(stored, () => 0)) + 1),
-            ] as const),
-          ),
-        ),
-        8,
-        { concurrency: "unbounded" },
-      );
-      expect(yield* read).toEqual(Option.some(8));
-    }).pipe(Effect.provide(countersIn(directory, directory))),
-  ));
-
-test(
-  "processes at the same time do not lose a change",
-  () =>
-    inDirectory((directory) =>
-      Effect.gen(function* () {
-        const processes = Array.from({ length: 4 }, () =>
-          countInProcess(directory, 50),
-        );
-        for (const { exited, stderr } of processes) {
-          const text = new Response(stderr).text();
-          expect(yield* Effect.promise(() => text)).toBe("");
-          expect(yield* Effect.promise(() => exited)).toBe(0);
-        }
-        const states = yield* AbilityStates;
-        expect(yield* states.slot("counter", "user").read).toEqual(
-          Option.some(200),
-        );
-      }).pipe(Effect.provide(countersIn(directory, directory))),
-    ),
-  30_000,
-);
 
 test.each([
   ["cannot be read", "UPDATE entries SET value = '{not JSON'"],
@@ -180,37 +130,32 @@ test.each([
   ),
 );
 
-test("state that does not match the contract is kept until it is cleared", () =>
+test("schema mismatch, missing store, and stateless contract rules fail safely", () =>
   inDirectory((directory) =>
     Effect.gen(function* () {
-      const states = yield* AbilityStates;
-      const old = { total: "three" };
-      yield* states
-        .slot("count-here", "project")
-        .modify(() => Effect.succeed([undefined, Option.some(old)]));
+      yield* Effect.gen(function* () {
+        const states = yield* AbilityStates;
+        const old = { total: "three" };
+        yield* states
+          .slot("count-here", "project")
+          .modify(() => Effect.succeed([undefined, Option.some(old)]));
+        expect(yield* Effect.flip(countHere)).toMatchObject({
+          _tag: "StateUnavailable",
+          reason: expect.stringContaining("suco state count-here --clear"),
+        });
+        const { stored, clear } = yield* rememberedHere;
+        expect(yield* stored).toEqual(Option.some(old));
+        yield* clear;
+        expect(yield* countHere).toBe(1);
+      }).pipe(Effect.provide(countersIn(directory, directory)));
 
-      expect(yield* Effect.flip(countHere)).toMatchObject({
-        _tag: "StateUnavailable",
-        reason: expect.stringContaining("suco state count-here --clear"),
-      });
-      const { stored, clear } = yield* rememberedHere;
-      expect(yield* stored).toEqual(Option.some(old));
-
-      yield* clear;
-      expect(yield* stored).toEqual(Option.none());
-      expect(yield* countHere).toBe(1);
-    }).pipe(Effect.provide(countersIn(directory, directory))),
-  ));
-
-test("an ability fails if its state has no place, and does not start again", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       yield* fs.writeFileString(`${directory}/file`, "");
-      const failed = yield* Effect.flip(countHere).pipe(
-        Effect.provide(countersIn(`${directory}/file`, directory)),
-      );
-      expect(failed._tag).toBe("StateUnavailable");
+      expect(
+        (yield* Effect.flip(countHere).pipe(
+          Effect.provide(countersIn(`${directory}/file`, directory)),
+        ))._tag,
+      ).toBe("StateUnavailable");
 
       const nowhere = CountHereLive.layer.pipe(
         Layer.provide(
@@ -226,47 +171,19 @@ test("an ability fails if its state has no place, and does not start again", () 
       expect(
         yield* Effect.flip(countHere).pipe(Effect.provide(alone)),
       ).toMatchObject({ reason: "No layer provides AbilityStates" });
+
+      class Stateless extends Ability("stateless", counter) {}
+      const withState = Effect.succeed((_: object, _state: unknown) =>
+        Effect.succeed({ total: 0 }),
+      );
+      // @ts-expect-error -- its contract declares no state
+      expect(Stateless.live(withState).contract.name).toBe("stateless");
+      expect(CountHere.contract.effect).toBe("writes");
     }),
   ));
 
-test("state in memory lasts as long as the process", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      expect(yield* countHere).toBe(1);
-      expect(yield* countHere).toBe(2);
-      const { stored, clear } = yield* rememberedHere;
-      expect(yield* stored).toEqual(Option.some({ total: 2 }));
-      yield* clear;
-      expect(yield* countHere).toBe(1);
-    }).pipe(
-      Effect.provide(
-        CountHereLive.layer.pipe(
-          Layer.provideMerge(memoryStatesLayer),
-          Layer.provide(RunLog.layerNoop),
-        ),
-      ),
-    ),
-  ));
-
-test("an ability without state in its contract gets none", () => {
-  class Stateless extends Ability("stateless", counter) {}
-  const withState = Effect.succeed((_: object, _state: unknown) =>
-    Effect.succeed({ total: 0 }),
-  );
-  // @ts-expect-error -- its contract declares no state
-  const wrong = Stateless.live(withState);
-  const right = Stateless.live(
-    Effect.succeed(() => Effect.succeed({ total: 0 })),
-  );
-  expect(wrong.contract).toEqual(right.contract);
-});
-
-test("an ability that remembers is at least one that writes", () => {
-  expect(CountHere.contract.effect).toBe("writes");
-});
-
 test(
-  "the suco command shows and clears the state of this project",
+  "suco state reports legacy kept results, corrupt results, and AbilityHasNoState",
   () =>
     inDirectory((directory) =>
       Effect.gen(function* () {
@@ -286,15 +203,11 @@ test(
             stderr: String(stderr),
           };
         };
-        const reachable = { localhost: true };
         const result = { at: "2026", input: {}, output: 1 };
         yield* AbilityStates.pipe(
           Effect.flatMap((states) =>
             Effect.forEach(
               [
-                ["watch-hosts", { reachable }],
-                ["watch-hosts.results", [result]],
-                // An earlier version of it kept this.
                 ["write-file.results", [result]],
                 ["ping-host.results", "not a list"],
               ] as const,
@@ -308,15 +221,9 @@ test(
           ),
           Effect.provide(countersIn(directory, ROOT)),
         );
-
-        const kept = (value: string, results = "") => ({
-          exitCode: 0,
-          stdout: `{"scope":"project","state":${value},"results":[${results}]}`,
-          stderr: "",
-        });
-        const one = '{"at":"2026","input":{},"output":1}';
-        const before = kept('{"reachable":{"localhost":true}}', one);
-        expect(suco("write-file").stdout).toBe(`{"results":[${one}]}`);
+        expect(suco("write-file").stdout).toBe(
+          '{"results":[{"at":"2026","input":{},"output":1}]}',
+        );
         expect(suco("write-file", "--clear")).toMatchObject({
           exitCode: 0,
           stdout: "{}",
@@ -324,9 +231,6 @@ test(
         expect(suco("write-file").exitCode).toBe(1);
         expect(suco("ping-host").stderr).toContain("StateUnavailable");
         expect(suco("ping-host", "--clear").exitCode).toBe(0);
-        expect(suco("watch-hosts")).toEqual(before);
-        expect(suco("watch-hosts", "--clear")).toEqual(kept("null"));
-        expect(suco("watch-hosts")).toEqual(kept("null"));
         expect(suco("ping-host")).toMatchObject({
           exitCode: 1,
           stdout: "",

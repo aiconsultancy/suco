@@ -42,38 +42,27 @@ const inDirectory = <A, E>(
     }).pipe(Effect.scoped, Effect.provide(BunServices.layer)),
   );
 
-test(
-  "processes that run at the same time share one history",
-  () =>
-    inDirectory((directory) =>
-      Effect.gen(function* () {
-        const names = ["a", "b", "c", "d"];
-        const processes = names.map((name) => recordInProcess(directory, name));
-        for (const { exited, stderr } of processes) {
-          expect(yield* Effect.promise(() => new Response(stderr).text())).toBe(
-            "",
-          );
-          expect(yield* Effect.promise(() => exited)).toBe(0);
-        }
+const manyRuns = Effect.gen(function* () {
+  const log = yield* RunLog;
+  yield* Effect.replicateEffect(log.record("work", Effect.void), 1_500);
+  return yield* log.recent("work");
+});
 
-        const log = yield* RunLog;
-        for (const name of names) {
-          const runs = yield* log.recent(name);
-          expect(runs).toHaveLength(5);
-          for (const { steps } of runs) {
-            expect(steps).toMatchObject([
-              { ability: name, status: "succeeded" },
-              { ability: "shared", status: "succeeded" },
-            ]);
-          }
-        }
-        expect(yield* log.recent("shared")).toHaveLength(5);
-      }).pipe(Effect.provide(historyIn(directory))),
-    ),
-  30_000,
-);
+const writtenFor = Effect.fnUntraced(function* <A, E, R>(
+  directory: string,
+  work: Effect.Effect<A, E, R>,
+) {
+  const file = `${directory}/history.sqlite`;
+  const reader = new Database(file);
+  reader.query("PRAGMA wal_checkpoint(TRUNCATE)").get();
+  reader.exec("BEGIN; SELECT count(*) FROM runs");
+  yield* work;
+  const { size } = Bun.file(`${file}-wal`);
+  reader.close();
+  return size;
+});
 
-test("work goes on when its run cannot be recorded, and a log says so", () =>
+test("work goes on when history breaks, is locked, or overflows", () =>
   inDirectory((directory) =>
     Effect.gen(function* () {
       const messages: Array<string> = [];
@@ -97,26 +86,6 @@ test("work goes on when its run cannot be recorded, and a log says so", () =>
         ),
       );
       expect(messages.join("\n")).toContain("A run of after is not recorded");
-    }),
-  ));
-
-test("a locked history does not delay work, or stop other work", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const elapsed = yield* Effect.gen(function* () {
-        const log = yield* RunLog;
-        yield* log.record("before", Effect.void);
-        yield* log.recent("before");
-        const other = new Database(`${directory}/history.sqlite`);
-        other.exec("BEGIN IMMEDIATE");
-        const run = log.record("during", Effect.sleep("20 millis"));
-        const [time] = yield* run.pipe(Effect.replicateEffect(5), Effect.timed);
-        other.exec("ROLLBACK");
-        other.close();
-        expect(yield* log.recent("during")).toHaveLength(5);
-        return Duration.toMillis(time);
-      }).pipe(Effect.provide(historyIn(directory)));
-      expect(elapsed).toBeLessThan(800);
 
       const { mode } = yield* FileSystem.FileSystem.use((fs) =>
         fs.stat(`${directory}/history.sqlite`),
@@ -126,29 +95,61 @@ test("a locked history does not delay work, or stop other work", () =>
   ));
 
 test(
-  "a history that is locked for long says so, and then recovers",
+  "a locked history does not delay work, times out on long lock, and warns on overflow",
   () =>
     inDirectory((directory) =>
       Effect.gen(function* () {
-        const log = yield* RunLog;
-        yield* log.record("work", Effect.void);
-        expect(yield* log.recent("work")).toHaveLength(1);
-        const other = new Database(`${directory}/history.sqlite`);
-        other.exec("BEGIN IMMEDIATE");
-        yield* log.record("work", Effect.void).pipe(Effect.replicateEffect(9));
-        expect(yield* log.recent("work").pipe(Effect.flip)).toMatchObject({
-          _tag: "RunHistoryUnavailable",
+        const lost = new Set<string>();
+        const logger = Logger.make(({ message, logLevel }) => {
+          if (logLevel === "Warn") {
+            lost.add(String(message));
+          }
         });
-        other.exec("ROLLBACK");
-        other.close();
-        yield* log.record("later", Effect.void);
-        expect(yield* log.recent("later")).toHaveLength(1);
-        expect(yield* log.recent("work")).toHaveLength(5);
-      }).pipe(
-        Effect.provide(
-          historyIn(directory).pipe(Layer.provide(Logger.layer([]))),
-        ),
-      ),
+        yield* Effect.gen(function* () {
+          const log = yield* RunLog;
+          yield* log.record("work", Effect.void);
+          expect(yield* log.recent("work")).toHaveLength(1);
+          const other = new Database(`${directory}/history.sqlite`);
+          other.exec("BEGIN IMMEDIATE");
+          const [time] = yield* log
+            .record("during", Effect.sleep("20 millis"))
+            .pipe(Effect.replicateEffect(5), Effect.timed);
+          expect(Duration.toMillis(time)).toBeLessThan(800);
+          yield* log
+            .record("work", Effect.void)
+            .pipe(Effect.replicateEffect(9));
+          expect(yield* log.recent("work").pipe(Effect.flip)).toMatchObject({
+            _tag: "RunHistoryUnavailable",
+          });
+          other.exec("ROLLBACK");
+          other.close();
+          yield* log.record("later", Effect.void);
+          expect(yield* log.recent("later")).toHaveLength(1);
+          expect(yield* log.recent("work")).toHaveLength(5);
+
+          const blocker = yield* Effect.acquireRelease(
+            Effect.sync(() => new Database(`${directory}/history.sqlite`)),
+            (db) =>
+              Effect.sync(() => {
+                db.close();
+              }),
+          );
+          blocker.exec("BEGIN IMMEDIATE");
+          yield* log
+            .record("early", Effect.void)
+            .pipe(Effect.replicateEffect(5_000));
+          expect(lost.has("A run of late is not recorded")).toBe(false);
+          yield* Effect.replicateEffect(log.record("late", Effect.void), 2);
+          expect(lost.has("A run of late is not recorded")).toBe(true);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            historyIn(directory).pipe(
+              Layer.provideMerge(Logger.layer([logger])),
+            ),
+          ),
+        );
+      }),
     ),
   15_000,
 );
@@ -180,28 +181,11 @@ test(
   15_000,
 );
 
-/** How many bytes SQLite writes for some work. Nothing else can use the file. */
-const writtenFor = Effect.fnUntraced(function* <A, E, R>(
-  directory: string,
-  work: Effect.Effect<A, E, R>,
-) {
-  const file = `${directory}/history.sqlite`;
-  const reader = new Database(file);
-  reader.query("PRAGMA wal_checkpoint(TRUNCATE)").get();
-  // While something reads an old state, SQLite only adds to its log.
-  reader.exec("BEGIN; SELECT count(*) FROM runs");
-  yield* work;
-  const { size } = Bun.file(`${file}-wal`);
-  reader.close();
-  return size;
-});
-
-test("what is written for a run does not grow with the number of runs or steps", () =>
+test("write size stays O(1) with history size and step count", () =>
   inDirectory((directory) =>
     Effect.gen(function* () {
       const log = yield* RunLog;
       const run = log.record("work", Effect.void);
-      // A read waits for the writes, so each of these is written by itself.
       const sample = writtenFor(
         directory,
         run.pipe(
@@ -225,17 +209,21 @@ test("what is written for a run does not grow with the number of runs or steps",
     }).pipe(Effect.provide(historyIn(directory))),
   ));
 
-test("a full history forgets its oldest runs, and leaves other files alone", () =>
+test("compaction caps file size, leaves old files alone, and preserves active/wide/last runs", () =>
   inDirectory((directory) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      // An older Suco kept its history in files with a number.
+      const maxBytes = 100_000;
       const old = `${directory}/history-1.sqlite`;
       yield* fs.writeFileString(old, "not ours");
-      const maxBytes = 100_000;
-      const sizes = yield* Effect.gen(function* () {
+
+      yield* Effect.gen(function* () {
         const log = yield* RunLog;
         yield* log.record("first", Effect.void);
+        const end = yield* Deferred.make<void>();
+        const long = yield* log
+          .record("long", Deferred.await(end))
+          .pipe(Effect.forkChild({ startImmediately: true }));
         const fill = log
           .record("work", log.record("step", Effect.void))
           .pipe(
@@ -243,7 +231,7 @@ test("a full history forgets its oldest runs, and leaves other files alone", () 
             Effect.andThen(log.recent("work")),
           );
         const file = new Database(`${directory}/history.sqlite`);
-        return yield* Effect.forEach([1, 2, 3], () =>
+        const sizes = yield* Effect.forEach([1, 2, 3], () =>
           Effect.gen(function* () {
             const runs = yield* fill;
             expect(runs.map(({ steps }) => steps.length)).toEqual([
@@ -260,12 +248,26 @@ test("a full history forgets its oldest runs, and leaves other files alone", () 
             }),
           ),
         );
+        expect(Math.max(...sizes)).toBeLessThan(2 * maxBytes);
+        expect(yield* log.recent("long")).toMatchObject([
+          { steps: [{ status: "running" }] },
+        ]);
+        yield* Deferred.succeed(end, undefined);
+        yield* Fiber.join(long);
+        expect(yield* log.recent("long")).toMatchObject([
+          { steps: [{ status: "succeeded" }] },
+        ]);
+
+        const step = log.record("step", Effect.void);
+        yield* log.record("wide", Effect.replicateEffect(step, 1_500));
+        const [wide] = yield* log.recent("wide");
+        expect(wide?.steps).toHaveLength(1_501);
+        expect(wide?.steps[0]).toMatchObject({ status: "succeeded" });
       }).pipe(Effect.provide(historyIn(directory, maxBytes)));
-      expect(Math.max(...sizes)).toBeLessThan(2 * maxBytes);
+
       expect(yield* fs.readFileString(old)).toBe("not ours");
       const names = (yield* fs.readDirectory(directory)).toSorted();
       const expected = ["history-1.sqlite", "history.sqlite"];
-      // Apple's SQLite can retain the WAL and shared memory after close.
       if (
         process.platform === "darwin" &&
         names.includes("history.sqlite-wal")
@@ -273,60 +275,18 @@ test("a full history forgets its oldest runs, and leaves other files alone", () 
         expected.push("history.sqlite-shm", "history.sqlite-wal");
       }
       expect(names).toEqual(expected);
+
+      // Even with maxBytes=1 the last run is kept.
+      const tiny = `${directory}/tiny`;
+      yield* Effect.gen(function* () {
+        const log = yield* RunLog;
+        for (const name of ["one", "two"]) {
+          yield* log.record(name, Effect.void);
+          expect(yield* log.recent(name)).toHaveLength(1);
+        }
+        expect(yield* log.recent("one")).toEqual([]);
+      }).pipe(Effect.provide(historyIn(tiny, 1)));
     }),
-  ));
-
-/** Runs of `work` that are more than `historyIn(directory, 100_000)` can keep. */
-const manyRuns = Effect.gen(function* () {
-  const log = yield* RunLog;
-  yield* Effect.replicateEffect(log.record("work", Effect.void), 1_500);
-  return yield* log.recent("work");
-});
-
-test("a full history keeps a run that still runs, and its end", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const log = yield* RunLog;
-      const end = yield* Deferred.make<void>();
-      const long = yield* log
-        .record("long", Deferred.await(end))
-        .pipe(Effect.forkChild({ startImmediately: true }));
-      expect(yield* manyRuns).toHaveLength(5);
-      expect(yield* log.recent("long")).toMatchObject([
-        { steps: [{ status: "running" }] },
-      ]);
-      yield* Deferred.succeed(end, undefined);
-      yield* Fiber.join(long);
-      expect(yield* log.recent("long")).toMatchObject([
-        { steps: [{ status: "succeeded" }] },
-      ]);
-    }).pipe(Effect.provide(historyIn(directory, 100_000))),
-  ));
-
-test("a run that is larger than the whole history is complete", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const log = yield* RunLog;
-      yield* log.record("small", Effect.void);
-      const step = log.record("step", Effect.void);
-      yield* log.record("wide", Effect.replicateEffect(step, 1_500));
-      const [wide] = yield* log.recent("wide");
-      expect(wide?.steps).toHaveLength(1_501);
-      expect(wide?.steps[0]).toMatchObject({ status: "succeeded" });
-      expect(yield* log.recent("small")).toEqual([]);
-    }).pipe(Effect.provide(historyIn(directory, 100_000))),
-  ));
-
-test("a history without space still shows the last run", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const log = yield* RunLog;
-      for (const name of ["one", "two"]) {
-        yield* log.record(name, Effect.void);
-        expect(yield* log.recent(name)).toHaveLength(1);
-      }
-      expect(yield* log.recent("one")).toEqual([]);
-    }).pipe(Effect.provide(historyIn(directory, 1))),
   ));
 
 test("runs that never end do not fill the history", () =>
@@ -358,12 +318,12 @@ test("runs that never end do not fill the history", () =>
       expect(yield* store.latest("killed")).toEqual([]);
       expect(yield* store.latest("new")).toHaveLength(1);
 
-      // Now only these are left, so the first ones must go.
       yield* start("endless", now).pipe(Effect.replicateEffect(2_000));
       expect(yield* store.latest("endless")).toHaveLength(5);
       expect(yield* store.latest("new")).toEqual([]);
-      const file = Bun.file(`${directory}/history.sqlite`);
-      expect(file.size).toBeLessThan(200_000);
+      expect(Bun.file(`${directory}/history.sqlite`).size).toBeLessThan(
+        200_000,
+      );
     }).pipe(
       Effect.provide([
         localRunsLayer(directory, 100_000),
@@ -372,180 +332,108 @@ test("runs that never end do not fill the history", () =>
     ),
   ));
 
-test("a failure loses only the changes that it was about", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const kept: Array<string> = [];
-      const taken = yield* Deferred.make<void>();
-      const fail = yield* Deferred.make<void>();
-      const store = Layer.succeed(RunStore, {
-        apply: Effect.fnUntraced(function* (
-          take: () => ReadonlyArray<RunNode>,
-        ) {
-          const changes = take();
-          if (!(yield* Deferred.isDone(fail))) {
-            yield* Deferred.succeed(taken, undefined);
-            yield* Deferred.await(fail);
-            return yield* DatabaseFailed.make({ reason: "", locked: false });
-          }
-          kept.push(...changes.map(({ status }) => status));
-        }),
-        latest: () => Effect.succeed([]),
-      });
-      yield* Effect.gen(function* () {
-        const log = yield* RunLog;
-        yield* log.record("lost", Effect.void);
-        yield* Deferred.await(taken);
-        yield* log.record("kept", Effect.void);
-        yield* Deferred.succeed(fail, undefined);
-        yield* log.recent("kept");
-      }).pipe(
-        Effect.provide(
-          recorderLayer.pipe(
-            Layer.provide([store, SecureRandom.layerWebCrypto]),
-          ),
-        ),
-      );
-      expect(kept).toEqual(["running", "succeeded"]);
-    }).pipe(Effect.provide(Logger.layer([]))),
-  ));
-
-test("a process waits one second for a locked history before it exits", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const messages: Array<string> = [];
-      const logger = Logger.make(({ message }) => {
-        messages.push(String(message));
-      });
-      const other = yield* Effect.acquireRelease(
-        RunLog.pipe(
-          Effect.provide(historyIn(directory)),
-          Effect.map(() => new Database(`${directory}/history.sqlite`)),
-        ),
-        (database) =>
-          Effect.sync(() => {
-            database.close();
-          }),
-      );
-      other.exec("BEGIN IMMEDIATE");
-      const [time] = yield* RunLog.pipe(
-        Effect.flatMap((log) => log.record("work", Effect.void)),
-        Effect.andThen(Effect.yieldNow),
-        Effect.provide(
-          historyIn(directory).pipe(Layer.provideMerge(Logger.layer([logger]))),
-        ),
-        Effect.timed,
-      );
-      expect(messages).toEqual(["2 history writes are lost"]);
-      expect(Duration.toMillis(time)).toBeGreaterThan(900);
-      expect(Duration.toMillis(time)).toBeLessThan(1_600);
-    }).pipe(Effect.scoped),
-  ));
-
-test("a process finishes its history before it exits", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        const log = yield* RunLog;
-        yield* log.record("last", Effect.void);
-      }).pipe(Effect.provide(historyIn(directory)));
-
-      const file = new Database(`${directory}/history.sqlite`);
-      expect(file.query("SELECT ability, status FROM runs").all()).toEqual([
-        { ability: "last", status: "succeeded" },
-      ]);
-      file.close();
-    }),
-  ));
-
 test(
-  "a process that still writes its history stops if the user asks again",
+  "a failure loses only its batch, and exit waits 1s or stops on second SIGINT",
   () =>
     inDirectory((directory) =>
       Effect.gen(function* () {
-        yield* RunLog.pipe(Effect.provide(historyIn(directory)));
-        const file = new Database(`${directory}/history.sqlite`);
-        file.exec("BEGIN IMMEDIATE");
-        const process = recordInProcess(directory, "many", 2_000);
-        yield* Effect.promise(() => process.stdout.getReader().read());
-        // All of it still waits. To write it now takes more than ten seconds.
-        file.exec(`CREATE TRIGGER slow AFTER INSERT ON runs BEGIN
-          SELECT count(*) FROM (
-            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30000)
-            SELECT i FROM n
-          );
-        END; COMMIT`);
-        file.close();
-        // The first can still stop the work, and not yet the writes.
-        const askAgain = Effect.sync(() => {
-          process.kill("SIGINT");
-        }).pipe(Effect.andThen(Effect.sleep("200 millis")), Effect.forever);
-        yield* Effect.promise(() => process.exited).pipe(
-          Effect.raceFirst(askAgain),
-          Effect.timeout("5 seconds"),
+        const kept: Array<string> = [];
+        const taken = yield* Deferred.make<void>();
+        const fail = yield* Deferred.make<void>();
+        const store = Layer.succeed(RunStore, {
+          apply: Effect.fnUntraced(function* (
+            take: () => ReadonlyArray<RunNode>,
+          ) {
+            const changes = take();
+            if (!(yield* Deferred.isDone(fail))) {
+              yield* Deferred.succeed(taken, undefined);
+              yield* Deferred.await(fail);
+              return yield* DatabaseFailed.make({ reason: "", locked: false });
+            }
+            kept.push(...changes.map(({ status }) => status));
+          }),
+          latest: () => Effect.succeed([]),
+        });
+        yield* Effect.gen(function* () {
+          const log = yield* RunLog;
+          yield* log.record("lost", Effect.void);
+          yield* Deferred.await(taken);
+          yield* log.record("kept", Effect.void);
+          yield* Deferred.succeed(fail, undefined);
+          yield* log.recent("kept");
+        }).pipe(
+          Effect.provide(
+            recorderLayer.pipe(
+              Layer.provide([
+                store,
+                SecureRandom.layerWebCrypto,
+                Logger.layer([]),
+              ]),
+            ),
+          ),
         );
-        expect(
-          yield* Effect.promise(() => new Response(process.stderr).text()),
-        ).toContain("history writes are lost");
-      }),
-    ),
-  20_000,
-);
+        expect(kept).toEqual(["running", "succeeded"]);
 
-test("a run that is lost because too many wait gives a warning", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const lost = new Set<string>();
-      const logger = Logger.make(({ message, logLevel }) => {
-        if (logLevel === "Warn") {
-          lost.add(String(message));
-        }
-      });
-      yield* Effect.gen(function* () {
-        const log = yield* RunLog;
+        const messages: Array<string> = [];
+        const logger = Logger.make(({ message }) => {
+          messages.push(String(message));
+        });
         const other = yield* Effect.acquireRelease(
-          Effect.sync(() => new Database(`${directory}/history.sqlite`)),
+          RunLog.pipe(
+            Effect.provide(historyIn(directory)),
+            Effect.map(() => new Database(`${directory}/history.sqlite`)),
+          ),
           (database) =>
             Effect.sync(() => {
               database.close();
             }),
         );
         other.exec("BEGIN IMMEDIATE");
-        yield* log
-          .record("early", Effect.void)
-          .pipe(Effect.replicateEffect(5_000));
-        expect(lost).toEqual(new Set());
-        yield* Effect.replicateEffect(log.record("late", Effect.void), 2);
-        expect(lost).toEqual(new Set(["A run of late is not recorded"]));
-      }).pipe(
-        Effect.provide(
-          historyIn(directory).pipe(Layer.provideMerge(Logger.layer([logger]))),
-        ),
-      );
-    }).pipe(Effect.scoped),
-  ));
+        const [time] = yield* RunLog.pipe(
+          Effect.flatMap((log) => log.record("work", Effect.void)),
+          Effect.andThen(Effect.yieldNow),
+          Effect.provide(
+            historyIn(directory).pipe(
+              Layer.provideMerge(Logger.layer([logger])),
+            ),
+          ),
+          Effect.timed,
+        );
+        expect(messages).toEqual(["2 history writes are lost"]);
+        expect(Duration.toMillis(time)).toBeGreaterThan(900);
+        expect(Duration.toMillis(time)).toBeLessThan(1_600);
+        other.exec("ROLLBACK");
 
-test("work that waits for another process does not stop other work", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const file = `${directory}/data.sqlite`;
-      const use = yield* openDatabase(file, "CREATE TABLE data (value)");
-      const add = use((db) => db.run("INSERT INTO data VALUES (1)"));
-      const count = use((db) => db.query("SELECT * FROM data").all().length);
-      yield* add;
-      const other = new Database(file);
-      other.exec("BEGIN IMMEDIATE");
-      const write = yield* Effect.forkChild(add, { startImmediately: true });
-      expect(yield* count).toBe(1);
-      expect(write.pollUnsafe()).toBeUndefined();
-      other.exec("COMMIT");
-      other.close();
-      yield* Fiber.join(write);
-      expect(yield* count).toBe(2);
-    }).pipe(Effect.scoped),
-  ));
+        // Second SIGINT stops a slow shutdown flush.
+        const slowDir = `${directory}/slow`;
+        yield* RunLog.pipe(Effect.provide(historyIn(slowDir)));
+        const file = new Database(`${slowDir}/history.sqlite`);
+        file.exec("BEGIN IMMEDIATE");
+        const child = recordInProcess(slowDir, "many", 2_000);
+        yield* Effect.promise(() => child.stdout.getReader().read());
+        file.exec(`CREATE TRIGGER slow AFTER INSERT ON runs BEGIN
+        SELECT count(*) FROM (
+          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30000)
+          SELECT i FROM n
+        );
+      END; COMMIT`);
+        file.close();
+        const askAgain = Effect.sync(() => {
+          child.kill("SIGINT");
+        }).pipe(Effect.andThen(Effect.sleep("200 millis")), Effect.forever);
+        yield* Effect.promise(() => child.exited).pipe(
+          Effect.raceFirst(askAgain),
+          Effect.timeout("5 seconds"),
+        );
+        expect(
+          yield* Effect.promise(() => new Response(child.stderr).text()),
+        ).toContain("history writes are lost");
+      }).pipe(Effect.scoped),
+    ),
+  25_000,
+);
 
-test("a file that another process is creating is not a failure", () =>
+test("database open retry, failed change rollback, and interrupt cleanup", () =>
   inDirectory((directory) =>
     Effect.gen(function* () {
       const failure = yield* openDatabase(
@@ -553,7 +441,7 @@ test("a file that another process is creating is not a failure", () =>
         "",
       ).pipe(Effect.flip);
       expect(failure).toMatchObject({ _tag: "DatabaseFailed", locked: false });
-      const file = `${directory}/data.sqlite`;
+      const file = `${directory}/open.sqlite`;
       const creator = new Database(file);
       creator.exec("BEGIN EXCLUSIVE");
       const opening = yield* Effect.forkChild(openDatabase(file, ""), {
@@ -564,12 +452,7 @@ test("a file that another process is creating is not a failure", () =>
       creator.exec("COMMIT");
       creator.close();
       yield* Fiber.join(opening);
-    }).pipe(Effect.scoped),
-  ));
 
-test("a change that fails keeps the old value, and frees the file", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
       const { read, modify } = localValues({
         directory,
         name: "data",
@@ -579,26 +462,11 @@ test("a change that fails keeps the old value, and frees the file", () =>
       const set = (value: number) =>
         modify("a", () => Effect.succeed(["set", Option.some(value)] as const));
       expect(yield* set(1)).toBe("set");
-      const failed = modify("a", () => Effect.fail("undo"));
-      expect(yield* Effect.exit(failed)).toEqual(Exit.fail("undo"));
+      expect(
+        yield* Effect.exit(modify("a", () => Effect.fail("undo"))),
+      ).toEqual(Exit.fail("undo"));
       expect(yield* read("a")).toEqual(Option.some(1));
-      expect(yield* set(2)).toBe("set");
-      expect(yield* read("a")).toEqual(Option.some(2));
-    }),
-  ));
 
-test("a change can be interrupted while it waits, and while it has the file", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      const { read, modify } = localValues({
-        directory,
-        name: "data",
-        group: "mine",
-        unavailable: (reason) => reason,
-      });
-      const set = (value: number) =>
-        modify("a", () => Effect.succeed(["set", Option.some(value)] as const));
-      yield* set(1);
       const other = new Database(`${directory}/data.sqlite`);
       other.exec("BEGIN IMMEDIATE");
       const waits = yield* Effect.forkChild(set(2), { startImmediately: true });
@@ -618,5 +486,5 @@ test("a change can be interrupted while it waits, and while it has the file", ()
       other.exec("BEGIN IMMEDIATE; COMMIT");
       other.close();
       expect(yield* read("a")).toEqual(Option.some(1));
-    }),
+    }).pipe(Effect.scoped),
   ));

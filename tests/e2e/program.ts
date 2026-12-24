@@ -9,6 +9,11 @@ const MAIN = fileURLToPath(
 /** An answer that takes longer is a failure. History gives up after 3 seconds. */
 const PATIENCE = 8_000;
 
+export interface RunOptions {
+  readonly cwd?: string;
+  readonly env?: Readonly<Record<string, string>>;
+}
+
 const Message = Schema.fromJsonString(
   Schema.Struct({
     id: Schema.Number,
@@ -40,9 +45,10 @@ const failed = (text: string): Outcome => ({
   error: Schema.decodeSync(Failure)(text),
 });
 
-const start = (directory: string, log: string) =>
+const start = (directory: string, log: string, options?: RunOptions) =>
   Bun.spawn(["bun", MAIN, "mcp"], {
-    env: { ...process.env, SUCO_DATA: directory },
+    ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+    env: { ...process.env, ...options?.env, SUCO_DATA: directory },
     stdin: "pipe",
     stdout: "pipe",
     stderr: Bun.file(log),
@@ -60,9 +66,10 @@ export class Server {
   constructor(
     readonly id: string,
     directory: string,
+    options?: RunOptions,
   ) {
     this.#log = `${directory}/${id}.log`;
-    this.#process = start(directory, this.#log);
+    this.#process = start(directory, this.#log, options);
     this.#ended = this.#read();
     void this.#request("initialize", {
       protocolVersion: "2025-11-25",
@@ -141,36 +148,52 @@ export class Server {
   }
 }
 
-/** Run an ability with the CLI, which exits when the ability ends. */
-export const runCommand = async (
-  name: string,
-  input: unknown,
+/** Run any suco CLI command, which exits when it ends. */
+export const runCli = async (
+  args: ReadonlyArray<string>,
   directory: string,
+  options?: RunOptions,
 ): Promise<Outcome> => {
-  const command = Bun.spawn(
-    ["bun", MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      env: { ...process.env, SUCO_DATA: directory, LOG_LEVEL: "None" },
-      stdout: "pipe",
-      stderr: "pipe",
-      timeout: PATIENCE,
-      killSignal: "SIGKILL",
+  const command = Bun.spawn(["bun", MAIN, ...args], {
+    ...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+    env: {
+      ...process.env,
+      ...options?.env,
+      SUCO_DATA: directory,
+      LOG_LEVEL: "None",
     },
-  );
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: PATIENCE,
+    killSignal: "SIGKILL",
+  });
   const [out, error, code] = await Promise.all([
     new Response(command.stdout).text(),
     new Response(command.stderr).text(),
     command.exited,
   ]);
   if (command.signalCode !== null) {
-    return { broken: `${name} does not stop` };
+    return { broken: `${args.join(" ")} does not stop` };
   }
   return code === 0 ? { ok: JSON.parse(out) } : failed(error);
 };
 
+/** Run an ability with the CLI, which exits when the ability ends. */
+export const runCommand = (
+  name: string,
+  input: unknown,
+  directory: string,
+  options?: RunOptions,
+) =>
+  runCli(["run", name, "--input", JSON.stringify(input)], directory, options);
+
 /** Hold SQLite's write lock, as a slow process does. */
-export const holdLock = async (directory: string, millis: number) => {
-  using database = new Database(`${directory}/history.sqlite`);
+export const holdLock = async (
+  directory: string,
+  millis: number,
+  file = "history.sqlite",
+) => {
+  using database = new Database(`${directory}/${file}`);
   database.exec("PRAGMA busy_timeout = 1000; BEGIN IMMEDIATE");
   await Bun.sleep(millis);
   database.exec("ROLLBACK");

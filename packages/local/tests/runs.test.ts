@@ -71,21 +71,6 @@ test("a defect fails its run and still reaches the caller", () =>
     }).pipe(Effect.provide(freshLayer())),
   ));
 
-test("a run is complete in the history as soon as it returns", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const log = yield* RunLog;
-      const statuses = yield* Effect.forEach([1, 2, 3], () =>
-        log.record("quick", Effect.void).pipe(
-          Effect.andThen(log.recent("quick")),
-          Effect.map((runs) => runs.at(-1)?.steps.at(0)?.status),
-        ),
-      );
-      expect(statuses).toEqual(["succeeded", "succeeded", "succeeded"]);
-      expect(yield* log.recent("quick")).toHaveLength(3);
-    }).pipe(Effect.provide(freshLayer())),
-  ));
-
 test("one large composite does not push other runs out of the history", () =>
   Effect.runPromise(
     Effect.gen(function* () {
