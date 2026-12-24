@@ -358,14 +358,15 @@ test("providers share clients internally, preserve them on rename, and isolate c
         ),
       ).toEqual({ n: 2 });
 
+      const settingsClient = Layer.effect(
+        Client,
+        Config.Int("N").pipe(
+          Effect.orDie,
+          Effect.map((v) => ({ n: v })),
+        ),
+      );
       const withNum = (n: number) =>
-        Layer.effect(
-          Client,
-          Config.Int("N").pipe(
-            Effect.orDie,
-            Effect.map((v) => ({ n: v })),
-          ),
-        ).pipe(
+        settingsClient.pipe(
           Layer.provide(
             ConfigProvider.layer(ConfigProvider.fromUnknown({ N: n })),
           ),

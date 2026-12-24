@@ -21,7 +21,9 @@ import {
   RunLog,
   type RunNode,
 } from "suco/runs";
+import { DatabaseFailed } from "../src/errors.ts";
 import { localValues } from "../src/internal/files.ts";
+import { recorderLayer } from "../src/internal/recorder.ts";
 import { localRunsLayer } from "../src/internal/runs.ts";
 import { RunStore } from "../src/internal/store.ts";
 import { historyIn, recordInProcess } from "./fixtures/history.ts";
@@ -299,6 +301,48 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
           SecureRandom.layerWebCrypto,
         ]),
       );
+    }),
+  ));
+
+test("a non-lock store failure loses only the batch that failed", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const kept: Array<string> = [];
+      const taken = yield* Deferred.make<void>();
+      const fail = yield* Deferred.make<void>();
+      const store = Layer.succeed(RunStore, {
+        apply: Effect.fnUntraced(function* (
+          take: () => ReadonlyArray<RunNode>,
+        ) {
+          const changes = take();
+          if (!(yield* Deferred.isDone(fail))) {
+            yield* Deferred.succeed(taken, undefined);
+            yield* Deferred.await(fail);
+            return yield* DatabaseFailed.make({ reason: "", locked: false });
+          }
+          kept.push(...changes.map(({ status }) => status));
+        }),
+        latest: () => Effect.succeed([]),
+      });
+      yield* Effect.gen(function* () {
+        const log = yield* RunLog;
+        yield* log.record("lost", Effect.void);
+        yield* Deferred.await(taken);
+        yield* log.record("kept", Effect.void);
+        yield* Deferred.succeed(fail, undefined);
+        yield* log.recent("kept");
+      }).pipe(
+        Effect.provide(
+          recorderLayer.pipe(
+            Layer.provide([
+              store,
+              SecureRandom.layerWebCrypto,
+              Logger.layer([]),
+            ]),
+          ),
+        ),
+      );
+      expect(kept).toEqual(["running", "succeeded"]);
     }),
   ));
 
