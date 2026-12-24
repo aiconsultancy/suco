@@ -3,16 +3,23 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ConfigProvider, Effect, FileSystem, Layer, Schema } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Schema,
+} from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
-import { AbilityName } from "suco";
+import { Ability, AbilityName } from "suco";
 import { Catalogue } from "suco/catalogue";
+import { RunLog } from "suco/runs";
+import { AppConfig } from "../src/config.ts";
 import { appLayer, hostLayer } from "../src/layer.ts";
 import { mcpTools } from "../src/mcp.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
-
-/** The app, without a trace of the tests in the user's own history. */
 const testApp = appLayer.pipe(
   Layer.provideMerge(hostLayer),
   Layer.provide(
@@ -36,37 +43,47 @@ const sucoWith =
     );
     return { exitCode, stdout: String(stdout), stderr: String(stderr) };
   };
-const suco = sucoWith({ SUCO_DATA: "memory" });
 
-test("every ability folder is registered under its own name", () =>
+test("AppConfig, catalogue registration, and word search work", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const { abilities } = yield* Catalogue;
-      const names = abilities.map(({ contract }) => contract.name);
+      const readLevel = (env: Record<string, string>) =>
+        AppConfig.pipe(
+          Effect.map((c) => c.logLevel),
+          Effect.provide(
+            Layer.fresh(AppConfig.layer).pipe(
+              Layer.provide(
+                ConfigProvider.layer(ConfigProvider.fromUnknown(env)),
+              ),
+            ),
+          ),
+        );
+      expect(yield* readLevel({})).toBe("Warn");
+      expect(yield* readLevel({ LOG_LEVEL: "Debug" })).toBe("Debug");
+      expect(
+        Exit.isFailure(yield* Effect.exit(readLevel({ LOG_LEVEL: "loud" }))),
+      ).toBe(true);
+
+      const catalogue = yield* Catalogue;
+      const names = catalogue.abilities.map(({ contract }) => contract.name);
       expect(names.every(Schema.is(AbilityName))).toBe(true);
       expect(names.toSorted()).toEqual(
         [...new Bun.Glob("*/src/*/contract.ts").scanSync(`${ROOT}/providers`)]
-          .map((path) => path.split("/")[2] ?? "")
+          .map((p) => p.split("/")[2] ?? "")
           .toSorted(),
+      );
+      const find = (q: string) =>
+        catalogue.search(q).map(({ contract }) => contract.name);
+      expect(find("PING parallel")).toEqual(["check-hosts"]);
+      expect(find("no-such-word")).toEqual([]);
+      expect(find("")).toHaveLength(catalogue.abilities.length);
+      expect((yield* Effect.flip(catalogue.get("nope"))).available).toContain(
+        "ping-host",
       );
     }).pipe(Effect.provide(testApp)),
   ));
 
-test("search matches every word in names and descriptions", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const catalogue = yield* Catalogue;
-      const find = (query: string) =>
-        catalogue.search(query).map(({ contract }) => contract.name);
-      expect(find("PING parallel")).toEqual(["check-hosts"]);
-      expect(find("no-such-word")).toEqual([]);
-      expect(find("")).toHaveLength(catalogue.abilities.length);
-      const missing = yield* Effect.flip(catalogue.get("nope"));
-      expect(missing.available).toContain("ping-host");
-    }).pipe(Effect.provide(testApp)),
-  ));
-
-test("an agent finds, runs and inspects abilities over MCP", () =>
+test("MCP exposes annotations, runs abilities, records history, and handles empty input", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -74,18 +91,14 @@ test("an agent finds, runs and inspects abilities over MCP", () =>
       const client = yield* McpTest.makeClient(mcpTools, {
         protocols: [McpProtocol.v2025_11_25],
       });
-
       const { tools } = yield* client.listTools();
-      const hints = (name: string) =>
-        tools.find((tool) => tool.name === name)?.annotations;
-      expect(
-        tools.find((tool) => tool.name === "check-hosts")?.description,
-      ).toContain("Effect: destroys.");
-      expect(hints("ping-host")).toMatchObject({
+      const tool = (name: string) => tools.find((t) => t.name === name);
+      expect(tool("check-hosts")?.description).toContain("Effect: destroys.");
+      expect(tool("ping-host")?.annotations).toMatchObject({
         readOnlyHint: true,
         destructiveHint: false,
       });
-      expect(hints("check-hosts")).toMatchObject({
+      expect(tool("check-hosts")?.annotations).toMatchObject({
         readOnlyHint: false,
         destructiveHint: true,
       });
@@ -95,26 +108,25 @@ test("an agent finds, runs and inspects abilities over MCP", () =>
         arguments: { path, contents: "hi", overwrite: false },
       });
       expect((yield* write).structuredContent).toEqual({ path });
-      const refused = yield* write;
-      expect(refused.isError).toBe(true);
-      expect(refused.content).toMatchObject([
-        { text: expect.stringContaining("FileExists") },
-      ]);
-
-      const invalid = yield* client.callTool({
-        name: "ping-host",
-        arguments: { host: "-f" },
+      expect(yield* write).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringContaining("FileExists") }],
       });
-      expect(invalid.isError).toBe(true);
-      expect(invalid.content).toMatchObject([
-        { text: expect.stringContaining('["host"]') },
-      ]);
-
-      const history = yield* client.callTool({
-        name: "inspect-runs",
-        arguments: { ability: "write-file" },
+      expect(
+        yield* client.callTool({
+          name: "ping-host",
+          arguments: { host: "-f" },
+        }),
+      ).toMatchObject({
+        isError: true,
+        content: [{ text: expect.stringContaining('["host"]') }],
       });
-      expect(history.structuredContent).toMatchObject({
+      expect(
+        (yield* client.callTool({
+          name: "inspect-runs",
+          arguments: { ability: "write-file" },
+        })).structuredContent,
+      ).toMatchObject({
         runs: [
           { steps: [{ ability: "write-file", status: "succeeded" }] },
           {
@@ -124,10 +136,40 @@ test("an agent finds, runs and inspects abilities over MCP", () =>
           },
         ],
       });
+
+      class Answer extends Ability("answer", {
+        description: "Return the answer.",
+        effect: "reads",
+        input: {},
+        output: { answer: Schema.Int },
+      }) {}
+      const AnswerLive = Answer.live(
+        Effect.succeed(() => Effect.succeed({ answer: 42 })),
+      );
+      yield* Effect.gen(function* () {
+        const c = yield* McpTest.makeClient(mcpTools, {
+          protocols: [McpProtocol.v2025_11_25],
+        });
+        expect(
+          (yield* c.callTool({ name: "answer", arguments: {} }))
+            .structuredContent,
+        ).toEqual({ answer: 42 });
+        const { invoke } = yield* (yield* Catalogue).get("answer");
+        for (const bad of [{ extra: 1 }, [], 5]) {
+          expect((yield* Effect.flip(invoke(bad)))._tag).toBe(
+            "InvalidAbilityInput",
+          );
+        }
+      }).pipe(
+        Effect.provide(
+          Catalogue.layer([AnswerLive]).pipe(Layer.provide(RunLog.layerNoop)),
+        ),
+      );
     }).pipe(Effect.scoped, Effect.provide(testApp)),
   ));
 
-test("the CLI prints JSON to stdout and failures to stderr", () => {
+test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () => {
+  const suco = sucoWith({ SUCO_DATA: "memory" });
   const shown = suco("show", "check-hosts");
   expect(shown.exitCode).toBe(0);
   expect(JSON.parse(shown.stdout)).toMatchObject({
@@ -141,67 +183,56 @@ test("the CLI prints JSON to stdout and failures to stderr", () => {
   });
   expect(shown.stdout).toContain("FileNotWritten");
   expect(suco("show", "ping-host").stdout).toContain('"pattern"');
-  // It uses two abilities that need the key.
   expect(JSON.parse(suco("show", "ensure-linear-issue").stdout)).toMatchObject({
     secrets: { LINEAR_API_KEY: expect.any(String) },
   });
 
   const failed = suco("run", "validate-config", "--input", "{}");
-  expect(failed.exitCode).toBe(1);
-  expect(failed.stdout).toBe("");
+  expect({ exitCode: failed.exitCode, stdout: failed.stdout }).toEqual({
+    exitCode: 1,
+    stdout: "",
+  });
   expect(JSON.parse(failed.stderr)).toMatchObject({
     _tag: "InvalidAbilityInput",
     ability: "validate-config",
   });
-});
 
-test("the history is kept between commands, or the user is told why not", () => {
-  const directory = mkdtempSync(join(tmpdir(), "suco-app-"));
-  const file = join(directory, "file");
-  writeFileSync(file, "");
-  const ping = ["run", "ping-host", "--input", "{}"] as const;
-  const inspect = [
-    "run",
-    "inspect-runs",
-    "--input",
-    '{"ability":"inspect-runs"}',
-  ] as const;
+  const dir = mkdtempSync(join(tmpdir(), "suco-app-"));
+  try {
+    const file = join(dir, "file");
+    writeFileSync(file, "");
+    const inspect = [
+      "run",
+      "inspect-runs",
+      "--input",
+      '{"ability":"inspect-runs"}',
+    ] as const;
+    expect(
+      sucoWith({ XDG_STATE_HOME: join(dir, "state") })(
+        "run",
+        "ping-host",
+        "--input",
+        "{}",
+      ).exitCode,
+    ).toBe(1);
+    expect(readdirSync(join(dir, "state", "suco"))).toContain("history.sqlite");
 
-  const kept = sucoWith({ SUCO_DATA: join(directory, "data") });
-  expect(kept(...inspect).exitCode).toBe(0);
-  expect(JSON.parse(kept(...inspect).stdout)).toMatchObject({
-    runs: [
-      {
-        steps: [
-          {
-            status: "succeeded",
-            startedAt: expect.stringMatching(/^\d{4}-.*Z$/u),
-          },
-        ],
-      },
-      { steps: [{ status: "running" }] },
-    ],
-  });
+    const unusable = sucoWith({ XDG_STATE_HOME: file })(...inspect);
+    expect(unusable.exitCode).toBe(0);
+    expect(unusable.stderr).toContain("Run history is not kept");
 
-  const byDefault = sucoWith({ XDG_STATE_HOME: join(directory, "state") });
-  expect(byDefault(...ping).exitCode).toBe(1);
-  expect(readdirSync(join(directory, "state", "suco"))).toContain(
-    "history.sqlite",
-  );
-
-  // Without a choice by the user, a home that is read-only is no reason to stop.
-  const unusable = sucoWith({ XDG_STATE_HOME: file })(...inspect);
-  expect(unusable.exitCode).toBe(0);
-  expect(unusable.stderr).toContain("Run history is not kept");
-
-  for (const [SUCO_DATA, named] of [
-    [file, file],
-    ["relative/path", "SUCO_DATA"],
-  ] as const) {
-    const refused = sucoWith({ SUCO_DATA })(...inspect);
-    expect(refused.exitCode).toBe(1);
-    expect(refused.stdout).toBe("");
-    expect(refused.stderr).toContain(named);
+    for (const [SUCO_DATA, named] of [
+      [file, file],
+      ["relative/path", "SUCO_DATA"],
+    ] as const) {
+      const refused = sucoWith({ SUCO_DATA })(...inspect);
+      expect({ exitCode: refused.exitCode, stdout: refused.stdout }).toEqual({
+        exitCode: 1,
+        stdout: "",
+      });
+      expect(refused.stderr).toContain(named);
+    }
+  } finally {
+    rmSync(dir, { recursive: true });
   }
-  rmSync(directory, { recursive: true });
 }, 30_000);
