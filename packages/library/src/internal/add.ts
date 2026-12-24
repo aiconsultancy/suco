@@ -191,7 +191,7 @@ export const restore = Effect.fnUntraced(function* (
   undo: ReadonlyArray<Move>,
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const [errors] = yield* Effect.partition(undo, ([from, to]) =>
+  const [, errors] = yield* Effect.partition(undo, ([from, to]) =>
     fs.rename(from, to),
   );
   if (errors.length > 0) {
