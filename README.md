@@ -5,13 +5,15 @@ Effect Schema for its input, output and errors. It can be small (ping a host) or
 a workflow made of other abilities.
 
 ```sh
-mise install
-make deps
-bun src/main.ts list                # find an ability
-bun src/main.ts list ping           # find by words in names and descriptions
-bun src/main.ts show check-hosts    # read its Schemas and the abilities it uses
-bun src/main.ts run ping-host --input '{"host":"127.0.0.1"}'
+bun add -g git@github.com:aiconsultancy/suco.git   # install or update the `suco` command
+suco list                # find an ability
+suco list ping           # find by words in names and descriptions
+suco show check-hosts    # read its Schemas and the abilities it uses
+suco run ping-host --input '{"host":"127.0.0.1"}'
 ```
+
+You need [Bun](https://bun.sh) 1.5 or later, and access to this repository with Git. If your
+shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
 
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
 exit code is 1.
@@ -34,16 +36,18 @@ and macOS it also compiles Suco in the background, to a file of about 170 MB in
 seconds in place of 0.2. After an update of Suco or Bun, the next start makes a new file
 and removes the old one. If this fails, Suco runs from source.
 
-For any other agent, `src/main.ts mcp` is the MCP server, over stdio:
+For any other agent, `suco mcp` is the MCP server, over stdio:
 
 ```json
-{ "command": "/path/to/suco/src/main.ts", "args": ["mcp"] }
+{ "command": "suco", "args": ["mcp"] }
 ```
 
-In a folder that is not Suco's own, start `/path/to/suco/src/main.ts` like this, and
-not with `bun`. Bun reads `.env`, `bunfig.toml` and `tsconfig.json` from the folder
-that it starts in, so a project could run its own code in Suco or change where your
-keys go. The first line of `src/main.ts` prevents that, and so do the plugins.
+If the agent does not find `suco`, give it the full path, which `command -v suco` prints.
+
+Do not start Suco as `bun /path/to/suco/src/main.ts` in the folder of another project. Bun
+reads `.env`, `bunfig.toml` and `tsconfig.json` from the folder that it starts in, so the
+project could run its own code in Suco or change where your keys go. The `suco` command and
+the plugins prevent that.
 
 Each tool carries read-only and destructive hints. Suco does not block or ask
 for approval, so set the approval rules in your agent.
@@ -66,7 +70,7 @@ Suco keeps the name, start time and outcome of each run, but not its input or
 output, unless the ability [keeps its results](#kept-results). `inspect-runs` shows the last five runs of an ability with every step:
 
 ```sh
-bun src/main.ts run inspect-runs --input '{"ability":"check-hosts"}'
+suco run inspect-runs --input '{"ability":"check-hosts"}'
 ```
 
 `SUCO_DATA` sets where the history and the state of abilities are kept:
@@ -107,7 +111,7 @@ export class WatchHosts extends Ability("watch-hosts", {
 ```
 
 ```sh
-bun src/main.ts run read-results --input '{"ability":"watch-hosts","limit":5}'
+suco run read-results --input '{"ability":"watch-hosts","limit":5}'
 ```
 
 `read-results` gives the time, input and output of the last calls that did not fail. Another
@@ -162,7 +166,7 @@ warning, and the others still work. Your ability cannot replace one of Suco.
 ### Find work that agents repeat
 
 ```sh
-bun src/main.ts run find-repeated-work --input '{"days":30}'
+suco run find-repeated-work --input '{"days":30}'
 ```
 
 This reads the history of Claude Code, Codex and OpenCode on this computer. It gives the
@@ -181,18 +185,18 @@ agent, `unreadable` has the name of that agent.
 ### Add abilities from a Git repository
 
 ```sh
-bun src/main.ts add owner/repo                # add all its abilities
-bun src/main.ts add owner/repo say-hello      # add one, and those that it uses
-bun src/main.ts add owner/repo#v1.2.0         # a branch, a tag or a full commit
-bun src/main.ts add git@github.com:owner/private-repo.git
+suco add owner/repo                # add all its abilities
+suco add owner/repo say-hello      # add one, and those that it uses
+suco add owner/repo#v1.2.0         # a branch, a tag or a full commit
+suco add git@github.com:owner/private-repo.git
 ```
 
 The owner of the repository comes before the name, so abilities with the same name from
 two people work side by side:
 
 ```sh
-bun src/main.ts add laranja/tools
-bun src/main.ts run laranja/say-hello --input '{"name":"you"}'
+suco add laranja/tools
+suco run laranja/say-hello --input '{"name":"you"}'
 ```
 
 This is the **namespace**. It is the owner in lower case, without the host: `laranja` on GitHub
@@ -220,7 +224,7 @@ level. Everybody who can read the repository can `add` them. To let others find 
 this in the repository:
 
 ```sh
-/path/to/suco/src/main.ts share
+suco share
 ```
 
 `share` runs the code of the abilities, and checks each of them:
@@ -236,7 +240,7 @@ ability. Then commit that file, push it to GitHub, and give the repository the t
 ### Find abilities of other people
 
 ```sh
-bun src/main.ts run find-shared-abilities --input '{"query":"rss"}'
+suco run find-shared-abilities --input '{"query":"rss"}'
 ```
 
 This reads `abilities.json` of the repositories on GitHub that have the topic
@@ -255,11 +259,8 @@ before you trust it**. Until then, each start gives a warning. Read its files, a
 do this in the folder of the project:
 
 ```sh
-/path/to/suco/src/main.ts trust say-hello
+suco trust say-hello
 ```
-
-Do not start it with `bun` there, because Bun then runs code of the project before Suco
-starts. [Use it from an agent](#use-it-from-an-agent) says why.
 
 This also trusts the abilities of the project that it uses. Suco makes its own copy of
 these files in your state directory, which is `~/.local/state/suco/trusted` on Linux, and
@@ -278,9 +279,9 @@ An ability can keep state between calls. `watch-hosts` remembers the last result
 each host, so it reports only what changed:
 
 ```sh
-bun src/main.ts run watch-hosts --input '{"hosts":["127.0.0.1"]}'
-bun src/main.ts state watch-hosts           # show what it remembers here
-bun src/main.ts state watch-hosts --clear   # forget it
+suco run watch-hosts --input '{"hosts":["127.0.0.1"]}'
+suco state watch-hosts           # show what it remembers here
+suco state watch-hosts --clear   # forget it
 ```
 
 Each project has its own state. A project is a Git repository with all its
@@ -341,7 +342,7 @@ issues of a [Linear](https://linear.app) team. They need the
 **Settings > Security & access**.
 
 ```sh
-bun src/main.ts run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
+suco run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
 ```
 
 `LINEAR_API_URL` replaces `https://api.linear.app/graphql`, for example with an
@@ -350,7 +351,7 @@ emulator. The key goes to that address.
 ## Add an ability
 
 ```sh
-bun src/main.ts run create-ability --input \
+suco run create-ability --input \
   '{"repository":".","name":"read-dns","description":"Look up the DNS records of a host."}'
 ```
 
@@ -443,15 +444,21 @@ is not compiled.
 [trust them](#abilities-of-a-project) first:
 
 ```sh
-bun src/main.ts trust build-site check-site
-bun src/main.ts run build-site              # writes site/dist
-bun src/main.ts run check-site
+suco trust build-site check-site
+suco run build-site              # writes site/dist
+suco run check-site
 ```
 
 `build-site` makes the labels in the page from the contracts, so build again after you
 change one.
 
 ## Develop
+
+```sh
+mise install    # Bun and the other tools
+make deps
+bun link        # `suco` now runs this checkout
+```
 
 `make check` runs the typecheck, lint, format check and tests. `make hooks-install`
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).

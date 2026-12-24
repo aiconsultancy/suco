@@ -362,17 +362,7 @@ main > section:not(.hero) {
   left: 71%;
   --late: 0.05s;
 }
-.gloss {
-  font-size: clamp(1.25rem, 1.8vw, 1.625rem);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--amber);
-}
-:root[data-theme="light"] .gloss {
-  color: #a8431f;
-}
 .lede {
-  margin-top: 12px;
   max-width: 50ch;
   font-size: clamp(1.0625rem, 1.45vw, 1.3125rem);
   line-height: 1.55;
