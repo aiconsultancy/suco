@@ -1,11 +1,11 @@
 name: Release
 
-# A tag such as v0.2.0 sends that version of Suco to npm. Nobody can install it before a
-# maintainer approves it there, with a second factor.
+# release-please keeps a pull request open with the next version and the changelog. When a
+# maintainer merges it, this workflow makes the release on GitHub and sends the package to
+# npm. Nobody can install it before a maintainer approves it there, with a second factor.
 on:
   push:
-    # Not a prerelease such as v0.2.0-beta.1: npm asks for another dist-tag for those.
-    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+    branches: [main]
 
 permissions:
   contents: read
@@ -15,31 +15,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release:
+    name: Update the pull request or make the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      sha: ${{ steps.release.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+
   package:
     name: Build and test the package
+    needs: release
+    if: needs.release.outputs.created == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - name: Check out source
+      - name: Check out the release
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A later commit can be on main when this runs.
+          ref: ${{ needs.release.outputs.sha }}
           persist-credentials: false
-          fetch-depth: 0
-      - name: Accept only a version that is on main
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          version=$(jq -r .version package.json)
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::The tag is $TAG, but package.json has the version $version"
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor HEAD origin/main; then
-            echo "::error::The commit of $TAG is not on main"
-            exit 1
-          fi
       - name: Install pinned tools
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
@@ -64,9 +69,11 @@ jobs:
   # dependencies.
   stage:
     name: Send the package to npm for approval
-    needs: package
+    needs: [release, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # npm accepts only this environment, and only main can use it.
+    environment: npm
     permissions:
       id-token: write
     steps:
@@ -81,8 +88,8 @@ jobs:
           package-manager-cache: false
       - name: Stage the package
         env:
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.release.outputs.version }}
         # Without `--registry`, the package.json in the file can name another one.
         run: >-
           npm stage publish --registry=https://registry.npmjs.org --provenance
-          "./suco-${TAG#v}.tgz"
+          "./suco-$VERSION.tgz"
