@@ -56,6 +56,7 @@ export const provideModules = Effect.fnUntraced(function* ({
 /** Run the file at `path`, and get what it exports. */
 export const importFile = <E>(path: string, failed: (reason: string) => E) =>
   Effect.tryPromise({
+    // oxlint-disable-next-line typescript/no-restricted-types -- without it, the type is `any`
     try: (): Promise<unknown> => import(path),
     // Bun puts several mistakes in one file together.
     catch: (cause) =>
