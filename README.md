@@ -518,12 +518,47 @@ bun link        # `suco` now runs this checkout
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).
 An invalid value stops startup. Logs go to stderr.
 
-`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
-publish it.
-
 `make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
 commands in random orders. If it finds a bug, it prints the shortest steps and a
 command that repeats them.
+
+## Release
+
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with
+the next version and the changelog. It makes them from the titles of the commits on `main`,
+so do not change them by hand. To release that version:
+
+1. Select "Approve workflows to run" on the pull request. GitHub asks for this because a
+   program made it, and asks again after each merge to `main`.
+2. Merge it when the checks pass. The `Release` workflow then makes the tag and the release
+   on GitHub, tests the package and sends it to npm.
+3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
+   Nobody can install it before that.
+
+npm accepts only this workflow, in the environment `npm` of this repository, which only
+`main` can use. Before the first release, a person with a second factor sets this up once,
+with npm 11.15 or later.
+
+npm shows the email address of your account in each package that you publish, and keeps it
+there. Look at it first with `npm profile get email`. Then make the package, because npm
+cannot allow a workflow for one that does not exist:
+
+```sh
+cd "$(mktemp -d)"
+echo '{"name":"suco","version":"0.0.1"}' > package.json
+npm stage publish
+```
+
+Do not approve this version. Reject it when the first release is out. Now allow the workflow:
+
+```sh
+npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
+```
+
+If no version comes out within two days after this command, npm drops it. Then remove the
+old entry (`npm trust list suco`, `npm trust revoke suco --id=<id>`) and run it again.
+
+`bun scripts/build-package.ts` makes the same package in `dist/npm`, and does not publish it.
 
 ## Licence
 

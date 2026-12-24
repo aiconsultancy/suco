@@ -15,6 +15,8 @@ export default defineConfig({
   },
   ignorePatterns: [
     "bun.lock",
+    // release-please writes it.
+    "CHANGELOG.md",
     ".agents/skills/**",
     ".local/**",
     "tests/.effect-fence-tmp/**",
