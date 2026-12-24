@@ -136,7 +136,15 @@ test("each provider of Suco can be used in a folder", () => {
     { ...good, "say-hello/live.ts": `${text}${good["say-hello/live.ts"]}` },
     (suco) =>
       Effect.sync(() => {
-        expect(names.length).toBeGreaterThan(5);
+        expect(names).toEqual(
+          expect.arrayContaining([
+            "files",
+            "history",
+            "hosts",
+            "linear",
+            "workshop",
+          ]),
+        );
         expect(suco("list", "say-hello")).toMatchObject({
           stdout: expect.stringContaining("say-hello"),
           stderr: "",
