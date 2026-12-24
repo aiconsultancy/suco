@@ -21,3 +21,9 @@ export class AbilityContractViolation extends Schema.TaggedError<AbilityContract
     issue: Schema.String,
   },
 ) {}
+
+/** The user did not set a secret that an ability needs. */
+export class SecretMissing extends Schema.TaggedError<SecretMissing>()(
+  "SecretMissing",
+  { secret: Schema.String, reason: Schema.String },
+) {}

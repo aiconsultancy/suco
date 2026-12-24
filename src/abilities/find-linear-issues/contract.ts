@@ -1,6 +1,7 @@
 import { Schema } from "effect";
-import { Ability } from "../../ability/index.ts";
+import { Ability, SecretMissing } from "../../ability/index.ts";
 import {
+  LINEAR_SECRETS,
   LinearAccessDenied,
   LinearIssue,
   LinearRequestFailed,
@@ -21,5 +22,11 @@ export class FindLinearIssues extends Ability("find-linear-issues", {
     issues: Schema.Array(LinearIssue),
     next: Schema.NullOr(Schema.String),
   },
-  errors: [LinearAccessDenied, LinearRequestFailed, LinearTeamNotFound],
+  errors: [
+    SecretMissing,
+    LinearAccessDenied,
+    LinearRequestFailed,
+    LinearTeamNotFound,
+  ],
+  secrets: LINEAR_SECRETS,
 }) {}

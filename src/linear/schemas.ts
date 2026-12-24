@@ -11,3 +11,9 @@ export const LinearIssue = Schema.Struct({
 
 /** The GraphQL fields of a `LinearIssue`. */
 export const LINEAR_ISSUE_FIELDS = "identifier title url state { name type }";
+
+/** What an ability needs to use Linear. */
+export const LINEAR_SECRETS = {
+  LINEAR_API_KEY:
+    "a personal API key of Linear, from Settings > Security & access",
+};

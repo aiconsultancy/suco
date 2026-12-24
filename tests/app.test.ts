@@ -138,6 +138,10 @@ test("the CLI prints JSON to stdout and failures to stderr", () => {
   });
   expect(shown.stdout).toContain("FileNotWritten");
   expect(suco("show", "ping-host").stdout).toContain('"pattern"');
+  // It uses two abilities that need the key.
+  expect(JSON.parse(suco("show", "ensure-linear-issue").stdout)).toMatchObject({
+    secrets: { LINEAR_API_KEY: expect.any(String) },
+  });
 
   const failed = suco("run", "validate-config", "--input", "{}");
   expect(failed.exitCode).toBe(1);

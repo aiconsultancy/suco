@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { Activity } from "effect/workflow";
-import type { AbilityClass } from "../../ability/index.ts";
+import { type AbilityClass, checkedBefore } from "../../ability/index.ts";
 
 /**
  * Run an ability as one step of a durable workflow. When the workflow resumes,
@@ -20,8 +20,8 @@ export const runStep = Effect.fnUntraced(function* <
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- Alchemy runs workflows of effect/workflow, and the Effect version is pinned
   return yield* Activity.make({
     name,
-    success: ability.contract.output,
-    error: ability.contract.error,
+    success: checkedBefore(ability.contract.output),
+    error: checkedBefore(ability.contract.error),
     execute: run(input),
   });
 });

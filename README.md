@@ -216,12 +216,53 @@ State is in `state.sqlite`, in the directory that `SUCO_DATA` sets. It is plain 
 and only your user can read it. If Suco cannot read or write it, the ability fails
 with `StateUnavailable`. With `memory`, the state is lost when the process exits.
 
+## Secrets
+
+An ability that needs a key says so in its contract, and `show <name>` lists it:
+
+```ts
+export class SendText extends Ability("send-text", {
+  // …
+  errors: [SecretMissing],
+  secrets: { TEXT_TOKEN: "a token of the text service, from its settings" },
+}) {}
+
+export const SendTextLive = SendText.live(
+  Effect.succeed(
+    Effect.fn(function* ({ text }, { secrets }) {
+      const token = yield* secrets.TEXT_TOKEN;
+      // `Redacted.value(token)` is the text of it.
+    }),
+  ),
+);
+```
+
+If a secret is not set, the ability fails with `SecretMissing`, which says what to set. All
+other abilities still work. Set it in one of these places. The first one counts:
+
+1. An environment variable with that name. A tool that sets variables for one command works
+   too, such as `op run` of 1Password.
+2. A line in `~/.config/suco/secrets.env`, such as `TEXT_TOKEN=abc`. Use this for an agent
+   that you do not start from a shell. On macOS the file is in
+   `~/Library/Application Support/suco`, and on Windows in `%APPDATA%\suco`. Only you must be
+   able to read it: `chmod 600`.
+
+In [Alchemy](#use-abilities-in-alchemy), a secret comes from the `secrets` of your stack.
+
+Suco replaces the value of a declared secret with `<redacted>` in each result and error of the
+ability that declares it, if it has eight characters or more. It cannot find one that the
+ability has changed, for example to Base64 or to a number, and it does not look in logs or
+in the message of a crash.
+
+An ability has all your rights, so it can also read a secret that it does not declare. The
+list tells you what you need, and does not protect you from the code.
+
 ## Linear
 
 `find-linear-issues`, `create-linear-issue` and `ensure-linear-issue` work with the
-issues of a [Linear](https://linear.app) team. Set `LINEAR_API_KEY` to a personal API
-key, which you make in Linear under **Settings > Security & access**. Without a key,
-only these abilities fail.
+issues of a [Linear](https://linear.app) team. They need the
+[secret](#secrets) `LINEAR_API_KEY`: a personal API key, which you make in Linear under
+**Settings > Security & access**.
 
 ```sh
 bun src/main.ts run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
@@ -277,6 +318,9 @@ Effect.fnUntraced(function* ({ host }) {
 
 - Give each step of a workflow its own name. With the same name, a second step gets the
   result of the first.
+- If a declared secret is in a field with a rule, such as a pattern, `<redacted>` can break
+  that rule. A step accepts this, but the call of a tool then crashes, after the ability did
+  its work. So do not return a secret.
 - A step that is cut off runs again from its start. So be careful with an ability that
   writes or destroys, and with a composite: all its abilities run again.
 - In a schedule or a webhook, call an ability as in any other code: `yield* PingHost` gives

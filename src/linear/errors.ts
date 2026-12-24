@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-/** Linear refused the API key, or there is none. */
+/** Linear refused the API key. */
 export class LinearAccessDenied extends Schema.TaggedError<LinearAccessDenied>()(
   "LinearAccessDenied",
   { reason: Schema.String },

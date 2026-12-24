@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-import { Context, Effect, Layer, Option, Redacted, Schema } from "effect";
+import { Context, Effect, Layer, Redacted, Schema } from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -28,13 +28,14 @@ const Reply = Schema.Struct({
 interface LinearContract {
   /** Send one GraphQL document and decode its `data`. */
   readonly request: <A, I>(
+    key: Redacted.Redacted,
     document: string,
     variables: Schema.JsonObject,
     data: Schema.Codec<A, I>,
   ) => Effect.Effect<A, LinearAccessDenied | LinearRequestFailed>;
 }
 
-/** The GraphQL API of the Linear workspace that `LINEAR_API_KEY` opens. */
+/** The GraphQL API of Linear. The key says which workspace it is. */
 export class Linear extends Context.Service<Linear, LinearContract>()(
   "suco/linear/Linear",
 ) {
@@ -73,16 +74,8 @@ export class Linear extends Context.Service<Linear, LinearContract>()(
       );
 
       return Linear.of({
-        request: Effect.fnUntraced(function* (document, variables, data) {
-          if (Option.isNone(linear.apiKey)) {
-            return yield* LinearAccessDenied.make({
-              reason: "Set LINEAR_API_KEY to a personal API key of Linear",
-            });
-          }
-          const reply = yield* send(linear.apiKey.value, {
-            query: document,
-            variables,
-          });
+        request: Effect.fnUntraced(function* (key, document, variables, data) {
+          const reply = yield* send(key, { query: document, variables });
           const [error] = reply.errors ?? [];
           if (error !== undefined) {
             return yield* error.extensions?.code === "AUTHENTICATION_ERROR"

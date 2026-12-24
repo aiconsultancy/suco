@@ -163,7 +163,7 @@ test("a missing or wrong API key is an access problem", () =>
     Effect.gen(function* () {
       const { url } = yield* linearWorkspace;
       expect(yield* failure.pipe(Effect.provide(abilitiesAt(url)))).toEqual([
-        "LinearAccessDenied",
+        "SecretMissing",
         expect.stringContaining("LINEAR_API_KEY"),
       ]);
       const wrong = abilitiesAt(url, { LINEAR_API_KEY: "wrong" });

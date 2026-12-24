@@ -37,13 +37,20 @@ export const CreateLinearIssueLive = CreateLinearIssue.live(
   Effect.gen(function* () {
     const linear = yield* Linear;
 
-    return Effect.fn(function* ({ team, ...issue }) {
-      const { teams } = yield* linear.request(FIND_TEAM, { team }, FoundTeam);
+    return Effect.fn(function* ({ team, ...issue }, { secrets }) {
+      const key = yield* secrets.LINEAR_API_KEY;
+      const { teams } = yield* linear.request(
+        key,
+        FIND_TEAM,
+        { team },
+        FoundTeam,
+      );
       const [found] = teams.nodes;
       if (found === undefined) {
         return yield* LinearTeamNotFound.make({ team });
       }
       const { issueCreate } = yield* linear.request(
+        key,
         CREATE_ISSUE,
         { input: { ...issue, teamId: found.id } },
         Created,

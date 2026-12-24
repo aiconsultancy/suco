@@ -9,12 +9,22 @@ import {
   type ToolSpec,
 } from "@alchemy.run/ai/Tool";
 import { RuntimeContext } from "alchemy/RuntimeContext";
-import { Effect, Exit, Layer, Option, Ref, Schema } from "effect";
+import {
+  ConfigProvider,
+  Effect,
+  Exit,
+  Layer,
+  Option,
+  Redacted,
+  Ref,
+  Schema,
+} from "effect";
 import { DurableDeferred, Workflow, WorkflowEngine } from "effect/workflow";
 import {
   Ability,
   type AbilityClass,
   type AbilityKey,
+  SecretMissing,
 } from "../src/ability/index.ts";
 import { asTool, runStep, withoutHistory } from "../src/alchemy/index.ts";
 
@@ -222,6 +232,69 @@ test("a step keeps the tag and the fields of a declared error", () =>
       Effect.timeout("4 seconds"),
     ),
   ));
+
+const Email = Schema.String.check(Schema.isPattern(/^[a-z]+@example.com$/u));
+class NotInvited extends Schema.TaggedError<NotInvited>()("NotInvited", {
+  email: Email,
+}) {}
+class Invite extends Ability("invite", {
+  description: "Invite a user.",
+  effect: "writes",
+  input: { fail: Schema.Boolean },
+  output: { email: Email },
+  errors: [SecretMissing, NotInvited],
+  secrets: { INVITE_USER: "the name of a user" },
+}) {}
+const inviteLive = Invite.live(
+  Effect.succeed(
+    Effect.fnUntraced(function* ({ fail }, { secrets }) {
+      const email = `${Redacted.value(yield* secrets.INVITE_USER)}@example.com`;
+      return fail ? yield* NotInvited.make({ email }) : { email };
+    }),
+  ),
+);
+
+test("a step stores a hidden secret in a field that has a rule", () => {
+  const Invites = Workflow.make("Invites", {
+    payload: { id: Schema.String },
+    success: Schema.Array(Schema.String),
+    idempotencyKey: ({ id }) => id,
+  });
+  const invitesLayer = Invites.toLayer(
+    Effect.fnUntraced(function* () {
+      const done = yield* runStep("one", Invite, { fail: false });
+      const refused = yield* Effect.flip(
+        runStep("two", Invite, { fail: true }),
+      );
+      return [
+        done.email,
+        refused._tag === "NotInvited" ? refused.email : refused._tag,
+      ];
+    }, Effect.orDie),
+  );
+  const email = "<redacted>@example.com";
+  return Effect.runPromise(
+    Invites.execute({ id: "a" }).pipe(
+      Effect.map((emails) => {
+        expect(emails).toEqual([email, email]);
+      }),
+      Effect.provide(
+        invitesLayer.pipe(
+          Layer.provideMerge(WorkflowEngine.layerMemory),
+          Layer.provideMerge(inviteLive.layer),
+          Layer.provide([
+            withoutHistory,
+            ConfigProvider.layer(
+              ConfigProvider.fromUnknown({ INVITE_USER: "somebody" }),
+            ),
+          ]),
+        ),
+      ),
+      Effect.scoped,
+      Effect.timeout("4 seconds"),
+    ),
+  );
+});
 
 const workflowLayer = Welcome.toLayer(
   Effect.fnUntraced(function* () {

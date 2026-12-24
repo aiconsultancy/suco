@@ -32,6 +32,9 @@ export const contractOf = (contract: AbilityContract) => ({
   input: jsonSchemaOf(contract.input),
   output: jsonSchemaOf(contract.output),
   errors: contract.errors.map(jsonSchemaOf),
+  ...(Object.keys(contract.secrets).length === 0
+    ? {}
+    : { secrets: contract.secrets }),
   ...Option.match(contract.state, {
     onNone: () => ({}),
     onSome: ({ schema, scope }) => ({

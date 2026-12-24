@@ -42,12 +42,16 @@ export const FindLinearIssuesLive = FindLinearIssues.live(
   Effect.gen(function* () {
     const linear = yield* Linear;
 
-    return Effect.fn(function* ({ team, title, openOnly = false, ...page }) {
+    return Effect.fn(function* (
+      { team, title, openOnly = false, ...page },
+      { secrets },
+    ) {
       const filter = {
         ...(title === undefined ? {} : { title: { eqIgnoreCase: title } }),
         ...(openOnly ? { state: OPEN } : {}),
       };
       const { teams } = yield* linear.request(
+        yield* secrets.LINEAR_API_KEY,
         FIND_ISSUES,
         { team, filter, ...page },
         Found,

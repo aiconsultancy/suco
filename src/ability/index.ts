@@ -2,9 +2,11 @@ export {
   AbilityContractViolation,
   AbilityFailed,
   InvalidAbilityInput,
+  SecretMissing,
 } from "./errors.ts";
 export { StateUnavailable } from "../state/service.ts";
 export { errorNamesOf, labelOf } from "./internal/label.ts";
+export { type AbilitySecrets, checkedBefore } from "./internal/secrets.ts";
 export type { AbilityState } from "./internal/state.ts";
 export {
   AbilityEffect,

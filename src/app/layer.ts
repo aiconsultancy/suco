@@ -8,6 +8,7 @@ import { Linear } from "../linear/index.ts";
 import { localRunsLayer, memoryRunsLayer, RunLog } from "../runs/index.ts";
 import { localStatesLayer, memoryStatesLayer } from "../state/index.ts";
 import { catalogueLayer } from "./abilities.ts";
+import { secretsLayer } from "./secrets.ts";
 
 /** Stdout carries results and MCP messages, so logs go to stderr. */
 export const loggingLayer = Layer.mergeAll(
@@ -67,6 +68,7 @@ const statesLayer = Layer.unwrap(
 
 /** What every command needs. */
 export const hostLayer = Digest.layerWebCrypto.pipe(
+  Layer.provideMerge(secretsLayer),
   Layer.provideMerge(BunServices.layer),
   Layer.provideMerge(loggingLayer),
 );

@@ -19,6 +19,13 @@ import {
   InvalidAbilityInput,
 } from "./errors.ts";
 import {
+  type AbilitySecrets,
+  checkedBefore,
+  hideSecrets,
+  readSecrets,
+  type SecretDeclarations,
+} from "./internal/secrets.ts";
+import {
   type AbilityState,
   connectState,
   type StateDeclaration,
@@ -58,6 +65,8 @@ export interface AbilityContract<
   readonly error: Failure;
   /** What it remembers between calls. */
   readonly state: Option.Option<StateDeclaration>;
+  /** The secrets that it and the abilities it uses need, and what each is. */
+  readonly secrets: SecretDeclarations;
 }
 
 export interface AnyAbility {
@@ -122,23 +131,40 @@ export type AbilityHandler<
   input: Schema.Struct<I>["Type"],
 ) => Effect.Effect<Schema.Struct<O>["Type"], E[number]["Type"]>;
 
-type StatefulHandler<
+/** A handler that also gets what only its own ability can use. */
+type HandlerWith<
   I extends Fields,
   O extends Fields,
   E extends ReadonlyArray<Schema.Top>,
-  S extends Fields,
+  Own,
 > = (
   input: Schema.Struct<I>["Type"],
-  state: AbilityState<Schema.Struct<S>["Type"]>,
+  own: Own,
 ) => ReturnType<AbilityHandler<I, O, E>>;
 
-/** What `live` takes. It gets the state only if the contract declares it. */
+interface OwnSecrets<K extends SecretDeclarations> {
+  readonly secrets: AbilitySecrets<K>;
+}
+
+/** What `live` takes. It gets the state and the secrets that the contract declares. */
 type Behaviour<
   I extends Fields,
   O extends Fields,
   E extends ReadonlyArray<Schema.Top>,
   S extends Fields,
-> = [S] extends [never] ? AbilityHandler<I, O, E> : StatefulHandler<I, O, E, S>;
+  K extends SecretDeclarations,
+> = [S] extends [never]
+  ? [K] extends [never]
+    ? AbilityHandler<I, O, E>
+    : HandlerWith<I, O, E, OwnSecrets<K>>
+  : [K] extends [never]
+    ? HandlerWith<I, O, E, AbilityState<Schema.Struct<S>["Type"]>>
+    : HandlerWith<
+        I,
+        O,
+        E,
+        AbilityState<Schema.Struct<S>["Type"]> & OwnSecrets<K>
+      >;
 
 const KEY_PREFIX = "suco/abilities/";
 /**
@@ -228,6 +254,7 @@ export const Ability = <
   const E extends ReadonlyArray<TaggedError> = readonly [],
   const Uses extends ReadonlyArray<AnyAbility> = readonly [],
   S extends PureFields = never,
+  const K extends SecretDeclarations = never,
 >(
   name: Name,
   options: {
@@ -246,12 +273,17 @@ export const Ability = <
       readonly initial: Schema.Struct<S>["Type"];
       readonly scope?: StateScope;
     };
+    /**
+     * The secrets that the ability needs, and what each is, as in
+     * `{ LINEAR_API_KEY: "a personal API key of Linear" }`.
+     */
+    readonly secrets?: K;
   },
 ) => {
   const input = structOf(options.input);
   const output = structOf(options.output);
   const errors = options.errors ?? [];
-  const error = Schema.Union(errors);
+  const error: Schema.Codec<E[number]["Type"], unknown> = Schema.Union(errors);
   const uses = (options.uses ?? []).map((used) => used.contract);
   const state = options.state && {
     schema: Schema.Struct(options.state.fields),
@@ -276,6 +308,11 @@ export const Ability = <
     errors,
     error,
     state: Option.fromUndefinedOr(state),
+    secrets: Object.assign(
+      {},
+      ...uses.map((used) => used.secrets),
+      options.secrets,
+    ),
   } satisfies AbilityContract<Name>;
 
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
@@ -286,8 +323,8 @@ export const Ability = <
   const checkError = Schema.encodeUnknownEffect(error);
 
   const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input));
-  const encodeOutput = Schema.encodeUnknownEffect(Schema.toCodecJson(output));
-  const encodeError = Schema.encodeUnknownEffect(Schema.toCodecJson(error));
+  const encodeOutput = Schema.encodeUnknownEffect(checkedBefore(output));
+  const encodeError = Schema.encodeUnknownEffect(checkedBefore(error));
 
   const boundAs = Effect.fnUntraced(function* (name: string) {
     const handler = yield* Tag;
@@ -334,7 +371,7 @@ export const Ability = <
     > = Tag;
 
     static live<Err, R>(
-      build: Effect.Effect<Behaviour<I, O, E, S>, Err, R> &
+      build: Effect.Effect<Behaviour<I, O, E, S, K>, Err, R> &
         MatchesUses<R, Uses>,
     ) {
       const layerAs = Effect.fnUntraced(function* (name: string) {
@@ -350,10 +387,20 @@ export const Ability = <
         const log = yield* RunLog;
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
-        const handler: StatefulHandler<I, O, E, S> = yield* build.pipe(
-          showOnly(uses),
-        );
-        const memory = connectState(yield* AbilityStates, name, state);
+        const handler: HandlerWith<
+          I,
+          O,
+          E,
+          AbilityState<Schema.Struct<S>["Type"]> & OwnSecrets<K>
+        > = yield* build.pipe(showOnly(uses));
+        const secrets = yield* readSecrets(options.secrets);
+        const hide = yield* hideSecrets(secrets);
+        const hideInOutput = hide(output);
+        const hideInError = hide(error);
+        const own = {
+          ...connectState(yield* AbilityStates, name, state),
+          secrets,
+        };
         return Tag.of((value) =>
           log
             .record(
@@ -361,15 +408,20 @@ export const Ability = <
               checkInput(value).pipe(
                 Effect.catch(violation("input")),
                 Effect.flatMap((valid) =>
-                  Effect.suspend(() => handler(valid, memory)).pipe(
-                    showOnly([]),
+                  Effect.suspend(() => handler(valid, own)).pipe(showOnly([])),
+                ),
+                Effect.catch((failure) =>
+                  checkError(failure).pipe(
+                    Effect.andThen(hideInError(failure)),
+                    Effect.catch(violation("error")),
+                    Effect.flatMap(Effect.fail),
                   ),
                 ),
-                Effect.tapError((failure) =>
-                  checkError(failure).pipe(Effect.catch(violation("error"))),
-                ),
                 Effect.flatMap((result) =>
-                  checkOutput(result).pipe(Effect.catch(violation("output"))),
+                  checkOutput(result).pipe(
+                    Effect.flatMap(hideInOutput),
+                    Effect.catch(violation("output")),
+                  ),
                 ),
               ),
             )

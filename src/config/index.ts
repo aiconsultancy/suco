@@ -5,7 +5,6 @@ import {
   Layer,
   type LogLevel,
   Option,
-  type Redacted,
   Schema,
 } from "effect";
 
@@ -21,8 +20,6 @@ export interface AppConfigContract {
   /** `memory`, an absolute path, or none for the user's state directory. */
   readonly data: Option.Option<string>;
   readonly linear: {
-    /** A personal API key. Without one, only the Linear abilities fail. */
-    readonly apiKey: Option.Option<Redacted.Redacted>;
     readonly url: string;
   };
 }
@@ -40,7 +37,6 @@ export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()(
         Config.option,
       );
       const linear = {
-        apiKey: yield* Config.Redacted("LINEAR_API_KEY").pipe(Config.option),
         url: yield* Config.String("LINEAR_API_URL").pipe(
           Config.withDefault("https://api.linear.app/graphql"),
         ),
