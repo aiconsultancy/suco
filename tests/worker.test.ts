@@ -36,6 +36,7 @@ Hello.live(Effect.succeed(({ name }) => Effect.succeed({ text: name })));
 console.log(asTool(Hello).toolName, typeof runStep);
 console.log(InspectRunsLive.contract.name, typeof sqlHistory(), typeof sqlState);
 console.log(typeof Linear.layer, typeof Subspace.layer);
+console.log(typeof Subspace.layerWithToken);
 `;
 
 test("a Worker can load abilities and the Alchemy bridge", async () => {
@@ -62,6 +63,6 @@ test("a Worker can load abilities and the Alchemy bridge", async () => {
   ]);
   expect(stderr.toString()).toBe("");
   expect(stdout.toString().trim()).toBe(
-    "hello function\ninspect-runs object object\nobject object",
+    "hello function\ninspect-runs object object\nobject object\nobject",
   );
 });

@@ -3,14 +3,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Effect, Fiber, Schema } from "effect";
+import { ConfigProvider, Effect, Fiber, Layer, Schema } from "effect";
+import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
+import { RunLog } from "suco/runs";
 import { serve } from "../../linear/tests/fixtures/linear.ts";
-import { NewSubspaceIssue } from "../client/index.ts";
+import { NewSubspaceIssue, Subspace } from "../client/index.ts";
 import { CommentOnSubspaceIssue } from "../src/comment-on-subspace-issue/contract.ts";
 import { CreateSubspaceIssue } from "../src/create-subspace-issue/contract.ts";
 import { EnsureSubspaceIssue } from "../src/ensure-subspace-issue/contract.ts";
 import { FindSubspaceIssues } from "../src/find-subspace-issues/contract.ts";
+import { FindSubspaceIssuesLive } from "../src/find-subspace-issues/live.ts";
 import { ReadSubspaceIssue } from "../src/read-subspace-issue/contract.ts";
 import { UpdateSubspaceIssue } from "../src/update-subspace-issue/contract.ts";
 import { abilitiesWith, connected } from "./fixtures/subspace-abilities.ts";
@@ -280,6 +283,42 @@ test("a token goes only to a safe address, and a wrong one is refused", () =>
       }
     }).pipe(Effect.scoped),
   ));
+
+test("with a token, an ability needs no files and no programs", () => {
+  // The types show it: a service that is missing here is a mistake for TypeScript.
+  const search = (env: Settings) =>
+    FindSubspaceIssues.pipe(
+      Effect.flatMap((findIssues) => findIssues({})),
+      Effect.provide(
+        FindSubspaceIssuesLive.layer.pipe(
+          Layer.provide([Subspace.layerWithToken, RunLog.layerNoop]),
+          // oxlint-disable-next-line effecttsgo/unstable-api-usage -- the app uses the same client
+          Layer.provide(FetchHttpClient.layer),
+          Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+        ),
+      ),
+    );
+  return Effect.runPromise(
+    Effect.gen(function* () {
+      const { url } = yield* subspaceServer;
+      expect(
+        yield* search({ SUBSPACE_API_URL: url, SUBSPACE_TOKEN: TOKEN }),
+      ).toEqual({ issues: [], next: null });
+      // Without an address, the token must not go to a program on this computer.
+      for (const env of [
+        { SUBSPACE_API_URL: url },
+        { SUBSPACE_TOKEN: TOKEN },
+      ]) {
+        expect(yield* Effect.flip(search(env))).toMatchObject({
+          _tag: "SubspaceNotConnected",
+          reason: expect.stringContaining(
+            "SUBSPACE_TOKEN and SUBSPACE_API_URL",
+          ),
+        });
+      }
+    }).pipe(Effect.scoped),
+  );
+});
 
 test.each([
   ["a page of a proxy", "<h1>Bad gateway</h1>", 502, "HTTP 502"],

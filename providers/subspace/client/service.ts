@@ -1,5 +1,12 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-import { Context, Effect, Layer, type Redacted, Schema } from "effect";
+import {
+  Context,
+  Effect,
+  Layer,
+  type Option,
+  type Redacted,
+  Schema,
+} from "effect";
 import {
   HttpClient,
   HttpClientRequest,
@@ -11,7 +18,11 @@ import {
   SubspaceRefused,
   SubspaceUnavailable,
 } from "./errors.ts";
-import { type Connection, signInToSubspace } from "./internal/connection.ts";
+import {
+  type Connection,
+  connectWithToken,
+  signInToSubspace,
+} from "./internal/connection.ts";
 
 const TIMEOUT = "15 seconds";
 
@@ -75,98 +86,115 @@ interface SubspaceContract {
   ) => SubspaceAccount;
 }
 
+const clientWith = <E, R>(
+  connection: Effect.Effect<
+    (
+      token: Option.Option<Redacted.Redacted>,
+    ) => Effect.Effect<Connection, SubspaceNotConnected>,
+    E,
+    R
+  >,
+) =>
+  Effect.gen(function* () {
+    const http = yield* HttpClient.HttpClient;
+    const connect = yield* connection;
+
+    const failed = (reason: string) => SubspaceUnavailable.make({ reason });
+
+    const exchange = Effect.fnUntraced(
+      function* <A, I>(
+        { origin, token }: Connection,
+        method: HttpMethod.HttpMethod,
+        path: string,
+        answer: Schema.Codec<A, I>,
+        {
+          query = {},
+          body,
+        }: { readonly query?: Query; readonly body?: Schema.JsonObject },
+      ) {
+        const request = HttpClientRequest.make(method)(
+          `${origin}/api/v1${path}`,
+        ).pipe(
+          HttpClientRequest.bearerToken(token),
+          HttpClientRequest.setUrlParams(query),
+        );
+        const response = yield* http.execute(
+          body === undefined
+            ? request
+            : yield* HttpClientRequest.bodyJson(request, body),
+        );
+        const { status } = response;
+        if (status < 400) {
+          return yield* HttpIncomingMessage.schemaBodyJson(answer)(response);
+        }
+        const reason = yield* HttpIncomingMessage.schemaBodyJson(Problem)(
+          response,
+        ).pipe(
+          Effect.map(({ detail }) => detail),
+          Effect.orElseSucceed(() => `HTTP ${String(status)}`),
+        );
+        return yield* status < 500
+          ? SubspaceRefused.make({ status, reason })
+          : failed(reason);
+      },
+      Effect.timeout(TIMEOUT),
+      Effect.catchTags({
+        HttpClientError: ({ message }) => failed(message),
+        HttpBodyError: ({ message }) => failed(message),
+        SchemaError: ({ message }) =>
+          failed(`Suco does not know this answer: ${message}`),
+        TimeoutError: () => failed(`Subspace did not answer in ${TIMEOUT}`),
+      }),
+    );
+
+    const as: SubspaceContract["as"] = (token) => {
+      const send = <A, I>(
+        method: HttpMethod.HttpMethod,
+        path: string,
+        answer: Schema.Codec<A, I>,
+        content: {
+          readonly query?: Query;
+          readonly body?: Schema.JsonObject;
+        },
+      ) =>
+        Effect.option(token).pipe(
+          Effect.flatMap(connect),
+          Effect.flatMap((connected) =>
+            exchange(connected, method, path, answer, content),
+          ),
+        );
+
+      return {
+        get: (path, answer, query = {}) => send("GET", path, answer, { query }),
+        send: (method, path, body, answer) =>
+          send(method, path, answer, { body }),
+        me: send("GET", "/me", Me, {}),
+        projectId: (project) =>
+          send(
+            "GET",
+            `/projects/${encodeURIComponent(project)}`,
+            Project,
+            {},
+          ).pipe(Effect.map(({ id }) => id)),
+      };
+    };
+
+    const client: SubspaceContract = { as };
+    return client;
+  });
+
 /** The API of Subspace. */
 export class Subspace extends Context.Service<Subspace, SubspaceContract>()(
   "suco/subspace/Subspace",
 ) {
-  static readonly layer = Layer.effect(
-    Subspace,
-    Effect.gen(function* () {
-      const http = yield* HttpClient.HttpClient;
-      const connect = yield* signInToSubspace;
-
-      const failed = (reason: string) => SubspaceUnavailable.make({ reason });
-
-      const exchange = Effect.fnUntraced(
-        function* <A, I>(
-          { origin, token }: Connection,
-          method: HttpMethod.HttpMethod,
-          path: string,
-          answer: Schema.Codec<A, I>,
-          {
-            query = {},
-            body,
-          }: { readonly query?: Query; readonly body?: Schema.JsonObject },
-        ) {
-          const request = HttpClientRequest.make(method)(
-            `${origin}/api/v1${path}`,
-          ).pipe(
-            HttpClientRequest.bearerToken(token),
-            HttpClientRequest.setUrlParams(query),
-          );
-          const response = yield* http.execute(
-            body === undefined
-              ? request
-              : yield* HttpClientRequest.bodyJson(request, body),
-          );
-          const { status } = response;
-          if (status < 400) {
-            return yield* HttpIncomingMessage.schemaBodyJson(answer)(response);
-          }
-          const reason = yield* HttpIncomingMessage.schemaBodyJson(Problem)(
-            response,
-          ).pipe(
-            Effect.map(({ detail }) => detail),
-            Effect.orElseSucceed(() => `HTTP ${String(status)}`),
-          );
-          return yield* status < 500
-            ? SubspaceRefused.make({ status, reason })
-            : failed(reason);
-        },
-        Effect.timeout(TIMEOUT),
-        Effect.catchTags({
-          HttpClientError: ({ message }) => failed(message),
-          HttpBodyError: ({ message }) => failed(message),
-          SchemaError: ({ message }) =>
-            failed(`Suco does not know this answer: ${message}`),
-          TimeoutError: () => failed(`Subspace did not answer in ${TIMEOUT}`),
-        }),
-      );
-
-      const as: SubspaceContract["as"] = (token) => {
-        const send = <A, I>(
-          method: HttpMethod.HttpMethod,
-          path: string,
-          answer: Schema.Codec<A, I>,
-          content: {
-            readonly query?: Query;
-            readonly body?: Schema.JsonObject;
-          },
-        ) =>
-          Effect.option(token).pipe(
-            Effect.flatMap(connect),
-            Effect.flatMap((connection) =>
-              exchange(connection, method, path, answer, content),
-            ),
-          );
-
-        return {
-          get: (path, answer, query = {}) =>
-            send("GET", path, answer, { query }),
-          send: (method, path, body, answer) =>
-            send(method, path, answer, { body }),
-          me: send("GET", "/me", Me, {}),
-          projectId: (project) =>
-            send(
-              "GET",
-              `/projects/${encodeURIComponent(project)}`,
-              Project,
-              {},
-            ).pipe(Effect.map(({ id }) => id)),
-        };
-      };
-
-      return Subspace.of({ as });
-    }),
+  /** Without a token, it uses the sign-in of Subspace on this computer. */
+  static readonly layer = signInToSubspace.pipe(
+    clientWith,
+    Layer.effect(Subspace),
+  );
+  /** It needs a token, and no files or programs. So it also works in a Cloudflare Worker. */
+  static readonly layerWithToken = connectWithToken.pipe(
+    clientWith,
+    Layer.effect(Subspace),
   );
 }

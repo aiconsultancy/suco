@@ -64,6 +64,25 @@ const originOf = (address: string) => {
       });
 };
 
+const connectTo = (address: string, token: Redacted.Redacted) =>
+  Effect.map(originOf(address), (origin): Connection => ({ origin, token }));
+
+/** Get a connection for the next request. The user must give the token and the address. */
+export const connectWithToken = Config.String("SUBSPACE_API_URL").pipe(
+  Config.option,
+  Effect.map(
+    (address) => (token: Option.Option<Redacted.Redacted>) =>
+      Option.match(Option.all([address, token]), {
+        onNone: () =>
+          SubspaceNotConnected.make({
+            reason:
+              "Set SUBSPACE_TOKEN and SUBSPACE_API_URL to use Subspace here.",
+          }),
+        onSome: ([url, own]) => connectTo(url, own),
+      }),
+  ),
+);
+
 /** Get a connection for the next request, with the token of the user if there is one. */
 export const signInToSubspace = Effect.gen(function* () {
   // Only for a token of the user. The helper of Subspace knows its own address.
@@ -127,10 +146,6 @@ export const signInToSubspace = Effect.gen(function* () {
   return (token: Option.Option<Redacted.Redacted>) =>
     Option.match(token, {
       onNone: () => signIn,
-      onSome: (own) =>
-        Effect.map(originOf(url), (origin): Connection => ({
-          origin,
-          token: own,
-        })),
+      onSome: (own) => connectTo(url, own),
     });
 });

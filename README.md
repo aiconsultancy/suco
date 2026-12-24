@@ -390,7 +390,8 @@ suco run ensure-subspace-issue --input \
 - **Sign in.** If Subspace is set up on your computer, there is nothing to do: Suco asks the
   helper of Subspace in `~/.subspace` for a token, and does not keep it. This needs Node.js. In
   other places, such as a server, set the [secret](#secrets) `SUBSPACE_TOKEN`, and
-  `SUBSPACE_API_URL` to the address of your Subspace.
+  `SUBSPACE_API_URL` to the address of your Subspace. In a Cloudflare Worker, provide
+  `Subspace.layerWithToken` in place of `Subspace.layer`: it needs no files and no programs.
 - **Who wrote it.** Suco uses your account. So each text that it writes starts with a line such
   as "On behalf of George (Claude Opus 5.5)". Without `agent` in the input, it says "Suco".
   An agent with an account of its own in Subspace writes as itself.
@@ -456,7 +457,7 @@ Effect.fnUntraced(function* ({ host }) {
 
 The program must provide the `layer` of each ability, for example `InspectRunsLive.layer` from
 `suco/history`, and what it needs. `suco/linear` and `suco/subspace` also have the client that
-their abilities need, such as `Linear.layer`. `sqlHistory` keeps the run history and
+their abilities need, such as `Linear.layer` and, in a Worker, `Subspace.layerWithToken`. `sqlHistory` keeps the run history and
 `sqlState` keeps the state, in the SQL database of your program. In a Cloudflare Worker that
 is D1:
 
