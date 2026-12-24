@@ -53,15 +53,15 @@ for approval, so set the approval rules in your agent.
 
 ## Words
 
-| Word      | Meaning                                                 | Where            |
-| --------- | ------------------------------------------------------- | ---------------- |
-| Ability   | The whole capability, such as `ping-host`               | `src/abilities/` |
-| Contract  | What it takes, what it returns and how it fails         | `contract.ts`    |
-| Behaviour | How it does the work                                    | `live.ts`        |
-| Composite | An ability that calls other abilities, listed in `uses` | `check-hosts`    |
-| Run       | One execution, linked to the run that called it         | `src/runs/`      |
-| Catalogue | The abilities that agents and people can find           | `src/catalogue/` |
-| Namespace | Who an added ability is from, as in `laranja/say-hello` | `src/library/`   |
+| Word      | Meaning                                                 | Where                 |
+| --------- | ------------------------------------------------------- | --------------------- |
+| Ability   | The whole capability, such as `ping-host`               | `packages/abilities/` |
+| Contract  | What it takes, what it returns and how it fails         | `contract.ts`         |
+| Behaviour | How it does the work                                    | `live.ts`             |
+| Composite | An ability that calls other abilities, listed in `uses` | `check-hosts`         |
+| Run       | One execution, linked to the run that called it         | `src/runs/`           |
+| Catalogue | The abilities that agents and people can find           | `src/catalogue/`      |
+| Namespace | Who an added ability is from, as in `laranja/say-hello` | `src/library/`        |
 
 ## Run history
 
@@ -391,7 +391,7 @@ suco run create-ability --input \
 ```
 
 This writes the contract, the behaviour and a test, and prints the next steps.
-See [AGENTS.md](AGENTS.md) for the rules and `src/abilities/check-hosts` for a
+See [AGENTS.md](AGENTS.md) for the rules and `packages/abilities/src/check-hosts` for a
 composite.
 
 ## Use abilities in Alchemy

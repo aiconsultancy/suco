@@ -259,8 +259,12 @@ export default defineConfig({
   },
   overrides: [
     {
-      // Production source (src/**): Effect-first posture, ambient bans, ceilings, and custom Effect AF rules
-      files: ["src/**/*.ts"],
+      // Production source: Effect-first posture, ambient bans, ceilings, and custom Effect AF rules
+      files: [
+        "src/**/*.ts",
+        "packages/*/index.ts",
+        "packages/*/{src,clients}/**/*.ts",
+      ],
       rules: {
         "oxc/no-async-await": "error",
         "node/no-top-level-await": "error",
@@ -304,8 +308,8 @@ export default defineConfig({
     // Generated directly from tests/architecture-policy.json (layers, neighbours, public entrypoints, hostBridges)
     ...buildArchitectureOverrides(typedPolicy),
     {
-      // Tests (anchored to repository tests/ root; never matches files inside src/)
-      files: ["tests/**/*.ts"],
+      // Tests (anchored to the tests/ root of the repository or a package; never matches files inside src/)
+      files: ["tests/**/*.ts", "packages/*/tests/**/*.ts"],
       rules: {
         "effect-af/no-bun-test-module-mock": "error",
         "effect-af/test-returns-promise": "error",

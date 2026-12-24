@@ -8,7 +8,9 @@ import {
   withAbilities,
 } from "./fixtures/own-abilities.ts";
 
-const ABILITIES = fileURLToPath(new URL("../src/abilities", import.meta.url));
+const ABILITIES = fileURLToPath(
+  new URL("../packages/abilities/src", import.meta.url),
+);
 
 const good = {
   "say-hello/contract.ts": contract("SayHello", "say-hello"),

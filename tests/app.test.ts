@@ -45,7 +45,7 @@ test("every ability folder is registered under its own name", () =>
       const names = abilities.map(({ contract }) => contract.name);
       expect(names.every(Schema.is(AbilityName))).toBe(true);
       expect(names.toSorted()).toEqual(
-        readdirSync(`${ROOT}/src/abilities`).toSorted(),
+        readdirSync(`${ROOT}/packages/abilities/src`).toSorted(),
       );
     }).pipe(Effect.provide(testApp)),
   ));

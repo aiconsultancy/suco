@@ -3,11 +3,10 @@ import { Effect, Layer, Logger, Option, References } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
+import { builtInClients } from "../../packages/abilities/index.ts";
 import { AppConfig } from "../config/index.ts";
-import { Linear } from "../linear/index.ts";
 import { localRunsLayer, memoryRunsLayer, RunLog } from "../runs/index.ts";
 import { localStatesLayer, memoryStatesLayer } from "../state/index.ts";
-import { Subspace } from "../subspace/index.ts";
 import { catalogueLayer } from "./abilities.ts";
 import { secretsLayer } from "./secrets.ts";
 
@@ -78,11 +77,7 @@ export const hostLayer = Digest.layerWebCrypto.pipe(
 export const appLayer = catalogueLayer.pipe(
   Layer.provideMerge(statesLayer),
   Layer.provide(RunLog.layer.pipe(Layer.provide(runStoreLayer))),
-  Layer.provide(
-    Layer.mergeAll(Linear.layer, Subspace.layer).pipe(
-      Layer.provide(AppConfig.layer),
-    ),
-  ),
+  Layer.provide(builtInClients),
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
   Layer.provide(FetchHttpClient.layer),
   Layer.provide(SecureRandom.layerWebCrypto),

@@ -89,10 +89,13 @@ export const SRC_BANNED_IMPORT_PATHS: readonly RestrictedImportPath[] = [
   { name: "bun:test", message: "Do not import bun:test inside src/." },
 ];
 
+/** In a package, the folder `src` is a slice. The core never names its own `src`. */
+const PACKAGE_ROOT = /^(?:src|packages\/[^/]+)\//;
+
 // Match only local relative and alias imports so a slice named e.g. `http` or
 // `sql` never collides with third-party subpaths like `effect/http` or `effect/sql`.
 function localFolderGlobs(dir: string): readonly string[] {
-  const segment = dir.replace(/^src\//, "");
+  const segment = dir.replace(PACKAGE_ROOT, "");
   return [
     `./${segment}`,
     `./${segment}/**`,
@@ -113,7 +116,7 @@ function publicEntrypointNegations(
   if (slice.public.includes("*")) {
     return [];
   }
-  const segment = slice.dir.replace(/^src\//, "");
+  const segment = slice.dir.replace(PACKAGE_ROOT, "");
   const negations: string[] = [];
 
   for (const pub of slice.public) {

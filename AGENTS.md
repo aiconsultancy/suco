@@ -50,16 +50,21 @@ file.
   `tests/worker.test.ts` fails if it does not. People who use Suco only on their computer
   must not need `@alchemy.run/ai`.
 - **Compose next.** If two or more abilities do the job together, add a
-  composite. `src/abilities/check-hosts` is the example.
-- **Create last.** Scaffold with `create-ability`, then add its `Live` to the
-  list in `src/app/abilities.ts`. The catalogue works out the start order. A test
-  fails if you do not register it.
+  composite. `packages/abilities/src/check-hosts` is the example.
+- **Create last.** Scaffold with `create-ability`, then add its `Live` and its contract
+  to the lists in `packages/abilities/index.ts`. The catalogue works out the start
+  order. A test fails if you do not register it.
+- **The abilities of Suco are a package.** `packages/abilities` is separate from the core
+  in `src`. It imports the core only by its public names, such as `suco` and `suco/runs`,
+  as an ability of a user does. In the core, only `src/app` imports the package. Put a
+  client that several abilities share in `clients/`, and let it read its own settings.
+  The command imports the package by its path, and `package.json` of the core does not
+  list it: `bun add` cannot install a `workspace:` dependency from a Git repository.
 - **One folder per ability.** `contract.ts` says what the ability does.
   `live.ts` holds its behaviour. Import other abilities only by `contract.ts`;
   lint fails if you import another ability's `live.ts`.
 - **Abilities of a user.** `src/library` loads them from `~/.agents/abilities`. They
-  import only what `modules` in `src/app/abilities.ts` lists, so add a new ability of
-  Suco there too. A test fails if you do not. A problem with one of them must not stop
+  import only what `modules` in `src/app/abilities.ts` lists. A problem with one of them must not stop
   Suco, and it must not replace an ability of Suco. `suco add` copies abilities there
   from a Git repository, and must never run their code or replace the work of the user.
   The name of such an ability starts with its owner, as in `laranja/say-hello`.
@@ -110,7 +115,7 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 - **Vertical-slice folders (no top-level mechanism folders):** Never create top-level `src/services/`, `src/schemas/`, `src/layers/`, or `src/errors/`.
   Each domain slice lives in `src/<slice>/` with root files restricted to
   `index.ts`, `service.ts`, `errors.ts`, `schemas.ts` and private helpers under
-  `internal/`.
+  `internal/`. A client in `packages/abilities/clients/<name>/` has the same rules.
 - **Layer order:** `lib -> shared -> contracts -> config -> slices -> abilities -> app`.
   Dependencies point downward only: the optional `contracts` layer holds shared
   transport/wire schemas and errors depending only on `lib` and `shared` (never
@@ -139,7 +144,7 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   and real temp SQLite/FS fixtures. Set `SUCO_DATA` to `memory` or a temporary
   directory, so that a test does not write in the user's run history. Test an
   ability that calls an outside API against an emulator of it, as
-  `tests/abilities/linear.test.ts` does. An emulator can accept what the API
+  `packages/abilities/tests/linear.test.ts` does. An emulator can accept what the API
   refuses, so also check requests against the API's own schema. Zero
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.

@@ -890,7 +890,7 @@ const noPromiseInServiceContract = defineRule({
     const bindings = createEffectBindings();
     const rel = relative(context.cwd, context.filename).replaceAll("\\", "/");
     const isContractFile =
-      /(?:^|\/)src\/[^/]+\/service\.ts$/.test(rel) ||
+      /(?:^|\/)(?:src|clients)\/[^/]+\/service\.ts$/.test(rel) ||
       /(?:^|\/)src\/contracts\//.test(rel);
 
     function reportPromise(node: ESTree.Node): void {
@@ -1089,7 +1089,7 @@ const requireContextKey = defineRule({
           "\\",
           "/",
         );
-        const pathMatch = /(?:^|\/)src\/([^/]+)\//.exec(rel);
+        const pathMatch = /(?:^|\/)(?:src|clients)\/([^/]+)\//.exec(rel);
         const expectedSlice = sliceFromPath ? pathMatch?.[1] : undefined;
 
         const parts = key.split("/");
@@ -1162,7 +1162,9 @@ const sliceFilePlacement = defineRule({
           "\\",
           "/",
         );
-        const match = /^src\/([^/]+)\/(.+)$/.exec(rel);
+        const match = /^(?:src|packages\/[^/]+\/clients)\/([^/]+)\/(.+)$/.exec(
+          rel,
+        );
         if (!match) {
           return;
         }
@@ -1183,7 +1185,7 @@ const sliceFilePlacement = defineRule({
           if (!allowed.has(rest)) {
             context.report({
               node,
-              message: `Unexpected slice root file "${rel}". Allowed root files: ${[...allowed].join(", ")}. Move private modules under src/${dir}/internal/.`,
+              message: `Unexpected slice root file "${rel}". Allowed root files: ${[...allowed].join(", ")}. Move private modules under internal/.`,
             });
           }
           return;
@@ -1192,7 +1194,7 @@ const sliceFilePlacement = defineRule({
         if (segments[0] !== "internal") {
           context.report({
             node,
-            message: `Unexpected slice subdirectory in "${rel}". Non-root domain modules must live under src/${dir}/internal/.`,
+            message: `Unexpected slice subdirectory in "${rel}". Non-root domain modules must live under internal/.`,
           });
         }
       },

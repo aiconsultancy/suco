@@ -10,7 +10,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import { API_KEY, linearWorkspace } from "./fixtures/linear.ts";
+import {
+  API_KEY,
+  linearWorkspace,
+} from "../packages/abilities/tests/fixtures/linear.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const home = mkdtempSync(join(tmpdir(), "suco-secrets-"));

@@ -4,7 +4,7 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
 import { SecureRandom } from "effect/crypto";
-import { InspectRunsLive } from "../src/abilities/inspect-runs/live.ts";
+import { InspectRunsLive } from "suco/abilities/inspect-runs/live";
 import {
   Ability,
   isImplementation,

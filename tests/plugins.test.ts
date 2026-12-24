@@ -31,6 +31,7 @@ import { contract, HELLO, live } from "./fixtures/own-abilities.ts";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const COPY_ENTRIES = [
   "src",
+  "packages",
   "plugins",
   "skills",
   ".claude-plugin",

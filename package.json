@@ -10,19 +10,24 @@
   "bin": {
     "suco": "src/main.ts"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/ability/index.ts",
     "./alchemy": "./src/alchemy/index.ts",
-    "./abilities/*/live": "./src/abilities/*/live.ts",
-    "./abilities/*": "./src/abilities/*/contract.ts",
+    "./runs": "./src/runs/service.ts",
+    "./sharing": "./src/sharing/index.ts",
+    "./abilities/*/live": "./packages/abilities/src/*/live.ts",
+    "./abilities/*": "./packages/abilities/src/*/contract.ts",
     "./server": "./plugins/opencode.ts"
   },
   "scripts": {
     "start": "bun --no-install src/main.ts",
     "typecheck": "bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsrs --noEmit -p tsconfig.abilities.json",
     "typecheck:tsc": "bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.tools.json && bun x --bun --no-install effect-tsgo tsc --noEmit -p tsconfig.abilities.json",
-    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings src tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
+    "lint": "bun x --bun --no-install effect-tsgo oxlint -c oxlint.config.ts --type-aware --deny-warnings src packages tests scripts tools plugins && bun x --bun --no-install oxfmt --check",
     "format": "bun x --bun --no-install oxfmt --write .",
     "test": "bun test",
     "check": "bun run typecheck && bun run lint && bun test"

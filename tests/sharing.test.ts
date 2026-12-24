@@ -9,8 +9,8 @@ import {
 } from "node:fs";
 import { ConfigProvider, Effect, Layer, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { FindSharedAbilities } from "../src/abilities/find-shared-abilities/contract.ts";
-import { FindSharedAbilitiesLive } from "../src/abilities/find-shared-abilities/live.ts";
+import { FindSharedAbilities } from "suco/abilities/find-shared-abilities";
+import { FindSharedAbilitiesLive } from "suco/abilities/find-shared-abilities/live";
 import { RunLog } from "../src/runs/index.ts";
 import { SharedIndex } from "../src/sharing/index.ts";
 import {

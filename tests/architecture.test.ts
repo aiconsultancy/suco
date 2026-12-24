@@ -34,6 +34,10 @@ import rawPolicy from "./architecture-policy.json";
 
 const ROOT = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 const SRC = join(ROOT, "src");
+const ABILITIES = join(ROOT, "packages/abilities");
+/** Files of a package that are not a part of what it does. */
+const NOT_SOURCE =
+  /^packages\/abilities\/(?:node_modules\/|tests\/|package\.json$)/;
 const SOURCE_EXTENSION = /\.(?:ts|tsx|mts)$/;
 const KEBAB_DIR = /^[a-z][a-z0-9-]*$/;
 
@@ -103,6 +107,11 @@ function listDirectories(dir: string, acc: string[] = []): string[] {
   }
   return acc.sort((a, b) => a.localeCompare(b));
 }
+
+const sourceFiles = () =>
+  [...listFiles(SRC), ...listFiles(ABILITIES)].filter(
+    (file) => !NOT_SOURCE.test(file),
+  );
 
 function ownerOf(
   file: string,
@@ -235,7 +244,12 @@ function resolveImportTarget(
         violations.push(`invalid-target:${fromFile}:${specifier}`);
         return undefined;
       }
-      return portable(relative(ROOT, resolved));
+      const target = portable(relative(ROOT, resolved));
+      const home = /^packages\/[^/]+\//.exec(fromFile)?.[0] ?? "";
+      if (!target.startsWith(home)) {
+        violations.push(`outside-package:${fromFile}:${specifier}`);
+      }
+      return target;
     } catch {
       violations.push(`unresolved-import:${fromFile}:${specifier}`);
       return undefined;
@@ -483,7 +497,12 @@ test("folder structure, directory ownership, file extensions, and required files
   const violations: string[] = [];
   const sliceEntries = Object.entries(policy.slices);
 
-  for (const dir of listDirectories(SRC)) {
+  for (const dir of [
+    ...listDirectories(SRC),
+    ...["src", "clients"].flatMap((name) =>
+      listDirectories(join(ABILITIES, name)),
+    ),
+  ]) {
     const base = dir.split("/").at(-1) ?? "";
     if (!KEBAB_DIR.test(base)) {
       violations.push(`directory-case:${dir}`);
@@ -506,7 +525,7 @@ test("folder structure, directory ownership, file extensions, and required files
     }
   }
 
-  for (const file of listFiles(SRC)) {
+  for (const file of sourceFiles()) {
     const abs = join(ROOT, file);
     const stat = lstatSync(abs);
     if (stat.isSymbolicLink() || !stat.isFile()) {
@@ -559,7 +578,7 @@ test("folder structure, directory ownership, file extensions, and required files
 });
 
 test("AST dependency graph, boundaries, Rule of Three, cycles, and file size caps", async () => {
-  const files = listFiles(SRC).filter((file) => SOURCE_EXTENSION.test(file));
+  const files = sourceFiles().filter((file) => SOURCE_EXTENSION.test(file));
   const violations: string[] = [];
 
   for (const file of files) {
@@ -695,21 +714,45 @@ test("Rule of Three counts distinct consuming slices and respects retained excep
 
 test("a unit reaches another unit only by its entry file", () => {
   const graph: SourceGraph = new Map([
-    ["src/abilities/a/contract.ts", new Set()],
-    ["src/abilities/a/live.ts", new Set(["src/abilities/a/contract.ts"])],
+    ["packages/abilities/src/a/contract.ts", new Set()],
     [
-      "src/abilities/b/live.ts",
-      new Set(["src/abilities/a/contract.ts", "src/abilities/a/live.ts"]),
+      "packages/abilities/src/a/live.ts",
+      new Set(["packages/abilities/src/a/contract.ts"]),
+    ],
+    [
+      "packages/abilities/src/b/live.ts",
+      new Set([
+        "packages/abilities/src/a/contract.ts",
+        "packages/abilities/src/a/live.ts",
+      ]),
     ],
   ]);
   expect(
     evaluateBoundaries(graph, policy).filter((entry) =>
       entry.startsWith("unit:"),
     ),
-  ).toEqual(["unit:src/abilities/b/live.ts -> src/abilities/a/live.ts"]);
+  ).toEqual([
+    "unit:packages/abilities/src/b/live.ts -> packages/abilities/src/a/live.ts",
+  ]);
 });
 
-test("documentation src/ path references exist on disk", () => {
+test("a package reaches the core only by its public names", () => {
+  const violations: string[] = [];
+  const file = "packages/abilities/src/inspect-runs/live.ts";
+  for (const specifier of [
+    "suco",
+    "suco/runs",
+    "../write-file/contract.ts",
+    "../../../../src/runs/index.ts",
+  ]) {
+    resolveImportTarget(file, specifier, violations);
+  }
+  expect(violations).toEqual([
+    `outside-package:${file}:../../../../src/runs/index.ts`,
+  ]);
+});
+
+test("documentation path references exist on disk", () => {
   const docs = [
     "AGENTS.md",
     "README.md",
@@ -743,8 +786,8 @@ test("documentation src/ path references exist on disk", () => {
       prevLineProhibits = false;
 
       const matches = [
-        ...line.matchAll(/`(src\/[^`\s]+)`/g),
-        ...line.matchAll(/\]\((src\/[^)\s]+)\)/g),
+        ...line.matchAll(/`((?:src|packages|tests)\/[^`\s]+)`/g),
+        ...line.matchAll(/\]\(((?:src|packages|tests)\/[^)\s]+)\)/g),
       ];
 
       for (const match of matches) {

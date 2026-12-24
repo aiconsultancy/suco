@@ -1,6 +1,8 @@
 [install]
 # Never download a missing package while Suco runs.
 auto = "disable"
+# One `node_modules` for the repository. With a workspace, Bun has another default.
+linker = "hoisted"
 # Save exact versions so every dependency resolves to a pinned version.
 exact = true
 # Supply-chain cool-off: install only package versions published at least

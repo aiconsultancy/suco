@@ -10,7 +10,7 @@
   ],
   "maxNonBlankLines": 1000,
   "softLineLimit": 500,
-  "rootAllowed": ["src/main.ts"],
+  "rootAllowed": ["src/main.ts", "packages/abilities/index.ts"],
   "hostBridges": ["src/main.ts"],
   "loaders": ["src/library/internal/modules.ts"],
   "slices": {
@@ -76,18 +76,24 @@
     },
     "linear": {
       "layer": "slices",
-      "dir": "src/linear",
+      "dir": "packages/abilities/clients/linear",
       "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
-      "public": ["src/linear/index.ts", "src/linear/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config"],
+      "public": [
+        "packages/abilities/clients/linear/index.ts",
+        "packages/abilities/clients/linear/service.ts"
+      ],
+      "neighbours": [],
       "retained": {}
     },
     "subspace": {
       "layer": "slices",
-      "dir": "src/subspace",
+      "dir": "packages/abilities/clients/subspace",
       "required": ["index.ts", "service.ts", "errors.ts", "schemas.ts"],
-      "public": ["src/subspace/index.ts", "src/subspace/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config"],
+      "public": [
+        "packages/abilities/clients/subspace/index.ts",
+        "packages/abilities/clients/subspace/service.ts"
+      ],
+      "neighbours": [],
       "retained": {}
     },
     "catalogue": {
@@ -131,18 +137,10 @@
     },
     "abilities": {
       "layer": "abilities",
-      "dir": "src/abilities",
+      "dir": "packages/abilities/src",
       "required": [],
       "public": ["*"],
-      "neighbours": [
-        "lib",
-        "shared",
-        "runs",
-        "linear",
-        "subspace",
-        "ability",
-        "sharing"
-      ],
+      "neighbours": ["runs", "linear", "subspace", "ability", "sharing"],
       "unitEntry": "contract.ts"
     },
     "app": {

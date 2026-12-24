@@ -7,8 +7,8 @@ import {
   Predicate,
   Schema,
 } from "effect";
-import { ReadResults } from "../src/abilities/read-results/contract.ts";
-import { ReadResultsLive } from "../src/abilities/read-results/live.ts";
+import { ReadResults } from "suco/abilities/read-results";
+import { ReadResultsLive } from "suco/abilities/read-results/live";
 import { Ability } from "../src/ability/index.ts";
 import { RunLog } from "../src/runs/index.ts";
 import { AbilityStates, memoryStatesLayer } from "../src/state/index.ts";

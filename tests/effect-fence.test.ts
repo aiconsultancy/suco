@@ -60,11 +60,11 @@ interface PlantedCase extends FixtureFile {
 // inspect real symbols and cross-slice boundaries across two domain slices.
 const BASE_FIXTURES: readonly FixtureFile[] = [
   {
-    path: "src/abilities/alpha/contract.ts",
+    path: "packages/abilities/src/alpha/contract.ts",
     code: 'export const alpha = "alpha";\n',
   },
   {
-    path: "src/abilities/alpha/live.ts",
+    path: "packages/abilities/src/alpha/live.ts",
     code: 'import { alpha } from "./contract.ts";\nexport const alphaLive = `${alpha} live`;\n',
   },
   {
@@ -296,15 +296,33 @@ const PLANTED_CASES: readonly PlantedCase[] = [
   },
   {
     id: "ability-imports-another-live",
-    path: "src/abilities/beta/f26-other-live.ts",
+    path: "packages/abilities/src/beta/f26-other-live.ts",
     code: 'import { alphaLive } from "../alpha/live.ts";\nexport const leaked = alphaLive;\n',
+    expectRules: ["eslint(no-restricted-imports)"],
+  },
+  {
+    id: "client-imports-an-ability",
+    path: "packages/abilities/clients/linear/internal/f27-upward.ts",
+    code: 'import { alpha } from "../../../src/alpha/contract.ts";\nexport const upward = alpha;\n',
+    expectRules: ["eslint(no-restricted-imports)"],
+  },
+  {
+    id: "client-file-outside-internal",
+    path: "packages/abilities/clients/linear/f28-helper.ts",
+    code: "export const helper = 1;\n",
+    expectRules: ["effect-af(slice-file-placement)"],
+  },
+  {
+    id: "core-imports-an-ability",
+    path: "src/widgets/internal/f29-ability.ts",
+    code: 'import { alpha } from "../../../packages/abilities/src/alpha/contract.ts";\nexport const inCore = alpha;\n',
     expectRules: ["eslint(no-restricted-imports)"],
   },
 ];
 
 const VALID_CASES: readonly FixtureFile[] = [
   {
-    path: "src/abilities/beta/n05-valid-contract-import.ts",
+    path: "packages/abilities/src/beta/n05-valid-contract-import.ts",
     code: 'import { alpha } from "../alpha/contract.ts";\nexport const ok = alpha;\n',
   },
   {
@@ -447,6 +465,7 @@ test("planted-bug fence catches every banned Effect AF pattern and passes valid 
       "--format",
       "json",
       "src",
+      "packages",
       "tests",
     ],
     {

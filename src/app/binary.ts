@@ -3,7 +3,19 @@ import { join, relative } from "node:path";
 
 /** Bump when the compile flags or binary layout change. */
 const FORMAT_VERSION = "suco-bin-v1";
-const LOCKED_FILES = ["bun.lock", "package.json", "tsconfig.json"] as const;
+const FILES = [
+  "bun.lock",
+  "package.json",
+  "tsconfig.json",
+  "packages/abilities/index.ts",
+  "packages/abilities/package.json",
+] as const;
+/** All that is in the binary. If a folder is not here, a change in it is not used. */
+const FOLDERS = [
+  "src",
+  "packages/abilities/clients",
+  "packages/abilities/src",
+] as const;
 /** Where `execv` is. Other systems cannot use the binary. */
 const LIBC: Readonly<Record<string, ReadonlyArray<string>>> = {
   darwin: ["libSystem.B.dylib"],
@@ -19,10 +31,12 @@ export const binaryPath = (root: string): string | undefined => {
     return undefined;
   }
   try {
-    const sources = readdirSync(join(root, "src"), {
-      recursive: true,
-      withFileTypes: true,
-    })
+    const sources = FOLDERS.flatMap((folder) =>
+      readdirSync(join(root, folder), {
+        recursive: true,
+        withFileTypes: true,
+      }),
+    )
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name))
       .sort((a, b) => a.localeCompare(b));
@@ -30,10 +44,7 @@ export const binaryPath = (root: string): string | undefined => {
     hasher.update(
       `${FORMAT_VERSION}\0${Bun.version}\0${Bun.revision}\0${process.platform}\0${process.arch}\0`,
     );
-    for (const file of [
-      ...LOCKED_FILES.map((name) => join(root, name)),
-      ...sources,
-    ]) {
+    for (const file of [...FILES.map((name) => join(root, name)), ...sources]) {
       const bytes = readFileSync(file);
       hasher.update(
         `${relative(root, file).replaceAll("\\", "/")}\0${String(bytes.byteLength)}\0`,

@@ -3,30 +3,11 @@ import { Effect, FileSystem, Layer, Path } from "effect";
 import { Digest, type SecureRandom } from "effect/crypto";
 import type { HttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
-import { CheckHostsLive } from "../abilities/check-hosts/live.ts";
-import { CommentOnSubspaceIssueLive } from "../abilities/comment-on-subspace-issue/live.ts";
-import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
-import { CreateLinearIssueLive } from "../abilities/create-linear-issue/live.ts";
-import { CreateSubspaceIssueLive } from "../abilities/create-subspace-issue/live.ts";
-import { EnsureLinearIssueLive } from "../abilities/ensure-linear-issue/live.ts";
-import { EnsureSubspaceIssueLive } from "../abilities/ensure-subspace-issue/live.ts";
-import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
-import { FindRepeatedWorkLive } from "../abilities/find-repeated-work/live.ts";
-import { FindSharedAbilitiesLive } from "../abilities/find-shared-abilities/live.ts";
-import { FindSubspaceDecisionsLive } from "../abilities/find-subspace-decisions/live.ts";
-import { FindSubspaceIssuesLive } from "../abilities/find-subspace-issues/live.ts";
-import { FindSubspaceProjectsLive } from "../abilities/find-subspace-projects/live.ts";
-import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
-import { PingHostLive } from "../abilities/ping-host/live.ts";
-import { PostSubspaceProjectUpdateLive } from "../abilities/post-subspace-project-update/live.ts";
-import { ProposeSubspaceDecisionLive } from "../abilities/propose-subspace-decision/live.ts";
-import { ReadResultsLive } from "../abilities/read-results/live.ts";
-import { ReadSubspaceDecisionLive } from "../abilities/read-subspace-decision/live.ts";
-import { ReadSubspaceIssueLive } from "../abilities/read-subspace-issue/live.ts";
-import { UpdateSubspaceIssueLive } from "../abilities/update-subspace-issue/live.ts";
-import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
-import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
-import { WriteFileLive } from "../abilities/write-file/live.ts";
+import {
+  builtInAbilities,
+  type BuiltInClients,
+  builtInContracts,
+} from "../../packages/abilities/index.ts";
 import { Catalogue } from "../catalogue/index.ts";
 import {
   addAbilities,
@@ -38,10 +19,8 @@ import {
   trustAbilities,
   trustedFolders,
 } from "../library/index.ts";
-import type { Linear } from "../linear/index.ts";
 import type { RunLog } from "../runs/index.ts";
 import { projectOf } from "../state/index.ts";
-import type { Subspace } from "../subspace/index.ts";
 
 /** What every ability can use besides other abilities. */
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
@@ -50,8 +29,7 @@ type HostServices =
   | HttpClient.HttpClient
   | RunLog
   | SecureRandom.SecureRandom
-  | Linear
-  | Subspace;
+  | BuiltInClients;
 // oxlint-enable effecttsgo/unstable-api-usage
 
 /** What an ability in a folder can import. */
@@ -61,54 +39,7 @@ const modules: Modules = {
   "effect/http": () => import("effect/http"),
   "effect/process": () => import("effect/process"),
   suco: () => import("../ability/index.ts"),
-  "suco/abilities/check-hosts": () =>
-    import("../abilities/check-hosts/contract.ts"),
-  "suco/abilities/create-ability": () =>
-    import("../abilities/create-ability/contract.ts"),
-  "suco/abilities/create-linear-issue": () =>
-    import("../abilities/create-linear-issue/contract.ts"),
-  "suco/abilities/ensure-linear-issue": () =>
-    import("../abilities/ensure-linear-issue/contract.ts"),
-  "suco/abilities/find-linear-issues": () =>
-    import("../abilities/find-linear-issues/contract.ts"),
-  "suco/abilities/find-repeated-work": () =>
-    import("../abilities/find-repeated-work/contract.ts"),
-  "suco/abilities/find-shared-abilities": () =>
-    import("../abilities/find-shared-abilities/contract.ts"),
-  "suco/abilities/inspect-runs": () =>
-    import("../abilities/inspect-runs/contract.ts"),
-  "suco/abilities/ping-host": () =>
-    import("../abilities/ping-host/contract.ts"),
-  "suco/abilities/read-results": () =>
-    import("../abilities/read-results/contract.ts"),
-  "suco/abilities/find-subspace-issues": () =>
-    import("../abilities/find-subspace-issues/contract.ts"),
-  "suco/abilities/read-subspace-issue": () =>
-    import("../abilities/read-subspace-issue/contract.ts"),
-  "suco/abilities/create-subspace-issue": () =>
-    import("../abilities/create-subspace-issue/contract.ts"),
-  "suco/abilities/ensure-subspace-issue": () =>
-    import("../abilities/ensure-subspace-issue/contract.ts"),
-  "suco/abilities/update-subspace-issue": () =>
-    import("../abilities/update-subspace-issue/contract.ts"),
-  "suco/abilities/comment-on-subspace-issue": () =>
-    import("../abilities/comment-on-subspace-issue/contract.ts"),
-  "suco/abilities/find-subspace-projects": () =>
-    import("../abilities/find-subspace-projects/contract.ts"),
-  "suco/abilities/post-subspace-project-update": () =>
-    import("../abilities/post-subspace-project-update/contract.ts"),
-  "suco/abilities/find-subspace-decisions": () =>
-    import("../abilities/find-subspace-decisions/contract.ts"),
-  "suco/abilities/read-subspace-decision": () =>
-    import("../abilities/read-subspace-decision/contract.ts"),
-  "suco/abilities/propose-subspace-decision": () =>
-    import("../abilities/propose-subspace-decision/contract.ts"),
-  "suco/abilities/validate-config": () =>
-    import("../abilities/validate-config/contract.ts"),
-  "suco/abilities/watch-hosts": () =>
-    import("../abilities/watch-hosts/contract.ts"),
-  "suco/abilities/write-file": () =>
-    import("../abilities/write-file/contract.ts"),
+  ...builtInContracts,
 };
 
 /** Where the user keeps abilities for all projects. */
@@ -191,39 +122,11 @@ const loaded = Effect.gen(function* () {
   );
 });
 
-/** Register every ability of Suco here. The catalogue works out the order. */
+/** The abilities that come with Suco, and those that the user added. */
 export const catalogueLayer = Layer.unwrap(
   loaded.pipe(
     Effect.map((others) =>
-      Catalogue.layer<HostServices>(
-        [
-          WriteFileLive,
-          PingHostLive,
-          ValidateConfigLive,
-          CheckHostsLive,
-          WatchHostsLive,
-          CreateAbilityLive,
-          FindRepeatedWorkLive,
-          FindSharedAbilitiesLive,
-          InspectRunsLive,
-          ReadResultsLive,
-          FindLinearIssuesLive,
-          CreateLinearIssueLive,
-          EnsureLinearIssueLive,
-          FindSubspaceIssuesLive,
-          ReadSubspaceIssueLive,
-          CreateSubspaceIssueLive,
-          EnsureSubspaceIssueLive,
-          UpdateSubspaceIssueLive,
-          CommentOnSubspaceIssueLive,
-          FindSubspaceProjectsLive,
-          PostSubspaceProjectUpdateLive,
-          FindSubspaceDecisionsLive,
-          ReadSubspaceDecisionLive,
-          ProposeSubspaceDecisionLive,
-        ],
-        others,
-      ),
+      Catalogue.layer<HostServices>(builtInAbilities, others),
     ),
   ),
 );
