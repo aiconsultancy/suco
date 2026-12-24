@@ -365,6 +365,10 @@ emulator. The key goes to that address.
 
 ## Subspace
 
+The built-in names are deprecated. [Migrate to the optional collection](SUBSPACE.md)
+during the transition release. Both sets of names can run side by side.
+The table and examples below describe the built-ins.
+
 These abilities work with [Subspace](https://github.com/aiconsultancy/subspace), where people
 and agents share their issues, projects and decisions:
 
