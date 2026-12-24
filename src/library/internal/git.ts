@@ -1,7 +1,8 @@
 import { Effect, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { Namespace } from "../../ability/index.ts";
+import { AbilityName, Namespace } from "../../ability/index.ts";
 import { AbilitiesNotAdded } from "../errors.ts";
+import { isHelper, PLACES } from "./offer.ts";
 
 const PATIENCE = "2 minutes";
 
@@ -88,6 +89,42 @@ export const parseSource = Effect.fnUntraced(function* (source: string) {
   return { repository: address, ref, namespace: yield* namespaceOf(address) };
 });
 
+const isAbility = Schema.is(AbilityName);
+
+/** Match findOffer's precedence using only Git tree entries. */
+export const collectionPaths = (files: ReadonlySet<string>) => {
+  for (const place of PLACES) {
+    const prefix = place === "." ? "" : place + "/";
+    const folders = new Set<string>();
+    let offered = false;
+    for (const file of files) {
+      if (!file.startsWith(prefix)) {
+        continue;
+      }
+      const [name = "", entry, deeper] = file.slice(prefix.length).split("/");
+      if (entry === undefined) {
+        continue;
+      }
+      const folder = prefix + name;
+      if (isHelper(name)) {
+        folders.add(folder);
+      } else if (
+        isAbility(name) &&
+        entry === "contract.ts" &&
+        deeper === undefined &&
+        files.has(folder + "/live.ts")
+      ) {
+        folders.add(folder);
+        offered = true;
+      }
+    }
+    if (offered) {
+      return { prefix, folders };
+    }
+  }
+  return { prefix: "", folders: new Set<string>() };
+};
+
 /** Put the files of one commit in `directory`, and get the hash of the commit. */
 export const checkOut = Effect.fnUntraced(
   function* (repository: string, ref: string, directory: string) {
@@ -131,19 +168,61 @@ export const checkOut = Effect.fnUntraced(
       }).pipe(Effect.scoped);
 
     yield* git(NO_SETTINGS, "init", "--quiet");
-    // This needs the settings of the user, for example their credentials.
-    yield* git({}, "fetch", "--quiet", "--depth=1", "--", repository, ref);
-    // A link could point to a file of the user, so Git writes its path as text.
+    // GitHub supports partial fetches. Other servers can require a full fetch.
+    const partial = repository.startsWith("https://github.com/");
     yield* git(
-      NO_SETTINGS,
-      "-c",
-      "core.symlinks=false",
-      "checkout",
+      {},
+      "fetch",
       "--quiet",
-      "--detach",
-      "FETCH_HEAD",
+      "--depth=1",
+      ...(partial ? ["--filter=blob:none"] : []),
+      "--",
+      repository,
+      ref,
     );
-    return yield* git(NO_SETTINGS, "rev-parse", "HEAD");
+    const commit = yield* git(NO_SETTINGS, "rev-parse", "FETCH_HEAD^{commit}");
+    const checkout = ["-c", "core.symlinks=false", "checkout", "--quiet"];
+    if (!partial) {
+      yield* git(NO_SETTINGS, ...checkout, "--detach", commit);
+      return commit;
+    }
+    const tree = yield* git(NO_SETTINGS, "ls-tree", "-rz", commit);
+    const blobs = new Map<string, string>();
+    for (const row of tree.split("\0")) {
+      const match = /^\d+ blob ([0-9a-f]+)\t(.+)$/su.exec(row);
+      if (match?.[1] && match[2]) {
+        blobs.set(match[2], match[1]);
+      }
+    }
+    const { prefix, folders } = collectionPaths(new Set(blobs.keys()));
+    if (folders.size === 0) {
+      return commit;
+    }
+    // Fetch with user credentials before checkout, which disables user filters.
+    const ids = new Set<string>();
+    for (const [file, id] of blobs) {
+      if (
+        file.startsWith(prefix) &&
+        folders.has(file.slice(0, file.indexOf("/", prefix.length)))
+      ) {
+        ids.add(id);
+      }
+    }
+    const objects = [...ids];
+    for (let i = 0; i < objects.length; i += 512) {
+      yield* git(
+        {},
+        "fetch",
+        "--quiet",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--",
+        repository,
+        ...objects.slice(i, i + 512),
+      );
+    }
+    yield* git(NO_SETTINGS, ...checkout, commit, "--", ...folders);
+    return commit;
   },
   (effect, repository) =>
     effect.pipe(

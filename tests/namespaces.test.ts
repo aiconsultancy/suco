@@ -12,7 +12,7 @@ import {
 } from "../src/ability/index.ts";
 import { mcpTools } from "../src/app/mcp.ts";
 import { Catalogue } from "../src/catalogue/index.ts";
-import { parseSource } from "../src/library/internal/git.ts";
+import { collectionPaths, parseSource } from "../src/library/internal/git.ts";
 import { memoryRunsLayer, RunLog } from "../src/runs/index.ts";
 import { memoryStatesLayer } from "../src/state/index.ts";
 import {
@@ -293,3 +293,25 @@ test("two owners do not share state or history, and MCP has a tool for each", ()
     ),
     Effect.runPromise,
   ));
+
+test("partial checkout picks the first collection with an ability and includes its private code", () => {
+  const tree = new Set([
+    "docs/video.mp4",
+    "abilities/read/contract.ts",
+    "_other/file.ts",
+  ]);
+  expect(collectionPaths(tree).folders.size).toBe(0);
+  tree.add("hello/contract.ts");
+  tree.add("hello/live.ts");
+  expect(collectionPaths(tree).folders).toEqual(new Set(["hello", "_other"]));
+  tree.add(".agents/abilities/hello/contract.ts");
+  tree.add(".agents/abilities/hello/live.ts");
+  expect(collectionPaths(tree).folders).toEqual(
+    new Set([".agents/abilities/hello"]),
+  );
+  tree.add("abilities/read/live.ts");
+  tree.add("abilities/_text/more/en.ts");
+  expect(collectionPaths(tree).folders).toEqual(
+    new Set(["abilities/read", "abilities/_text"]),
+  );
+});

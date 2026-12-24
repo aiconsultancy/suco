@@ -236,6 +236,20 @@ If all is right, it writes `abilities.json`: the name, description, effect and s
 ability. Then commit that file, push it to GitHub, and give the repository the topic
 `suco-abilities` there. Suco does not do these last steps for you.
 
+### Share code between abilities
+
+In a collection you publish, put shared code in a sibling folder whose name starts
+with an underscore, such as `abilities/_messages/en.ts`. Import it from an ability
+with `import { greeting } from "../_messages/en.ts"`. Use the same naming rules
+as for abilities after the underscore. Choose a distinct name within your namespace.
+
+`suco add` follows static imports and copies each required helper folder in full.
+Helpers can use other helpers. They have the same import restrictions as abilities
+and run with the same permissions. They do not appear in the index or as tools.
+When a helper changes, update all its installed consumers together. Running
+`suco add owner/repo` updates the collection. For project abilities installed
+with `suco trust`, keep helpers inside each ability folder.
+
 ### Find abilities of other people
 
 ```sh

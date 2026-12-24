@@ -315,7 +315,13 @@ test("the binary loads the abilities of the user, without npm packages", () => {
   using home = temporary();
   const files = {
     "say-hi/contract.ts": contract("SayHi", "say-hi"),
-    "say-hi/live.ts": live("SayHi", HELLO),
+    "say-hi/live.ts": live(
+      "SayHi",
+      "greeting",
+      'import { greeting } from "../_messages/en.ts";',
+    ),
+    "_messages/en.ts":
+      'import { Effect } from "effect"; export const greeting = ' + HELLO,
     "bad-npm/live.ts": 'import isOdd from "is-odd"; isOdd(3);',
   };
   for (const [path, text] of Object.entries(files)) {

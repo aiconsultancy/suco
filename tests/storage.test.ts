@@ -256,10 +256,16 @@ test("a full history forgets its oldest runs, and leaves other files alone", () 
       }).pipe(Effect.provide(historyIn(directory, maxBytes)));
       expect(Math.max(...sizes)).toBeLessThan(2 * maxBytes);
       expect(yield* fs.readFileString(old)).toBe("not ours");
-      expect((yield* fs.readDirectory(directory)).toSorted()).toEqual([
-        "history-1.sqlite",
-        "history.sqlite",
-      ]);
+      const names = (yield* fs.readDirectory(directory)).toSorted();
+      const expected = ["history-1.sqlite", "history.sqlite"];
+      // Apple's SQLite can retain the WAL and shared memory after close.
+      if (
+        process.platform === "darwin" &&
+        names.includes("history.sqlite-wal")
+      ) {
+        expected.push("history.sqlite-shm", "history.sqlite-wal");
+      }
+      expect(names).toEqual(expected);
     }),
   ));
 

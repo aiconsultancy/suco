@@ -71,7 +71,7 @@ export const withAbilities = <A, E>(
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.makeTempDirectoryScoped();
+    const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
     // Many people keep such folders in one place, and link to them.
     yield* fs.makeDirectory(`${home}/dotfiles/agents`, { recursive: true });
     yield* fs.symlink(`${home}/dotfiles/agents`, `${home}/.agents`);
@@ -89,6 +89,7 @@ export const withAbilities = <A, E>(
       env: {
         PATH,
         HOME: home,
+        XDG_STATE_HOME: `${home}/.local/state`,
         SUCO_DATA: "memory",
         // Git sets these when it runs a hook, for example before a commit.
         GIT_DIR: `${home}/project/.git`,

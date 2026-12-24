@@ -1,29 +1,43 @@
 import { Effect, FileSystem, Option, Path } from "effect";
 import { AbilitiesNotAdded } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
-import { findOffer, hasCode, importsOf, type Offer } from "./offer.ts";
+import {
+  findOffer,
+  hasCode,
+  isHelper,
+  importsOf,
+  type Offer,
+} from "./offer.ts";
 import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
 type IsProvided = (specifier: string) => boolean;
 
 /** The abilities in `root` that `names` asks for, and those that they use. */
 const choose = Effect.fnUntraced(function* (
-  { root, names: offered }: Offer,
+  { root, names: offered, helpers }: Offer,
   names: ReadonlyArray<string>,
   namespace: string | undefined,
   isProvided: IsProvided,
   failed: (reason: string) => AbilitiesNotAdded,
 ) {
+  const dependencies = new Map<string, ReadonlyArray<string>>();
   // This grows while the loop reads it.
   const chosen = new Set(names.length > 0 ? names : offered);
   for (const name of chosen) {
-    if (!offered.includes(name)) {
+    if (
+      !offered.includes(name) &&
+      (!helpers.includes(name) || names.includes(name))
+    ) {
       return yield* failed(
         `It has no ability ${name}. It has ${offered.join(", ")}`,
       );
     }
     if (namespace === undefined && isProvided(`suco/abilities/${name}`)) {
       return yield* failed(`Suco has its own ability ${name}`);
+    }
+    const paths = yield* Path.Path;
+    if (yield* hasLink(paths.join(root, name))) {
+      return yield* failed(name + " has a link, which Suco does not copy");
     }
     const { needs, refused } = yield* importsOf(root, name, isProvided).pipe(
       Effect.catchTag("NotTypeScript", ({ message }) => failed(message)),
@@ -33,8 +47,9 @@ const choose = Effect.fnUntraced(function* (
         `${name} imports ${[...refused].join(", ")}, which an ability cannot use`,
       );
     }
+    dependencies.set(name, [...needs]);
     for (const needed of needs) {
-      if (!offered.includes(needed)) {
+      if (!offered.includes(needed) && !helpers.includes(needed)) {
         return yield* failed(
           `${name} imports a file that is not in the folder of an ability`,
         );
@@ -42,7 +57,7 @@ const choose = Effect.fnUntraced(function* (
       chosen.add(needed);
     }
   }
-  return [...chosen].toSorted();
+  return { names: [...chosen].toSorted(), dependencies };
 });
 
 /**
@@ -70,7 +85,10 @@ const replaces = Effect.fnUntraced(function* (
       `The ability in ${target} is from ${origin.value.repository}`,
     );
   }
-  if (origin.value.digest !== (yield* digestOf(target))) {
+  if (
+    (yield* hasLink(target)) ||
+    origin.value.digest !== (yield* digestOf(target))
+  ) {
     return yield* failed(
       `You changed ${target}. Remove that folder to replace it`,
     );
@@ -91,6 +109,131 @@ const hasLink = Effect.fnUntraced(function* (folder: string) {
     isLink(paths.join(folder, entry)),
   );
   return links.length > 0;
+});
+
+interface Change {
+  readonly name: string;
+  readonly target: string;
+  readonly replace: boolean;
+}
+
+/** A different helper would also update every installed consumer of that file. */
+const protectConsumers = Effect.fnUntraced(function* (
+  changes: ReadonlyArray<Change>,
+  home: string,
+  work: string,
+  repository: string,
+  failed: (reason: string) => AbilitiesNotAdded,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const affected = new Set<string>();
+  for (const { name, target, replace } of changes) {
+    if (
+      isHelper(name) &&
+      (!replace ||
+        (yield* digestOf(target)) !== (yield* digestOf(paths.join(work, name))))
+    ) {
+      affected.add(name);
+    }
+  }
+  if (affected.size === 0) {
+    return;
+  }
+  const installed = new Map<string, ReadonlyArray<string>>();
+  for (const name of yield* fs.readDirectory(home)) {
+    const origin = yield* readOrigin(paths.join(home, name)).pipe(
+      Effect.option,
+    );
+    if (Option.isSome(origin) && origin.value.repository === repository) {
+      installed.set(name, origin.value.needs ?? []);
+    }
+  }
+  // Follow the old graph, including helpers imported by other helpers.
+  for (const dependency of affected) {
+    for (const [name, needs] of installed) {
+      if (needs.includes(dependency)) {
+        affected.add(name);
+      }
+    }
+  }
+  const omitted = [...affected].filter(
+    (name) =>
+      !isHelper(name) && !changes.some((change) => change.name === name),
+  );
+  if (omitted.length > 0) {
+    return yield* failed(
+      "Update all abilities using the changed helper together. Include " +
+        omitted.join(", "),
+    );
+  }
+});
+
+/** Leave the original folders available for manual recovery if restoration fails. */
+export const stagingArea = Effect.fnUntraced(function* (
+  directory: string,
+  repository: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* Effect.acquireRelease(
+    fs
+      .makeTempDirectory({ directory, prefix: ".adding-" })
+      .pipe(Effect.map((path) => ({ path, repository, retain: false }))),
+    (area) =>
+      area.retain
+        ? Effect.void
+        : fs
+            .remove(area.path, { recursive: true, force: true })
+            .pipe(Effect.orDie),
+  );
+});
+
+type Area = Effect.Success<ReturnType<typeof stagingArea>>;
+type Move = readonly [string, string];
+
+export const restore = Effect.fnUntraced(function* (
+  area: Area,
+  undo: ReadonlyArray<Move>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const [errors] = yield* Effect.partition(undo, ([from, to]) =>
+    fs.rename(from, to),
+  );
+  if (errors.length > 0) {
+    area.retain = true;
+    return yield* AbilitiesNotAdded.make({
+      repository: area.repository,
+      reason: `Rollback incomplete. Recover original folders ending in .old from ${area.path}`,
+    });
+  }
+});
+
+/** Install only after all checks pass. Undo earlier renames if a later one fails. */
+export const install = Effect.fnUntraced(function* (
+  changes: ReadonlyArray<Change>,
+  area: Area,
+) {
+  const work = area.path;
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const undo: Array<Move> = [];
+  const move = Effect.fnUntraced(function* (from: string, to: string) {
+    yield* fs.rename(from, to);
+    undo.unshift([to, from]);
+  });
+  yield* Effect.forEach(changes, ({ name, target, replace }) =>
+    Effect.gen(function* () {
+      if (replace) {
+        yield* move(target, paths.join(work, name + ".old"));
+      }
+      yield* move(paths.join(work, name), target);
+    }),
+  ).pipe(
+    Effect.catchTag("PlatformError", (error) =>
+      restore(area, undo).pipe(Effect.andThen(Effect.fail(error))),
+    ),
+    Effect.uninterruptible,
+  );
 });
 
 /**
@@ -116,8 +259,8 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     AbilitiesNotAdded.make({ repository: origin.repository, reason });
 
   const copy = Effect.gen(function* () {
-    const names = yield* choose(
-      offer,
+    const { names, dependencies } = yield* choose(
+      options.isSucos ? { ...offer, helpers: [] } : offer,
       options.names,
       namespace,
       options.isProvided,
@@ -125,17 +268,15 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     );
     // On the same disk as the target, so that a rename is enough at the end.
     yield* fs.makeDirectory(directory, { recursive: true });
-    const work = yield* fs.makeTempDirectoryScoped({
-      directory,
-      prefix: ".adding-",
-    });
+    const area = yield* stagingArea(directory, origin.repository);
+    const work = area.path;
     for (const name of names) {
       const folder = paths.join(work, name);
       yield* fs.copy(paths.join(offer.root, name), folder);
       if (yield* hasLink(folder)) {
         return yield* failed(`${name} has a link, which Suco does not copy`);
       }
-      yield* writeOrigin(folder, origin);
+      yield* writeOrigin(folder, origin, dependencies.get(name));
     }
 
     // Check all as late as possible: the user can work there in the meantime.
@@ -154,26 +295,17 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
         : replaces(target, origin.repository, failed);
       return isThere.pipe(Effect.map((replace) => ({ name, target, replace })));
     });
-    yield* Effect.forEach(changes, ({ name, target, replace }) => {
-      const old = paths.join(work, `${name}.old`);
-      // This fails if there is a folder at the target that was not there before.
-      const place = fs.rename(paths.join(work, name), target);
-      return replace
-        ? fs
-            .rename(target, old)
-            .pipe(
-              Effect.andThen(
-                place.pipe(Effect.tapError(() => fs.rename(old, target))),
-              ),
-              Effect.uninterruptible,
-            )
-        : place;
-    });
+    if (!options.isSucos) {
+      yield* protectConsumers(changes, home, work, origin.repository, failed);
+    }
+    yield* install(changes, area);
     return {
       ...origin,
-      abilities: names.map((name) =>
-        namespace === undefined ? name : `${namespace}/${name}`,
-      ),
+      abilities: names
+        .filter((name) => !isHelper(name))
+        .map((name) =>
+          namespace === undefined ? name : `${namespace}/${name}`,
+        ),
     };
   });
 
@@ -189,14 +321,14 @@ export const checkOffered = Effect.fnUntraced(function* (
   name: string,
   isProvided: IsProvided,
 ) {
-  const paths = yield* Path.Path;
   const failed = (reason: string) =>
     AbilitiesNotAdded.make({ repository: offer.root, reason });
-  // On GitHub each repository has an owner, so each ability gets a namespace.
-  yield* choose(offer, [name], "shared", isProvided, failed);
+  const paths = yield* Path.Path;
   if (yield* hasLink(paths.join(offer.root, name))) {
     return yield* failed("It has a link, which Suco does not copy");
   }
+  // On GitHub each repository has an owner, so each ability gets a namespace.
+  yield* choose(offer, [name], "shared", isProvided, failed);
   return undefined;
 });
 

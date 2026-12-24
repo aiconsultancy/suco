@@ -3,7 +3,7 @@ import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { AbilityName } from "../../ability/index.ts";
 
 /** Where a repository can have its abilities. The first that has any counts. */
-const PLACES = ["abilities", ".agents/abilities", "."];
+export const PLACES = ["abilities", ".agents/abilities", "."];
 
 class NotTypeScript extends Schema.TaggedError<NotTypeScript>()(
   "NotTypeScript",
@@ -11,6 +11,9 @@ class NotTypeScript extends Schema.TaggedError<NotTypeScript>()(
 ) {}
 
 const isAbilityName = Schema.is(AbilityName);
+
+export const isHelper = (name: string) =>
+  name.startsWith("_") && isAbilityName(name.slice(1));
 
 const CODE = /\.[cm]?[jt]s$/u;
 
@@ -26,6 +29,7 @@ export interface AbilityFolder {
 export interface Offer {
   readonly root: string;
   readonly names: ReadonlyArray<string>;
+  readonly helpers: ReadonlyArray<string>;
 }
 
 /**
@@ -63,24 +67,26 @@ export const offerOf = Effect.fnUntraced(function* (root: string) {
   const paths = yield* Path.Path;
   const entries = yield* entriesOf(root);
   const folders = yield* Effect.filter(
-    entries.filter((name) => isAbilityName(name)).toSorted(),
+    entries.filter((name) => isAbilityName(name) || isHelper(name)).toSorted(),
     (name) =>
       fs.stat(paths.join(root, name)).pipe(
         Effect.map(({ type }) => type === "Directory"),
         Effect.orElseSucceed(() => false),
       ),
   );
-  const names = yield* Effect.filter(folders, (name) =>
-    Effect.all([
-      fs.exists(paths.join(root, name, "contract.ts")),
-      fs.exists(paths.join(root, name, "live.ts")),
-    ]).pipe(
-      Effect.map(([contract, live]) => contract && live),
-      // It is there but cannot be read. Who needs it gets the reason later.
-      Effect.orElseSucceed(() => true),
-    ),
+  const names = yield* Effect.filter(
+    folders.filter((name) => !isHelper(name)),
+    (name) =>
+      Effect.all([
+        fs.exists(paths.join(root, name, "contract.ts")),
+        fs.exists(paths.join(root, name, "live.ts")),
+      ]).pipe(
+        Effect.map(([contract, live]) => contract && live),
+        // It is there but cannot be read. Who needs it gets the reason later.
+        Effect.orElseSucceed(() => true),
+      ),
   );
-  const offer: Offer = { root, names };
+  const offer: Offer = { root, names, helpers: folders.filter(isHelper) };
   return offer;
 });
 
