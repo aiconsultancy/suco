@@ -53,7 +53,7 @@ const CASES: ReadonlyArray<{
       'import { z } from "zod/v4";',
       "export const all = [AsyncLocalStorage, catchCause, exec, launch, z];",
     ],
-    rules: { "eslint(no-restricted-imports)": 5 },
+    rules: { "eslint(no-restricted-imports)": 4 },
   },
   {
     path: "packages/w/src/globals.ts",

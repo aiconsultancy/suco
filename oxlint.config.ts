@@ -1,75 +1,47 @@
 import { effectNative, strict } from "@effect/tsgo/oxlint-presets";
+import * as Effect from "effect/Effect";
 import { defineConfig, type OxlintConfig } from "oxlint";
 
+const ban = (message: string, ...names: ReadonlyArray<string>) =>
+  names.map((name) => ({ name, message }));
+
 const BANNED_PACKAGES = [
-  ...["node:async_hooks", "async_hooks"].map((name) => ({
-    name,
-    message:
-      "AsyncLocalStorage is forbidden; use Context.Service / Context.Reference.",
-  })),
-  { name: "zod", message: "Use Effect Schema instead of zod." },
-  ...["axios", "undici", "node-fetch", "got", "superagent"].map((name) => ({
-    name,
-    message:
-      "Use HttpClient from effect/http instead of a third-party HTTP client.",
-  })),
+  ...ban("Use a Context.Service.", "node:async_hooks", "async_hooks"),
+  ...ban("Use Schema from effect.", "zod"),
+  ...ban(
+    "Use HttpClient from effect/http.",
+    ...["axios", "undici", "node-fetch", "got", "superagent"],
+  ),
 ];
 const BANNED_SUBPATHS = BANNED_PACKAGES.map(({ name, message }) => ({
   group: [`${name}/**`],
   message,
 }));
+const BANNED_GLOBALS = [
+  ...ban("Use an Effect.", "Promise"),
+  ...ban("Use HttpClient from effect/http.", "fetch"),
+  ...ban("Use Effect.sleep or a Schedule.", "setTimeout", "setInterval"),
+  ...ban("Interrupt the fiber.", "AbortController"),
+  ...ban("Use Clock or DateTime from effect.", "Date"),
+];
 
-const SOURCES = [
-  "packages/*/src/**/*.ts",
-  "providers/*/{index.ts,{src,client}/**/*.ts}",
-];
-const RUN_METHODS = [
-  "runPromise",
-  "runPromiseExit",
-  "runPromiseWith",
-  "runPromiseExitWith",
-  "runSync",
-  "runSyncExit",
-  "runSyncWith",
-  "runSyncExitWith",
-  "runFork",
-  "runForkWith",
-  "runCallback",
-  "runCallbackWith",
-];
-const CATCH_CAUSE_BAN = {
+const CATCH_CAUSE = {
   object: "Effect",
   property: "catchCause",
   message:
     "Use Effect.catchCauseIf((cause) => !Cause.hasInterruptsOnly(cause), ...).",
 };
-const BANNED_SRC_GLOBALS = [
-  {
-    name: "Promise",
-    message: "Use Effect instead of raw Promise in a package.",
-  },
-  {
-    name: "fetch",
-    message: "Use HttpClient from effect/http instead of raw fetch.",
-  },
-  {
-    name: "setTimeout",
-    message: "Use Effect.sleep or Schedule instead of setTimeout.",
-  },
-  {
-    name: "setInterval",
-    message: "Use Effect.repeat + Schedule instead of setInterval.",
-  },
-  {
-    name: "AbortController",
-    message: "Use fiber interruption instead of AbortController.",
-  },
-  {
-    name: "Date",
-    message: "Use Clock / DateTime from effect instead of Date.",
-  },
-];
+const RUN = [
+  { object: "Layer", property: "launch" },
+  ...Object.keys(Effect)
+    .filter((name) => name.startsWith("run"))
+    .map((property) => ({ object: "Effect", property })),
+].map((call) => ({ ...call, message: "Only main.ts and tests can run it." }));
 
+const SOURCES = [
+  "packages/*/src/**/*.ts",
+  "providers/*/{index.ts,{src,client}/**/*.ts}",
+];
 const effectNativeErrors = Object.fromEntries(
   Object.keys(effectNative.rules)
     .filter(
@@ -88,19 +60,7 @@ export default defineConfig({
   },
   plugins: ["import", "effecttsgo", "typescript", "node", "unicorn", "oxc"],
   jsPlugins: [{ name: "effect-af", specifier: "./tools/oxlint/effect-af.ts" }],
-  ignorePatterns: [
-    ".agents/skills/**",
-    ".claude/**",
-    ".codex/**",
-    ".cursor/**",
-    ".git/**",
-    ".local/**",
-    ".opencode/**",
-    "coverage/**",
-    "dist/**",
-    "node_modules/**",
-    "tests/.effect-fence-tmp/**",
-  ],
+  categories: { correctness: "error" },
   rules: {
     ...strict.rules,
     ...effectNativeErrors,
@@ -108,7 +68,6 @@ export default defineConfig({
     "effecttsgo/effect-try-without-catch": "error",
     "effecttsgo/nested-effect-gen-yield": "error",
     "effecttsgo/new-schema-class": "error",
-    "effecttsgo/unsafe-effect-type-assertion": "error",
     "effecttsgo/effect-do-notation": "error",
     "effecttsgo/for-loop-push-to-for-each": "error",
     "effecttsgo/missed-pipeable-opportunity": "error",
@@ -117,28 +76,8 @@ export default defineConfig({
     "effecttsgo/service-not-as-class": "error",
     "effecttsgo/strict-effect-provide": "error",
     "effecttsgo/unnecessary-arrow-block": "error",
-    "effecttsgo/any-unknown-in-error-context": "error",
-    "effecttsgo/no-static-layer-on-service": "off",
     "effecttsgo/schema-class-missing-brand": "off",
     "effecttsgo/schema-number": "off",
-    "effecttsgo/prefer-unsafe-constructor": "off",
-    "effecttsgo/scope-in-layer-effect": "off",
-    "effecttsgo/effect-succeed-with-undefined": "off",
-    "effecttsgo/fail-cause-to-constructor": "off",
-    "effecttsgo/flat-map-conditional-to-filter-or-fail": "off",
-    "effecttsgo/flat-map-identity-to-flatten": "off",
-    "effecttsgo/flat-map-map-to-zip-with": "off",
-    "effecttsgo/flat-map-provide-service-to-provide-service-effect": "off",
-    "effecttsgo/manual-metric-tap-to-track": "off",
-    "effecttsgo/map-const-to-as": "off",
-    "effecttsgo/map-some-catch-no-such-element": "off",
-    "effecttsgo/match-boolean-to-is-success": "off",
-    "effecttsgo/match-to-result-or-option": "off",
-    "effecttsgo/on-exit-failure-to-on-error": "off",
-    "effecttsgo/option-match-boolean-to-predicate": "off",
-    "effecttsgo/option-match-to-combinator": "off",
-    "effecttsgo/result-match-to-from-result": "off",
-    "effecttsgo/suspend-fail-to-fail-sync": "off",
 
     "no-unused-vars": [
       "error",
@@ -148,8 +87,6 @@ export default defineConfig({
         caughtErrorsIgnorePattern: "^_",
       },
     ],
-    "no-useless-escape": "error",
-    "require-yield": "off",
     "eslint/curly": ["error", "all"],
     "eslint/no-nested-ternary": "error",
     "eslint/no-throw-literal": "error",
@@ -166,52 +103,24 @@ export default defineConfig({
     "import/no-self-import": "error",
     "unicorn/filename-case": ["error", { case: "kebabCase" }],
 
-    "typescript/await-thenable": "error",
     "typescript/ban-ts-comment": "error",
     "typescript/consistent-type-assertions": [
       "error",
       { assertionStyle: "never" },
     ],
-    "typescript/no-array-delete": "error",
-    "typescript/no-base-to-string": "error",
-    "typescript/no-duplicate-enum-values": "error",
-    "typescript/no-duplicate-type-constituents": "error",
     "typescript/no-explicit-any": "error",
-    "typescript/no-extra-non-null-assertion": "error",
-    "typescript/no-floating-promises": "error",
-    "typescript/no-for-in-array": "error",
-    "typescript/no-implied-eval": "error",
-    "typescript/no-meaningless-void-operator": "error",
     "typescript/no-misused-promises": "error",
-    "typescript/no-misused-spread": "error",
     "typescript/no-non-null-assertion": "error",
-    "typescript/no-redundant-type-constituents": "error",
-    "typescript/no-this-alias": "error",
     "typescript/no-unnecessary-type-assertion": "error",
-    "typescript/no-unsafe-declaration-merging": "error",
     "typescript/no-unsafe-return": "error",
     "typescript/no-unsafe-type-assertion": "error",
-    "typescript/no-unsafe-unary-minus": "error",
-    "typescript/no-useless-empty-export": "error",
-    "typescript/no-wrapper-object-types": "error",
-    "typescript/prefer-as-const": "error",
-    "typescript/prefer-namespace-keyword": "error",
     "typescript/prefer-optional-chain": "error",
-    "typescript/require-array-sort-compare": "error",
-    "typescript/restrict-template-expressions": "error",
     "typescript/switch-exhaustiveness-check": [
       "error",
       { considerDefaultExhaustiveForUnions: true },
     ],
-    "typescript/triple-slash-reference": "error",
-    "typescript/unbound-method": "error",
 
     "oxc/no-accumulating-spread": "error",
-    "unicorn/no-new-array": "error",
-    "unicorn/no-useless-fallback-in-spread": "error",
-    "unicorn/no-useless-length-check": "error",
-    "unicorn/no-useless-spread": "error",
-    "unicorn/prefer-string-starts-ends-with": "error",
   },
   overrides: [
     {
@@ -222,43 +131,24 @@ export default defineConfig({
         "eslint/no-console": "error",
         "eslint/no-restricted-globals": [
           "error",
-          { globals: BANNED_SRC_GLOBALS, checkGlobalObject: true },
+          { globals: BANNED_GLOBALS, checkGlobalObject: true },
         ],
         "eslint/no-restricted-imports": [
           "error",
           {
             paths: [
               ...BANNED_PACKAGES,
-              { name: "bun:test", message: "Import bun:test only in a test." },
-              {
-                name: "effect/Effect",
-                importNames: [...RUN_METHODS, "catchCause"],
-                message:
-                  "Use Effect.run* only in hostBridges; use Effect.catchCauseIf.",
-              },
-              {
-                name: "effect/Layer",
-                importNames: ["launch"],
-                message: "Call Layer.launch only in declared hostBridges.",
-              },
+              ...ban("Import it only in a test.", "bun:test"),
+              ...ban(
+                'Import it from "effect".',
+                "effect/Effect",
+                "effect/Layer",
+              ),
             ],
             patterns: BANNED_SUBPATHS,
           },
         ],
-        "eslint/no-restricted-properties": [
-          "error",
-          CATCH_CAUSE_BAN,
-          {
-            object: "Layer",
-            property: "launch",
-            message: "Call Layer.launch only in hostBridges.",
-          },
-          ...RUN_METHODS.map((property) => ({
-            object: "Effect",
-            property,
-            message: "Call Effect.run* only in declared hostBridges or tests.",
-          })),
-        ],
+        "eslint/no-restricted-properties": ["error", CATCH_CAUSE, ...RUN],
         "typescript/no-restricted-types": [
           "error",
           {
@@ -276,13 +166,13 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/cli/src/**/*.ts"],
+      files: ["packages/cli/src/{boot,mcp}.ts"],
       rules: { "effecttsgo/strict-effect-provide": "off" },
     },
     {
       // The only file, besides tests, that can run an Effect.
       files: ["packages/cli/src/main.ts"],
-      rules: { "eslint/no-restricted-properties": ["error", CATCH_CAUSE_BAN] },
+      rules: { "eslint/no-restricted-properties": ["error", CATCH_CAUSE] },
     },
     {
       files: ["tests/**/*.ts", "{packages,providers}/*/tests/**/*.ts"],
@@ -296,31 +186,15 @@ export default defineConfig({
             message: "Provide a fresh Layer instead of mock.module.",
           },
         ],
+        "require-yield": "off",
         "effecttsgo/strict-effect-provide": "off",
         "effecttsgo/deterministic-keys": "off",
         "effecttsgo/async-function": "off",
         "effecttsgo/new-promise": "off",
-        "effecttsgo/global-console": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-json": "off",
-        "effecttsgo/global-timers": "off",
-        "effecttsgo/process-env": "off",
-        "effecttsgo/schema-sync": "off",
-        "node/no-process-env": "off",
-      },
-    },
-    {
-      files: ["tools/**/*.ts"],
-      rules: {
-        "effecttsgo/strict-effect-provide": "off",
-        "effecttsgo/async-function": "off",
-        "effecttsgo/global-console": "off",
         "effecttsgo/global-date": "off",
         "effecttsgo/global-json": "off",
         "effecttsgo/process-env": "off",
         "effecttsgo/schema-sync": "off",
-        "effecttsgo/global-error-in-effect-failure": "off",
-        "effecttsgo/any-unknown-in-error-context": "off",
         "node/no-process-env": "off",
       },
     },
