@@ -40,7 +40,6 @@ class Greet extends Ability("greet", {
   errors: [TooLoud],
 }) {}
 
-/** JSON has no dates, so its input and output are different there. */
 class NextDay extends Ability("next-day", {
   description: "Give the next day.",
   effect: "destroys",
@@ -77,7 +76,7 @@ const greetLive = Greet.live(
 );
 const nextDayLive = NextDay.live(
   Effect.succeed(({ day }) =>
-    Effect.succeed({ day: new Date(day.getTime() + 24 * 60 * 60 * 1000) }),
+    Effect.succeed({ day: new Date(day.getTime() + 86_400_000) }),
   ),
 );
 const tallyLive = Tally.live(
@@ -108,14 +107,12 @@ const freshAbilities = () =>
     Layer.provide(withoutHistory),
   );
 
-/** What a harness provides to a tool. These tools use none of it. */
 const harness = Layer.mergeAll(
   Layer.succeed(AI.ToolCall, { conversationId: "a", callId: "b" }),
   Layer.mock(AI.Sandbox, {}),
   Layer.mock(RuntimeContext, { Type: "test", id: "test", env: {} }),
 );
 
-/** Call the tool of an ability with JSON, as each harness does. */
 const callAbility = <const Name extends string, I, O, E>(
   ability: AbilityClass<Name, I, O, E>,
   input: unknown,
@@ -129,70 +126,43 @@ const callAbility = <const Name extends string, I, O, E>(
     return yield* callTool(tool.spec, run, input);
   }).pipe(Effect.provide([freshAbilities(), harness]));
 
-test("an ability is an Alchemy tool with the same contract", () => {
-  const { spec, toolName } = asTool(GreetAll);
-  expect(toolName).toBe("greet-all");
-  expect(spec.description).toBe(
-    "Greet some people, and count them. Effect: writes. Can fail with TooLoud.",
-  );
-  expect(parametersJsonSchema(spec)).toMatchObject({
-    type: "object",
-    required: ["names"],
-  });
-});
-
-test("a harness can repeat only a call that reads", () => {
-  expect(asTool(Greet).spec.replay).toBe("safe");
-  expect(asTool(Tally).spec.replay).toBe("unsafe");
-  expect(asTool(NextDay).spec.replay).toBe("unsafe");
-  // It uses one that writes.
-  expect(asTool(GreetAll).spec.replay).toBe("unsafe");
-});
-
-test("a tool gives the result of its ability as JSON", () =>
+test("asTool maps contracts, replay safety, JSON/Date encoding, errors, and invalid input", () =>
   Effect.runPromise(
-    callAbility(Greet, { name: "Ada" }).pipe(
-      Effect.map((result) => {
-        expect(result).toMatchObject({
-          isError: false,
-          structured: { text: "Hello Ada", at: AT },
-        });
-      }),
-    ),
-  ));
+    Effect.gen(function* () {
+      const { spec, toolName } = asTool(GreetAll);
+      expect(toolName).toBe("greet-all");
+      expect(spec.description).toBe(
+        "Greet some people, and count them. Effect: writes. Can fail with TooLoud.",
+      );
+      expect(parametersJsonSchema(spec)).toMatchObject({
+        type: "object",
+        required: ["names"],
+      });
+      expect([
+        asTool(Greet).spec.replay,
+        asTool(Tally).spec.replay,
+        asTool(NextDay).spec.replay,
+        asTool(GreetAll).spec.replay,
+      ]).toEqual(["safe", "unsafe", "unsafe", "unsafe"]);
 
-test("a tool takes and gives a value that JSON does not have", () =>
-  Effect.runPromise(
-    callAbility(NextDay, { day: AT }).pipe(
-      Effect.map((result) => {
-        expect(result).toMatchObject({
-          isError: false,
-          structured: { day: "2026-12-25T07:00:00.000Z" },
-        });
-      }),
-    ),
-  ));
-
-test("a tool keeps the tag and the fields of a declared error", () =>
-  Effect.runPromise(
-    callAbility(GreetAll, { names: ["Ada", "BOB"] }).pipe(
-      Effect.map((result) => {
-        expect(result).toMatchObject({
-          isError: true,
-          structured: { _tag: "TooLoud", limit: 1 },
-        });
-      }),
-    ),
-  ));
-
-test("a tool refuses input that its ability does not take", () =>
-  Effect.runPromise(
-    callAbility(Greet, { name: "" }).pipe(
-      Effect.exit,
-      Effect.map((exit) => {
-        expect(Exit.isFailure(exit)).toBe(true);
-      }),
-    ),
+      expect(yield* callAbility(Greet, { name: "Ada" })).toMatchObject({
+        isError: false,
+        structured: { text: "Hello Ada", at: AT },
+      });
+      expect(yield* callAbility(NextDay, { day: AT })).toMatchObject({
+        isError: false,
+        structured: { day: "2026-12-25T07:00:00.000Z" },
+      });
+      expect(
+        yield* callAbility(GreetAll, { names: ["Ada", "BOB"] }),
+      ).toMatchObject({
+        isError: true,
+        structured: { _tag: "TooLoud", limit: 1 },
+      });
+      expect(
+        Exit.isFailure(yield* Effect.exit(callAbility(Greet, { name: "" }))),
+      ).toBe(true);
+    }),
   ));
 
 const Approved = DurableDeferred.make("approved");
@@ -202,28 +172,55 @@ const Welcome = Workflow.make("Welcome", {
   error: TooLoud,
   idempotencyKey: ({ id }) => id,
 });
-
 const Shout = Workflow.make("Shout", {
   payload: { name: Schema.String },
   success: Schema.String,
   error: TooLoud,
   idempotencyKey: ({ name }) => name,
 });
-const shoutLayer = Shout.toLayer(
-  Effect.fnUntraced(function* ({ name }) {
-    return (yield* runStep("greet", Greet, { name })).text;
-  }),
-);
 
-test("a step keeps the tag and the fields of a declared error", () =>
+test("runStep preserves declared errors, suspends across deferreds, and caches completed steps", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       expect(yield* Shout.execute({ name: "Ada" })).toBe("Hello Ada");
-      const error = yield* Effect.flip(Shout.execute({ name: "BOB" }));
-      expect(error).toEqual(TooLoud.make({ limit: 1 }));
+      expect(yield* Effect.flip(Shout.execute({ name: "BOB" }))).toEqual(
+        TooLoud.make({ limit: 1 }),
+      );
+
+      const id = yield* Welcome.execute({ id: "a" }, { discard: true });
+      const suspended = Welcome.poll(id).pipe(
+        Effect.map((result) => Option.getOrUndefined(result)?._tag),
+      );
+      while ((yield* suspended) !== "Suspended") {
+        yield* Effect.sleep("5 millis");
+      }
+      expect(yield* (yield* Tally)({ by: 0 })).toEqual({ total: 1 });
+
+      const token = DurableDeferred.tokenFromExecutionId(Approved, {
+        workflow: Welcome,
+        executionId: id,
+      });
+      yield* DurableDeferred.succeed(Approved, { token, value: undefined });
+      expect(yield* Welcome.execute({ id: "a" })).toEqual([1, 11, 1]);
+      expect(yield* (yield* Tally)({ by: 0 })).toEqual({ total: 11 });
     }).pipe(
       Effect.provide(
-        shoutLayer.pipe(
+        Layer.mergeAll(
+          Shout.toLayer(
+            Effect.fnUntraced(function* ({ name }) {
+              return (yield* runStep("greet", Greet, { name })).text;
+            }),
+          ),
+          Welcome.toLayer(
+            Effect.fnUntraced(function* () {
+              const first = yield* runStep("count one", Tally, { by: 1 });
+              yield* DurableDeferred.await(Approved);
+              const second = yield* runStep("count ten", Tally, { by: 10 });
+              const same = yield* runStep("count one", Tally, { by: 100 });
+              return [first.total, second.total, same.total];
+            }),
+          ),
+        ).pipe(
           Layer.provideMerge(WorkflowEngine.layerMemory),
           Layer.provideMerge(freshAbilities()),
         ),
@@ -233,45 +230,32 @@ test("a step keeps the tag and the fields of a declared error", () =>
     ),
   ));
 
-const Email = Schema.String.check(Schema.isPattern(/^[a-z]+@example.com$/u));
-class NotInvited extends Schema.TaggedError<NotInvited>()("NotInvited", {
-  email: Email,
-}) {}
-class Invite extends Ability("invite", {
-  description: "Invite a user.",
-  effect: "writes",
-  input: { fail: Schema.Boolean },
-  output: { email: Email },
-  errors: [SecretMissing, NotInvited],
-  secrets: { INVITE_USER: "the name of a user" },
-}) {}
-const inviteLive = Invite.live(
-  Effect.succeed(
-    Effect.fnUntraced(function* ({ fail }, { secrets }) {
-      const email = `${Redacted.value(yield* secrets.INVITE_USER)}@example.com`;
-      return fail ? yield* NotInvited.make({ email }) : { email };
-    }),
-  ),
-);
-
-test("a step stores a hidden secret in a field that has a rule", () => {
+test("runStep stores a hidden secret in a field that has a pattern rule", () => {
+  const Email = Schema.String.check(Schema.isPattern(/^[a-z]+@example.com$/u));
+  class NotInvited extends Schema.TaggedError<NotInvited>()("NotInvited", {
+    email: Email,
+  }) {}
+  class Invite extends Ability("invite", {
+    description: "Invite a user.",
+    effect: "writes",
+    input: { fail: Schema.Boolean },
+    output: { email: Email },
+    errors: [SecretMissing, NotInvited],
+    secrets: { INVITE_USER: "the name of a user" },
+  }) {}
+  const inviteLive = Invite.live(
+    Effect.succeed(
+      Effect.fnUntraced(function* ({ fail }, { secrets }) {
+        const email = `${Redacted.value(yield* secrets.INVITE_USER)}@example.com`;
+        return fail ? yield* NotInvited.make({ email }) : { email };
+      }),
+    ),
+  );
   const Invites = Workflow.make("Invites", {
     payload: { id: Schema.String },
     success: Schema.Array(Schema.String),
     idempotencyKey: ({ id }) => id,
   });
-  const invitesLayer = Invites.toLayer(
-    Effect.fnUntraced(function* () {
-      const done = yield* runStep("one", Invite, { fail: false });
-      const refused = yield* Effect.flip(
-        runStep("two", Invite, { fail: true }),
-      );
-      return [
-        done.email,
-        refused._tag === "NotInvited" ? refused.email : refused._tag,
-      ];
-    }, Effect.orDie),
-  );
   const email = "<redacted>@example.com";
   return Effect.runPromise(
     Invites.execute({ id: "a" }).pipe(
@@ -279,7 +263,18 @@ test("a step stores a hidden secret in a field that has a rule", () => {
         expect(emails).toEqual([email, email]);
       }),
       Effect.provide(
-        invitesLayer.pipe(
+        Invites.toLayer(
+          Effect.fnUntraced(function* () {
+            const done = yield* runStep("one", Invite, { fail: false });
+            const refused = yield* Effect.flip(
+              runStep("two", Invite, { fail: true }),
+            );
+            return [
+              done.email,
+              refused._tag === "NotInvited" ? refused.email : refused._tag,
+            ];
+          }, Effect.orDie),
+        ).pipe(
           Layer.provideMerge(WorkflowEngine.layerMemory),
           Layer.provideMerge(inviteLive.layer),
           Layer.provide([
@@ -295,46 +290,3 @@ test("a step stores a hidden secret in a field that has a rule", () => {
     ),
   );
 });
-
-const workflowLayer = Welcome.toLayer(
-  Effect.fnUntraced(function* () {
-    const first = yield* runStep("count one", Tally, { by: 1 });
-    yield* DurableDeferred.await(Approved);
-    const second = yield* runStep("count ten", Tally, { by: 10 });
-    const same = yield* runStep("count one", Tally, { by: 100 });
-    return [first.total, second.total, same.total];
-  }),
-);
-
-test("a workflow waits between steps, and does not repeat one that ended", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const id = yield* Welcome.execute({ id: "a" }, { discard: true });
-      const suspended = Welcome.poll(id).pipe(
-        Effect.map((result) => Option.getOrUndefined(result)?._tag),
-      );
-      while ((yield* suspended) !== "Suspended") {
-        yield* Effect.sleep("5 millis");
-      }
-      // Nothing ran after the wait.
-      expect(yield* (yield* Tally)({ by: 0 })).toEqual({ total: 1 });
-
-      const token = DurableDeferred.tokenFromExecutionId(Approved, {
-        workflow: Welcome,
-        executionId: id,
-      });
-      yield* DurableDeferred.succeed(Approved, { token, value: undefined });
-      // A step with the name of an earlier one gets its result.
-      expect(yield* Welcome.execute({ id: "a" })).toEqual([1, 11, 1]);
-      expect(yield* (yield* Tally)({ by: 0 })).toEqual({ total: 11 });
-    }).pipe(
-      Effect.provide(
-        workflowLayer.pipe(
-          Layer.provideMerge(WorkflowEngine.layerMemory),
-          Layer.provideMerge(freshAbilities()),
-        ),
-      ),
-      Effect.scoped,
-      Effect.timeout("4 seconds"),
-    ),
-  ));
