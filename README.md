@@ -5,15 +5,14 @@ Effect Schema for its input, output and errors. It can be small (ping a host) or
 a workflow made of other abilities.
 
 ```sh
-bun add -g git@github.com:aiconsultancy/suco.git   # install or update the `suco` command
+bun add -g github:aiconsultancy/suco   # install or update the `suco` command
 suco list                # find an ability
 suco list ping           # find by words in names and descriptions
 suco show check-hosts    # read its Schemas and the abilities it uses
 suco run ping-host --input '{"host":"127.0.0.1"}'
 ```
 
-You need [Bun](https://bun.sh) 1.5 or later, and access to this repository with Git. If your
-shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
+You need [Bun](https://bun.sh) 1.5 or later. If your shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
 
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
 exit code is 1.
@@ -22,13 +21,13 @@ exit code is 1.
 
 Suco is a plugin for three agents. It gives them every ability as an MCP tool, and
 a skill that says when to look for one. [Bun](https://bun.sh) 1.5 or later must be
-on your `PATH`, and Git must have access to this repository.
+on your `PATH`.
 
-| Agent       | Install                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| Claude Code | `claude plugin marketplace add aiconsultancy/suco`, then `claude plugin install suco@aiconsultancy`              |
-| Codex       | `codex plugin marketplace add git@github.com:aiconsultancy/suco.git`, then `codex plugin add suco@aiconsultancy` |
-| OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                                  |
+| Agent       | Install                                                                                             |
+| ----------- | --------------------------------------------------------------------------------------------------- |
+| Claude Code | `claude plugin marketplace add aiconsultancy/suco`, then `claude plugin install suco@aiconsultancy` |
+| Codex       | `codex plugin marketplace add aiconsultancy/suco`, then `codex plugin add suco@aiconsultancy`       |
+| OpenCode    | `opencode plugin add github:aiconsultancy/suco`                                                     |
 
 The first start installs the locked dependencies, which takes a few seconds. On Linux
 and macOS it also compiles Suco in the background, to a file of about 170 MB in
