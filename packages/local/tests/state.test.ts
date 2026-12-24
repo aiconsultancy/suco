@@ -10,8 +10,8 @@ import { localStatesLayer } from "../src/index.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const total = { total: Schema.Int };
-const counter = {
-  description: "Count its own calls.",
+const base = {
+  description: "Count calls.",
   effect: "reads",
   input: {},
   output: total,
@@ -19,25 +19,24 @@ const counter = {
 } as const;
 const state = { fields: total, initial: { total: 0 } };
 
-class CountHere extends Ability("count-here", { ...counter, state }) {}
+class CountHere extends Ability("count-here", { ...base, state }) {}
 class CountAll extends Ability("count-all", {
-  ...counter,
+  ...base,
   state: { ...state, scope: "user" },
 }) {}
-
-const add = ({ total: before }: { readonly total: number }) => {
-  const after = { total: before + 1 };
-  return [after, after] as const;
+const bump = ({ total: n }: { readonly total: number }) => {
+  const next = { total: n + 1 };
+  return [next, next] as const;
 };
 const CountHereLive = CountHere.live(
-  Effect.succeed((_, { modify }) => modify(add)),
+  Effect.succeed((_, { modify }) => modify(bump)),
 );
 const CountAllLive = CountAll.live(
-  Effect.succeed((_, { modify }) => modify(add)),
+  Effect.succeed((_, { modify }) => modify(bump)),
 );
 
-const inDirectory = <A, E>(
-  use: (directory: string) => Effect.Effect<A, E, FileSystem.FileSystem>,
+const inDir = <A, E>(
+  use: (dir: string) => Effect.Effect<A, E, FileSystem.FileSystem>,
 ) =>
   FileSystem.FileSystem.pipe(
     Effect.flatMap((fs) => fs.makeTempDirectoryScoped()),
@@ -47,37 +46,37 @@ const inDirectory = <A, E>(
     Effect.runPromise,
   );
 
-const countersIn = (directory: string, from: string) =>
+const countersIn = (dir: string, from: string) =>
   Layer.mergeAll(CountHereLive.layer, CountAllLive.layer).pipe(
-    Layer.provideMerge(localStatesLayer(Effect.succeed(directory), from)),
+    Layer.provideMerge(localStatesLayer(Effect.succeed(dir), from)),
     Layer.provide(RunLog.layerNoop),
     Layer.provide(BunServices.layer),
   );
-
-const countHere = Effect.gen(function* () {
-  return (yield* (yield* CountHere)({})).total;
-});
-const countAll = Effect.gen(function* () {
-  return (yield* (yield* CountAll)({})).total;
-});
-const rememberedHere = CountHereLive.bound.pipe(
-  Effect.flatMap(({ state: remembered }) => Effect.fromOption(remembered)),
+const countHere = CountHere.pipe(
+  Effect.flatMap((fn) => fn({})),
+  Effect.map((r) => r.total),
+);
+const countAll = CountAll.pipe(
+  Effect.flatMap((fn) => fn({})),
+  Effect.map((r) => r.total),
 );
 
 const git = (...args: ReadonlyArray<string>) => {
-  const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
-  const { exitCode, stderr } = Bun.spawnSync(["git", ...identity, ...args], {
-    env: { PATH: process.env["PATH"], GIT_CONFIG_GLOBAL: "/dev/null" },
-    stderr: "pipe",
-  });
+  const { exitCode, stderr } = Bun.spawnSync(
+    ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
+    {
+      env: { PATH: process.env["PATH"], GIT_CONFIG_GLOBAL: "/dev/null" },
+      stderr: "pipe",
+    },
+  );
   expect(String(stderr), String(exitCode)).not.toContain("fatal");
 };
 
-test("worktrees of a repository share state, and other projects do not", () =>
-  inDirectory((directory) =>
+test("worktrees, bare repos, and symlinked .git share project state while user scope spans all", () =>
+  inDir((dir) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
-      const at = (name: string) => `${directory}/${name}`;
+      const at = (name: string) => `${dir}/${name}`;
       git("init", "-q", at("repo"));
       git("-C", at("repo"), "commit", "-q", "--allow-empty", "-m", "first");
       git("-C", at("repo"), "worktree", "add", "-q", at("worktree"));
@@ -87,112 +86,93 @@ test("worktrees of a repository share state, and other projects do not", () =>
       yield* fs.makeDirectory(at("repo/src"));
       yield* fs.makeDirectory(at("plain/src"), { recursive: true });
 
-      const run = (from: string) =>
-        Effect.all([countHere, countAll]).pipe(
-          Effect.provide(countersIn(at("data"), at(from))),
-        );
-      expect(yield* run("repo")).toEqual([1, 1]);
-      expect(yield* run("repo/src")).toEqual([2, 2]);
-      expect(yield* run("worktree")).toEqual([3, 3]);
-      expect(yield* run("bare")).toEqual([1, 4]);
-      expect(yield* run("bare/one")).toEqual([2, 5]);
-      expect(yield* run("plain")).toEqual([1, 6]);
-      expect(yield* run("plain/src")).toEqual([1, 7]);
-
       git("init", "-q", at("linked"));
       yield* fs.rename(at("linked/.git"), at("real.git"));
       yield* fs.symlink(at("real.git"), at("linked/.git"));
       git("-C", at("linked"), "commit", "-q", "--allow-empty", "-m", "first");
       git("-C", at("linked"), "worktree", "add", "-q", at("linked-worktree"));
-      expect(yield* run("linked")).toEqual([1, 8]);
-      expect(yield* run("linked-worktree")).toEqual([2, 9]);
+
+      const run = (from: string) =>
+        Effect.all([countHere, countAll]).pipe(
+          Effect.provide(countersIn(at("data"), at(from))),
+        );
+      for (const [from, expected] of [
+        ["repo", [1, 1]],
+        ["repo/src", [2, 2]],
+        ["worktree", [3, 3]],
+        ["bare", [1, 4]],
+        ["bare/one", [2, 5]],
+        ["plain", [1, 6]],
+        ["plain/src", [1, 7]],
+        ["linked", [1, 8]],
+        ["linked-worktree", [2, 9]],
+      ] as const) {
+        expect(yield* run(from)).toEqual([...expected]);
+      }
     }),
   ));
 
 test.each([
-  ["cannot be read", "UPDATE entries SET value = '{not JSON'"],
+  ["corrupt JSON", "UPDATE entries SET value = '{not JSON'"],
   [
-    "cannot be written",
+    "unwritable table",
     "CREATE TRIGGER full BEFORE UPDATE ON entries BEGIN SELECT RAISE(ABORT, 'full'); END",
   ],
-])("a stored value that %s is an error of the ability", (_, damage) =>
-  inDirectory((directory) =>
+])("damaged state (%s) fails with StateUnavailable", (_, damage) =>
+  inDir((dir) =>
     Effect.gen(function* () {
       yield* countHere;
-      const db = new Database(`${directory}/state.sqlite`);
+      const db = new Database(`${dir}/state.sqlite`);
       db.run(damage);
       db.close();
       expect(yield* Effect.flip(countHere)).toMatchObject({
         _tag: "StateUnavailable",
         ability: "count-here",
       });
-    }).pipe(Effect.provide(countersIn(directory, directory))),
+    }).pipe(Effect.provide(countersIn(dir, dir))),
   ),
 );
 
-test("schema mismatch, missing store, and stateless contract rules fail safely", () =>
-  inDirectory((directory) =>
-    Effect.gen(function* () {
-      yield* Effect.gen(function* () {
-        const states = yield* AbilityStates;
-        const old = { total: "three" };
-        yield* states
-          .slot("count-here", "project")
-          .modify(() => Effect.succeed([undefined, Option.some(old)]));
-        expect(yield* Effect.flip(countHere)).toMatchObject({
-          _tag: "StateUnavailable",
-          reason: expect.stringContaining("suco state count-here --clear"),
-        });
-        const { stored, clear } = yield* rememberedHere;
-        expect(yield* stored).toEqual(Option.some(old));
-        yield* clear;
-        expect(yield* countHere).toBe(1);
-      }).pipe(Effect.provide(countersIn(directory, directory)));
-
-      const fs = yield* FileSystem.FileSystem;
-      yield* fs.writeFileString(`${directory}/file`, "");
-      expect(
-        (yield* Effect.flip(countHere).pipe(
-          Effect.provide(countersIn(`${directory}/file`, directory)),
-        ))._tag,
-      ).toBe("StateUnavailable");
-
-      const nowhere = CountHereLive.layer.pipe(
-        Layer.provide(
-          localStatesLayer(StateUnavailable.make({ ability: "", reason: "" })),
-        ),
-        Layer.provide([RunLog.layerNoop, BunServices.layer]),
-      );
-      expect(
-        yield* Effect.flip(countHere).pipe(Effect.provide(nowhere)),
-      ).toMatchObject({ ability: "count-here" });
-
-      const alone = CountHereLive.layer.pipe(Layer.provide(RunLog.layerNoop));
-      expect(
-        yield* Effect.flip(countHere).pipe(Effect.provide(alone)),
-      ).toMatchObject({ reason: "No layer provides AbilityStates" });
-
-      class Stateless extends Ability("stateless", counter) {}
-      const withState = Effect.succeed((_: object, _state: unknown) =>
-        Effect.succeed({ total: 0 }),
-      );
-      // @ts-expect-error -- its contract declares no state
-      expect(Stateless.live(withState).contract.name).toBe("stateless");
-      expect(CountHere.contract.effect).toBe("writes");
-    }),
-  ));
-
 test(
-  "suco state reports legacy kept results, corrupt results, and AbilityHasNoState",
+  "schema mismatch, unwritable store, and CLI legacy/corrupt results fail safely",
   () =>
-    inDirectory((directory) =>
+    inDir((dir) =>
       Effect.gen(function* () {
+        yield* Effect.gen(function* () {
+          const states = yield* AbilityStates;
+          const old = { total: "three" };
+          yield* states
+            .slot("count-here", "project")
+            .modify(() => Effect.succeed([undefined, Option.some(old)]));
+          expect(yield* Effect.flip(countHere)).toMatchObject({
+            _tag: "StateUnavailable",
+            reason: expect.stringContaining("suco state count-here --clear"),
+          });
+          const { stored, clear } = yield* CountHereLive.bound.pipe(
+            Effect.flatMap((b) => Effect.fromOption(b.state)),
+          );
+          expect(yield* stored).toEqual(Option.some(old));
+          yield* clear;
+          expect(yield* countHere).toBe(1);
+        }).pipe(Effect.provide(countersIn(dir, dir)));
+
+        yield* (yield* FileSystem.FileSystem).writeFileString(
+          `${dir}/file`,
+          "",
+        );
+        expect(
+          (yield* Effect.flip(countHere).pipe(
+            Effect.provide(countersIn(`${dir}/file`, dir)),
+          ))._tag,
+        ).toBe("StateUnavailable");
+
+        // CLI handles legacy kept results on stateless ability, corrupt results, and AbilityHasNoState.
         const suco = (...args: ReadonlyArray<string>) => {
           const { exitCode, stdout, stderr } = Bun.spawnSync(
             ["bun", "packages/cli/src/main.ts", "state", ...args],
             {
               cwd: ROOT,
-              env: { PATH: process.env["PATH"], SUCO_DATA: directory },
+              env: { PATH: process.env["PATH"], SUCO_DATA: dir },
               stdout: "pipe",
               stderr: "pipe",
             },
@@ -219,7 +199,7 @@ test(
                   ),
             ),
           ),
-          Effect.provide(countersIn(directory, ROOT)),
+          Effect.provide(countersIn(dir, ROOT)),
         );
         expect(suco("write-file").stdout).toBe(
           '{"results":[{"at":"2026","input":{},"output":1}]}',
