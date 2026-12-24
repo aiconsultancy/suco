@@ -148,7 +148,7 @@ test("the catalogue refuses names and dependencies it cannot trust", () =>
         yield* rejection(catalogueOf(AnswerLive, ImpostorLive)),
       ).toMatchObject({
         ability: "answer",
-        reason: "Another ability has this name.",
+        reason: "Another ability has this name",
       });
       expect(
         yield* rejection(catalogueOf(ImpostorLive, AskLive)),

@@ -93,35 +93,30 @@ export const localValues = <Err>({
       ),
       failed,
     );
-  const writeTo = (
+  const writeTo = Effect.fnUntraced(function* (
     use: LocalDatabase,
     key: string,
     value: Option.Option<unknown>,
-  ) =>
-    value.pipe(
-      Option.match({
-        onNone: () =>
-          use((db) => {
-            db.query("DELETE FROM entries WHERE object = ? AND key = ?").run(
-              group,
-              key,
-            );
-          }),
-        onSome: (content) =>
-          encodeJson(content).pipe(
-            Effect.flatMap((json) =>
-              use((db) => {
-                db.query(
-                  `INSERT INTO entries VALUES (?, ?, ?)
-                   ON CONFLICT DO UPDATE SET value = excluded.value`,
-                ).run(group, key, json);
-              }),
-            ),
-          ),
-      }),
-      Effect.andThen(use((db) => db.exec("COMMIT"))),
-      failed,
-    );
+  ) {
+    if (Option.isNone(value)) {
+      yield* use((db) =>
+        db
+          .query("DELETE FROM entries WHERE object = ? AND key = ?")
+          .run(group, key),
+      );
+    } else {
+      const json = yield* encodeJson(value.value);
+      yield* use((db) =>
+        db
+          .query(
+            `INSERT INTO entries VALUES (?, ?, ?)
+         ON CONFLICT DO UPDATE SET value = excluded.value`,
+          )
+          .run(group, key, json),
+      );
+    }
+    yield* use((db) => db.exec("COMMIT"));
+  }, failed);
 
   return {
     read: (key: string) =>
@@ -133,24 +128,17 @@ export const localValues = <Err>({
      * `change` gets the value, and returns a result with the new value. If it does
      * not end well, nothing changes: SQLite undoes that when the file closes.
      */
-    modify: <A, E>(
+    modify: Effect.fnUntraced(function* <A, E>(
       key: string,
       change: (
         stored: Option.Option<unknown>,
       ) => Effect.Effect<readonly [A, Option.Option<unknown>], E>,
-    ) =>
-      open.pipe(
-        Effect.flatMap((use) =>
-          use((db) => db.exec("BEGIN IMMEDIATE")).pipe(
-            failed,
-            Effect.andThen(readFrom(use, key)),
-            Effect.flatMap(change),
-            Effect.flatMap(([result, next]) =>
-              writeTo(use, key, next).pipe(Effect.as(result)),
-            ),
-          ),
-        ),
-        Effect.scoped,
-      ),
+    ) {
+      const use = yield* open;
+      yield* use((db) => db.exec("BEGIN IMMEDIATE")).pipe(failed);
+      const [result, next] = yield* change(yield* readFrom(use, key));
+      yield* writeTo(use, key, next);
+      return result;
+    }, Effect.scoped),
   };
 };

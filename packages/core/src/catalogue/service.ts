@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from "effect";
+import { Context, Effect, Layer, Option } from "effect";
 import type {
   AbilityImplementation,
   AbilityKey,
@@ -30,17 +30,10 @@ const makeCatalogue = (
   );
   return {
     abilities,
-    get: (name) => {
-      const ability = byName.get(name);
-      return ability === undefined
-        ? Effect.fail(
-            AbilityNotFound.make({
-              ability: name,
-              available: [...byName.keys()],
-            }),
-          )
-        : Effect.succeed(ability);
-    },
+    get: (name) =>
+      Effect.fromOption(Option.fromUndefinedOr(byName.get(name)), () =>
+        AbilityNotFound.make({ ability: name, available: [...byName.keys()] }),
+      ),
     search: (query) => {
       const words = query.toLowerCase().split(/\s+/).filter(Boolean);
       return abilities.filter((ability) => matches(ability, words));

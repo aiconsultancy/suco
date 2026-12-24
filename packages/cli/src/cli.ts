@@ -38,6 +38,13 @@ const reportFailure = (failure: { readonly _tag: string }) =>
     Effect.andThen(Effect.fail(CommandFailed.make())),
   );
 
+/** Print what `work` gives, or its failure, as JSON. */
+const respond = <A, E extends { readonly _tag: string }, R>(
+  work: Effect.Effect<A, E, R>,
+) => work.pipe(Effect.flatMap(print), Effect.catch(reportFailure));
+
+const get = (name: string) => Catalogue.use((catalogue) => catalogue.get(name));
+
 const ability = Argument.String("ability").pipe(
   Argument.withDescription("The ability's name"),
 );
@@ -45,29 +52,23 @@ const ability = Argument.String("ability").pipe(
 const list = Command.make(
   "list",
   { query: Argument.String("query").pipe(Argument.variadic()) },
-  Effect.fn(function* ({ query }) {
-    const catalogue = yield* Catalogue;
-    yield* print(
-      catalogue
-        .search(query.join(" "))
-        .map(({ contract }) => summaryOf(contract)),
-    );
-  }),
+  ({ query }) =>
+    Catalogue.use((catalogue) =>
+      print(
+        catalogue
+          .search(query.join(" "))
+          .map(({ contract }) => summaryOf(contract)),
+      ),
+    ),
 ).pipe(
   Command.withDescription("List abilities that match every word"),
   Command.provide(appLayer),
 );
 
-const show = Command.make(
-  "show",
-  { ability },
-  Effect.fn(
-    function* (args) {
-      const catalogue = yield* Catalogue;
-      const { contract } = yield* catalogue.get(args.ability);
-      yield* print(contractOf(contract));
-    },
-    Effect.catchTag("AbilityNotFound", reportFailure),
+const show = Command.make("show", { ability }, ({ ability }) =>
+  get(ability).pipe(
+    Effect.map(({ contract }) => contractOf(contract)),
+    respond,
   ),
 ).pipe(
   Command.withDescription(
@@ -86,17 +87,11 @@ const run = Command.make(
       Flag.withDefault({}),
     ),
   },
-  Effect.fn(
-    function* (args) {
-      const catalogue = yield* Catalogue;
-      const found = yield* catalogue.get(args.ability);
-      yield* print(yield* found.invoke(args.input));
-    },
-    Effect.catchTag(
-      ["AbilityNotFound", "InvalidAbilityInput", "AbilityFailed"],
-      reportFailure,
+  ({ ability, input }) =>
+    get(ability).pipe(
+      Effect.flatMap((found) => found.invoke(input)),
+      respond,
     ),
-  ),
 ).pipe(
   Command.withDescription("Run an ability and print its output as JSON"),
   Command.provide(appLayer),
@@ -111,38 +106,31 @@ const state = Command.make(
       Flag.withDefault(false),
     ),
   },
-  Effect.fn(
-    function* (args) {
-      const catalogue = yield* Catalogue;
-      const found = yield* catalogue.get(args.ability);
-      const [state] = Option.toArray(found.state);
-      const hasResults = found.contract.keepResults >= 1;
-      if (args.clear) {
-        yield* state?.clear ?? Effect.void;
-        yield* found.results.clear;
-      }
-      const results = yield* found.results.stored;
-      if (
-        state === undefined &&
-        !hasResults &&
-        results.length === 0 &&
-        !args.clear
-      ) {
-        return yield* AbilityHasNoState.make({ ability: args.ability });
-      }
-      yield* print({
-        ...(state && {
-          scope: state.scope,
-          state: Option.getOrNull(yield* state.stored),
-        }),
-        ...((hasResults || results.length > 0) && { results }),
-      });
-    },
-    Effect.catchTag(
-      ["AbilityNotFound", "AbilityHasNoState", "StateUnavailable"],
-      reportFailure,
-    ),
-  ),
+  Effect.fn(function* (args) {
+    const found = yield* get(args.ability);
+    const state = Option.getOrUndefined(found.state);
+    const hasResults = found.contract.keepResults >= 1;
+    if (args.clear) {
+      yield* state?.clear ?? Effect.void;
+      yield* found.results.clear;
+    }
+    const results = yield* found.results.stored;
+    if (
+      state === undefined &&
+      !hasResults &&
+      results.length === 0 &&
+      !args.clear
+    ) {
+      return yield* AbilityHasNoState.make({ ability: args.ability });
+    }
+    return {
+      ...(state && {
+        scope: state.scope,
+        state: Option.getOrNull(yield* state.stored),
+      }),
+      ...((hasResults || results.length > 0) && { results }),
+    };
+  }, respond),
 ).pipe(
   Command.withDescription("Show or clear what an ability remembers here"),
   Command.provide(appLayer),
@@ -161,12 +149,7 @@ const add = Command.make(
       Argument.variadic(),
     ),
   },
-  Effect.fn(
-    function* ({ source, abilities }) {
-      yield* print(yield* addOwnAbilities(source, abilities));
-    },
-    Effect.catchTag(["AbilitiesNotAdded", "PlatformError"], reportFailure),
-  ),
+  ({ source, abilities }) => respond(addOwnAbilities(source, abilities)),
 ).pipe(
   Command.withDescription("Add or update abilities from a Git repository"),
 );
@@ -179,27 +162,15 @@ const trust = Command.make(
       Argument.variadic({ min: 1 }),
     ),
   },
-  Effect.fn(
-    function* ({ abilities }) {
-      yield* print(yield* trustProjectAbilities(abilities));
-    },
-    Effect.catchTag(["AbilitiesNotAdded", "PlatformError"], reportFailure),
-  ),
+  ({ abilities }) => respond(trustProjectAbilities(abilities)),
 ).pipe(
   Command.withDescription(
     "Let Suco run abilities of this project, as their files are now",
   ),
 );
 
-const share = Command.make(
-  "share",
-  {},
-  Effect.fn(
-    function* () {
-      yield* print(yield* shareProjectAbilities);
-    },
-    Effect.catchTag(["AbilitiesNotShared", "PlatformError"], reportFailure),
-  ),
+const share = Command.make("share", {}, () =>
+  respond(shareProjectAbilities),
 ).pipe(
   Command.withDescription(
     "Check the abilities of this repository, which runs their code, and write the index that others search",

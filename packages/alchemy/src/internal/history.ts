@@ -87,7 +87,8 @@ export const sqlHistory = (
           (rows) => sql`INSERT INTO ${table} ${sql.insert(rows)}
             ON CONFLICT (${sql("rootId")}, ${sql("runId")}) DO UPDATE SET
               ${sql("status")} = excluded.${sql("status")},
-              ${sql("reason")} = excluded.${sql("reason")}`,
+              ${sql("reason")} = excluded.${sql("reason")}
+            WHERE ${table}.${sql("status")} = 'running'`,
           { discard: true },
         );
 

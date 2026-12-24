@@ -114,7 +114,7 @@ test(
           "other-name": "another-name",
           "write-file": "Another ability has this name",
           "cannot-start": "no luck",
-          "needs-it": "uses an ability that is not available",
+          "needs-it": "which is not available",
         };
         for (const [name, reason] of Object.entries(reasons)) {
           expect(stderr).toMatch(

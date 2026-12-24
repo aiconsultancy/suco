@@ -1,12 +1,4 @@
-import {
-  Config,
-  Context,
-  Effect,
-  Layer,
-  type LogLevel,
-  Option,
-  Schema,
-} from "effect";
+import { Config, Context, Effect, Layer, Schema } from "effect";
 
 /** `memory` keeps nothing. A relative path would depend on the caller. */
 const DataSetting = Schema.String.check(
@@ -15,25 +7,15 @@ const DataSetting = Schema.String.check(
   }),
 );
 
-export interface AppConfigContract {
-  readonly logLevel: LogLevel.LogLevel;
+const settings = Effect.all({
+  logLevel: Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Warn")),
   /** `memory`, an absolute path, or none for the user's state directory. */
-  readonly data: Option.Option<string>;
-}
+  data: Config.schema(DataSetting, "SUCO_DATA").pipe(Config.option),
+});
 
-export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()(
-  "suco/packages/cli/src/config/AppConfig",
-) {
-  static readonly layer = Layer.effect(
-    AppConfig,
-    Effect.gen(function* () {
-      const logLevel = yield* Config.LogLevel("LOG_LEVEL").pipe(
-        Config.withDefault("Warn"),
-      );
-      const data = yield* Config.schema(DataSetting, "SUCO_DATA").pipe(
-        Config.option,
-      );
-      return AppConfig.of({ logLevel, data });
-    }),
-  );
+export class AppConfig extends Context.Service<
+  AppConfig,
+  Effect.Success<typeof settings>
+>()("suco/packages/cli/src/config/AppConfig") {
+  static readonly layer = Layer.effect(AppConfig, settings);
 }
