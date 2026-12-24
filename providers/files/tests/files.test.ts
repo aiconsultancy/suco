@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
-import { Effect, FileSystem, Layer } from "effect";
+import { Effect, FileSystem, Layer, type Schema } from "effect";
 import { RunLog } from "suco/runs";
 import { ValidateConfig } from "../src/validate-config/contract.ts";
 import { ValidateConfigLive } from "../src/validate-config/live.ts";
@@ -13,94 +13,82 @@ const freshLayer = () =>
     Layer.provideMerge(BunServices.layer),
   );
 
-test("write-file creates folders and replaces a file only on request", () =>
+const PORT_SCHEMA = {
+  $defs: { Port: { type: "integer" } },
+  type: "object",
+  properties: { port: { $ref: "#/$defs/Port" } },
+  required: ["port"],
+  additionalProperties: false,
+};
+
+test("write-file creates folders, guards overwrite, and reports invalid destinations", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const writeFile = yield* WriteFile;
       const path = `${yield* fs.makeTempDirectoryScoped()}/a/b.txt`;
-
       yield* writeFile({ path, contents: "one", overwrite: false });
-      const refused = yield* writeFile({
-        path,
-        contents: "two",
-        overwrite: false,
-      }).pipe(Effect.flip);
-      expect(refused._tag).toBe("FileExists");
+      expect(
+        (yield* Effect.flip(
+          writeFile({ path, contents: "two", overwrite: false }),
+        ))._tag,
+      ).toBe("FileExists");
       expect(yield* fs.readFileString(path)).toBe("one");
 
       yield* writeFile({ path, contents: "two", overwrite: true });
       expect(yield* fs.readFileString(path)).toBe("two");
-
-      const underFile = yield* writeFile({
-        path: `${path}/c.txt`,
-        contents: "three",
-        overwrite: true,
-      }).pipe(Effect.flip);
-      expect(underFile._tag).toBe("FileNotWritten");
-    }).pipe(Effect.scoped, Effect.provide(freshLayer())),
-  ));
-
-test("validate-config reads YAML and JSON and names what is wrong", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const validateConfig = yield* ValidateConfig;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      const jsonSchema = {
-        type: "object",
-        properties: { port: { type: "integer" } },
-        required: ["port"],
-      };
-      const check = (name: string, contents: string) =>
-        fs
-          .writeFileString(`${dir}/${name}`, contents)
-          .pipe(
-            Effect.orDie,
-            Effect.andThen(
-              validateConfig({ path: `${dir}/${name}`, jsonSchema }),
-            ),
-          );
-
-      expect(yield* check("a.yaml", "port: 80\n")).toEqual({
-        config: { port: 80 },
-      });
-      expect(yield* check("a.json", '{"port":80}')).toEqual({
-        config: { port: 80 },
-      });
-      const wrongType = yield* Effect.flip(check("b.yaml", "port: http\n"));
-      expect(wrongType._tag).toBe("ConfigInvalid");
-      const notYaml = yield* Effect.flip(check("c.yaml", "port: [80\n"));
-      expect(notYaml._tag).toBe("ConfigInvalid");
-      const missing = yield* Effect.flip(
-        validateConfig({ path: `${dir}/none.yaml`, jsonSchema }),
-      );
-      expect(missing._tag).toBe("ConfigUnreadable");
-    }).pipe(Effect.scoped, Effect.provide(freshLayer())),
-  ));
-
-test("validate-config follows $defs and refuses undeclared properties", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const validateConfig = yield* ValidateConfig;
-      const path = `${yield* fs.makeTempDirectoryScoped()}/a.yaml`;
-      const jsonSchema = {
-        $defs: { Port: { type: "integer" } },
-        type: "object",
-        properties: { port: { $ref: "#/$defs/Port" } },
-        additionalProperties: false,
-      };
-
-      yield* fs.writeFileString(path, "port: 80\n");
-      expect(yield* validateConfig({ path, jsonSchema })).toEqual({
-        config: { port: 80 },
-      });
-      yield* fs.writeFileString(path, "port: 80\nextra: 1\n");
-      const extra = yield* Effect.flip(validateConfig({ path, jsonSchema }));
-      expect(extra._tag).toBe("ConfigInvalid");
       expect(
-        yield* validateConfig({ path, jsonSchema: { type: "object" } }),
-      ).toEqual({ config: { port: 80, extra: 1 } });
+        (yield* Effect.flip(
+          writeFile({
+            path: `${path}/c.txt`,
+            contents: "three",
+            overwrite: true,
+          }),
+        ))._tag,
+      ).toBe("FileNotWritten");
     }).pipe(Effect.scoped, Effect.provide(freshLayer())),
   ));
+
+test.each<
+  readonly [
+    string,
+    string | null,
+    Readonly<Record<string, Schema.Json>>,
+    string | { readonly config: Schema.Json },
+  ]
+>([
+  [
+    "valid YAML with $defs",
+    "port: 80\n",
+    PORT_SCHEMA,
+    { config: { port: 80 } },
+  ],
+  ["valid JSON", '{"port":80}', PORT_SCHEMA, { config: { port: 80 } }],
+  ["wrong type", "port: http\n", PORT_SCHEMA, "ConfigInvalid"],
+  ["malformed YAML", "port: [80\n", PORT_SCHEMA, "ConfigInvalid"],
+  ["undeclared property", "port: 80\nextra: 1\n", PORT_SCHEMA, "ConfigInvalid"],
+  [
+    "open object schema",
+    "port: 80\nextra: 1\n",
+    { type: "object" },
+    { config: { port: 80, extra: 1 } },
+  ],
+  ["missing file", null, PORT_SCHEMA, "ConfigUnreadable"],
+])("validate-config: %s", (_, contents, jsonSchema, expected) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const validateConfig = yield* ValidateConfig;
+      const path = `${yield* fs.makeTempDirectoryScoped()}/cfg.yaml`;
+      if (contents !== null) {
+        yield* fs.writeFileString(path, contents);
+      }
+      const call = validateConfig({ path, jsonSchema });
+      if (typeof expected === "string") {
+        expect(String((yield* Effect.flip(call))._tag)).toBe(expected);
+      } else {
+        expect(yield* call).toEqual(expected);
+      }
+    }).pipe(Effect.scoped, Effect.provide(freshLayer())),
+  ),
+);
