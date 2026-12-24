@@ -14,6 +14,12 @@ suco run ping-host --input '{"host":"127.0.0.1"}'
 
 You need [Bun](https://bun.sh) 1.5 or later. If your shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
 
+From version 0.1.0 there are two more ways:
+
+- `mise use -g github:aiconsultancy/suco` installs one file that needs no Bun, on Linux and
+  macOS. The [releases](https://github.com/aiconsultancy/suco/releases) have the same files.
+- `npm install -g suco` installs it from npm. It needs Bun too.
+
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
 exit code is 1.
 
@@ -530,7 +536,8 @@ so do not change them by hand. To release that version:
 1. Select "Approve workflows to run" on the pull request. GitHub asks for this because a
    program made it, and asks again after each merge to `main`.
 2. Merge it when the checks pass. The `Release` workflow then makes the tag and the release
-   on GitHub, tests the package and sends it to npm.
+   on GitHub, tests the package, sends it to npm, and adds a binary for each system to the
+   release.
 3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
    Nobody can install it before that.
 

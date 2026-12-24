@@ -1,0 +1,70 @@
+name: Binaries
+
+# Compiles Suco on each system and runs it there. The Release workflow uses the files.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to compile
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - .github/workflows/binaries.yml
+      - scripts/build-binary.ts
+      - plugins/build.ts
+      - packages/cli/src/main.ts
+      - mise.toml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binaries-${{ inputs.ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  compile:
+    name: Compile on ${{ matrix.system }}
+    strategy:
+      matrix:
+        system: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - name: Install the pinned Bun
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          cache: false
+          install_args: bun
+      - name: Install locked dependencies
+        run: mise exec bun -- bun install --frozen-lockfile
+      - name: Compile
+        run: mise exec bun -- bun scripts/build-binary.ts
+      - name: Run it without Bun
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version package.json)
+          home=$(mktemp -d)
+          tar -xzf dist/suco-*.tar.gz -C "$home"
+          cd "$home"
+          suco() { env -i HOME="$home" PATH=/usr/bin:/bin:/sbin "$home/suco" "$@"; }
+          test "$(suco --version)" = "suco v$version"
+          suco run write-file --input '{"path":"a.txt","contents":"hello","overwrite":false}'
+          test "$(cat a.txt)" = hello
+          suco run ping-host --input '{"host":"127.0.0.1"}' | tee ping.json
+          jq -e .reachable ping.json
+      - name: Keep the file for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-${{ matrix.system }}
+          path: dist/suco-*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
