@@ -56,7 +56,7 @@ test(
         yield* write(`${project}/site/dist`, {
           "a.css": `@import "gone.css"; b { background: url('gone.webp') }`,
           "b.css":
-            "b { background: url('suco.svg?v=1'); mask: URL(aicd.svg#a); clip-path: url(#a) }",
+            "b { background: url('favicon.svg?v=1'); mask: URL(aicd.svg#a); clip-path: url(#a) }",
           "a.js": 'import "./gone.js"; import("https://example.com/y.js");',
         });
         const { stderr, exitCode } = suco("run", "check-site");
@@ -77,7 +77,7 @@ test(
         ]) {
           expect(stderr).toContain(problem);
         }
-        for (const fine of ["suco.svg", "aicd.svg", "tel:", "#a "]) {
+        for (const fine of ["favicon.svg", "aicd.svg", "tel:", "#a "]) {
           expect(stderr).not.toContain(fine);
         }
 

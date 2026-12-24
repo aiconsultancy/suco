@@ -35,7 +35,46 @@
     <header class="site-header">
       <div class="wrap bar">
         <a class="brand" href="#top" aria-label="Suco home">
-          <img src="suco.svg" width="112" height="28" alt="Suco" />
+          <svg class="logo" viewBox="0 0 458 220" aria-hidden="true">
+            <defs>
+              <linearGradient
+                id="logo-juice"
+                gradientUnits="userSpaceOnUse"
+                x1="0"
+                x2="458"
+              >
+                <stop stop-color="#ff5a36" />
+                <stop offset="0.5" stop-color="#ff8a2b" />
+                <stop offset="1" stop-color="#ffb020" />
+              </linearGradient>
+              <mask id="logo-letters">
+                <path
+                  d="M80 65 H41.5 a22.5 22.5 0 0 0 0 45 H55 a22.5 22.5 0 0 1 0 45 H16.5 M122 65 V118 a37 37 0 0 0 74 0 V65 M313 78 A45 45 0 1 0 313 142 M352 110 a45 45 0 1 1 90 0 a45 45 0 1 1 -90 0"
+                  fill="none"
+                  stroke="#fff"
+                  stroke-width="30"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </mask>
+            </defs>
+            <g mask="url(#logo-letters)">
+              <rect width="458" height="220" fill="currentColor" />
+              <path
+                class="logo-fill"
+                d="M-240 109 c40 -19 80 -19 120 0 s80 19 120 0 s80 -19 120 0 s80 19 120 0 s80 -19 120 0 s80 19 120 0 s80 -19 120 0 s80 19 120 0 V220 H-240Z"
+                fill="url(#logo-juice)"
+              />
+            </g>
+            <path
+              d="M150 130 L170 17 L202 7"
+              fill="none"
+              stroke="#2ec4b6"
+              stroke-width="13"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
         </a>
         <a class="maker" href="https://aicd.io">
           by <img src="aicd.svg" width="72" height="18" alt="AICD" />

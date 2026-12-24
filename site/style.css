@@ -208,6 +208,10 @@ main > section:not(.hero) {
   gap: 16px;
   min-height: 68px;
 }
+.logo {
+  display: block;
+  width: 117px;
+}
 .maker {
   display: flex;
   align-items: center;
@@ -915,6 +919,12 @@ main > section:not(.hero) {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+  }
+  .logo-fill {
+    transition: transform 1.4s var(--spring);
+  }
+  .brand:hover .logo-fill {
+    transform: translateX(-120px);
   }
   .squeezed {
     animation: squeeze 1.5s 1.3s both;
