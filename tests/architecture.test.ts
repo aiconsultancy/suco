@@ -31,6 +31,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   "packages/cli/src": [
     ABILITY,
     CATALOGUE,
+    RUNS,
     STATE,
     LOCAL,
     LIBRARY,

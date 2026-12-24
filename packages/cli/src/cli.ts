@@ -7,6 +7,7 @@ import {
   shareProjectAbilities,
   trustProjectAbilities,
 } from "./abilities.ts";
+import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
 
@@ -94,6 +95,21 @@ const run = Command.make(
     ),
 ).pipe(
   Command.withDescription("Run an ability and print its output as JSON"),
+  Command.provide(appLayer),
+);
+
+const code = Command.make(
+  "code",
+  { program: Argument.String("program") },
+  Effect.fn(function* ({ program }) {
+    const runCode = yield* makeCode;
+    const stdin = Effect.promise(() => Bun.stdin.text());
+    return yield* runCode(program === "-" ? yield* stdin : program);
+  }, respond),
+).pipe(
+  Command.withDescription(
+    "Combine abilities in JavaScript. Use - to read from stdin",
+  ),
   Command.provide(appLayer),
 );
 
@@ -188,6 +204,16 @@ const mcp = Command.make("mcp", {}, () =>
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, state, add, trust, share, mcp]),
+  Command.withSubcommands([
+    list,
+    show,
+    run,
+    code,
+    state,
+    add,
+    trust,
+    share,
+    mcp,
+  ]),
   Command.run({ version }),
 );

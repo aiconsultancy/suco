@@ -232,6 +232,7 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         [[ImpostorLive, AskLive], "ask"],
         [[AskLive], "ask"],
         [[ShoutingLive], "Bad Name"],
+        [[AnswerLive.withName("code")], "code"],
       ] as const) {
         const err = yield* Layer.build(catalogueOf(...list)).pipe(
           Effect.scoped,
