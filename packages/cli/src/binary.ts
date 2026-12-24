@@ -63,6 +63,7 @@ export const currentBinary = (root: string): string | undefined => {
 export const execBinary = (
   binary: string,
   args: ReadonlyArray<string>,
+  // oxlint-disable-next-line typescript/no-restricted-types -- this runs before Effect starts
 ): Promise<void> =>
   import("bun:ffi").then(({ dlopen, FFIType, ptr }) => {
     for (const lib of LIBC[process.platform] ?? []) {

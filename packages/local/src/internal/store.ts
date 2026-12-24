@@ -21,5 +21,5 @@ export interface RunStoreContract {
 
 /** Keeps the state of each run. */
 export class RunStore extends Context.Service<RunStore, RunStoreContract>()(
-  "suco/local/RunStore",
+  "@suco/local/internal/store/RunStore",
 ) {}

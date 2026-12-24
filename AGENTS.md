@@ -101,7 +101,7 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   files of `packages/cli` have no fixed names. In the same package, another slice can import only `index.ts` or `service.ts`. Never create folders
   such as `services/`, `schemas/`, `layers/` or `errors/`.
 - **Services & Layers:** Define one `Context.Service` class per capability in
-  its owner slice (`"suco/<slice>/<Name>"`) with `static readonly layer`
+  its owner slice (the linter says which key) with `static readonly layer`
   (and `layerTest`), `R = never` methods, and `Ref` for in-memory state. Never
   use `AsyncLocalStorage`, manual `deps` bags, or module-level mutable state.
 - **Single composition root & entrypoint:** Only `packages/cli` composes the Layers of
