@@ -3,12 +3,7 @@ import { resolve } from "node:path";
 import { currentBinary, execBinary } from "./binary.ts";
 
 const binary = currentBinary(resolve(import.meta.dir, "../../.."));
-const startFromSource = () =>
-  import("./boot.ts").then(({ start }) => {
-    start();
-  });
-
-// `execBinary` is only done if the binary does not start.
-void (binary === undefined
-  ? startFromSource()
-  : execBinary(binary, process.argv.slice(2)).then(startFromSource));
+if (binary !== undefined) {
+  execBinary(binary, process.argv.slice(2));
+}
+void import("./boot.ts").then(({ start }) => start());
