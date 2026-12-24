@@ -17,17 +17,21 @@ import {
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const home = mkdtempSync(join(tmpdir(), "suco-secrets-"));
-const directory = join(home, ".config/suco");
-const file = join(directory, "secrets.env");
+const dir = join(home, ".config/suco");
+const file = join(dir, "secrets.env");
 afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-/** Report a problem to Linear in a process of its own, as an agent does. */
 const report = async (env: Readonly<Record<string, string>>) => {
-  const input = '{"team":"ENG","title":"Disk is full"}';
-  const suco = Bun.spawn(
-    [MAIN, "run", "ensure-linear-issue", "--input", input],
+  const proc = Bun.spawn(
+    [
+      MAIN,
+      "run",
+      "ensure-linear-issue",
+      "--input",
+      '{"team":"ENG","title":"Disk is full"}',
+    ],
     {
       cwd: home,
       env: {
@@ -42,14 +46,14 @@ const report = async (env: Readonly<Record<string, string>>) => {
     },
   );
   const [stdout, stderr] = await Promise.all([
-    new Response(suco.stdout).text(),
-    new Response(suco.stderr).text(),
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
   ]);
   return { stdout, stderr };
 };
 
 test(
-  "a secret comes from the file of the user, or first from a variable",
+  "a secret comes from secrets.env or first from env, warns on open perms, and never leaks",
   () =>
     Effect.runPromise(
       Effect.gen(function* () {
@@ -59,15 +63,16 @@ test(
 
         expect((yield* run()).stderr).toContain("LINEAR_API_KEY is not set");
 
-        mkdirSync(directory, { recursive: true });
+        mkdirSync(dir, { recursive: true });
         writeFileSync(file, `LINEAR_API_KEY=${API_KEY}\n`, { mode: 0o600 });
-        const fromFile = yield* run();
-        expect(fromFile.stdout).toContain("ENG-1");
-        expect(fromFile.stderr).toBe("");
+        expect(yield* run()).toMatchObject({
+          stdout: expect.stringContaining("ENG-1"),
+          stderr: "",
+        });
 
-        const fromVariable = yield* run({ LINEAR_API_KEY: "lin_api_wrong" });
-        expect(fromVariable.stderr).toContain("LinearAccessDenied");
-        expect(fromVariable.stderr).not.toContain("lin_api_wrong");
+        const wrong = yield* run({ LINEAR_API_KEY: "lin_api_wrong" });
+        expect(wrong.stderr).toContain("LinearAccessDenied");
+        expect(wrong.stderr).not.toContain("lin_api_wrong");
 
         chmodSync(file, 0o644);
         const open = yield* run();
@@ -75,11 +80,9 @@ test(
         expect(open.stderr).toContain("chmod 600");
         expect(open.stderr).not.toContain(API_KEY);
 
-        // Abilities that need no secret still work.
         rmSync(file);
         mkdirSync(file, { mode: 0o700 });
         const unreadable = yield* run();
-        // Stdout is only for results.
         expect(unreadable.stdout).toBe("");
         expect(unreadable.stderr).toContain(
           "The file with secrets is not used",

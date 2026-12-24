@@ -12,10 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dir, "..");
-/** Suco does not install this. Only `suco/alchemy` needs it. */
 const OPTIONAL = "@alchemy.run/ai";
-
-/** A program of somebody else, in another folder, with Suco from npm. */
 const program = realpathSync(mkdtempSync(join(tmpdir(), "suco-npm-")));
 const suco = join(program, "node_modules/suco");
 afterAll(() => {
@@ -30,13 +27,11 @@ const runIn = (cwd: string, ...command: Array<string>) => {
   return { stdout: String(stdout), stderr: String(stderr), exitCode };
 };
 const run = (...command: Array<string>) => runIn(program, ...command);
-
 const install = (name: string) => {
   const link = join(program, "node_modules", name);
   mkdirSync(dirname(link), { recursive: true });
   symlinkSync(join(ROOT, "node_modules", name), link);
 };
-
 const manifest = () => Bun.file(join(suco, "package.json")).json();
 
 beforeAll(async () => {
@@ -56,7 +51,6 @@ beforeAll(async () => {
   const built = join(ROOT, "dist/npm");
   cpSync(built, suco, { recursive: true });
   rmSync(built, { recursive: true });
-  // Only what the package declares, so that a missing dependency is found.
   const { dependencies, peerDependencies } = await manifest();
   Object.keys({ ...dependencies, ...peerDependencies })
     .filter((name) => name !== OPTIONAL)
@@ -64,15 +58,12 @@ beforeAll(async () => {
   await Bun.write(join(program, "package.json"), '{"type":"module"}');
 }, 60_000);
 
-/** All names to import from Suco that have an entry of this kind. */
-const namesWith = async (kind: "types" | "default") => {
-  const entries: Readonly<Record<string, object>> = (await manifest()).exports;
-  return Object.entries(entries)
+const namesWith = async (kind: "types" | "default") =>
+  Object.entries<object>((await manifest()).exports)
     .filter(([, entry]) => Object.hasOwn(entry, kind))
     .map(([key]) => key.replace(".", "suco"));
-};
 
-test("the npm package has only what a user needs", () => {
+test("npm package ships clean files, no Subspace, working CLI/version, and plugin start", async () => {
   expect(readdirSync(suco).toSorted()).toEqual([
     "LICENSE",
     "README.md",
@@ -92,39 +83,24 @@ test("the npm package has only what a user needs", () => {
       ),
     ),
   ).toEqual([]);
-});
 
-test("a fresh npm install has no Subspace provider or tools", async () => {
-  expect(Object.hasOwn((await manifest()).exports, "./subspace")).toBe(false);
+  const pkg = await manifest();
+  expect(Object.hasOwn(pkg.exports, "./subspace")).toBe(false);
   expect(readdirSync(join(suco, "providers"))).not.toContain("subspace");
-  const main = join(suco, "packages/cli/src/main.ts");
-  const result = run(process.execPath, main, "list", "subspace");
-  expect(result.exitCode).toBe(0);
-  expect(JSON.parse(result.stdout)).toEqual([]);
-});
 
-test("the command of the npm package works", () => {
-  const { stdout, stderr } = run(
-    process.execPath,
-    join(suco, "packages/cli/src/main.ts"),
-    "list",
-    "ping-host",
-  );
-  expect(stderr).toBe("");
-  expect(JSON.parse(stdout)).toMatchObject([{ name: "ping-host" }]);
-});
-
-test("the command says the version of the npm package", async () => {
-  const { version } = await manifest();
   const main = join(suco, "packages/cli/src/main.ts");
+  expect(run(process.execPath, main, "list", "subspace")).toMatchObject({
+    exitCode: 0,
+    stdout: "[]\n",
+  });
+  const listed = run(process.execPath, main, "list", "ping-host");
+  expect(listed.stderr).toBe("");
+  expect(JSON.parse(listed.stdout)).toMatchObject([{ name: "ping-host" }]);
   expect(run(process.execPath, main, "--version")).toEqual({
-    stdout: `suco v${version}\n`,
+    stdout: `suco v${pkg.version}\n`,
     stderr: "",
     exitCode: 0,
   });
-});
-
-test("the plugin in the npm package starts the server", () => {
   expect(run(process.execPath, join(suco, "plugins/start.ts"))).toEqual({
     stdout: "",
     stderr: "",
@@ -136,18 +112,20 @@ const node = Bun.which("node") ?? "node";
 const withNode = test.skipIf(
   Bun.which("node") === null && process.env["CI"] === undefined,
 );
-const importInNode = (names: ReadonlyArray<string>) => {
-  const imports = names.map((name) => `await import("${name}");`).join("\n");
-  const code = `${imports}\nconsole.log(typeof Bun);`;
-  return run(node, "--input-type=module", "--eval", code);
-};
+const importInNode = (names: ReadonlyArray<string>) =>
+  run(
+    node,
+    "--input-type=module",
+    "--eval",
+    `${names.map((n) => `await import("${n}");`).join("\n")}\nconsole.log(typeof Bun);`,
+  );
 const IMPORTED = { stdout: "undefined\n", stderr: "", exitCode: 0 };
 
 withNode("Node can import the compiled files", async () => {
   const names = await namesWith("default");
   expect(names).toContain("suco/linear");
   expect(names).not.toContain("suco/local");
-  expect(importInNode(names.filter((name) => name !== "suco/alchemy"))).toEqual(
+  expect(importInNode(names.filter((n) => n !== "suco/alchemy"))).toEqual(
     IMPORTED,
   );
 });
@@ -167,15 +145,10 @@ export const CheckHomeLive = CheckHome.live(
   Effect.gen(function* () {
     const ping = yield* PingHost;
     return ({ host }) =>
-      ping({ host }).pipe(
-        Effect.orDie,
-        Effect.map(({ reachable }) => ({ up: reachable })),
-      );
+      ping({ host }).pipe(Effect.orDie, Effect.map(({ reachable }) => ({ up: reachable })));
   }),
 );
-export const provider = Provider("home", {
-  abilities: [CheckHomeLive, PingHostLive],
-});
+export const provider = Provider("home", { abilities: [CheckHomeLive, PingHostLive] });
 export const wrong: number = PingHost.contract.name;
 `;
 
@@ -198,8 +171,10 @@ describe("with the optional package of Alchemy", () => {
     },
   ])("a library can use the types with %o", async (modules) => {
     const names = await namesWith("types");
-    const all = names.map((name, i) => `export * as n${i} from "${name}";`);
-    await Bun.write(join(program, "all.ts"), all.join("\n"));
+    await Bun.write(
+      join(program, "all.ts"),
+      names.map((n, i) => `export * as n${i} from "${n}";`).join("\n"),
+    );
     await Bun.write(join(program, "library.ts"), LIBRARY);
     await Bun.write(
       join(program, "tsconfig.json"),
@@ -222,7 +197,6 @@ describe("with the optional package of Alchemy", () => {
       "--pretty",
       "false",
     );
-    // Without `skipLibCheck`, so that a mistake in the types of Suco is found too.
     const problems = stdout
       .split("\n")
       .filter((line) => /^(?:all|library|node_modules\/suco)\b/u.test(line));

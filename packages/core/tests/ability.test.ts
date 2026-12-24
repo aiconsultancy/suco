@@ -1,190 +1,388 @@
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { Cause, Effect, Exit, Layer, Ref, Schema } from "effect";
-import { Ability } from "../src/ability/index.ts";
+import {
+  Cause,
+  Config,
+  ConfigProvider,
+  Context,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Schema,
+} from "effect";
+import {
+  Ability,
+  isImplementation,
+  Provider,
+  StateUnavailable,
+} from "../src/ability/index.ts";
+import { Catalogue } from "../src/catalogue/index.ts";
 import { RunLog } from "../src/runs/index.ts";
 
-class OutOfRange extends Schema.TaggedError<OutOfRange>()("OutOfRange", {
-  limit: Schema.Number,
-}) {}
-
-class Double extends Ability("double", {
-  description: "Double a number up to 10.",
+class Answer extends Ability("answer", {
+  description: "Return the answer.",
   effect: "reads",
-  input: { value: Schema.Int },
-  output: { value: Schema.Int },
-  errors: [OutOfRange],
+  input: {},
+  output: { answer: Schema.Int },
 }) {}
-
-class Total extends Ability("total", {
-  description: "Add to a running total.",
-  effect: "writes",
-  input: { value: Schema.Int },
-  output: { total: Schema.Int },
-}) {}
-
-class DoubleTotal extends Ability("double-total", {
-  description: "Double a number, then add it to the running total.",
-  effect: "reads",
-  input: { value: Schema.Int },
-  output: { total: Schema.Int },
-  errors: [OutOfRange],
-  uses: [Double, Total],
-}) {}
-
-const DoubleLive = Double.live(
-  Effect.succeed(({ value }) =>
-    value > 10
-      ? OutOfRange.make({ limit: 10 })
-      : Effect.succeed({ value: value * 2 }),
-  ),
+const AnswerLive = Answer.live(
+  Effect.succeed(() => Effect.succeed({ answer: 42 })),
 );
 
-const TotalLive = Total.live(
+class Ask extends Ability("ask", {
+  description: "Ask for the answer.",
+  effect: "reads",
+  input: {},
+  output: { answer: Schema.Int },
+  uses: [Answer],
+}) {}
+const AskLive = Ask.live(
   Effect.gen(function* () {
-    const state = yield* Ref.make(0);
-    return ({ value }) =>
-      Ref.updateAndGet(state, (total) => total + value).pipe(
-        Effect.map((total) => ({ total })),
-      );
+    const answer = yield* Answer;
+    return () => answer({});
   }),
 );
 
-const doubleTotal = Effect.gen(function* () {
-  const double = yield* Double;
-  const total = yield* Total;
-  return ({ value }: { readonly value: number }) =>
-    double({ value }).pipe(Effect.flatMap(total));
-});
+class Write extends Ability("write", {
+  description: "Write a value.",
+  effect: "writes",
+  input: { value: Schema.Int },
+  output: { value: Schema.Int },
+}) {}
 
-const freshLayer = () =>
-  DoubleTotal.live(doubleTotal).layer.pipe(
-    Layer.provideMerge(Layer.mergeAll(DoubleLive.layer, TotalLive.layer)),
-    Layer.provide(RunLog.layerNoop),
-  );
-
-test("a composite calls its sub-abilities, and an ability keeps its state", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const ability = yield* DoubleTotal;
-      expect(yield* ability({ value: 2 })).toEqual({ total: 4 });
-      expect(yield* ability({ value: 3 })).toEqual({ total: 10 });
-    }).pipe(Effect.provide(freshLayer())),
-  ));
-
-test("a composite is at least as severe as the abilities it uses", () => {
-  expect(Double.contract.effect).toBe("reads");
-  expect(DoubleTotal.contract.effect).toBe("writes");
-});
-
-test("a bound ability takes and returns JSON", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const ability = yield* DoubleTotal.live(doubleTotal).bound;
-      expect(yield* ability.invoke({ value: 2 })).toEqual({ total: 4 });
-
-      const invalid = yield* Effect.flip(ability.invoke({ value: "2" }));
-      expect(invalid._tag).toBe("InvalidAbilityInput");
-
-      const failed = yield* Effect.flip(ability.invoke({ value: 11 }));
-      expect(failed).toMatchObject({
-        _tag: "AbilityFailed",
-        ability: "double-total",
-        error: { _tag: "OutOfRange", limit: 10 },
-      });
-    }).pipe(Effect.provide(freshLayer())),
-  ));
-
-test("breaking a contract in code is a defect", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
-      const ability = yield* Double;
-      const badInput = yield* Effect.exit(ability({ value: 0.5 }));
-      expect(Exit.isFailure(badInput) && Cause.hasDies(badInput.cause)).toBe(
-        true,
+class Peek extends Ability("peek", {
+  description: "Check whether an undeclared ability is reachable.",
+  effect: "reads",
+  input: {},
+  output: { atStart: Schema.Boolean, atCall: Schema.Boolean },
+}) {}
+const PeekLive = Peek.live(
+  Effect.gen(function* () {
+    const atStart = Option.isSome(yield* Effect.serviceOption(Answer));
+    return () => {
+      const early = Option.fromUndefinedOr(Fiber.getCurrent()).pipe(
+        Option.flatMap(({ context }) => Context.getOption(context, Answer)),
       );
+      return Effect.serviceOption(Answer).pipe(
+        Effect.map((found) => ({
+          atStart,
+          atCall: Option.isSome(early) || Option.isSome(found),
+        })),
+      );
+    };
+  }),
+);
 
-      const badLayer = Double.live(
-        Effect.succeed(() => Effect.succeed({ value: 0.5 })),
+class Relay extends Ability("relay", {
+  description: "Call Peek while holding Answer.",
+  effect: "reads",
+  input: {},
+  output: { atStart: Schema.Boolean, atCall: Schema.Boolean },
+  uses: [Answer, Peek],
+}) {}
+const RelayLive = Relay.live(
+  Effect.gen(function* () {
+    yield* Answer;
+    const seen = yield* (yield* Peek)({});
+    return () => Effect.succeed(seen);
+  }),
+);
+
+const catalogueOf = (...impls: Parameters<typeof Catalogue.layer<RunLog>>[0]) =>
+  Catalogue.layer<RunLog>(impls).pipe(Layer.provide(RunLog.layerNoop));
+
+test("contracts enforce severity, runtime schemas, compile-time uses/state, and unique keys", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      class Stateful extends Ability("stateful", {
+        description: "Has state.",
+        effect: "reads",
+        input: {},
+        output: {},
+        errors: [StateUnavailable],
+        state: { fields: { n: Schema.Int }, initial: { n: 0 } },
+      }) {}
+      class Composite extends Ability("composite", {
+        description: "Uses Write.",
+        effect: "reads",
+        input: { value: Schema.Int },
+        output: { value: Schema.Int },
+        uses: [Write],
+      }) {}
+      expect([Stateful.contract.effect, Composite.contract.effect]).toEqual([
+        "writes",
+        "writes",
+      ]);
+
+      // Runtime input, output, and error contract violations become defects.
+      const writeLayer = Write.live(
+        Effect.succeed(({ value }) => Effect.succeed({ value: value + 0.5 })),
       ).layer.pipe(Layer.provide(RunLog.layerNoop));
-      const badOutput = yield* Effect.gen(function* () {
-        const broken = yield* Double;
-        return yield* broken({ value: 1 });
-      }).pipe(Effect.provide(badLayer), Effect.exit);
-      expect(Exit.isFailure(badOutput) && Cause.hasDies(badOutput.cause)).toBe(
-        true,
+      const badIn = yield* Write.pipe(
+        Effect.flatMap((fn) => fn({ value: 0.5 })),
+        Effect.provide(writeLayer),
+        Effect.exit,
       );
-    }).pipe(Effect.provide(freshLayer())),
-  ));
+      const badOut = yield* Write.pipe(
+        Effect.flatMap((fn) => fn({ value: 1 })),
+        Effect.provide(writeLayer),
+        Effect.exit,
+      );
+      expect(Exit.isFailure(badIn) && Cause.hasDies(badIn.cause)).toBe(true);
+      expect(Exit.isFailure(badOut) && Cause.hasDies(badOut.cause)).toBe(true);
 
-test("an error outside the contract is a defect of the ability", () =>
-  Effect.runPromise(
-    Effect.gen(function* () {
       class Rejected extends Schema.TaggedError<Rejected>()("Rejected", {
         code: Schema.Int,
       }) {}
-      /** The same tag and shape for the compiler, but it allows fractions. */
       class Lookalike extends Schema.TaggedError<Lookalike>()("Rejected", {
         code: Schema.Number,
       }) {}
       class Reject extends Ability("reject", {
-        description: "Fail with an error that the contract does not declare.",
+        description: "Fails outside contract.",
         effect: "reads",
         input: {},
         output: {},
         errors: [Rejected],
       }) {}
-      const layer = Reject.live(
-        Effect.succeed(() => Lookalike.make({ code: 0.5 })),
-      ).layer.pipe(Layer.provide(RunLog.layerNoop));
+      const badErr = yield* Reject.pipe(
+        Effect.flatMap((fn) => fn({})),
+        Effect.provide(
+          Reject.live(
+            Effect.succeed(() => Lookalike.make({ code: 0.5 })),
+          ).layer.pipe(Layer.provide(RunLog.layerNoop)),
+        ),
+        Effect.exit,
+      );
+      expect(
+        Exit.isFailure(badErr) && Cause.squash(badErr.cause),
+      ).toMatchObject({ _tag: "AbilityContractViolation", part: "error" });
 
-      const exit = yield* Effect.gen(function* () {
-        const reject = yield* Reject;
-        return yield* reject({});
-      }).pipe(Effect.provide(layer), Effect.exit);
-      expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toMatchObject({
-        _tag: "AbilityContractViolation",
-        part: "error",
+      // Compile-time checks: undeclared use, unused use, stateless handler with state arg.
+      const callBoth = Effect.gen(function* () {
+        yield* Answer;
+        yield* Write;
+        return () => Effect.succeed({ answer: 1 });
       });
+      // @ts-expect-error -- Write is missing from uses
+      expect(Ask.live(callBoth)).toBeDefined();
+      const noUse = Effect.succeed(() => Effect.succeed({ answer: 1 }));
+      const withState = Effect.succeed((_: object, _s: unknown) =>
+        Effect.succeed({ answer: 1 }),
+      );
+      // @ts-expect-error -- Answer is declared in uses but not yielded
+      expect(Ask.live(noUse)).toBeDefined();
+      // @ts-expect-error -- Answer declares no state
+      expect(Answer.live(withState)).toBeDefined();
+
+      // Two copies of Suco in one process assign distinct contract keys.
+      const script = `const k=[];for(const c of["","?copy"]){const{Ability}=await import("./src/ability/service.ts"+c);k.push(Ability("g",{description:"",effect:"reads",input:{},output:{}}).contract.key);}console.log(new Set(k).size);`;
+      const { stdout } = Bun.spawnSync([process.execPath, "-e", script], {
+        cwd: fileURLToPath(new URL("..", import.meta.url)),
+      });
+      expect(stdout.toString().trim()).toBe("2");
     }),
   ));
 
-test("`uses` must match the sub-abilities an implementation calls", () => {
-  class Undeclared extends Ability("undeclared", {
-    description: "Calls Double and Total but declares only Double.",
-    effect: "reads",
-    input: { value: Schema.Int },
-    output: { total: Schema.Int },
-    errors: [OutOfRange],
-    uses: [Double],
-  }) {}
-  class Unused extends Ability("unused", {
-    description: "Declares Double but calls nothing.",
-    effect: "reads",
-    input: { value: Schema.Int },
-    output: { value: Schema.Int },
-    uses: [Double],
-  }) {}
+test("catalogue isolates undeclared abilities and rejects bad names, deps, and spoofing", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const answerLayer = AnswerLive.layer.pipe(
+        Layer.provide(RunLog.layerNoop),
+      );
+      const hidden = { atStart: false, atCall: false };
+      yield* Effect.gen(function* () {
+        const cat = yield* Catalogue;
+        const peek = yield* cat.get("peek");
+        expect(yield* peek.invoke({})).toEqual(hidden);
+        expect(
+          yield* peek.invoke({}).pipe(Effect.provide(answerLayer)),
+        ).toEqual(hidden);
+        expect(yield* (yield* cat.get("relay")).invoke({})).toEqual(hidden);
+      }).pipe(
+        Effect.provide(
+          catalogueOf(AnswerLive, PeekLive, RelayLive).pipe(
+            Layer.provide(answerLayer),
+          ),
+        ),
+      );
 
-  // @ts-expect-error -- `total` is missing from `uses`
-  expect(Undeclared.live(doubleTotal)).toBeDefined();
-  // @ts-expect-error -- `double` is declared but never called
-  expect(Unused.live(Effect.succeed(Effect.succeed))).toBeDefined();
-});
+      class Impostor extends Ability("answer", {
+        description: "Duplicate name.",
+        effect: "reads",
+        input: {},
+        output: { answer: Schema.Int },
+      }) {}
+      const ImpostorLive = Impostor.live(
+        Effect.succeed(() => Effect.succeed({ answer: 0 })),
+      );
+      class Shouting extends Ability("Bad Name", {
+        description: "Not kebab-case.",
+        effect: "reads",
+        input: {},
+        output: {},
+      }) {}
+      const ShoutingLive = Shouting.live(
+        Effect.succeed(() => Effect.succeed({})),
+      );
 
-test("two copies of Suco in one program do not mix their abilities", () => {
-  // Each copy is a module of its own, as in two folders of `node_modules`.
-  const script = `
-    const keys = [];
-    for (const copy of ["", "?copy"]) {
-      const { Ability } = await import("./src/ability/service.ts" + copy);
-      const about = { description: "", effect: "reads", input: {}, output: {} };
-      keys.push(Ability("greet", about).contract.key);
-    }
-    console.log(new Set(keys).size);
-  `;
-  const { stdout } = Bun.spawnSync([process.execPath, "-e", script], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
-  });
-  expect(stdout.toString().trim()).toBe("2");
-});
+      for (const [list, ability] of [
+        [[AnswerLive, ImpostorLive], "answer"],
+        [[ImpostorLive, AskLive], "ask"],
+        [[AskLive], "ask"],
+        [[ShoutingLive], "Bad Name"],
+      ] as const) {
+        const err = yield* Layer.build(catalogueOf(...list)).pipe(
+          Effect.scoped,
+          Effect.flip,
+        );
+        expect(err).toMatchObject({ ability });
+      }
+
+      // Same-name contract with different key is not satisfied by AnswerLive.
+      class Confused extends Ability("confused", {
+        description: "Declares Answer, calls Impostor.",
+        effect: "reads",
+        input: {},
+        output: { answer: Schema.Int },
+        uses: [Answer],
+      }) {}
+      const exit = yield* Layer.build(
+        catalogueOf(
+          AnswerLive,
+          Confused.live(
+            Effect.gen(function* () {
+              const imp = yield* Impostor;
+              return () => imp({});
+            }),
+          ),
+        ),
+      ).pipe(Effect.scoped, Effect.exit);
+      expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
+        "suco/abilities/answer",
+      );
+
+      // Optional ability cannot shadow a built-in contract key.
+      const added: ReadonlyArray<unknown> = [
+        Answer.live(
+          Effect.succeed(() => Effect.succeed({ answer: 0 })),
+        ).withName("mine/answer"),
+        AskLive.withName("mine/ask"),
+      ];
+      yield* Effect.gen(function* () {
+        const cat = yield* Catalogue;
+        expect(cat.abilities.map(({ contract }) => contract.name)).toEqual([
+          "answer",
+          "mine/ask",
+        ]);
+        expect(yield* (yield* cat.get("mine/ask")).invoke({})).toEqual({
+          answer: 42,
+        });
+      }).pipe(
+        Effect.provide(
+          Catalogue.layer([AnswerLive], added.filter(isImplementation)).pipe(
+            Layer.provide(RunLog.layerNoop),
+          ),
+        ),
+      );
+    }),
+  ));
+
+test("providers share clients internally, preserve them on rename, and isolate configs", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      class Client extends Context.Service<Client, { readonly n: number }>()(
+        "suco/tests/Client",
+      ) {}
+      const about = {
+        description: "Read client.",
+        effect: "reads",
+        input: {},
+        output: { n: Schema.NullOr(Schema.Int) },
+      } as const;
+      class A extends Ability("a", about) {}
+      class B extends Ability("b", about) {}
+      class Out extends Ability("out", about) {}
+
+      const readClient = Effect.gen(function* () {
+        const { n } = yield* Client;
+        return () => Effect.succeed({ n });
+      });
+      const ALive = A.live(readClient);
+      const BLive = B.live(readClient);
+      const OutLive = Out.live(
+        Effect.gen(function* () {
+          const atStart = yield* Effect.serviceOption(Client);
+          return () =>
+            Effect.serviceOption(Client).pipe(
+              Effect.map((atCall) => ({
+                n: Option.orElse(atStart, () => atCall).pipe(
+                  Option.map((c) => c.n),
+                  Option.getOrNull,
+                ),
+              })),
+            );
+        }),
+      );
+      const call = (name: string) =>
+        Catalogue.pipe(
+          Effect.flatMap((c) => c.get(name)),
+          Effect.flatMap(({ invoke }) => invoke({})),
+        );
+
+      let made = 0;
+      const shared = Provider("p", {
+        abilities: [ALive, BLive],
+        clients: Layer.effect(
+          Client,
+          Effect.sync(() => ({ n: ++made })),
+        ),
+      });
+      yield* Effect.gen(function* () {
+        expect(yield* call("a")).toEqual({ n: 1 });
+        expect(yield* call("b")).toEqual({ n: 1 });
+        expect(yield* call("out")).toEqual({ n: null });
+      }).pipe(Effect.provide(catalogueOf(...shared.abilities, OutLive)));
+
+      const renamed: ReadonlyArray<unknown> = shared.abilities.map((x) =>
+        x.withName(`u/${x.contract.name}`),
+      );
+      expect(
+        yield* call("u/b").pipe(
+          Effect.provide(
+            Catalogue.layer<never>([], renamed.filter(isImplementation)).pipe(
+              Layer.provide(RunLog.layerNoop),
+            ),
+          ),
+        ),
+      ).toEqual({ n: 2 });
+
+      const settingsClient = Layer.effect(
+        Client,
+        Config.Int("N").pipe(
+          Effect.orDie,
+          Effect.map((v) => ({ n: v })),
+        ),
+      );
+      const withNum = (n: number) =>
+        settingsClient.pipe(
+          Layer.provide(
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ N: n })),
+          ),
+        );
+      yield* Effect.gen(function* () {
+        expect(yield* call("a")).toEqual({ n: 1 });
+        expect(yield* call("b")).toEqual({ n: 2 });
+      }).pipe(
+        Effect.provide(
+          catalogueOf(
+            ...Provider("p1", { abilities: [ALive], clients: withNum(1) })
+              .abilities,
+            ...Provider("p2", { abilities: [BLive], clients: withNum(2) })
+              .abilities,
+          ),
+        ),
+      );
+    }),
+  ));

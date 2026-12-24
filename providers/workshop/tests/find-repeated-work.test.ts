@@ -14,13 +14,8 @@ import { stepsIn } from "../src/find-repeated-work/steps.ts";
 const NOW = Date.parse("2026-03-31T12:00:00.000Z");
 const DAY = 86_400_000;
 const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY);
-
 let calls = 0;
-/** Each call has its own time. */
-const callAt = (daysAgo: number) => {
-  calls += 1;
-  return new Date(at(daysAgo).getTime() + calls);
-};
+const callAt = (daysAgo: number) => new Date(at(daysAgo).getTime() + ++calls);
 
 let root = "";
 beforeAll(async () => {
@@ -37,12 +32,11 @@ const homeWith = async (name: string, files: Record<string, string>) => {
   return home;
 };
 
-const find = (home: string, input: { days?: number; minTimes?: number }) =>
+const find = (home: string, input: { days?: number; minTimes?: number } = {}) =>
   Effect.runPromise(
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW);
-      const findRepeatedWork = yield* FindRepeatedWork;
-      return yield* findRepeatedWork(input);
+      return yield* (yield* FindRepeatedWork)(input);
     }).pipe(
       Effect.provide(
         FindRepeatedWorkLive.layer.pipe(
@@ -75,14 +69,13 @@ const codex = (payload: unknown, daysAgo = 1) =>
 
 const openCode = async (
   home: string,
-  names: readonly [parts: string, sessions: string],
+  [parts, sessions]: readonly [string, string],
   inputs: ReadonlyArray<unknown>,
   daysAgo = 1,
 ) => {
-  const directory = join(home, ".local/share/opencode");
-  await mkdir(directory, { recursive: true });
-  const db = new Database(join(directory, "opencode.db"), { create: true });
-  const [parts, sessions] = names;
+  const dir = join(home, ".local/share/opencode");
+  await mkdir(dir, { recursive: true });
+  const db = new Database(join(dir, "opencode.db"), { create: true });
   db.run("PRAGMA journal_mode = WAL");
   db.run(`CREATE TABLE ${sessions} (id TEXT, directory TEXT)`);
   db.run(
@@ -114,12 +107,6 @@ test.each([
   ["docker compose -f dev.yml up -d", ["docker compose up"]],
   ["check() { bun test; }\ncheck; check", ["bun test"]],
   ["ls | grep x && git status && git", []],
-])("finds the steps of %j", (script, steps) => {
-  expect(stepsIn(script)).toEqual(steps);
-});
-
-/** Shell scripts with `hunter` in places where a secret or a private name can be. */
-test.each([
   ["vercel --token hunter-two deploy", []],
   ["git --no-pager push hunter-two", ["git push"]],
   ["gh hunter-two; aws hunter two; docker hunter-two psql", []],
@@ -145,27 +132,27 @@ test.each([
   ["cat <<EOF\r\nhunter; make\r\nEOF\r\ngit push\r\n", ["git push"]],
   ["cat <<A <<B\nmake\nA\nhunter; make\nB\ngit push", ["git push"]],
   ["cat <<< hunter-two\ngit push", ["git push"]],
-])("does not give the private words of %j", (script, steps) => {
+])("stepsIn strips private words: %j", (script, steps) => {
   expect(stepsIn(script)).toEqual(steps);
 });
 
-test("reads a very long script in a short time", () => {
+test("reads very long scripts fast, reads all three agents, and deduplicates copies", async () => {
   for (const part of ["a", "<<E ", "if ", "'\"", "\\", "${", "(", "a=("]) {
     const start = performance.now();
     stepsIn(part.repeat(200_000));
     expect(performance.now() - start).toBeLessThan(1000);
   }
-});
 
-test("finds the work that each of the three agents repeated", async () => {
   const deploy =
     "docker build . && docker push registry/app && kubectl apply -f x";
+  const dupLine = claude(deploy, 3);
   const home = await homeWith("three", {
     ".claude/projects/a/one.jsonl": [
       claude("npm view effect"),
       "not JSON",
-      claude(deploy, 3),
+      dupLine,
     ].join("\n"),
+    ".claude/projects/a/copy.jsonl": dupLine,
     ".codex/sessions/2026/03/two.jsonl": [
       codex({ cwd: "/work/c" }),
       codex({
@@ -187,8 +174,7 @@ test("finds the work that each of the three agents repeated", async () => {
       { path: "a" },
     ],
   );
-
-  expect(await find(home, {})).toEqual({
+  expect(await find(home)).toEqual({
     repeated: [
       {
         steps: ["docker build", "docker push", "kubectl apply"],
@@ -203,93 +189,69 @@ test("finds the work that each of the three agents repeated", async () => {
   });
 });
 
-test("reads the older database of OpenCode", async () => {
-  const home = await homeWith("older", {});
+test("reads legacy OpenCode schema, respects days/mtime window, ranks series, and reports unreadable stores", async () => {
+  const cmd = "git add . && git commit";
+  const older = await homeWith("older", {});
   await openCode(
-    home,
+    older,
     ["part", "session"],
-    [
-      { command: "git add . && git commit" },
-      { command: "git add . && git commit" },
-    ],
+    [{ command: cmd }, { command: cmd }],
   );
-  const db = new Database(join(home, ".local/share/opencode/opencode.db"));
-  // No date is so late.
+  const db = new Database(join(older, ".local/share/opencode/opencode.db"));
   db.run("INSERT INTO part SELECT session_id, 1e300, data FROM part");
   db.close();
-  const { repeated } = await find(home, { minTimes: 2 });
-  expect(repeated.map(({ steps }) => steps)).toEqual([
-    ["git add", "git commit"],
-  ]);
-});
+  expect(
+    (await find(older, { minTimes: 2 })).repeated.map((r) => r.steps),
+  ).toEqual([["git add", "git commit"]]);
 
-test("looks only at the days that it was asked for", async () => {
-  const command = "git add . && git commit";
-  const home = await homeWith("days", {
+  const days = await homeWith("days", {
     ".claude/projects/a/new.jsonl": [
-      claude(command, 1),
-      claude(command, 6),
-      claude(command, 8),
+      claude(cmd, 1),
+      claude(cmd, 6),
+      claude(cmd, 8),
     ].join("\n"),
-    ".claude/projects/a/old.jsonl": claude(command, 1),
+    ".claude/projects/a/old.jsonl": claude(cmd, 1),
   });
-  await utimes(join(home, ".claude/projects/a/old.jsonl"), at(9), at(9));
-  await openCode(home, ["part", "session"], [{ command }], 8);
+  await utimes(join(days, ".claude/projects/a/old.jsonl"), at(9), at(9));
+  await openCode(days, ["part", "session"], [{ command: cmd }], 8);
+  expect((await find(days, { days: 7, minTimes: 2 })).commands).toBe(2);
+  expect((await find(days, { days: 7, minTimes: 3 })).repeated).toEqual([]);
+  expect((await find(days, { minTimes: 4 })).repeated).toHaveLength(1);
 
-  expect((await find(home, { days: 7, minTimes: 2 })).commands).toBe(2);
-  expect((await find(home, { days: 7, minTimes: 3 })).repeated).toEqual([]);
-  expect((await find(home, { minTimes: 4 })).repeated).toHaveLength(1);
-});
-
-test("gives the best series, and none that is much like it", async () => {
   const long =
     "git add . && git commit && git commit && git push && gh pr create";
-  const home = await homeWith("alike", {
+  const alike = await homeWith("alike", {
     ".claude/projects/a/one.jsonl": [
       ...Array.from({ length: 3 }, () => claude(long)),
       ...Array.from({ length: 4 }, () => claude("git add . ; git commit")),
       ...Array.from({ length: 3 }, () => claude("make build ; make check")),
     ].join("\n"),
   });
-  const { repeated } = await find(home, { minTimes: 3 });
-  expect(repeated.map(({ steps, times }) => [steps.join(), times])).toEqual([
+  expect(
+    (await find(alike, { minTimes: 3 })).repeated.map(({ steps, times }) => [
+      steps.join(),
+      times,
+    ]),
+  ).toEqual([
     ["git add,git commit,git push,gh pr create", 3],
     ["make build,make check", 3],
   ]);
-});
 
-test("names the agents whose history it cannot read, and uses the rest", async () => {
-  const home = await homeWith("broken", {
+  const broken = await homeWith("broken", {
     ".claude/projects/a/one.jsonl": claude("git push"),
-    // This looks like a session, but it is a folder.
     ".claude/projects/a/two.jsonl/three.txt": "",
-    ".codex/sessions": "this is a file, and not a folder",
-    ".local/share/opencode/opencode.db": "this is not a database, but text",
+    ".codex/sessions": "not a folder",
+    ".local/share/opencode/opencode.db": "not a db",
   });
-  expect(await find(home, {})).toEqual({
+  expect(await find(broken)).toEqual({
     repeated: [],
     commands: 1,
     unreadable: ["Claude Code", "Codex", "OpenCode"],
   });
-});
-
-test("says so if the database of OpenCode has other tables", async () => {
-  const home = await homeWith("tables", {});
-  await openCode(home, ["calls", "sessions"], [{ command: "git push" }]);
-  expect((await find(home, {})).unreadable).toEqual(["OpenCode"]);
-});
-
-test("counts a call once if another session has a copy of it", async () => {
-  const session = [claude("git add . && git commit"), claude("git push")];
-  const home = await homeWith("copies", {
-    ".claude/projects/a/one.jsonl": session.join("\n"),
-    ".claude/projects/a/two.jsonl": [...session, claude("make")].join("\n"),
-  });
-  expect((await find(home, {})).commands).toBe(3);
-});
-
-test("finds nothing on a computer without agents", async () => {
-  expect(await find(await homeWith("empty", {}), {})).toEqual({
+  const tables = await homeWith("tables", {});
+  await openCode(tables, ["calls", "sessions"], [{ command: "git push" }]);
+  expect((await find(tables)).unreadable).toEqual(["OpenCode"]);
+  expect(await find(await homeWith("empty", {}))).toEqual({
     repeated: [],
     commands: 0,
     unreadable: [],
