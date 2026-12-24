@@ -47,7 +47,10 @@ test(
 
         const before = run();
         expect(before.exitCode).toBe(1);
-        expect(before.stderr).toContain("then run: suco trust greet");
+        // One warning for both, without a command that trusts both.
+        expect(before.stderr.match(/WARN/gu)).toHaveLength(1);
+        expect(before.stderr).toContain("as they are now: greet, say-hello.");
+        expect(before.stderr).toContain("then run: suco trust <name>\n");
         expect(existsSync(ran)).toBe(false);
 
         // This includes the ability that it uses, and does not run them.
@@ -73,11 +76,14 @@ test(
         yield* write(`${project}/${FOLDER}`, next);
         const changed = run();
         expect(changed.exitCode).toBe(1);
-        expect(changed.stderr).toContain("then run: suco trust say-hello");
+        expect(changed.stderr).toContain("as they are now: greet, say-hello.");
         expect(existsSync(ran)).toBe(false);
         expect(run(`${home}/tree`).stdout).toContain('"Hello you"');
 
+        // This is not trust in the ability that uses it.
         expect(sucoIn(project, "trust", "say-hello").exitCode).toBe(0);
+        expect(run().stdout).toBe("");
+        expect(sucoIn(project, "trust", "greet").exitCode).toBe(0);
         expect(run().stdout).toContain('"Hi you"');
       }),
     ),
@@ -166,19 +172,27 @@ test(
         const theirs = {
           ...sayHello,
           "say-hello/live.ts": live("SayHello", HELLO.replace("Hello", "Hi")),
+          // Suco has its own.
+          "write-file/contract.ts": "",
+          "write-file/live.ts": "",
         };
         yield* commit(project, inFolder(FOLDER, theirs));
         const run = () => sucoIn(project, "run", "say-hello", ...INPUT);
         // Trust would not help, so Suco does not ask for it.
         const before = run();
         expect(before.stdout).toContain('"Hello you"');
-        expect(before.stderr).toContain("Another ability has this name");
+        expect(before.stderr.match(/WARN/gu)).toHaveLength(1);
+        expect(before.stderr).toContain(
+          "other abilities have their names: say-hello, write-file",
+        );
         expect(before.stderr).not.toContain("suco trust");
 
         expect(sucoIn(project, "trust", "say-hello").exitCode).toBe(0);
         expect(run()).toMatchObject({
           stdout: expect.stringContaining('"Hello you"'),
-          stderr: expect.stringContaining("Another ability has this name"),
+          stderr: expect.stringContaining(
+            "other abilities have their names: say-hello",
+          ),
         });
       }),
     ),
@@ -247,7 +261,7 @@ test(
           ...INPUT,
         );
         expect(stdout).toContain('"Hello you"');
-        expect(stderr).toContain("The ability closed of this project");
+        expect(stderr).toContain("as they are now: closed.");
         // It is a file, and not the folder of an ability.
         expect(stderr).not.toContain("notes");
         expect(sucoIn(project, "trust", "closed")).toMatchObject({

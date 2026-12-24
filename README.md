@@ -14,6 +14,12 @@ suco run ping-host --input '{"host":"127.0.0.1"}'
 
 You need [Bun](https://bun.sh) 1.5 or later. If your shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
 
+From version 0.1.0 there are two more ways:
+
+- `mise use -g github:aiconsultancy/suco` installs one file that needs no Bun, on macOS and
+  on Linux with glibc.
+- `npm install -g suco` installs it from npm. It needs Bun too.
+
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
 exit code is 1.
 
@@ -249,8 +255,8 @@ as for abilities after the underscore. Choose a distinct name within your namesp
 Helpers can use other helpers. They have the same import restrictions as abilities
 and run with the same permissions. They do not appear in the index or as tools.
 When a helper changes, update all its installed consumers together. Running
-`suco add owner/repo` updates the collection. For project abilities installed
-with `suco trust`, keep helpers inside each ability folder.
+`suco add owner/repo` updates the collection. `suco trust` also copies the helpers of an
+ability. If one of them changes, Suco asks you to trust the ability again.
 
 ### Find abilities of other people
 
@@ -277,7 +283,8 @@ do this in the folder of the project:
 suco trust say-hello
 ```
 
-This also trusts the abilities of the project that it uses. Suco makes its own copy of
+This also trusts the abilities and helpers of the project that it imports, and names them. Suco
+makes its own copy of
 these files in your state directory, which is `~/.local/state/suco/trusted` on Linux, and
 loads only that copy. If a file in the project changes, the ability stops until you trust
 it again. You trust an ability once for all worktrees of a repository.
@@ -487,12 +494,55 @@ bun link        # `suco` now runs this checkout
 installs the Git hooks. `LOG_LEVEL` sets the minimum log level (default `Warn`).
 An invalid value stops startup. Logs go to stderr.
 
-`bun scripts/build-package.ts` makes the package for npm in `dist/npm`, and does not
-publish it.
-
 `make e2e` uses [tear](https://github.com/anomalyco/tear) to run real servers and
 commands in random orders. If it finds a bug, it prints the shortest steps and a
 command that repeats them.
+
+## Release
+
+[release-please](https://github.com/googleapis/release-please) keeps a pull request open with
+the next version and the changelog. It makes them from the titles of the commits on `main`,
+so do not change them by hand. To release that version:
+
+1. Select "Approve workflows to run" on the pull request. GitHub asks for this because a
+   program made it, and asks again after each merge to `main`.
+2. Merge it when the checks pass. The `Release` workflow then makes the tag and the release
+   on GitHub, tests the package, sends it to npm, and adds a binary for each system to the
+   release.
+3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
+   Nobody can install it before that.
+
+npm accepts only this workflow, in the environment `npm` of this repository, which only
+`main` can use. Before the first release, a person with a second factor sets this up once,
+with npm 11.15 or later.
+
+npm shows the email address of your account in each package that you publish, and keeps it
+there. Look at it first with `npm profile get email`. Then make the package, because npm
+cannot allow a workflow for one that does not exist:
+
+```sh
+cd "$(mktemp -d)"
+echo '{"name":"suco","version":"0.0.1"}' > package.json
+npm stage publish
+```
+
+Do not approve this version. Reject it when the first release is out. Now allow the workflow:
+
+```sh
+npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
+```
+
+If no version comes out within two days after this command, npm drops it. Then remove the
+old entry (`npm trust list suco`, `npm trust revoke suco --id=<id>`) and run it again.
+
+Suco builds itself with its own abilities, which are in `.agents/abilities`. Read them, then
+make the same files here. This does not publish them:
+
+```sh
+suco trust build-package build-binary
+suco run build-package     # the npm package, in dist/npm
+suco run build-binary      # the binary for this computer
+```
 
 ## Licence
 

@@ -1,8 +1,9 @@
 # Move to the optional Subspace collection
 
 The [collection](https://github.com/aiconsultancy/subspace/tree/059a83f7d3ef405e37347ec269077b0212d9a8e2/abilities)
-provides the eleven issue, project and decision abilities. The built-in names have been retired. Use the transition
-revision below if you still need both sets of names. Suco does not install code on your behalf.
+provides the eleven issue, project and decision abilities. The built-in names have been retired.
+Use [v0.1.0](https://github.com/aiconsultancy/suco/releases/tag/v0.1.0) if you
+still need both sets of names. Suco does not install code on your behalf.
 
 ## Install and check
 
@@ -58,7 +59,7 @@ Worker layer. If you import the provider, its live implementations or
 This revision supports the package export and the token-only Worker layer.
 
 ```sh
-bun add github:aiconsultancy/suco#1cfa9c395fbd5b1b9127d8833e66ed519989f795
+bun add github:aiconsultancy/suco#v0.1.0
 ```
 
 Keep that pin until you have migrated the application. The local collection

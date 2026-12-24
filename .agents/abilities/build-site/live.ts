@@ -31,6 +31,7 @@ const each = (
 ) => contracts.map(html).join("\n");
 
 /** What the tour needs. `<` could end the element that it is in. */
+// oxlint-disable-next-line effecttsgo/global-json -- these are plain values of Suco
 const data = JSON.stringify({
   shelf: SHELF.map(({ name, description, effect }) => ({
     name,

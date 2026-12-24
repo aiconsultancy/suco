@@ -76,7 +76,7 @@ export default defineConfig({
   plugins: ["import", "effecttsgo", "typescript", "node", "unicorn", "oxc"],
   jsPlugins: [{ name: "effect-af", specifier: "./tools/oxlint/effect-af.ts" }],
   ignorePatterns: [
-    ".agents/**",
+    ".agents/skills/**",
     ".claude/**",
     ".codex/**",
     ".cursor/**",
@@ -347,22 +347,6 @@ export default defineConfig({
         "effecttsgo/global-timers": "off",
         "effecttsgo/process-env": "off",
         "effecttsgo/schema-sync": "off",
-        "node/no-process-env": "off",
-      },
-    },
-    {
-      // Repo scripts (anchored to repository scripts/ root)
-      files: ["scripts/**/*.ts"],
-      rules: {
-        "effecttsgo/strict-effect-provide": "off",
-        "effecttsgo/async-function": "off",
-        "effecttsgo/global-console": "off",
-        "effecttsgo/global-date": "off",
-        "effecttsgo/global-json": "off",
-        "effecttsgo/process-env": "off",
-        "effecttsgo/schema-sync": "off",
-        "effecttsgo/global-error-in-effect-failure": "off",
-        "effecttsgo/any-unknown-in-error-context": "off",
         "node/no-process-env": "off",
       },
     },

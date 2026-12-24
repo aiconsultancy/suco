@@ -139,27 +139,23 @@ const protectConsumers = Effect.fnUntraced(function* (
   if (affected.size === 0) {
     return;
   }
-  const installed = new Map<string, ReadonlyArray<string>>();
+  const omitted: Array<string> = [];
   for (const name of yield* fs.readDirectory(home)) {
     const origin = yield* readOrigin(paths.join(home, name)).pipe(
       Effect.option,
     );
     if (Option.isSome(origin) && origin.value.repository === repository) {
-      installed.set(name, origin.value.needs ?? []);
-    }
-  }
-  // Follow the old graph, including helpers imported by other helpers.
-  for (const dependency of affected) {
-    for (const [name, needs] of installed) {
-      if (needs.includes(dependency)) {
-        affected.add(name);
+      const { imports } = origin.value;
+      // An earlier version of Suco did not write what an ability imports.
+      const isAffected =
+        imports === undefined ||
+        Object.keys(imports).some((folder) => affected.has(folder));
+      const isChanged = changes.some((change) => change.name === name);
+      if (isAffected && !isHelper(name) && !isChanged) {
+        omitted.push(name);
       }
     }
   }
-  const omitted = [...affected].filter(
-    (name) =>
-      !isHelper(name) && !changes.some((change) => change.name === name),
-  );
   if (omitted.length > 0) {
     return yield* failed(
       "Update all abilities using the changed helper together. Include " +
@@ -259,7 +255,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
 
   const copy = Effect.gen(function* () {
     const { names, dependencies } = yield* choose(
-      options.isSucos ? { ...offer, helpers: [] } : offer,
+      offer,
       options.names,
       namespace,
       options.provided,
@@ -275,7 +271,20 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       if (yield* hasLink(folder)) {
         return yield* failed(`${name} has a link, which Suco does not copy`);
       }
-      yield* writeOrigin(folder, origin, dependencies.get(name));
+    }
+    for (const name of names) {
+      // This grows while the loop reads it.
+      const folders = new Set(dependencies.get(name));
+      const imports: Record<string, string> = {};
+      for (const folder of folders) {
+        if (folder !== name) {
+          imports[folder] = yield* digestOf(paths.join(work, folder));
+        }
+        for (const needed of dependencies.get(folder) ?? []) {
+          folders.add(needed);
+        }
+      }
+      yield* writeOrigin(paths.join(work, name), origin, imports);
     }
 
     // Check all as late as possible: the user can work there in the meantime.
@@ -300,8 +309,9 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     yield* install(changes, area);
     return {
       ...origin,
+      // The user has to know all that they trust.
       abilities: names
-        .filter((name) => !isHelper(name))
+        .filter((name) => options.isSucos || !isHelper(name))
         .map((name) =>
           namespace === undefined ? name : `${namespace}/${name}`,
         ),

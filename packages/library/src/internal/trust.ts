@@ -1,4 +1,4 @@
-import { Effect, Option, Path, Schema } from "effect";
+import { Effect, Path, Schema } from "effect";
 import { copyAbilities } from "./add.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
@@ -35,47 +35,71 @@ export const trustAbilities = Effect.fnUntraced(function* (
 });
 
 /**
- * The copies that are still the same as in the project. There is a warning for each
- * other ability. If its name `isTaken`, trust does not help.
+ * Whether `name` and all that it imports are as they were when the user trusted `name`, in
+ * the copies and in the project. Trust in another ability can replace a copy that they share.
+ */
+const isCurrent = Effect.fnUntraced(function* (
+  { source, directory }: ProjectAbilities,
+  name: string,
+) {
+  const paths = yield* Path.Path;
+  // Without a copy, this reads no files of the project.
+  const { digest, imports } = yield* readOrigin(paths.join(directory, name));
+  if (imports === undefined) {
+    return false;
+  }
+  for (const [folder, trusted] of [
+    [name, digest],
+    ...Object.entries(imports),
+  ] as const) {
+    if (
+      trusted !== (yield* digestOf(paths.join(directory, folder))) ||
+      trusted !== (yield* digestOf(paths.join(source, folder)))
+    ) {
+      return false;
+    }
+  }
+  return true;
+});
+
+/**
+ * The copies that are still the same as in the project. A warning names the others. If the
+ * name of an ability `isTaken`, trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
-  { source, directory }: ProjectAbilities,
+  abilities: ProjectAbilities,
   isTaken: (name: string) => boolean,
 ) {
   const paths = yield* Path.Path;
-  const { names } = yield* offerOf(source);
-  const folders = yield* Effect.forEach(names, (name) => {
-    const theirs = paths.join(source, name);
-    const copy = paths.join(directory, name);
-    const leaveOut = (reason: string) =>
-      Effect.logWarning(
-        `The ability ${name} of this project is left out`,
-        reason,
-      ).pipe(Effect.as(Option.none<AbilityFolder>()));
+  const { names } = yield* offerOf(abilities.source);
+  const taken: Array<string> = [];
+  const untrusted: Array<string> = [];
+  const trusted: Array<AbilityFolder> = [];
+  for (const name of names) {
     if (isTaken(name)) {
-      return leaveOut("Another ability has this name");
+      taken.push(name);
+    } else if (
+      yield* isCurrent(abilities, name).pipe(Effect.orElseSucceed(() => false))
+    ) {
+      trusted.push({ name, folder: paths.join(abilities.directory, name) });
+    } else {
+      untrusted.push(name);
     }
-    return Effect.gen(function* () {
-      // Without a copy, this reads no files of the project.
-      const { digest } = yield* readOrigin(copy);
-      return (
-        digest === (yield* digestOf(copy)) &&
-        digest === (yield* digestOf(theirs))
-      );
-    }).pipe(
-      Effect.orElseSucceed(() => false),
-      Effect.flatMap((isTrusted) =>
-        isTrusted
-          ? Effect.succeedSome({ name, folder: copy })
-          : // The project chooses this path, which can have line breaks.
-            quote(theirs).pipe(
-              Effect.orDie,
-              Effect.flatMap((path) =>
-                leaveOut(`Read ${path}, then run: suco trust ${name}`),
-              ),
-            ),
-      ),
+  }
+  if (taken.length > 0) {
+    yield* Effect.logWarning(
+      `Suco leaves out abilities of this project, because other abilities have their names: ${taken.join(", ")}`,
     );
-  });
-  return folders.flatMap(Option.toArray);
+  }
+  if (untrusted.length > 0) {
+    // The project chooses this path, which can have line breaks.
+    const source = yield* quote(abilities.source).pipe(Effect.orDie);
+    // No command for all of them: it would invite to trust what nobody has read.
+    const name = untrusted.length === 1 ? untrusted[0] : "<name>";
+    yield* Effect.logWarning(
+      `Suco leaves out abilities of this project that you do not trust as they are now: ${untrusted.join(", ")}.`,
+      `Read what you need, and what it imports, in ${source}, then run: suco trust ${name}`,
+    );
+  }
+  return trusted;
 });

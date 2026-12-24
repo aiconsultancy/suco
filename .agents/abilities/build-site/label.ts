@@ -17,9 +17,9 @@ const nested = Schema.suspend((): Schema.Codec<Shape> => Shape);
 const Shape = Schema.Struct({
   type: Schema.optionalKey(Schema.String),
   properties: Schema.optionalKey(Schema.Record(Schema.String, nested)),
-  required: Schema.optionalKey(Schema.Array(Schema.String)),
+  required: Schema.String.pipe(Schema.Array, Schema.optionalKey),
   items: Schema.optionalKey(nested),
-  anyOf: Schema.optionalKey(Schema.Array(nested)),
+  anyOf: nested.pipe(Schema.Array, Schema.optionalKey),
   additionalProperties: Schema.optionalKey(
     Schema.Union([Schema.Boolean, nested]),
   ),
@@ -28,7 +28,8 @@ const Shape = Schema.Struct({
 });
 
 const shapeOf = (schema: Schema.Top) =>
-  Schema.decodeUnknownSync(Shape)(Schema.toJsonSchemaDocument(schema).schema);
+  // oxlint-disable-next-line effecttsgo/schema-sync -- a contract of Suco that this cannot read is a mistake in the code
+  Schema.decodeSync(Shape)(Schema.toJsonSchemaDocument(schema).schema);
 
 /** The rules of one field. */
 export const fieldOf = (schema: Schema.Top, name: string) =>

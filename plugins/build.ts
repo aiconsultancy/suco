@@ -53,6 +53,22 @@ const removeOthers = (directory: string, current: string) => {
   }
 };
 
+/** Compile the sources in `root` to the file `outfile`, and say if this worked. */
+const compile = (root: string, outfile: string, ...flags: Array<string>) =>
+  Bun.spawnSync(
+    [
+      process.execPath,
+      ...bunFlags(root),
+      "build",
+      join(root, "packages/cli/src/main.ts"),
+      ...COMPILE_FLAGS,
+      "--outfile",
+      outfile,
+      ...flags,
+    ],
+    { cwd: root, stdin: "ignore", stdout: "ignore", stderr: "inherit" },
+  ).exitCode === 0;
+
 /**
  * Compile Suco for later starts, and get the path of the binary. Without one,
  * Suco runs from source, so a failure needs no message.
@@ -66,20 +82,9 @@ export const buildBinary = (root: string): string | undefined => {
   const temp = join(directory, `.${String(process.pid)}.tmp`);
   try {
     mkdirSync(directory, { recursive: true });
-    const { exitCode } = Bun.spawnSync(
-      [
-        process.execPath,
-        ...bunFlags(root),
-        "build",
-        join(root, "packages/cli/src/main.ts"),
-        ...COMPILE_FLAGS,
-        "--outfile",
-        temp,
-      ],
-      { cwd: root, stdin: "ignore", stdout: "ignore", stderr: "ignore" },
-    );
+    const isCompiled = compile(root, temp);
     // The sources can change during the build.
-    if (exitCode === 0 && binaryPath(root) === target) {
+    if (isCompiled && binaryPath(root) === target) {
       // Two builds at once are both complete, so either can be the last.
       renameSync(temp, target);
       removeOthers(directory, target);
@@ -110,6 +115,13 @@ export const startBackgroundBuild = (root: string): void => {
   }
 };
 
+// Without a file, this makes the binary of the plugins. `build-binary` gives one.
 if (import.meta.main) {
-  buildBinary(resolve(import.meta.dir, ".."));
+  const root = resolve(import.meta.dir, "..");
+  const [outfile, ...flags] = process.argv.slice(2);
+  if (outfile === undefined) {
+    buildBinary(root);
+  } else if (!compile(root, outfile, ...flags)) {
+    process.exitCode = 1;
+  }
 }

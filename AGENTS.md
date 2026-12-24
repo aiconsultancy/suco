@@ -26,8 +26,10 @@ mise run effect-source
   built-in Oxlint rules and `tools/oxlint/effect-af.ts`), `oxfmt --check`, and `bun test` (including
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts`).
 - `make typecheck-tsc` runs the fallback Go-native TypeScript 7 compiler.
-- `mise run effect-source` clones `Effect-TS/effect` at the exact installed
-  version into `.local/effect` (Git-ignored, read-only reference; never import).
+- `mise run effect-source` runs the ability `fetch-effect-source`, which clones
+  `Effect-TS/effect` at the exact installed version into `.local/effect` (Git-ignored,
+  read-only reference; never import). Read the ability, then trust it once with
+  `bun packages/cli/src/main.ts trust fetch-effect-source`.
 - Never bypass hooks (`--no-verify`) or weaken type/lint/architecture rules to
   pass a gate.
 
@@ -77,6 +79,9 @@ file.
   `bun packages/cli/src/main.ts list <words>`. Use `show <name>` to read a contract and
   `run <name> --input '<json>'` to run it. `find-shared-abilities` finds those of other
   people. The user must agree before you add one.
+- **The scripts of this repository are abilities**, in `.agents/abilities`. Write a new one
+  so too, and not in a `scripts/` folder. Only the checks, the Git hooks and what starts Suco
+  stay as they are, because they must also work when Suco does not.
 - **Use the parts of Alchemy first.** Suco works with [Alchemy](https://alchemy.run) and
   does not copy it. Before you build something for the cloud, such as a schedule, an
   approval, a database or a durable workflow, look for it in Alchemy.
@@ -123,6 +128,11 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 - Use Conventional Commits (`type(scope)!: summary`), one logical change per
   commit. The commit-msg hook checks the title. Mark a breaking change with `!`
   and a `BREAKING CHANGE:` footer.
+- The title of a PR becomes a line of the changelog, so write it for the people who use Suco.
+  Its type sets the next version: `fix`, `perf` and `revert` make a patch, `feat` a minor version. A
+  breaking change makes a minor version before 1.0.0, and a major version after it.
+- Do not change `version`, `CHANGELOG.md` or `.release-please-manifest.json`. release-please
+  does this in its own PR. Only a maintainer merges that PR, because this makes a release.
 - Never commit to `main`. Work on a short-lived branch, such as
   `feat/share-abilities`.
 - Install the hooks with `make hooks-install` before the first commit in a
@@ -161,7 +171,8 @@ accept a small chance that two merges race and turn `main` red as the price of
 speed.
 
 - **Green on its own.** A PR merges when its review attestation is recorded and
-  **Quality checks** and **PR title** have passed for its current head. A failed,
+  **Quality checks** and **PR title** have passed for its current head. A PR of
+  release-please needs no attestation. A failed,
   cancelled, pending or missing check has not passed. Do not update a branch only
   to run checks against the latest `main`, and do not wait for other PRs.
 - **How.** Squash merge with
