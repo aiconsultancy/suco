@@ -284,7 +284,7 @@ ${
   const drawing = seal.querySelector(".seal");
   const act = seal.querySelector(".btn");
   const LEFT_OUT =
-    "WARN The ability say-hello of this project is left out\n\nRead .agents/abilities/say-hello, then run: suco trust say-hello\n\nAbilityNotFound";
+    "WARN Suco leaves out abilities of this project that you do not trust as they are now: say-hello.\n\nRead what you need, and what it imports, in .agents/abilities, then run: suco trust say-hello\n\nAbilityNotFound";
   const STATES = [
     {
       name: "new",
