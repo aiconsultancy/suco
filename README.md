@@ -159,6 +159,25 @@ its results there.
 abilities there that you trust. If one does not work, Suco leaves it out with a
 warning, and the others still work. Your ability cannot replace one of Suco.
 
+### Find work that agents repeat
+
+```sh
+bun src/main.ts run find-repeated-work --input '{"days":30}'
+```
+
+This reads the history of Claude Code, Codex and OpenCode on this computer. It gives the
+series of commands that agents did at least five times in that period, such as `git add` →
+`git commit` → `git push`. The one that would save the most calls comes first. An agent can
+use this to offer you a new ability.
+
+A command can have a secret or the name of a customer in it. So the result has only names from
+a fixed list in Suco, such as `git push` or `docker build`. For another script of `make` or
+`npm run` it gives `make …` or `npm run …`, and it leaves out programs that are not in the list.
+Suco sends nothing from the history to others, but your agent sees the result.
+
+It reads the usual folders in your home folder only. If it cannot read all the history of an
+agent, `unreadable` has the name of that agent.
+
 ### Add abilities from a Git repository
 
 ```sh

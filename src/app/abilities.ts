@@ -8,6 +8,7 @@ import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
 import { CreateLinearIssueLive } from "../abilities/create-linear-issue/live.ts";
 import { EnsureLinearIssueLive } from "../abilities/ensure-linear-issue/live.ts";
 import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
+import { FindRepeatedWorkLive } from "../abilities/find-repeated-work/live.ts";
 import { FindSharedAbilitiesLive } from "../abilities/find-shared-abilities/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
@@ -56,6 +57,8 @@ const modules: Modules = {
     import("../abilities/ensure-linear-issue/contract.ts"),
   "suco/abilities/find-linear-issues": () =>
     import("../abilities/find-linear-issues/contract.ts"),
+  "suco/abilities/find-repeated-work": () =>
+    import("../abilities/find-repeated-work/contract.ts"),
   "suco/abilities/find-shared-abilities": () =>
     import("../abilities/find-shared-abilities/contract.ts"),
   "suco/abilities/inspect-runs": () =>
@@ -164,6 +167,7 @@ export const catalogueLayer = Layer.unwrap(
           CheckHostsLive,
           WatchHostsLive,
           CreateAbilityLive,
+          FindRepeatedWorkLive,
           FindSharedAbilitiesLive,
           InspectRunsLive,
           ReadResultsLive,

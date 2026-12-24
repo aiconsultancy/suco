@@ -5,6 +5,7 @@ import { CreateAbility } from "suco/abilities/create-ability";
 import { CreateLinearIssue } from "suco/abilities/create-linear-issue";
 import { EnsureLinearIssue } from "suco/abilities/ensure-linear-issue";
 import { FindLinearIssues } from "suco/abilities/find-linear-issues";
+import { FindRepeatedWork } from "suco/abilities/find-repeated-work";
 import { FindSharedAbilities } from "suco/abilities/find-shared-abilities";
 import { InspectRuns } from "suco/abilities/inspect-runs";
 import { PingHost } from "suco/abilities/ping-host";
@@ -32,6 +33,7 @@ const SHELF: ReadonlyArray<AbilityContract> = [
   InspectRuns,
   ReadResults,
   FindSharedAbilities,
+  FindRepeatedWork,
 ].map(({ contract }) => contract);
 
 const OWN: ReadonlyArray<AbilityContract> = [
