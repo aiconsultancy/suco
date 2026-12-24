@@ -298,7 +298,16 @@ read the code before you add one.
 ### Abilities of a project
 
 A project can have abilities in `.agents/abilities` at its top level, for all who work on
-it. Everybody who can change the project can change them, so **Suco does not run one
+it. Make one in the top folder of the project, or let your agent do it:
+
+```sh
+suco run create-ability --input \
+  '{"repository":".","name":"check-release","description":"Say if this project is ready for a release."}'
+```
+
+It writes the contract and the behaviour, and prints the next steps.
+
+Everybody who can change the project can change them, so **Suco does not run one
 before you trust it**. Until then, each start gives a warning. Read its files, and then
 do this in the folder of the project:
 

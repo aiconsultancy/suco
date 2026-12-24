@@ -484,3 +484,23 @@ scenario(
       expect(run("laranja/greet")).toContain("MINE you");
     }),
 );
+
+scenario("a new ability of a project runs after trust", (_, home, __, run) =>
+  Effect.sync(() => {
+    const work = `${home}/work`;
+    git(home, "init", "--quiet", work);
+    const input = {
+      repository: ".",
+      name: "read-dns",
+      description: 'Say "hi" to `${DNS}`',
+    };
+    const create = () =>
+      run(work, "run", "create-ability", "--input", JSON.stringify(input));
+    expect(create().stdout).toContain("suco trust read-dns");
+    expect(create().stderr).toContain("FileExists");
+    const read = () => run(work, "run", "read-dns", ...INPUT);
+    expect(read().exitCode).toBe(1);
+    expect(run(work, "trust", "read-dns").exitCode).toBe(0);
+    expect(read().stdout).toContain('"result": "you"');
+  }),
+);
