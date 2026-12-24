@@ -1,0 +1,278 @@
+{
+  "GET /me": {
+    "query": {}
+  },
+  "GET /users": {
+    "query": {
+      "limit": {
+        "type": "string",
+        "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$"
+      },
+      "cursor": {
+        "type": "string"
+      }
+    }
+  },
+  "GET /issues": {
+    "query": {
+      "project": {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+      },
+      "stateType": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "triage",
+            "backlog",
+            "unstarted",
+            "started",
+            "completed",
+            "canceled",
+            "duplicate"
+          ]
+        }
+      },
+      "assignee": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1
+        }
+      },
+      "parent": {
+        "type": "string",
+        "maxLength": 120,
+        "minLength": 1
+      },
+      "q": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "cursor": {
+        "type": "string"
+      }
+    }
+  },
+  "POST /issues/idempotent": {
+    "query": {},
+    "body": {
+      "required": ["projectId", "title", "summary", "idempotencyKey"],
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300,
+          "minLength": 1
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 50000
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": ["issue", "tracker"]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$"
+        }
+      }
+    }
+  },
+  "GET /issues/{reference}": {
+    "query": {}
+  },
+  "PATCH /issues/{reference}": {
+    "query": {},
+    "body": {
+      "required": ["version"],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 300,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 50000
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stateId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assigneeId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parentId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "GET /issues/{reference}/comments": {
+    "query": {
+      "cursor": {
+        "type": "string"
+      }
+    }
+  },
+  "POST /issues/{reference}/comments": {
+    "query": {},
+    "body": {
+      "required": ["body"],
+      "properties": {
+        "body": {
+          "type": "string",
+          "maxLength": 50000,
+          "pattern": "\\S"
+        },
+        "needsAttention": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "GET /projects/{reference}": {
+    "query": {}
+  },
+  "GET /projects/{reference}/workflow-states": {
+    "query": {}
+  }
+}

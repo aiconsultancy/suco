@@ -1,15 +1,21 @@
 import { Effect, FileSystem, Path } from "effect";
 import type { AbilityContract } from "suco";
 import { CheckHosts } from "suco/abilities/check-hosts";
+import { CommentOnSubspaceIssue } from "suco/abilities/comment-on-subspace-issue";
 import { CreateAbility } from "suco/abilities/create-ability";
 import { CreateLinearIssue } from "suco/abilities/create-linear-issue";
+import { CreateSubspaceIssue } from "suco/abilities/create-subspace-issue";
 import { EnsureLinearIssue } from "suco/abilities/ensure-linear-issue";
+import { EnsureSubspaceIssue } from "suco/abilities/ensure-subspace-issue";
 import { FindLinearIssues } from "suco/abilities/find-linear-issues";
 import { FindRepeatedWork } from "suco/abilities/find-repeated-work";
 import { FindSharedAbilities } from "suco/abilities/find-shared-abilities";
+import { FindSubspaceIssues } from "suco/abilities/find-subspace-issues";
 import { InspectRuns } from "suco/abilities/inspect-runs";
 import { PingHost } from "suco/abilities/ping-host";
 import { ReadResults } from "suco/abilities/read-results";
+import { ReadSubspaceIssue } from "suco/abilities/read-subspace-issue";
+import { UpdateSubspaceIssue } from "suco/abilities/update-subspace-issue";
 import { ValidateConfig } from "suco/abilities/validate-config";
 import { WatchHosts } from "suco/abilities/watch-hosts";
 import { WriteFile } from "suco/abilities/write-file";
@@ -29,6 +35,12 @@ const SHELF: ReadonlyArray<AbilityContract> = [
   EnsureLinearIssue,
   FindLinearIssues,
   CreateLinearIssue,
+  EnsureSubspaceIssue,
+  FindSubspaceIssues,
+  ReadSubspaceIssue,
+  CreateSubspaceIssue,
+  UpdateSubspaceIssue,
+  CommentOnSubspaceIssue,
   CreateAbility,
   InspectRuns,
   ReadResults,

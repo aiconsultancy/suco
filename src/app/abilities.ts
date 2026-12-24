@@ -1,18 +1,24 @@
 import type * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { Digest } from "effect/crypto";
+import { Digest, type SecureRandom } from "effect/crypto";
 import type { HttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import { CheckHostsLive } from "../abilities/check-hosts/live.ts";
+import { CommentOnSubspaceIssueLive } from "../abilities/comment-on-subspace-issue/live.ts";
 import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
 import { CreateLinearIssueLive } from "../abilities/create-linear-issue/live.ts";
+import { CreateSubspaceIssueLive } from "../abilities/create-subspace-issue/live.ts";
 import { EnsureLinearIssueLive } from "../abilities/ensure-linear-issue/live.ts";
+import { EnsureSubspaceIssueLive } from "../abilities/ensure-subspace-issue/live.ts";
 import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
 import { FindRepeatedWorkLive } from "../abilities/find-repeated-work/live.ts";
 import { FindSharedAbilitiesLive } from "../abilities/find-shared-abilities/live.ts";
+import { FindSubspaceIssuesLive } from "../abilities/find-subspace-issues/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
 import { ReadResultsLive } from "../abilities/read-results/live.ts";
+import { ReadSubspaceIssueLive } from "../abilities/read-subspace-issue/live.ts";
+import { UpdateSubspaceIssueLive } from "../abilities/update-subspace-issue/live.ts";
 import { ValidateConfigLive } from "../abilities/validate-config/live.ts";
 import { WatchHostsLive } from "../abilities/watch-hosts/live.ts";
 import { WriteFileLive } from "../abilities/write-file/live.ts";
@@ -30,6 +36,7 @@ import {
 import type { Linear } from "../linear/index.ts";
 import type { RunLog } from "../runs/index.ts";
 import { projectOf } from "../state/index.ts";
+import type { Subspace } from "../subspace/index.ts";
 
 /** What every ability can use besides other abilities. */
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
@@ -37,7 +44,9 @@ type HostServices =
   | BunServices.BunServices
   | HttpClient.HttpClient
   | RunLog
-  | Linear;
+  | SecureRandom.SecureRandom
+  | Linear
+  | Subspace;
 // oxlint-enable effecttsgo/unstable-api-usage
 
 /** What an ability in a folder can import. */
@@ -67,6 +76,18 @@ const modules: Modules = {
     import("../abilities/ping-host/contract.ts"),
   "suco/abilities/read-results": () =>
     import("../abilities/read-results/contract.ts"),
+  "suco/abilities/find-subspace-issues": () =>
+    import("../abilities/find-subspace-issues/contract.ts"),
+  "suco/abilities/read-subspace-issue": () =>
+    import("../abilities/read-subspace-issue/contract.ts"),
+  "suco/abilities/create-subspace-issue": () =>
+    import("../abilities/create-subspace-issue/contract.ts"),
+  "suco/abilities/ensure-subspace-issue": () =>
+    import("../abilities/ensure-subspace-issue/contract.ts"),
+  "suco/abilities/update-subspace-issue": () =>
+    import("../abilities/update-subspace-issue/contract.ts"),
+  "suco/abilities/comment-on-subspace-issue": () =>
+    import("../abilities/comment-on-subspace-issue/contract.ts"),
   "suco/abilities/validate-config": () =>
     import("../abilities/validate-config/contract.ts"),
   "suco/abilities/watch-hosts": () =>
@@ -174,6 +195,12 @@ export const catalogueLayer = Layer.unwrap(
           FindLinearIssuesLive,
           CreateLinearIssueLive,
           EnsureLinearIssueLive,
+          FindSubspaceIssuesLive,
+          ReadSubspaceIssueLive,
+          CreateSubspaceIssueLive,
+          EnsureSubspaceIssueLive,
+          UpdateSubspaceIssueLive,
+          CommentOnSubspaceIssueLive,
         ],
         others,
       ),

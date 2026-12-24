@@ -347,6 +347,36 @@ suco run ensure-linear-issue --input '{"team":"ENG","title":"Disk is full"}'
 `LINEAR_API_URL` replaces `https://api.linear.app/graphql`, for example with an
 emulator. The key goes to that address.
 
+## Subspace
+
+These abilities work with the issues of [Subspace](https://github.com/aiconsultancy/subspace),
+the shared issue tracker for people and agents:
+
+| Ability                     | What it does                                               |
+| --------------------------- | ---------------------------------------------------------- |
+| `find-subspace-issues`      | Lists issues, by project, text, tracker or assignee        |
+| `read-subspace-issue`       | Reads one issue, with its comments and the issues below it |
+| `ensure-subspace-issue`     | Reports a problem once, also if it occurs again            |
+| `create-subspace-issue`     | Creates an issue or a tracker                              |
+| `update-subspace-issue`     | Changes the state, the assignee and the texts              |
+| `comment-on-subspace-issue` | Adds a comment                                             |
+
+```sh
+suco run ensure-subspace-issue --input \
+  '{"project":"NAV","title":"Disk is full","summary":"db-1 has no space left"}'
+```
+
+- **Sign in.** If Subspace is set up on your computer, there is nothing to do: Suco asks the
+  helper of Subspace in `~/.subspace` for a token, and does not keep it. This needs Node.js. In
+  other places, such as a server, set the [secret](#secrets) `SUBSPACE_TOKEN`, and
+  `SUBSPACE_API_URL` to the address of your Subspace.
+- **Who wrote it.** Suco uses your account. So each text that it writes starts with a line such
+  as "On behalf of George (Claude Opus 5.5)". Without `agent` in the input, it says "Suco".
+  An agent with an account of its own in Subspace writes as itself.
+- **Two people at once.** An update names the `version` that you read. If another person changed
+  the issue after that, the update fails, and changes nothing.
+- No ability archives or deletes an issue.
+
 ## Add an ability
 
 ```sh

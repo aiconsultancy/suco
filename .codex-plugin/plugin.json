@@ -11,7 +11,14 @@
       "command": "bun",
       "args": ["--no-install", "plugins/start.ts"],
       "cwd": ".",
-      "env_vars": ["PWD", "LINEAR_API_KEY", "SUCO_DATA"]
+      "env_vars": [
+        "PWD",
+        "LINEAR_API_KEY",
+        "SUBSPACE_TOKEN",
+        "SUBSPACE_API_URL",
+        "SUBSPACE_HOME",
+        "SUCO_DATA"
+      ]
     }
   },
   "skills": "./skills/"

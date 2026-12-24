@@ -22,6 +22,12 @@ export interface AppConfigContract {
   readonly linear: {
     readonly url: string;
   };
+  readonly subspace: {
+    /** Only for a token of the user. The helper of Subspace knows its own. */
+    readonly url: string;
+    /** Where Subspace keeps its helper, if this is not `~/.subspace`. */
+    readonly home: Option.Option<string>;
+  };
 }
 
 export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()(
@@ -41,7 +47,13 @@ export class AppConfig extends Context.Service<AppConfig, AppConfigContract>()(
           Config.withDefault("https://api.linear.app/graphql"),
         ),
       };
-      return AppConfig.of({ logLevel, data, linear });
+      const subspace = {
+        url: yield* Config.String("SUBSPACE_API_URL").pipe(
+          Config.withDefault("http://127.0.0.1:3000"),
+        ),
+        home: yield* Config.String("SUBSPACE_HOME").pipe(Config.option),
+      };
+      return AppConfig.of({ logLevel, data, linear, subspace });
     }),
   );
 }
