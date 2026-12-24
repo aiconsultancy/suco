@@ -22,7 +22,8 @@ globalThis.setTimeout = refuse("setTimeout");
 const ENTRY = `
 import { Effect, Schema } from "effect";
 import { Ability } from "suco";
-import { asTool, runStep } from "suco/alchemy";
+import { InspectRunsLive } from "suco/abilities/inspect-runs/live";
+import { asTool, runStep, sqlHistory, sqlState } from "suco/alchemy";
 class Hello extends Ability("hello", {
   description: "Say hello.",
   effect: "reads",
@@ -31,6 +32,7 @@ class Hello extends Ability("hello", {
 }) {}
 Hello.live(Effect.succeed(({ name }) => Effect.succeed({ text: name })));
 console.log(asTool(Hello).toolName, typeof runStep);
+console.log(InspectRunsLive.contract.name, typeof sqlHistory(), typeof sqlState);
 `;
 
 test("a Worker can load abilities and the Alchemy bridge", async () => {
@@ -56,5 +58,7 @@ test("a Worker can load abilities and the Alchemy bridge", async () => {
     String(outputs[0]?.path),
   ]);
   expect(stderr.toString()).toBe("");
-  expect(stdout.toString().trim()).toBe("hello function");
+  expect(stdout.toString().trim()).toBe(
+    "hello function\ninspect-runs object object",
+  );
 });

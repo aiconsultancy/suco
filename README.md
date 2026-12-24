@@ -326,16 +326,38 @@ Effect.fnUntraced(function* ({ host }) {
 - In a schedule or a webhook, call an ability as in any other code: `yield* PingHost` gives
   a function.
 
-The program must provide the `layer` of each ability, for example `PingHostLive.layer` from
-`suco/abilities/ping-host/live`, and a run history. `withoutHistory` keeps none:
+The program must provide the `layer` of each ability, for example `InspectRunsLive.layer` from
+`suco/abilities/inspect-runs/live`, and what it needs. `sqlHistory` keeps the run history and
+`sqlState` keeps the state, in the SQL database of your program. In a Cloudflare Worker that
+is D1:
 
 ```ts
-const abilities = PingHostLive.layer.pipe(Layer.provide(withoutHistory));
+import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
+import { sqlHistory, sqlState } from "suco/alchemy";
+
+const d1 = yield * Cloudflare.D1.QueryDatabase(Database);
+const abilities = Layer.mergeAll(
+  CountVisitsLive.layer,
+  InspectRunsLive.layer,
+).pipe(
+  Layer.provide([sqlHistory({ keepFor: "7 days" }), sqlState]),
+  Layer.provide(SQL.D1Layer(d1)),
+);
 ```
 
-An ability that starts programs, such as `ping-host`, cannot run in a Cloudflare Worker. One
-that has state fails there with `StateUnavailable`, unless you provide `AbilityStates`.
+- They make the tables `suco_runs` and `suco_state` when they are first used. They work with
+  each `SqlClient` of Effect for SQLite.
+- The history keeps the runs of 30 days, unless you give `keepFor`. It removes older ones while
+  a program uses it, so a run can stay up to an hour longer, or until the next use. An ability
+  waits for the history, because a Worker cannot work after its answer. If the history fails, the ability still
+  works, and there is a warning in the log.
+- All programs that use the same database share the state, in each stage too, so give each
+  stage its own database. Two calls at the same time do not lose a change, but `modify` can
+  run its function again. So do nothing else in that function.
+- `withoutHistory` keeps no history. Without `sqlState`, an ability that has state fails with
+  `StateUnavailable`.
 
+An ability that starts programs, such as `ping-host`, cannot run in a Cloudflare Worker.
 Your `tsconfig.json` must have `allowImportingTsExtensions`, because Suco is TypeScript that
 is not compiled.
 

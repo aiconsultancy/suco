@@ -103,7 +103,7 @@
       "dir": "src/alchemy",
       "required": ["index.ts"],
       "public": ["src/alchemy/index.ts"],
-      "neighbours": ["runs", "ability"],
+      "neighbours": ["runs", "state", "ability"],
       "retained": {}
     },
     "abilities": {

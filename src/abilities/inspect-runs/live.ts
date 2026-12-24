@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { RunLog } from "../../runs/index.ts";
+import { RunLog } from "../../runs/service.ts";
 import { InspectRuns } from "./contract.ts";
 
 export const InspectRunsLive = InspectRuns.live(

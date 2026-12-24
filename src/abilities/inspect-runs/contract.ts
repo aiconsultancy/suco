@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Ability, AbilityReference } from "../../ability/index.ts";
-import { RootRun, RunHistoryUnavailable } from "../../runs/index.ts";
+import { RootRun, RunHistoryUnavailable } from "../../runs/service.ts";
 
 export class InspectRuns extends Ability("inspect-runs", {
   description:
