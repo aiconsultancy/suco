@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
+import { makeRun } from "suco/commands";
 import { WriteFile } from "suco/files";
-import { makeRun } from "../_commands/run.ts";
 import { BinaryNotBuilt, BuildBinary } from "./contract.ts";
 
 const PACKAGE = /^.*node_modules\/(?<name>(?:@[^/]+\/)?[^/]+)(?=\/)/u;

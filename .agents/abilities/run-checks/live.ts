@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { makeRun } from "../_commands/run.ts";
+import { makeRun } from "suco/commands";
 import { RunChecks } from "./contract.ts";
 
 const CHECKS = ["typecheck", "lint", "test"];

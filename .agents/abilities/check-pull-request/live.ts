@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { CommandFailed, makeRun } from "../_commands/run.ts";
+import { CommandFailed, makeRun } from "suco/commands";
 import { CheckPullRequest } from "./contract.ts";
 import { FIELDS, PullRequest, stateOf } from "./state.ts";
 

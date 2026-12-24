@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
+import { makeRun } from "suco/commands";
 import { WriteFile } from "suco/files";
-import { makeRun } from "../_commands/run.ts";
 import { BuildPackage, PackageNotBuilt } from "./contract.ts";
 
 const TARGET = "dist/npm";

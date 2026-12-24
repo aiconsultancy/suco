@@ -1,5 +1,5 @@
 import { Effect, Schedule } from "effect";
-import { makeRun } from "../_commands/run.ts";
+import { makeRun } from "suco/commands";
 import { CheckPullRequest } from "../check-pull-request/contract.ts";
 import { MergePullRequest, NotReadyToMerge } from "./contract.ts";
 

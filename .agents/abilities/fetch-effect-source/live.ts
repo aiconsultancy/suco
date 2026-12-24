@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Schema } from "effect";
-import { makeRun } from "../_commands/run.ts";
+import { makeRun } from "suco/commands";
 import { FetchEffectSource, SourceNotFetched } from "./contract.ts";
 
 const TARGET = ".local/effect";

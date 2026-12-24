@@ -1,6 +1,6 @@
 # Core
 
-What an ability is, its runs, its state, the catalogue and shared indexes. It uses no other
+What an ability is, its runs, its state, the catalogue, shared indexes and commands. It uses no other
 package of Suco.
 
 - **Slices.** Each folder in `src/` is one. Another slice can import only its `index.ts` or
