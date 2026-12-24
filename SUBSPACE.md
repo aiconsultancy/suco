@@ -1,17 +1,18 @@
 # Move to the optional Subspace collection
 
-The [collection](https://github.com/aiconsultancy/subspace/tree/059a83f7d3ef405e37347ec269077b0212d9a8e2/abilities)
-provides the eleven issue, project and decision abilities. The built-in names have been retired.
+The [collection](https://github.com/aiconsultancy/subspace/tree/d986570fb2f1ca1e1a5df93e11bdec15b5b449ff/abilities)
+provides the original eleven issue, project and decision abilities and five
+delivery workflows. The built-in names have been retired on main.
 Use [v0.1.0](https://github.com/aiconsultancy/suco/releases/tag/v0.1.0) if you
 still need both sets of names. Suco does not install code on your behalf.
 
 ## Install and check
 
 Review the code before installing. It runs with your permissions on the next
-start. These commands pin the first revision with all eleven abilities.
+start. These commands pin a reviewed revision with all sixteen abilities.
 
 ```sh
-suco add aiconsultancy/subspace#059a83f7d3ef405e37347ec269077b0212d9a8e2
+suco add aiconsultancy/subspace#d986570fb2f1ca1e1a5df93e11bdec15b5b449ff
 suco show aiconsultancy/read-subspace-issue
 suco run aiconsultancy/find-subspace-projects --input '{}'
 ```
@@ -50,6 +51,33 @@ Run history stays under the original name. To compare runs, call
 `suco run inspect-runs --input '{"ability":"read-subspace-issue"}'` and
 then repeat with `aiconsultancy/read-subspace-issue`. Keep the same
 `SUCO_DATA` directory. Do not replay a write to migrate its history.
+
+## Use the delivery workflows
+
+Start with a read and check the returned information before acting.
+
+```sh
+suco run aiconsultancy/prepare-issue-work --input '{"issue":"NAV-12"}'
+suco run aiconsultancy/prepare-fleet-briefing --input '{"fleet":"example"}'
+```
+
+Use `check-review-clearance` for independent review receipts and
+`check-delivery-readiness` for the PR, issue, checks and evidence together.
+Supply verified receipts and the full commit that passed local checks.
+Missing evidence blocks readiness. Neither command approves or merges a PR.
+
+Treat `collect-delivery-evidence` as a write. Use the current Subspace
+evidence helper and an API with guarded saves. Inspect the preview and obtain
+explicit approval before publishing. See the [collection guide](https://github.com/aiconsultancy/subspace/blob/d986570fb2f1ca1e1a5df93e11bdec15b5b449ff/abilities/README.md)
+for inputs, limitations and recovery. Keep native Subspace tools for
+attachments, interactive cards and operations the collection does not cover.
+
+## Enrolled fleets
+
+Use the [signed fleet pilot](https://github.com/aiconsultancy/subspace/blob/d986570fb2f1ca1e1a5df93e11bdec15b5b449ff/subspace-installer/suco/README.md)
+for enrolled OpenCode officers. It has a separate pinned bundle with five
+reads and uses the officer signing proxy. Never install a personal account or
+token on the fleet. Native tools remain available for other work.
 
 ## Package, Alchemy and Worker consumers
 
