@@ -302,6 +302,7 @@ test.each<[string, string, string, string | undefined]>([
   ["", LIVE, "suco", ABILITY],
   ["", LIVE, "suco/two", OTHER],
   ["", "packages/cli/src/a.ts", "suco/two", OTHER],
+  ["", "packages/cli/src/a.ts", "suco/package.json", "package.json"],
   ["", LIVE, "node:path", undefined],
   ["", LIVE, "effect/http", undefined],
   // Not allowed.
@@ -325,6 +326,8 @@ test.each<[string, string, string, string | undefined]>([
   ],
   ["path to another package", LIVE, "../../../two/index.ts", OTHER],
   ["own public name", LIVE, "suco/one", "providers/one/index.ts"],
+  ["unowned", LIVE, "suco/package.json", "package.json"],
+  ["unowned", "packages/cli/src/a.ts", "../../../package.json", "package.json"],
   ["not portable", ABILITY, "node:path", undefined],
   ["not portable", ABILITY, "bun", undefined],
   ["not in this repository", LIVE, "./gone.ts", undefined],

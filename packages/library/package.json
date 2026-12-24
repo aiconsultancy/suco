@@ -1,6 +1,5 @@
 {
   "name": "@suco/library",
-  "version": "0.1.0",
   "private": true,
   "description": "Loads, adds, trusts and shares the abilities that people have in folders.",
   "license": "Apache-2.0",

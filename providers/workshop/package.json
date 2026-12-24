@@ -1,6 +1,5 @@
 {
   "name": "@suco/workshop",
-  "version": "0.1.0",
   "private": true,
   "description": "Abilities that find or make other abilities.",
   "license": "Apache-2.0",

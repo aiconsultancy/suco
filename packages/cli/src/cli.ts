@@ -1,6 +1,7 @@
 import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "suco/catalogue";
+import { version } from "suco/package.json";
 import {
   addOwnAbilities,
   shareProjectAbilities,
@@ -217,5 +218,5 @@ const mcp = Command.make("mcp", {}, () =>
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
   Command.withSubcommands([list, show, run, state, add, trust, share, mcp]),
-  Command.run({ version: "0.1.0" }),
+  Command.run({ version }),
 );

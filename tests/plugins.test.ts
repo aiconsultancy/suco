@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import claude from "../.claude-plugin/plugin.json";
 import codex from "../.codex-plugin/plugin.json";
+import { version } from "../package.json";
 import {
   binaryDirectory,
   binaryPath,
@@ -215,6 +216,7 @@ const callWriteFileOverMcp = async (
         break;
       }
     }
+    expect(output).toContain(`{"name":"suco","version":"${version}"}`);
     if (expectedBinary !== undefined && process.platform === "linux") {
       const cmdline = readFileSync(`/proc/${server.pid}/cmdline`, "utf8").split(
         "\0",

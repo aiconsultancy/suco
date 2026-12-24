@@ -1,6 +1,5 @@
 {
   "name": "@suco/history",
-  "version": "0.1.0",
   "private": true,
   "description": "Abilities that show what abilities did before: their runs and their kept results.",
   "license": "Apache-2.0",

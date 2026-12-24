@@ -1,6 +1,5 @@
 {
   "name": "@suco/local",
-  "version": "0.1.0",
   "private": true,
   "description": "Keeps the run history and the state of abilities on this computer, in SQLite.",
   "license": "Apache-2.0",

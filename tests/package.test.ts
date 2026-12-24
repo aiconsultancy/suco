@@ -89,6 +89,16 @@ test("the command of the npm package works", () => {
   expect(JSON.parse(stdout)).toMatchObject([{ name: "ping-host" }]);
 });
 
+test("the command says the version of the npm package", async () => {
+  const { version } = await manifest();
+  const main = join(suco, "packages/cli/src/main.ts");
+  expect(run(process.execPath, main, "--version")).toEqual({
+    stdout: `suco v${version}\n`,
+    stderr: "",
+    exitCode: 0,
+  });
+});
+
 test("the plugin in the npm package starts the server", () => {
   expect(run(process.execPath, join(suco, "plugins/start.ts"))).toEqual({
     stdout: "",

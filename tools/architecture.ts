@@ -179,6 +179,10 @@ const checkLocalImport = (
   policy: Policy,
 ): string | undefined => {
   const from = sliceOf(file, policy);
+  // The version of Suco is only there.
+  if (from?.isApp === true && specifier === "suco/package.json") {
+    return undefined;
+  }
   const to = sliceOf(target, policy);
   if (from === undefined || to === undefined) {
     return "unowned";
