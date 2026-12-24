@@ -22,6 +22,7 @@ import {
   type RunNode,
 } from "suco/runs";
 import { DatabaseFailed } from "../src/errors.ts";
+import { openDatabase } from "../src/internal/database.ts";
 import { localValues } from "../src/internal/files.ts";
 import { recorderLayer } from "../src/internal/recorder.ts";
 import { localRunsLayer } from "../src/internal/runs.ts";
@@ -302,6 +303,39 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
         ]),
       );
     }),
+  ));
+
+test("a history without space still shows the last run", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const log = yield* RunLog;
+      for (const name of ["one", "two"]) {
+        yield* log.record(name, Effect.void);
+        expect(yield* log.recent(name)).toHaveLength(1);
+      }
+      expect(yield* log.recent("one")).toEqual([]);
+    }).pipe(Effect.provide(historyIn(dir, 1))),
+  ));
+
+test("a file that another process is creating is not a failure", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const failure = yield* openDatabase(`${dir}/no/data.sqlite`, "").pipe(
+        Effect.flip,
+      );
+      expect(failure).toMatchObject({ _tag: "DatabaseFailed", locked: false });
+      const creator = new Database(`${dir}/data.sqlite`);
+      creator.exec("BEGIN EXCLUSIVE");
+      const opening = yield* Effect.forkChild(
+        openDatabase(`${dir}/data.sqlite`, ""),
+        { startImmediately: true },
+      );
+      yield* Effect.sleep("30 millis");
+      expect(opening.pollUnsafe()).toBeUndefined();
+      creator.exec("COMMIT");
+      creator.close();
+      yield* Fiber.join(opening);
+    }).pipe(Effect.scoped),
   ));
 
 test("a non-lock store failure loses only the batch that failed", () =>
