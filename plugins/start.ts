@@ -20,7 +20,7 @@ if (process.cwd() === root && project) {
 
 const binary = currentBinary(root);
 if (binary !== undefined) {
-  await execBinary(binary, ["mcp"]);
+  execBinary(binary, ["mcp"]);
 }
 
 if (existsSync(join(root, "bun.lock"))) {
