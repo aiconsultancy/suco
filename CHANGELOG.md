@@ -1,0 +1,48 @@
+# Changelog
+
+## 0.1.0 (2026-12-24)
+
+
+### Features
+
+* a package for each part of Suco, and a provider for each area ([3e959c4](https://github.com/aiconsultancy/suco/commit/3e959c4aa86daade9bfe7c876d3c8dbff1d95c98))
+* add a binary for each system to a release ([#2](https://github.com/aiconsultancy/suco/issues/2)) ([a3fb867](https://github.com/aiconsultancy/suco/commit/a3fb86785d531fe4b07f1489a603c65251796c5e))
+* add abilities for Subspace issues ([13fbfb1](https://github.com/aiconsultancy/suco/commit/13fbfb14f7ede480663f1609a5f3cb9e2888a2aa))
+* add abilities for Subspace projects and decisions ([2c06167](https://github.com/aiconsultancy/suco/commit/2c061679f0425a1351e06ce75a501e6628cc5959))
+* add abilities from a Git repository with suco add ([46f4953](https://github.com/aiconsultancy/suco/commit/46f4953a6a82ce7ee349896c6e8084f185841395))
+* add typed abilities with a CLI and MCP server ([bb16b57](https://github.com/aiconsultancy/suco/commit/bb16b578d85a270d40760d5c1292321955c00e10))
+* declare the secrets that an ability needs ([d22346f](https://github.com/aiconsultancy/suco/commit/d22346f479118aec446c2557e45d3fbb13b05360))
+* find and create Linear issues ([7307d1e](https://github.com/aiconsultancy/suco/commit/7307d1e411d80f5f83e303089320cb27628ed8b4))
+* find work that agents repeat ([a2d1ea1](https://github.com/aiconsultancy/suco/commit/a2d1ea190b01f0136759e9f9669bbad9023b73be))
+* install suco as a plugin for Claude Code, Codex and OpenCode ([8486627](https://github.com/aiconsultancy/suco/commit/8486627d8a62e1e0b3b5c8d5ae6a76dd97d1f013))
+* keep run history and state in the database of a program ([61d86c8](https://github.com/aiconsultancy/suco/commit/61d86c84500b387986821e7a014c75ccb2906d2b))
+* keep run history on disk ([8d5ffb2](https://github.com/aiconsultancy/suco/commit/8d5ffb2d50b1ec21e0561f6ac6b35c284973a5bd))
+* keep the last results of an ability ([37c13da](https://github.com/aiconsultancy/suco/commit/37c13daf2477dbb4ac804408fab2d88e50b4981c))
+* let an ability remember data between calls ([13c033c](https://github.com/aiconsultancy/suco/commit/13c033c30470745e2594b35fe28557bad663f89f))
+* **library:** install shared helpers with external collections ([2681d95](https://github.com/aiconsultancy/suco/commit/2681d95f60ccd8f4d692c3fccc1c72a6e1e4d4d1))
+* **library:** put the owner before the name of an added ability ([10a3f8f](https://github.com/aiconsultancy/suco/commit/10a3f8ff695745f63085697883e7cf74b479d323))
+* **library:** trust abilities that share code ([#3](https://github.com/aiconsultancy/suco/issues/3)) ([8805b1a](https://github.com/aiconsultancy/suco/commit/8805b1a4f600f609429052f018cabb6a1d440ae2))
+* load a user's own abilities from ~/.agents/abilities ([c19aafe](https://github.com/aiconsultancy/suco/commit/c19aafe3df3aeefaf689bd92e3a29a4d91173cbd))
+* run abilities of a project after the user trusts them ([3f61b76](https://github.com/aiconsultancy/suco/commit/3f61b76e0ec1519bcfcaec2c152d9d2963035d3c))
+* share abilities, and find those of other people ([26d38df](https://github.com/aiconsultancy/suco/commit/26d38df9a14fea2440dd6541041669576ddcdc9a))
+* **site:** add a website that suco builds and checks ([a119ece](https://github.com/aiconsultancy/suco/commit/a119ecebb0d3b56b3e123c95b1a2af67327e2b39))
+* **site:** make the logo a word that is filled with juice ([a48c1db](https://github.com/aiconsultancy/suco/commit/a48c1dbac99ee461c1ff1e659b3139cb4519fd3c))
+* **subspace:** use Subspace in a Worker, with a token ([7a9c7f3](https://github.com/aiconsultancy/suco/commit/7a9c7f3e745767b0c8803a6d199ece297bce4b90))
+* use abilities as tools and workflow steps in Alchemy ([d7c246f](https://github.com/aiconsultancy/suco/commit/d7c246f91d4b0f1178daff0be09d594c929b125d))
+
+
+### Bug Fixes
+
+* close the history file when startup is stopped at any moment ([731fb97](https://github.com/aiconsultancy/suco/commit/731fb977f05b44b9c0b18f826cf63c4d31f4921e))
+* do not let a project change how Suco runs ([38bf21c](https://github.com/aiconsultancy/suco/commit/38bf21c853cc5b500aa0e6d0078dbd41dc1b2d38))
+* hide the secrets of used abilities, and other findings of a review ([8ee3f3c](https://github.com/aiconsultancy/suco/commit/8ee3f3cbe34cf820a2939ac69097ef2c705177dc))
+* **library:** warn once about abilities that wait for trust ([#7](https://github.com/aiconsultancy/suco/issues/7)) ([d002b32](https://github.com/aiconsultancy/suco/commit/d002b32942691191bbb0763b6f7a66304cb866c2))
+* use the user's project as the directory of the Codex plugin ([c704b72](https://github.com/aiconsultancy/suco/commit/c704b728592fa9ead74376a285200a4fbdc58c0a))
+
+
+### Performance Improvements
+
+* load less at start and free finished runs sooner ([cd432dc](https://github.com/aiconsultancy/suco/commit/cd432dc233afea5960c8b13188a1d459d3b46aa1))
+* **runs:** write each run once, whatever the number of runs ([d2388d1](https://github.com/aiconsultancy/suco/commit/d2388d1ec43fe1f571f3b7593b1211d10e6213c8))
+* start installed plugins from a compiled binary ([1de2fb1](https://github.com/aiconsultancy/suco/commit/1de2fb12fde6062b16005239aa5176a6a8639aff))
+* wait less in host checks and ensure-linear-issue ([bfa07a4](https://github.com/aiconsultancy/suco/commit/bfa07a411be2b35f0d251ddaca5c8bd0d9a9e31a))
