@@ -18,9 +18,6 @@ export const isHelper = (name: string) =>
 
 const CODE = /\.[cm]?[jt]s$/u;
 
-/** What a file can import by a path. Bun also runs others, such as `x.tsx`. */
-const IMPORTED = /\.(?:[cm]?[jt]s|jsonc?|toml|ya?ml|txt|md|csv|sql)$/u;
-
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
 /** Where an ability is, and the name that the user knows it by. */
@@ -109,14 +106,17 @@ export const findOffer = Effect.fnUntraced(function* (checkout: string) {
 /** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is not `y.ts`. */
 const PATH = /^\.\.?\/[^?#%\\]*$/u;
 
-/** For a folder, Bun reads its `package.json`, which can name a file anywhere else. */
+/**
+ * Only a file whose imports Suco checks. Bun can run any other as code, also a text file, and
+ * for a folder it reads a `package.json`, which can name a file anywhere else.
+ */
 const canImport = Effect.fnUntraced(function* (path: string) {
   const fs = yield* FileSystem.FileSystem;
   const isFile = yield* fs.stat(path).pipe(
     Effect.map(({ type }) => type === "File"),
     Effect.orElseSucceed(() => false),
   );
-  return isFile && IMPORTED.test(path);
+  return isFile && CODE.test(path);
 });
 
 /**

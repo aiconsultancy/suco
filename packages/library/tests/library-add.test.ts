@@ -137,7 +137,11 @@ test(
             importing("../../a.ts?/../say-hello/contract.ts"),
             "imports ../../a.ts?",
           ],
-          // Bun runs these, but nobody has looked at what they import.
+          // Bun can run these, but nobody has looked at what they import.
+          [
+            { ...importing("../a.txt"), "say-hello/a.txt": "export {};" },
+            "imports ../a.txt",
+          ],
           [
             { ...importing("../a.tsx"), "say-hello/a.tsx": "export {};" },
             "imports ../a.tsx",

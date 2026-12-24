@@ -139,21 +139,23 @@ const protectConsumers = Effect.fnUntraced(function* (
   if (affected.size === 0) {
     return;
   }
-  const installed = new Map<string, ReadonlyArray<string>>();
+  const omitted: Array<string> = [];
   for (const name of yield* fs.readDirectory(home)) {
     const origin = yield* readOrigin(paths.join(home, name)).pipe(
       Effect.option,
     );
     if (Option.isSome(origin) && origin.value.repository === repository) {
-      installed.set(name, Object.keys(origin.value.imports ?? {}));
+      const { imports } = origin.value;
+      // An earlier version of Suco did not write what an ability imports.
+      const isAffected =
+        imports === undefined ||
+        Object.keys(imports).some((folder) => affected.has(folder));
+      const isChanged = changes.some((change) => change.name === name);
+      if (isAffected && !isHelper(name) && !isChanged) {
+        omitted.push(name);
+      }
     }
   }
-  const omitted = [...installed.keys()].filter(
-    (name) =>
-      !isHelper(name) &&
-      installed.get(name)?.some((folder) => affected.has(folder)) === true &&
-      !changes.some((change) => change.name === name),
-  );
   if (omitted.length > 0) {
     return yield* failed(
       "Update all abilities using the changed helper together. Include " +
@@ -275,7 +277,9 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       const folders = new Set(dependencies.get(name));
       const imports: Record<string, string> = {};
       for (const folder of folders) {
-        imports[folder] = yield* digestOf(paths.join(work, folder));
+        if (folder !== name) {
+          imports[folder] = yield* digestOf(paths.join(work, folder));
+        }
         for (const needed of dependencies.get(folder) ?? []) {
           folders.add(needed);
         }
