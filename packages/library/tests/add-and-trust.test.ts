@@ -8,6 +8,7 @@ import {
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { dirname } from "node:path";
 import { BunServices } from "@effect/platform-bun";
@@ -410,12 +411,12 @@ scenario(
       expect(existsSync(ran)).toBe(false);
       trust();
       yield* write(copy, { ".origin.json": "{" });
-      expect(greetAt(work).stderr).toContain("suco trust");
+      expect(greetAt(work).stderr).toContain("suco trust say-hello");
       trust();
       yield* write(`${home}/${FOLDER}`, sayHello);
-      expect(run(work, "run", "say-hello", ...INPUT).stdout).toContain(
-        "Hello you",
-      );
+      const taken = run(work, "run", "say-hello", ...INPUT);
+      expect(taken.stdout).toContain("Hello you");
+      expect(taken.stderr).toContain("have their names: say-hello");
       expect(greetAt(work).exitCode).toBe(1);
     }),
 );
@@ -464,6 +465,12 @@ scenario(
       renameSync(words, `${home}/backup`);
       expect(add("greet").stderr).toContain("Include other");
       renameSync(`${home}/backup`, words);
+      // An earlier version of Suco did not write what an ability imports.
+      const origin = `${home}/${FOLDER}/laranja/other/.origin.json`;
+      const now = readFileSync(origin, "utf8");
+      writeFileSync(origin, now.replace(/,"imports":\{[^}]*\}/u, ""));
+      expect(add("greet").stderr).toContain("Include other");
+      writeFileSync(origin, now);
       expect(run("laranja/greet")).toContain("A you");
       expect(run("laranja/ping-host")).toContain("Hello you");
       expect(suco("run", "ping-host", ...INPUT).stderr).toContain(
