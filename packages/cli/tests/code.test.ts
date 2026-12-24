@@ -103,6 +103,7 @@ test.each([
   ['await tools["find-itm"]({})', "AbilityNotFound", "find-itm"],
   ['await tools["remove-item"]({})', "DestructiveAbility", "own tool"],
   ['await tools["replace-item"]({})', "DestructiveAbility", "own tool"],
+  ["search(5)", "InvalidQuery", "words"],
   ['import x from "node:fs"', "ExecutionFailure", "Cannot import"],
   ['await import("node:fs")', "ExecutionFailure", "Cannot import"],
   ['require("node:fs")', "ExecutionFailure", "Cannot import"],
