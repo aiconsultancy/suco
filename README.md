@@ -528,18 +528,22 @@ the next version and the changelog. It makes them from the titles of the commits
 so do not change them by hand. To release that version:
 
 1. Select "Approve workflows to run" on the pull request. GitHub asks for this because a
-   program made it.
+   program made it, and asks again after each merge to `main`.
 2. Merge it when the checks pass. The `Release` workflow then makes the tag and the release
    on GitHub, tests the package and sends it to npm.
 3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
    Nobody can install it before that.
 
-npm accepts only this workflow, on `main`. A person with rights to the package gives it that
-right once:
+npm accepts only this workflow, in the environment `npm` of this repository, which only
+`main` can use. A person with rights to the package and a second factor allowed this once,
+with npm 11.15 or later:
 
 ```sh
 npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
 ```
+
+If no version comes out within two days after this command, npm drops it. Then remove the
+old entry (`npm trust list suco`, `npm trust revoke suco --id=<id>`) and run it again.
 
 `bun scripts/build-package.ts` makes the same package in `dist/npm`, and does not publish it.
 
