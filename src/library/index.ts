@@ -4,6 +4,7 @@ export {
   foldersIn,
   loadAbilities,
   type ProjectAbilities,
+  shareAbilities,
   trustAbilities,
   trustedFolders,
 } from "./service.ts";

@@ -183,6 +183,23 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
   );
 });
 
+/** Fail if `add` would refuse the ability `name` of a repository. */
+export const checkOffered = Effect.fnUntraced(function* (
+  offer: Offer,
+  name: string,
+  isProvided: IsProvided,
+) {
+  const paths = yield* Path.Path;
+  const failed = (reason: string) =>
+    AbilitiesNotAdded.make({ repository: offer.root, reason });
+  // On GitHub each repository has an owner, so each ability gets a namespace.
+  yield* choose(offer, [name], "shared", isProvided, failed);
+  if (yield* hasLink(paths.join(offer.root, name))) {
+    return yield* failed("It has a link, which Suco does not copy");
+  }
+  return undefined;
+});
+
 /** Copy abilities of a Git repository to `directory`. */
 export const addAbilities = Effect.fnUntraced(function* (options: {
   readonly source: string;

@@ -1,7 +1,11 @@
 import { Console, Effect, Option, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "../catalogue/index.ts";
-import { addOwnAbilities, trustProjectAbilities } from "./abilities.ts";
+import {
+  addOwnAbilities,
+  shareProjectAbilities,
+  trustProjectAbilities,
+} from "./abilities.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
 
@@ -186,6 +190,21 @@ const trust = Command.make(
   ),
 );
 
+const share = Command.make(
+  "share",
+  {},
+  Effect.fn(
+    function* () {
+      yield* print(yield* shareProjectAbilities);
+    },
+    Effect.catchTag(["AbilitiesNotShared", "PlatformError"], reportFailure),
+  ),
+).pipe(
+  Command.withDescription(
+    "Check the abilities of this repository, which runs their code, and write the index that others search",
+  ),
+);
+
 const mcp = Command.make("mcp", {}, () =>
   Effect.promise(() => import("./mcp.ts")).pipe(
     Effect.flatMap(({ mcpServer }) => mcpServer),
@@ -197,6 +216,6 @@ const mcp = Command.make("mcp", {}, () =>
 
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
-  Command.withSubcommands([list, show, run, state, add, trust, mcp]),
+  Command.withSubcommands([list, show, run, state, add, trust, share, mcp]),
   Command.run({ version: "0.1.0" }),
 );

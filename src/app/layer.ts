@@ -77,9 +77,8 @@ export const hostLayer = Digest.layerWebCrypto.pipe(
 export const appLayer = catalogueLayer.pipe(
   Layer.provideMerge(statesLayer),
   Layer.provide(RunLog.layer.pipe(Layer.provide(runStoreLayer))),
-  Layer.provide(
-    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-    Linear.layer.pipe(Layer.provide([AppConfig.layer, FetchHttpClient.layer])),
-  ),
+  Layer.provide(Linear.layer.pipe(Layer.provide(AppConfig.layer))),
+  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
+  Layer.provide(FetchHttpClient.layer),
   Layer.provide(SecureRandom.layerWebCrypto),
 );

@@ -1,12 +1,14 @@
 import type * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, FileSystem, Layer, Path } from "effect";
 import { Digest } from "effect/crypto";
+import type { HttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import { CheckHostsLive } from "../abilities/check-hosts/live.ts";
 import { CreateAbilityLive } from "../abilities/create-ability/live.ts";
 import { CreateLinearIssueLive } from "../abilities/create-linear-issue/live.ts";
 import { EnsureLinearIssueLive } from "../abilities/ensure-linear-issue/live.ts";
 import { FindLinearIssuesLive } from "../abilities/find-linear-issues/live.ts";
+import { FindSharedAbilitiesLive } from "../abilities/find-shared-abilities/live.ts";
 import { InspectRunsLive } from "../abilities/inspect-runs/live.ts";
 import { PingHostLive } from "../abilities/ping-host/live.ts";
 import { ReadResultsLive } from "../abilities/read-results/live.ts";
@@ -20,6 +22,7 @@ import {
   loadAbilities,
   type Modules,
   type ProjectAbilities,
+  shareAbilities,
   trustAbilities,
   trustedFolders,
 } from "../library/index.ts";
@@ -28,7 +31,13 @@ import type { RunLog } from "../runs/index.ts";
 import { projectOf } from "../state/index.ts";
 
 /** What every ability can use besides other abilities. */
-type HostServices = BunServices.BunServices | RunLog | Linear;
+// oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
+type HostServices =
+  | BunServices.BunServices
+  | HttpClient.HttpClient
+  | RunLog
+  | Linear;
+// oxlint-enable effecttsgo/unstable-api-usage
 
 /** What an ability in a folder can import. */
 const modules: Modules = {
@@ -47,6 +56,8 @@ const modules: Modules = {
     import("../abilities/ensure-linear-issue/contract.ts"),
   "suco/abilities/find-linear-issues": () =>
     import("../abilities/find-linear-issues/contract.ts"),
+  "suco/abilities/find-shared-abilities": () =>
+    import("../abilities/find-shared-abilities/contract.ts"),
   "suco/abilities/inspect-runs": () =>
     import("../abilities/inspect-runs/contract.ts"),
   "suco/abilities/ping-host": () =>
@@ -103,6 +114,13 @@ export const trustProjectAbilities = Effect.fnUntraced(function* (
   return yield* trustAbilities(yield* projectAbilities, names, isProvided);
 });
 
+/** Check the abilities of this project for others, and write their index. */
+export const shareProjectAbilities = Effect.gen(function* () {
+  const paths = yield* Path.Path;
+  const { root: directory } = yield* projectOf(paths.resolve("."));
+  return yield* shareAbilities({ directory, modules, isProvided });
+});
+
 /** The abilities of the user, and then those of this project that they trust. */
 const loaded = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -146,6 +164,7 @@ export const catalogueLayer = Layer.unwrap(
           CheckHostsLive,
           WatchHostsLive,
           CreateAbilityLive,
+          FindSharedAbilitiesLive,
           InspectRunsLive,
           ReadResultsLive,
           FindLinearIssuesLive,

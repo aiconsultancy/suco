@@ -19,3 +19,9 @@ export class AbilitiesNotAdded extends Schema.TaggedError<AbilitiesNotAdded>()(
     return this.reason;
   }
 }
+
+/** The abilities of a repository are not ready for other people. */
+export class AbilitiesNotShared extends Schema.TaggedError<AbilitiesNotShared>()(
+  "AbilitiesNotShared",
+  { problems: Schema.Array(Schema.String) },
+) {}

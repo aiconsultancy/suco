@@ -90,12 +90,27 @@
       "neighbours": ["lib", "shared", "contracts", "config", "ability"],
       "retained": {}
     },
+    "sharing": {
+      "layer": "slices",
+      "dir": "src/sharing",
+      "required": ["index.ts", "schemas.ts"],
+      "public": ["src/sharing/index.ts"],
+      "neighbours": ["ability"],
+      "retained": {}
+    },
     "library": {
       "layer": "slices",
       "dir": "src/library",
       "required": ["index.ts", "service.ts", "errors.ts"],
       "public": ["src/library/index.ts", "src/library/service.ts"],
-      "neighbours": ["lib", "shared", "contracts", "config", "ability"],
+      "neighbours": [
+        "lib",
+        "shared",
+        "contracts",
+        "config",
+        "ability",
+        "sharing"
+      ],
       "retained": {}
     },
     "alchemy": {
@@ -111,7 +126,7 @@
       "dir": "src/abilities",
       "required": [],
       "public": ["*"],
-      "neighbours": ["lib", "shared", "runs", "linear", "ability"],
+      "neighbours": ["lib", "shared", "runs", "linear", "ability", "sharing"],
       "unitEntry": "contract.ts"
     },
     "app": {

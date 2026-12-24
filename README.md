@@ -176,26 +176,57 @@ bun src/main.ts add laranja/tools
 bun src/main.ts run laranja/say-hello --input '{"name":"you"}'
 ```
 
-This is the **namespace**. It is the owner in lower case, without the host: `laranja` on
-GitHub and `laranja` on GitLab have the same one. The `~` before a
-user of SourceHut is left out. If the owner has another character that is not a letter, a
-digit or a single hyphen, `add` stops. Then clone the repository, and add its path.
-Your own abilities, those of a project and those
-from a path on your computer have none. The name of an MCP tool cannot have a `/`, so an
-agent sees `laranja_say-hello`. To use one in your own ability, import
-`../laranja/say-hello/contract.ts`.
+This is the **namespace**. It is the owner in lower case, without the host: `laranja` on GitHub
+and `laranja` on GitLab have the same one. The `~` before a user of SourceHut is left out. If
+the owner has another character that is not a letter, a digit or a single hyphen, `add` stops.
+Then clone the repository, and add its path. Your own abilities, those of a project and those
+from a path on your computer have none.
 
-Suco copies them to `~/.agents/abilities/<owner>`, with the exact commit in
-`.origin.json`. Run the same command again to update them. An older Suco
-added them without a namespace: delete such a folder, and add the ability again. It does not replace an ability that you made or
-changed. To remove one, delete its folder. An agent that is already connected sees the
-change after it starts Suco again.
+The name of an MCP tool cannot have a `/`, so an agent sees `laranja_say-hello`. To use one in
+your own ability, import `../laranja/say-hello/contract.ts`.
+
+Suco copies them to `~/.agents/abilities/<owner>`, with the exact commit in `.origin.json`. Run
+the same command again to update them. It does not replace an ability that you made or changed.
+To remove one, delete its folder. An agent that is already connected sees the change after it
+starts Suco again. An older Suco added them without a namespace: delete such a folder, and add
+the ability again.
 
 `add` does not run their code, but **the next start of Suco does, with your rights**. So
 read them before you add them.
 
-To share your own abilities, put their folders in `abilities/` or `.agents/abilities/` of
-a Git repository, or at its top level.
+### Share your abilities
+
+Put their folders in `abilities/` or `.agents/abilities/` of a Git repository, or at its top
+level. Everybody who can read the repository can `add` them. To let others find them too, do
+this in the repository:
+
+```sh
+/path/to/suco/src/main.ts share
+```
+
+`share` runs the code of the abilities, and checks each of them:
+
+- it loads, and `add` would accept it
+- its description is one line of 20 to 600 characters, because others choose it by this text
+- the repository has a licence file
+
+If all is right, it writes `abilities.json`: the name, description, effect and secrets of each
+ability. Then commit that file, push it to GitHub, and give the repository the topic
+`suco-abilities` there. Suco does not do these last steps for you.
+
+### Find abilities of other people
+
+```sh
+bun src/main.ts run find-shared-abilities --input '{"query":"rss"}'
+```
+
+This reads `abilities.json` of the repositories on GitHub that have the topic
+`suco-abilities`, at most 100 of them, and gives at most 50 abilities. It does not run their
+code. To also find private repositories, set the [secret](#secrets) `GITHUB_TOKEN` to a token
+that can read them.
+
+Everybody can give a repository this topic, and nobody checks the abilities or their texts. So
+read the code before you add one.
 
 ### Abilities of a project
 

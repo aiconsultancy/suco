@@ -1,12 +1,27 @@
-import { Array, Effect, FileSystem, Path, Predicate, Schema } from "effect";
+import {
+  Array,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Predicate,
+  Schema,
+} from "effect";
 import { AbilityName, isImplementation, Namespace } from "../ability/index.ts";
-import { AbilityNotLoaded } from "./errors.ts";
+import {
+  INDEX_FILE,
+  SharedAbility,
+  SharedIndex,
+  TOPIC,
+} from "../sharing/index.ts";
+import { AbilitiesNotShared, AbilityNotLoaded } from "./errors.ts";
+import { checkOffered } from "./internal/add.ts";
 import {
   importFile,
   type Modules,
   provideModules,
 } from "./internal/modules.ts";
-import { type AbilityFolder, hasCode } from "./internal/offer.ts";
+import { type AbilityFolder, findOffer, hasCode } from "./internal/offer.ts";
 
 export { addAbilities } from "./internal/add.ts";
 export {
@@ -16,6 +31,10 @@ export {
 } from "./internal/trust.ts";
 
 const PATIENCE = "5 seconds";
+
+const encodeIndex = Schema.encodeEffect(
+  Schema.fromJsonString(SharedIndex, { space: 2 }),
+);
 
 const isAbilityName = Schema.is(AbilityName);
 const isNamespace = Schema.is(Namespace);
@@ -119,4 +138,82 @@ export const loadAbilities = Effect.fnUntraced(function* (
     ),
   );
   return loaded.flat();
+});
+
+const LICENCE = /^(?:licen[cs]e|copying|unlicense)/iu;
+
+/**
+ * Check the abilities of the repository in `directory`, and write the index that
+ * others search. This runs their code.
+ */
+export const shareAbilities = Effect.fnUntraced(function* (options: {
+  readonly directory: string;
+  readonly modules: Modules;
+  readonly isProvided: (specifier: string) => boolean;
+}) {
+  const { directory, modules, isProvided } = options;
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const offer = yield* findOffer(directory);
+  if (Option.isNone(offer)) {
+    return yield* AbilitiesNotShared.make({
+      problems: [
+        `${directory} has no abilities in abilities/, in .agents/abilities/ or at its top`,
+      ],
+    });
+  }
+  const { root, names } = offer.value;
+  const place = paths.relative(directory, root);
+  const real = paths.join(yield* fs.realPath(directory), place);
+  if ((yield* fs.realPath(root)) !== real) {
+    return yield* AbilitiesNotShared.make({
+      problems: [`${place} is a link, which Suco does not copy`],
+    });
+  }
+  yield* provideModules(modules);
+
+  const check = Effect.fnUntraced(
+    function* (name: string) {
+      yield* checkOffered(offer.value, name, isProvided);
+      const { contract } = yield* loadFolder({
+        name,
+        folder: paths.join(root, name),
+      });
+      return yield* Schema.decodeEffect(SharedAbility)({
+        name,
+        description: contract.description,
+        effect: contract.effect,
+        secrets: Object.keys(contract.secrets),
+      });
+    },
+    (effect, name) =>
+      effect.pipe(Effect.mapError(({ message }) => `${name}: ${message}`)),
+  );
+  const [abilities, problems] = yield* Effect.partition(names, check);
+  const files = yield* fs.readDirectory(directory);
+  const licences = yield* Effect.filter(
+    files.filter((file) => LICENCE.test(file)),
+    (file) =>
+      fs.stat(paths.join(directory, file)).pipe(
+        Effect.map(({ type }) => type === "File"),
+        // It is a link to nothing.
+        Effect.orElseSucceed(() => false),
+      ),
+  );
+  if (licences.length === 0) {
+    problems.push(
+      "The repository has no LICENSE file, so nobody else has the right to use it",
+    );
+  }
+  if (problems.length > 0) {
+    return yield* AbilitiesNotShared.make({ problems });
+  }
+  const index = paths.join(directory, INDEX_FILE);
+  const json = yield* encodeIndex({ abilities });
+  yield* fs.writeFileString(index, `${json}\n`);
+  return {
+    index,
+    abilities: names,
+    next: `Commit ${INDEX_FILE}, push it to GitHub, and give the repository the topic ${TOPIC} there. Do this again after you change a contract.`,
+  };
 });
