@@ -47,7 +47,10 @@ test(
 
         const before = run();
         expect(before.exitCode).toBe(1);
-        expect(before.stderr).toContain("then run: suco trust greet");
+        // One warning for both, without a command that trusts both.
+        expect(before.stderr.match(/WARN/gu)).toHaveLength(1);
+        expect(before.stderr).toContain("as they are now: greet, say-hello.");
+        expect(before.stderr).toContain("then run: suco trust <name>\n");
         expect(existsSync(ran)).toBe(false);
 
         // This includes the ability that it uses, and does not run them.
@@ -73,9 +76,7 @@ test(
         yield* write(`${project}/${FOLDER}`, next);
         const changed = run();
         expect(changed.exitCode).toBe(1);
-        // One warning for both, with one command.
-        expect(changed.stderr.match(/WARN/gu)).toHaveLength(1);
-        expect(changed.stderr).toContain("run: suco trust greet say-hello\n");
+        expect(changed.stderr).toContain("as they are now: greet, say-hello.");
         expect(existsSync(ran)).toBe(false);
         expect(run(`${home}/tree`).stdout).toContain('"Hello you"');
 
@@ -171,14 +172,18 @@ test(
         const theirs = {
           ...sayHello,
           "say-hello/live.ts": live("SayHello", HELLO.replace("Hello", "Hi")),
+          // Suco has its own.
+          "write-file/contract.ts": "",
+          "write-file/live.ts": "",
         };
         yield* commit(project, inFolder(FOLDER, theirs));
         const run = () => sucoIn(project, "run", "say-hello", ...INPUT);
         // Trust would not help, so Suco does not ask for it.
         const before = run();
         expect(before.stdout).toContain('"Hello you"');
+        expect(before.stderr.match(/WARN/gu)).toHaveLength(1);
         expect(before.stderr).toContain(
-          "other abilities have their names: say-hello",
+          "other abilities have their names: say-hello, write-file",
         );
         expect(before.stderr).not.toContain("suco trust");
 

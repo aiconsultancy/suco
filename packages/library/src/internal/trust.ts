@@ -72,12 +72,20 @@ export const trustedFolders = Effect.fnUntraced(function* (
 ) {
   const paths = yield* Path.Path;
   const { names } = yield* offerOf(abilities.source);
-  const taken = names.filter(isTaken);
-  const others = names.filter((name) => !taken.includes(name));
-  const trusted = yield* Effect.filter(others, (name) =>
-    isCurrent(abilities, name).pipe(Effect.orElseSucceed(() => false)),
-  );
-  const untrusted = others.filter((name) => !trusted.includes(name));
+  const taken: Array<string> = [];
+  const untrusted: Array<string> = [];
+  const trusted: Array<AbilityFolder> = [];
+  for (const name of names) {
+    if (isTaken(name)) {
+      taken.push(name);
+    } else if (
+      yield* isCurrent(abilities, name).pipe(Effect.orElseSucceed(() => false))
+    ) {
+      trusted.push({ name, folder: paths.join(abilities.directory, name) });
+    } else {
+      untrusted.push(name);
+    }
+  }
   if (taken.length > 0) {
     yield* Effect.logWarning(
       `Suco leaves out abilities of this project, because other abilities have their names: ${taken.join(", ")}`,
@@ -86,13 +94,12 @@ export const trustedFolders = Effect.fnUntraced(function* (
   if (untrusted.length > 0) {
     // The project chooses this path, which can have line breaks.
     const source = yield* quote(abilities.source).pipe(Effect.orDie);
+    // No command for all of them: it would invite to trust what nobody has read.
+    const name = untrusted.length === 1 ? untrusted[0] : "<name>";
     yield* Effect.logWarning(
       `Suco leaves out abilities of this project that you do not trust as they are now: ${untrusted.join(", ")}.`,
-      `Read them and what they import in ${source}, then run: suco trust ${untrusted.join(" ")}`,
+      `Read what you need, and what it imports, in ${source}, then run: suco trust ${name}`,
     );
   }
-  return trusted.map((name): AbilityFolder => ({
-    name,
-    folder: paths.join(abilities.directory, name),
-  }));
+  return trusted;
 });
