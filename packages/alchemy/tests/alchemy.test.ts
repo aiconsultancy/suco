@@ -137,6 +137,7 @@ test("asTool maps contracts, replay safety, JSON/Date encoding, errors, and inva
       expect(parametersJsonSchema(spec)).toMatchObject({
         type: "object",
         required: ["names"],
+        additionalProperties: false,
       });
       expect([
         asTool(Greet).spec.replay,
@@ -162,6 +163,8 @@ test("asTool maps contracts, replay safety, JSON/Date encoding, errors, and inva
       expect(
         Exit.isFailure(yield* Effect.exit(callAbility(Greet, { name: "" }))),
       ).toBe(true);
+      const misspelt = callAbility(Greet, { name: "Ada", louder: true });
+      expect(Exit.isFailure(yield* Effect.exit(misspelt))).toBe(true);
     }),
   ));
 

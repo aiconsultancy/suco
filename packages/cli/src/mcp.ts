@@ -55,7 +55,8 @@ const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 const CodeInput = Schema.Struct({ program: Schema.String });
-const decodeCode = Schema.decodeUnknownEffect(CodeInput);
+const STRICT = { onExcessProperty: "error" } as const;
+const decodeCode = Schema.decodeUnknownEffect(CodeInput, STRICT);
 const encodeCodeFailed = Schema.encodeEffect(CodeFailed);
 const codeTool = decodeTool({
   name: "code",
@@ -63,7 +64,7 @@ const codeTool = decodeTool({
 Call one with its exact name: await tools["ping-host"]({ host }). search("words") gives the contracts that match, and search("") lists all.
 If an ability fails, catch (e) gives e._tag and its fields. There are no files, network, packages or timers. Call an ability that destroys as its own tool.
 Example: const hosts = ["a.example", "b.example"]; const answers = await Promise.all(hosts.map((host) => tools["ping-host"]({ host }))); return hosts.filter((_, i) => !answers[i].reachable);`,
-  inputSchema: Schema.toJsonSchemaDocument(CodeInput).schema,
+  inputSchema: Schema.toJsonSchemaDocument(CodeInput, STRICT).schema,
   annotations: { readOnlyHint: false, destructiveHint: false },
 }).pipe(Effect.orDie);
 

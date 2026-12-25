@@ -387,3 +387,31 @@ test("providers share clients internally, preserve them on rename, and isolate c
       );
     }),
   ));
+
+test("an ability gets each field of its input, also of a later member of a union", () => {
+  const Point = Schema.Struct({ x: Schema.Int });
+  const Place = Schema.Struct({ x: Schema.Int, y: Schema.Int });
+  class Show extends Ability("show", {
+    description: "Made for a test.",
+    effect: "reads",
+    input: { at: Schema.Union([Point, Place]) },
+    output: { fields: Schema.Array(Schema.String) },
+  }) {}
+  const ShowLive = Show.live(
+    Effect.succeed(({ at }) => Effect.succeed({ fields: Object.keys(at) })),
+  );
+  return Effect.gen(function* () {
+    const { invoke } = yield* (yield* Catalogue).get("show");
+    expect(yield* invoke({ at: { x: 1, y: 2 } })).toEqual({
+      fields: ["x", "y"],
+    });
+    expect(yield* Effect.flip(invoke({ at: { x: 1, z: 2 } }))).toMatchObject({
+      _tag: "InvalidAbilityInput",
+    });
+  }).pipe(
+    Effect.provide(
+      Catalogue.layer([ShowLive]).pipe(Layer.provide(RunLog.layerNoop)),
+    ),
+    Effect.runPromise,
+  );
+});

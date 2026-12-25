@@ -463,8 +463,9 @@ export const Ability = <
               name,
               checkInput(value).pipe(
                 Effect.catch(violation("input")),
-                Effect.flatMap((valid) =>
-                  Effect.suspend(() => handler(valid, own)).pipe(showOnly([])),
+                // The checked copy lacks a field that only a later member of a union has.
+                Effect.andThen(
+                  Effect.suspend(() => handler(value, own)).pipe(showOnly([])),
                 ),
                 Effect.catch((failure) =>
                   checkError(failure).pipe(
