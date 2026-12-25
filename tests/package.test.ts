@@ -68,6 +68,7 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
     "LICENSE",
     "README.md",
     "bunfig.toml",
+    "examples",
     "lib",
     "package.json",
     "packages",
