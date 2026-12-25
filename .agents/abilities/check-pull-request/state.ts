@@ -12,9 +12,9 @@ const ATTESTATION = [
 ];
 const ONLY_DOCUMENTATION = "N/A (documentation only)";
 const PRIVATE = "@users.noreply.github.com";
-/** The files that tell agents and tools how to work here. */
+/** The files that tell agents and tools how to work here, and this check itself. */
 const RULES =
-  /(?:^|\/)AGENTS\.md$|^(?:\.github|\.agents\/skills|skills|scripts)\/|^(?:Makefile|mise\.toml|prek\.toml)$/u;
+  /(?:^|\/)AGENTS\.md$|^(?:\.github|\.agents\/(?:skills|abilities\/(?:check|merge)-pull-request)|skills|scripts)\/|^(?:Makefile|mise\.toml|prek\.toml|\.release-please-manifest\.json|release-please-config\.json)$/u;
 
 export const PullRequest = Schema.Struct({
   title: Schema.String,

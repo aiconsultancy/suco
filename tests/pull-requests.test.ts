@@ -125,6 +125,8 @@ test.each<
     ".github/workflows/check.yml",
     "scripts/hooks/a.sh",
     "mise.toml",
+    "release-please-config.json",
+    ".agents/abilities/check-pull-request/state.ts",
   ].map((path): [string, Partial<Pull>, number, string] => [
     `changes ${path}`,
     { files: [{ path: "a.ts" }, { path }], changedFiles: 2 },
