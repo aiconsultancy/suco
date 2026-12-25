@@ -4,6 +4,33 @@ Suco is a library of abilities for agents. An ability is a capability with an
 Effect Schema for its input, output and errors. It can be small (ping a host) or
 a workflow made of other abilities.
 
+## For your agent
+
+Give this prompt to your coding agent, and it installs Suco for you:
+
+```text
+Install and set up Suco for me: https://github.com/aiconsultancy/suco
+It gives you abilities as tools, with a checked input, output and errors.
+
+1. Suco needs Bun 1.5 or later. Check `bun --version`. If Bun is missing or too old, ask me
+   before you install or update it (https://bun.sh).
+2. Install the command: `bun add -g github:aiconsultancy/suco`
+   If the shell does not find `suco`, the folder that `bun pm bin -g` prints is not on my
+   PATH. Ask me before you change the settings of my shell.
+3. Add the plugin to yourself. Run only the line for the agent that you are:
+   - Claude Code: `claude plugin marketplace add aiconsultancy/suco && claude plugin install suco@aiconsultancy`
+   - Codex: `codex plugin marketplace add aiconsultancy/suco && codex plugin add suco@aiconsultancy`
+   - OpenCode: `opencode plugin add github:aiconsultancy/suco`
+   - Another agent: add an MCP server over stdio to your settings, with the full path of
+     `suco` as the command and `mcp` as its argument.
+4. Check it: `suco run ping-host --input '{"host":"127.0.0.1"}'` prints `"reachable": true`.
+5. Tell me what you changed, and that your new tools are there after I restart you.
+
+If a step fails, show me the error. Do not work around it.
+```
+
+## Install
+
 ```sh
 bun add -g github:aiconsultancy/suco   # install or update the `suco` command
 suco list                # find an ability
