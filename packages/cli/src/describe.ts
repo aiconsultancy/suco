@@ -7,8 +7,11 @@ export interface AbilityGraph {
   readonly uses: ReadonlyArray<AbilityGraph>;
 }
 
-const jsonSchemaOf = (schema: Schema.Top) => {
-  const document = Schema.toJsonSchemaDocument(schema);
+const jsonSchemaOf = (
+  schema: Schema.Top,
+  onExcessProperty: "ignore" | "error" = "ignore",
+) => {
+  const document = Schema.toJsonSchemaDocument(schema, { onExcessProperty });
   if (Object.keys(document.definitions).length > 0) {
     return { ...document.schema, $defs: document.definitions };
   }
@@ -39,9 +42,9 @@ export const contractOf = (contract: AbilityContract) => ({
   ...summaryOf(contract),
   ...importOf(contract),
   uses: contract.uses.map(graphOf),
-  input: jsonSchemaOf(contract.input),
+  input: jsonSchemaOf(contract.input, "error"),
   output: jsonSchemaOf(contract.output),
-  errors: contract.errors.map(jsonSchemaOf),
+  errors: contract.errors.map((error) => jsonSchemaOf(error)),
   ...(Object.keys(contract.secrets).length === 0
     ? {}
     : { secrets: contract.secrets }),

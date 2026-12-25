@@ -367,7 +367,11 @@ export const Ability = <
   // Decoding accepts an error class instance without a look at its fields.
   const checkError = Schema.encodeUnknownEffect(error);
 
-  const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input));
+  // A misspelt optional field would have no effect, and nobody would notice.
+  const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input), {
+    onExcessProperty: "error",
+    errors: "all",
+  });
   const encodeInput = Schema.encodeUnknownEffect(checkedBefore(input));
   const encodeOutput = Schema.encodeUnknownEffect(checkedBefore(output));
   const encodeError = Schema.encodeUnknownEffect(checkedBefore(error));
@@ -459,8 +463,9 @@ export const Ability = <
               name,
               checkInput(value).pipe(
                 Effect.catch(violation("input")),
-                Effect.flatMap((valid) =>
-                  Effect.suspend(() => handler(valid, own)).pipe(showOnly([])),
+                // The checked copy lacks a field that only a later member of a union has.
+                Effect.andThen(
+                  Effect.suspend(() => handler(value, own)).pipe(showOnly([])),
                 ),
                 Effect.catch((failure) =>
                   checkError(failure).pipe(

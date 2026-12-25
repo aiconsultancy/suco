@@ -48,7 +48,8 @@ There are two more ways to install Suco:
 - `npm install -g @aiconsultancy/suco` installs it from npm. It needs Bun too.
 
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
-exit code is 1.
+exit code is 1. An input field that the ability does not have is an error too, so a misspelt
+name does not go unnoticed.
 
 ## Use it from an agent
 
