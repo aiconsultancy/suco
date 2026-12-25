@@ -121,6 +121,9 @@ test("trust finds the commits in each folder and environment", () => {
   mkdirSync(inside);
   expect(trustIn(inside, "of-kim")).toEqual(refused("of-kim"));
   expect(trustIn(inside, "mine")).toBe("trusted");
+  // Git then reads a path from the folder that the command runs in, as in a submodule.
+  const tree = { GIT_WORK_TREE: project };
+  expect(trustIn(inside, "of-kim", tree)).toEqual(refused("of-kim"));
   for (const more of [{ GIT_LITERAL_PATHSPECS: "1" }, { CI: "false" }]) {
     expect(trustIn(project, "of-kim", more)).toEqual(refused("of-kim"));
   }
