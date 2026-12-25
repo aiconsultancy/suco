@@ -369,23 +369,23 @@ these files in your state directory, which is `~/.local/state/suco/trusted` on L
 loads only that copy. If a file in the project changes, the ability stops until you trust
 it again. You trust an ability once for all worktrees of a repository.
 
-**If somebody else committed the code, only you can trust it.** `suco trust` then asks you, in
-your terminal. For an agent it fails with `TrustNotConfirmed`, and the agent gives you the
-command to run. This also counts for code that the ability imports, and for a file that you or
-your agent changed after them.
+**Trust is guidance, and not a guarantee.** It helps you and your agent to look at code before it
+runs, and Suco does its best to notice when you should. It is not a sandbox: a trusted ability
+has your rights, and can start other programs and files, also those of the project. So look for
+that when you read it. An agent has your rights too, so it can go around all of this.
 
-- A commit is yours if it has the email address of `git config user.email` in this project.
-  Everybody can write any address in a commit, and a copy of their code in a new folder has no
-  commit, so this protects you from a mistake of an agent,
-  and not from an attack. Read the code first.
-- Your agent can trust what nobody committed yet, and what only you committed. Suco tells it to
-  do that without a question only if it wrote all of it in the same session. This part is an
-  instruction and not a lock. To decide each time, set your agent to ask before it runs
-  `suco trust`, or `main.ts trust` of the plugin.
-- If `CI` is set, as on a build server, and no agent runs the command, Suco does not ask.
+- **Somebody else committed the code:** `suco trust` asks you, in your terminal. For an agent it
+  fails with `TrustNotConfirmed`, and tells it to give you the command. This also counts for
+  code that the ability imports, and for a file that you or your agent changed after them.
+- **Nobody committed it yet, or only you did:** `suco trust` does not ask. Suco tells your agent
+  to ask you first, unless it wrote all of it in the same session.
+- **How Suco knows:** it compares the email addresses in the commits with `git config user.email`.
+  This can be wrong. Everybody can write any address in a commit, and a copy of their code in a
+  new folder has no commit.
+- **On a build server:** if `CI` is set, and no agent runs the command, Suco does not ask.
 
-A trusted ability has your rights, as each ability has. It can start other programs and
-files, also those of the project. So look for that when you read it.
+If you want more than guidance, set your agent to ask you before it runs `suco trust`, or
+`main.ts trust` of the plugin.
 
 A project cannot replace an ability of Suco, or one of yours. If your home directory is
 the project, its abilities are yours, and Suco runs them without this step.
