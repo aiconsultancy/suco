@@ -43,6 +43,7 @@
     "packages/**/*.ts",
     "providers/**/*.ts",
     ".agents/abilities/**/*.ts",
+    "examples/.agents/abilities/**/*.ts",
     "tests/**/*.ts",
     "plugins/**/*.ts"
   ]
