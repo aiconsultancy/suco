@@ -11,7 +11,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/binaries.yml
-      - .agents/abilities/_commands/**
+      - packages/core/src/commands/**
       - .agents/abilities/build-binary/**
       - plugins/build.ts
       - plugins/flags.ts
