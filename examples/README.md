@@ -115,7 +115,8 @@ suco run free-disk-space --input '{"belowPercent":10,"days":30}'
 ```
 
 The branch `old-idea` is still there. Worktrees with changes that are not in a commit stay,
-and so do those that are locked, or that Git changed in the last 30 days. Files that Git
+and so do those that are locked, that have another worktree in them, or that Git changed in
+the last 30 days. Files that Git
 ignores, such as `.env`, go with the folder.
 
 To use the three in your own project, copy their folders to its `.agents/abilities`, read

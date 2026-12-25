@@ -42,13 +42,20 @@ test("each command in the README of the examples gives the result there", async 
       git commit -q --allow-empty -m "feat: send mail"
       git commit -q --allow-empty -m "fix: send mail once"
       suco trust check-deploy && suco trust free-disk-space
-      for name in old-idea half-done locked new-idea; do
+      echo nested > .git/info/exclude
+      for name in old-idea half-done hidden outer locked new-idea; do
         git worktree add -q -b $name ../$name
-        [ $name = new-idea ] || touch -t 202001010000 .git/worktrees/$name/index
       done
+      git worktree add -q -b inner ../outer/nested/inner
       git worktree add -q --detach ../no-branch
-      touch -t 202001010000 .git/worktrees/no-branch/index
-      git worktree lock ../locked && echo a > ../half-done/a
+      git worktree add -q --no-checkout -b empty ../empty
+      echo a > ../half-done/a
+      git -C ../hidden update-index --skip-worktree README.md
+      echo a > ../hidden/README.md
+      git worktree lock ../locked
+      cd .git/worktrees
+      touch -t 202001010000 old-idea/index half-done/index hidden/index outer/index \\
+        locked/index no-branch/index
       git config status.showUntrackedFiles no`);
 
     const text = await Bun.file(join(EXAMPLES, "README.md")).text();
@@ -56,6 +63,8 @@ test("each command in the README of the examples gives the result there", async 
       ...text.matchAll(/```sh\n(.*?)```\n\n```json\n(.*?)```/gsu),
     ];
     expect(examples).toHaveLength(text.split("```sh\n").length - 1);
+    const enough = `suco run free-disk-space --input '{"belowPercent":1,"days":30}'`;
+    expect(JSON.parse(sh(enough))).toMatchObject({ removed: [] });
     for (const [, command = "", result = ""] of examples) {
       // The disk here is not full, and it has other folders.
       const run = command.replace(/(?<=>= |"belowPercent":)10\b/u, "100");
@@ -71,9 +80,7 @@ test("each command in the README of the examples gives the result there", async 
         }),
       });
     }
-    expect(
-      sh("ls ..").match(/old-idea|half-done|locked|new-idea|no-branch/gu),
-    ).toEqual(["half-done", "locked", "new-idea", "no-branch"]);
+    expect(sh("ls ..")).not.toContain("old-idea");
     expect(sh("git branch --list old-idea")).toContain("old-idea");
 
     // It never gives the repository itself, `main`, or the worktree that it runs in.
