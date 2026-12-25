@@ -129,7 +129,8 @@ Work on Suco with its own abilities, in `.agents/abilities`. Read one, trust it 
 - `start-work` makes a branch in its own worktree, with the dependencies.
 - `run-checks` gives only what is wrong in the typecheck, the lint and the tests.
 - `check-pull-request` says what a PR waits for and what is missing.
-- `merge-pull-request` waits for the checks, and merges if nothing is missing.
+- `merge-pull-request` waits for the checks, and merges if nothing is missing. It leaves
+  releases and changes of the rules to a maintainer.
 
 If you do the same steps a second time, make an ability of them, as small as it can be, and
 use the ones that are there. `examples/` shows how. `find-repeated-work` finds such steps in
