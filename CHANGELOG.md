@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/aiconsultancy/suco/compare/v0.2.0...v0.3.0) (2026-12-25)
+
+
+### Features
+
+* put the examples in the npm package ([#31](https://github.com/aiconsultancy/suco/issues/31)) ([83d1ce2](https://github.com/aiconsultancy/suco/commit/83d1ce22df536c00306899421737d92d6031cf9d))
+* run commands in an ability with suco/commands ([#25](https://github.com/aiconsultancy/suco/issues/25)) ([d54ff96](https://github.com/aiconsultancy/suco/commit/d54ff960c644040b86a6c49b179773b03e44c9d3))
+
 ## [0.2.0](https://github.com/aiconsultancy/suco/compare/v0.1.0...v0.2.0) (2026-12-24)
 
 
