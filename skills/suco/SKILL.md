@@ -26,11 +26,14 @@ offers each ability as a tool. If the command `suco` is not on the `PATH`, use
    - Give one ability one job. A bigger one can use it later.
    - Give what the caller needs to decide, not a text to read. A result that is not good, such
      as a wrong version, is an output. An error is for work that could not be done.
-5. **Trust.** Suco offers an ability of a project only after the user trusts it, and again
-   after each change. Read its files, tell the user what the code does, and ask. After a yes,
-   run `suco trust <name>` in the folder of the project. `suco run <name>` works at once. The
-   tools show it from the next start of Suco. If you cannot ask, give the user that command,
-   and do not write a second solution.
+5. **Trust.** Suco offers an ability of a project only after `suco trust <name>` in the folder
+   of the project, and again after each change. `suco run <name>` then works at once, and the
+   tools show it from the next start of Suco.
+   - **You wrote all of it in this session**, with all that it imports from the project, and
+     copied no code from elsewhere: trust it without a question, and tell the user what it does.
+   - **All other code**, also if you changed only a part of it: read its files, tell the user
+     what the code does, and ask first. No answer is not a yes, and neither is a request to use
+     the ability. Without a yes, give the user the command, and do not write a second solution.
 
 Write a plain command when the task is small and will not come up again. Do not write to the
 folder of this plugin, because an update replaces it.
