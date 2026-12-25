@@ -20,6 +20,12 @@ export class AbilitiesNotAdded extends Schema.TaggedError<AbilitiesNotAdded>()(
   }
 }
 
+/** Nothing was trusted, because a person must confirm the code in these folders. */
+export class TrustNotConfirmed extends Schema.TaggedError<TrustNotConfirmed>()(
+  "TrustNotConfirmed",
+  { folders: Schema.Array(Schema.String), next: Schema.String },
+) {}
+
 /** The abilities of a repository are not ready for other people. */
 export class AbilitiesNotShared extends Schema.TaggedError<AbilitiesNotShared>()(
   "AbilitiesNotShared",

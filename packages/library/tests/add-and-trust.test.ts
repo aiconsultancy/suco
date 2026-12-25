@@ -243,12 +243,15 @@ test.each(["source", "staged copy"])(
         { project, source, directory },
         ["say-hello"],
         provided,
+        () => Effect.void,
       ).pipe(
         Effect.provideService(FileSystem.FileSystem, { ...fs, copy }),
         Effect.flip,
       );
       expect(copied).toBe(where === "staged copy");
-      expect(error.message).toContain("say-hello has a link");
+      expect(error).toMatchObject({
+        reason: expect.stringContaining("say-hello has a link"),
+      });
       expect(yield* fs.exists(`${directory}/say-hello`)).toBe(false);
     }).pipe(
       Effect.scoped,

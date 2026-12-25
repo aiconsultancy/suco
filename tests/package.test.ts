@@ -22,7 +22,13 @@ afterAll(() => {
 const runIn = (cwd: string, ...command: Array<string>) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(command, {
     cwd,
-    env: { PATH: process.env["PATH"], HOME: program, SUCO_DATA: "memory" },
+    // As on a build server: several people work on `build-package`.
+    env: {
+      PATH: process.env["PATH"],
+      HOME: program,
+      SUCO_DATA: "memory",
+      CI: "true",
+    },
   });
   return { stdout: String(stdout), stderr: String(stderr), exitCode };
 };

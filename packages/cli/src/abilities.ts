@@ -5,6 +5,7 @@ import { Provider } from "suco";
 import { Catalogue } from "suco/catalogue";
 import {
   addAbilities,
+  type Check,
   foldersIn,
   loadAbilities,
   type ProjectAbilities,
@@ -68,14 +69,31 @@ const projectAbilities = Effect.gen(function* () {
     source: paths.join(root, ".agents/abilities"),
     directory: paths.join(state, "trusted", name),
   };
-  return abilities;
+  return { ...abilities, root };
 });
 
-/** Trust abilities of this project, as their files are now. */
+/**
+ * Trust abilities of this project, as their files are now. In a repository, `checkIn` gets its
+ * Git folder and where the abilities are in the project, and can refuse.
+ */
 export const trustProjectAbilities = Effect.fnUntraced(function* (
   names: ReadonlyArray<string>,
+  checkIn: (repository: string, place: string) => Check,
 ) {
-  return yield* trustAbilities(yield* projectAbilities, names, provided);
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const { root, ...abilities } = yield* projectAbilities;
+  // Git knows nothing of a file behind a link, only of the place where it is.
+  const real = yield* fs
+    .realPath(abilities.source)
+    .pipe(Effect.orElseSucceed(() => abilities.source));
+  const place = paths.relative(root, real).replaceAll("\\", "/");
+  // Without a repository, both are the folder.
+  const check: Check =
+    abilities.project === root
+      ? () => Effect.void
+      : checkIn(abilities.project, place);
+  return yield* trustAbilities(abilities, names, provided, check);
 });
 
 /** Check the abilities of this project for others, and write their index. */
