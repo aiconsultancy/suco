@@ -1,5 +1,5 @@
 import { Cache, Effect, Path, Schema } from "effect";
-import { copyAbilities } from "./add.ts";
+import { type Check, copyAbilities } from "./add.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
 import { digestOf, readOrigin } from "./origin.ts";
@@ -18,11 +18,12 @@ export interface ProjectAbilities {
 
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
-/** Trust the files that the abilities `names` have now, and those they use. */
+/** Trust the files that the abilities `names` have now, and those they use, after `check`. */
 export const trustAbilities = Effect.fnUntraced(function* (
   { project, source, directory }: ProjectAbilities,
   names: ReadonlyArray<string>,
   provided: Provided,
+  check: Check,
 ) {
   return yield* copyAbilities({
     offer: yield* offerOf(source),
@@ -31,6 +32,7 @@ export const trustAbilities = Effect.fnUntraced(function* (
     provided,
     origin: { repository: project },
     isSucos: true,
+    check,
   });
 });
 

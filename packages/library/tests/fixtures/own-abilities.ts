@@ -151,6 +151,7 @@ export const commit = Effect.fnUntraced(function* (
 ) {
   mkdirSync(folder, { recursive: true });
   git(folder, "init", "--quiet");
+  git(folder, "config", "user.email", "t@localhost");
   yield* write(folder, files);
   git(folder, "add", "--all");
   git(folder, "commit", "--quiet", "--message=test");

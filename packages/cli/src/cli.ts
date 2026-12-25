@@ -3,11 +3,7 @@ import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "suco/catalogue";
 import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
-import {
-  addOwnAbilities,
-  shareProjectAbilities,
-  trustProjectAbilities,
-} from "./abilities.ts";
+import { addOwnAbilities, shareProjectAbilities } from "./abilities.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
@@ -179,7 +175,10 @@ const trust = Command.make(
       Argument.variadic({ min: 1 }),
     ),
   },
-  ({ abilities }) => respond(trustProjectAbilities(abilities)),
+  ({ abilities }) =>
+    Effect.promise(() => import("./trust.ts")).pipe(
+      Effect.flatMap((module) => respond(module.trust(abilities))),
+    ),
 ).pipe(
   Command.withDescription(
     "Let Suco run abilities of this project, as their files are now",

@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Option, Path } from "effect";
-import { AbilitiesNotAdded } from "../errors.ts";
+import { AbilitiesNotAdded, type TrustNotConfirmed } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
 import type { Provided } from "./modules.ts";
 import {
@@ -70,6 +70,11 @@ const choose = Effect.fnUntraced(function* (
   }
   return graph;
 });
+
+/** Fails if Suco must not copy these folders. */
+export type Check = (
+  folders: ReadonlyArray<string>,
+) => Effect.Effect<void, TrustNotConfirmed>;
 
 interface Change {
   readonly name: string;
@@ -232,6 +237,8 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
   readonly origin: { readonly repository: string; readonly commit?: string };
   /** Whether `directory` has only copies of Suco, which it can always replace. */
   readonly isSucos: boolean;
+  /** It gets each folder, before Suco copies one. */
+  readonly check: Check;
 }) {
   const { directory, namespace, offer, origin } = options;
   const fs = yield* FileSystem.FileSystem;
@@ -248,6 +255,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       failed,
     );
     const names = [...graph.keys()].toSorted();
+    yield* options.check(names);
     // On the same disk as the target, so that a rename is enough at the end.
     yield* fs.makeDirectory(directory, { recursive: true });
     const area = yield* stagingArea(directory, origin.repository);
@@ -351,6 +359,7 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
       offer: offer.value,
       origin: { repository, commit },
       isSucos: false,
+      check: () => Effect.void,
     });
   }).pipe(
     Effect.scoped,
