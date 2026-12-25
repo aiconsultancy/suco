@@ -121,6 +121,20 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.
 
+## Abilities of This Repository
+
+Work on Suco with its own abilities, in `.agents/abilities`. Read one, trust it with
+`bun packages/cli/src/main.ts trust <name>` after the user agrees, and use `run <name>`:
+
+- `start-work` makes a branch in its own worktree, with the dependencies.
+- `run-checks` gives only what is wrong in the typecheck, the lint and the tests.
+- `check-pull-request` says what a PR waits for and what is missing.
+- `merge-pull-request` waits for the checks, and merges if nothing is missing.
+
+If you do the same steps a second time, make an ability of them, as small as it can be, and
+use the ones that are there. `examples/` shows how. `find-repeated-work` finds such steps in
+the history of agents.
+
 ## Commits & Branches
 
 - Use Conventional Commits (`type(scope)!: summary`), one logical change per
@@ -173,7 +187,7 @@ speed.
   release-please needs no attestation. A failed,
   cancelled, pending or missing check has not passed. Do not update a branch only
   to run checks against the latest `main`, and do not wait for other PRs.
-- **How.** Squash merge with
+- **How.** Use `merge-pull-request`, or squash merge with
   `gh pr merge --squash --match-head-commit <full-sha>`. First confirm that the PR
   is not a draft and that `gh pr view --json mergeable` says `MERGEABLE`.
 - **Red `main`.** **Quality checks** also run on `main` after each merge. A
