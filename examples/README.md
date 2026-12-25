@@ -3,11 +3,14 @@
 A small project with its own abilities, and what an agent does with them. A test runs each
 command here and compares the result, so the examples work.
 
-| Ability                                          | What it shows                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------- |
-| [`check-env`](.agents/abilities/check-env)       | Read files, and give an error that the caller can handle      |
-| [`list-changes`](.agents/abilities/list-changes) | Run a program                                                 |
-| [`check-deploy`](.agents/abilities/check-deploy) | A bigger ability that uses these two, and `ping-host` of Suco |
+| Ability                                                      | What it shows                                                         |
+| ------------------------------------------------------------ | --------------------------------------------------------------------- |
+| [`check-env`](.agents/abilities/check-env)                   | Read files, and give an error that the caller can handle              |
+| [`list-changes`](.agents/abilities/list-changes)             | Run a program                                                         |
+| [`check-deploy`](.agents/abilities/check-deploy)             | A bigger ability that uses these two, and `ping-host` of Suco         |
+| [`check-disk-space`](.agents/abilities/check-disk-space)     | Use a function of Node, which is the same on Linux, macOS and Windows |
+| [`find-old-worktrees`](.agents/abilities/find-old-worktrees) | Read what a program prints, and leave out what is not safe            |
+| [`free-disk-space`](.agents/abilities/free-disk-space)       | Delete something, but only what the one above finds                   |
 
 Each has a `contract.ts`, which says what it takes and gives, and a `live.ts`, which does the
 work. To make one like these, call `create-ability`, or run
@@ -64,6 +67,60 @@ suco code '
 ```json
 { "value": ["check-deploy", "check-env", "list-changes", "ping-host"] }
 ```
+
+## Look, ask, then delete
+
+A checkout in a Git worktree with its own `node_modules` is large, and agents that work side
+by side leave many of them. Three abilities clean them up. Two only look, and the third
+deletes, so its effect is `destroys`. You say to your agent:
+
+```text
+Use Suco: if less than 10% of the disk is free, find the worktrees that nobody used for
+30 days. Show me the list, and delete them after I say yes.
+```
+
+The agent looks first. This changes nothing, so it can do it in one program:
+
+```sh
+suco code '
+  const { freePercent } = await tools["check-disk-space"]({});
+  if (freePercent >= 10) return { freePercent };
+  return { freePercent, ...(await tools["find-old-worktrees"]({ days: 30 })) };
+'
+```
+
+```json
+{
+  "value": {
+    "freePercent": 6,
+    "worktrees": [{ "folder": "/home/you/old-idea", "branch": "old-idea" }]
+  }
+}
+```
+
+After your yes, it calls the third one. A program in `code` cannot do that, because the ability
+destroys. So it is a call of its own, and you can set your agent to ask for your approval of
+such calls. If you do not ask for the list, an agent can delete at once:
+
+```sh
+suco run free-disk-space --input '{"belowPercent":10,"days":30}'
+```
+
+```json
+{
+  "freePercent": 11,
+  "removed": [{ "folder": "/home/you/old-idea", "branch": "old-idea" }],
+  "failed": []
+}
+```
+
+The branch `old-idea` is still there. Worktrees with changes that are not in a commit stay,
+and so do those that are locked, that have another worktree in them, or that Git changed in
+the last 30 days. Files that Git
+ignores, such as `.env`, go with the folder.
+
+To use the three in your own project, copy their folders to its `.agents/abilities`, read
+them, and run `suco trust free-disk-space`.
 
 ## Ad hoc, in code
 
