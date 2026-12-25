@@ -126,7 +126,20 @@ test("remind makes AGENTS.md, and says if Claude Code does not read it", () => {
   expect(suco("remind").stdout).toContain("Add the line @AGENTS.md there");
   writeFileSync(claude, "# For Claude\n\n@AGENTS.md\n");
   expect(suco("remind").stdout).not.toContain('"note"');
+
+  // One of the two is enough, and the path is relative to the file.
+  const other = join(project, ".claude/CLAUDE.md");
+  mkdirSync(join(project, ".claude"));
+  writeFileSync(other, "# Only for Claude\n");
+  expect(suco("remind").stdout).not.toContain('"note"');
   rmSync(claude);
+  expect(suco("remind").stdout).toContain("Add the line @../AGENTS.md there");
+  writeFileSync(other, "@AGENTS.md\n");
+  expect(suco("remind").stdout).toContain('"note"');
+  writeFileSync(other, "See @../AGENTS.md.\n");
+  expect(suco("remind").stdout).not.toContain('"note"');
+  rmSync(other);
+
   symlinkSync("AGENTS.md", claude);
   expect(suco("remind").stdout).not.toContain('"note"');
 

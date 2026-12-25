@@ -4,6 +4,16 @@ const FILE = "AGENTS.md";
 const START = "<!-- suco:start -->";
 const END = "<!-- suco:end -->";
 
+/**
+ * If one of these exists, Claude Code reads `AGENTS.md` only if one of them imports it. The
+ * path of an import is relative to the file that it is in.
+ */
+const CLAUDE = [
+  { name: "CLAUDE.md", line: "@AGENTS.md" },
+  { name: ".claude/CLAUDE.md", line: "@../AGENTS.md" },
+];
+const IMPORT = /(?:^|\s)@([\w./-]*AGENTS\.md)\b/gmu;
+
 /** Each agent reads this in each session. So it is short, and names no ability. */
 const TEXT = [
   "Before a task of several steps that could come up again, such as a check, a report or a merge, look for a [Suco](https://github.com/aiconsultancy/suco) ability: in your `suco` tools, or with `suco list`.",
@@ -117,19 +127,22 @@ export const remind = Effect.fnUntraced(function* (options: {
       : fs.writeFileString(real, next);
   }
 
-  /** Claude Code reads `AGENTS.md` only if there is no `CLAUDE.md`, or if that has it. */
-  const others = yield* Effect.filter(
-    ["CLAUDE.md", ".claude/CLAUDE.md"],
-    Effect.fnUntraced(
-      function* (name) {
-        const path = paths.join(root, name);
-        const claude = yield* fs.readFileString(path);
-        const isSame = exists && (yield* fs.realPath(path)) === real;
-        return !isSame && !/(?:^|\s)@(?:\.{1,2}\/)?AGENTS\.md\b/mu.test(claude);
-      },
-      Effect.orElseSucceed(() => false),
-    ),
-  );
+  const imports = (folder: string, claude: string) =>
+    [...claude.matchAll(IMPORT)].some(
+      ([, path = ""]) => paths.join(folder, path) === FILE,
+    );
+  const readers = yield* Effect.forEach(CLAUDE, ({ name, line }) => {
+    const path = paths.join(root, name);
+    return Effect.gen(function* () {
+      const claude = yield* fs.readFileString(path);
+      const isSame = exists && (yield* fs.realPath(path)) === real;
+      return {
+        name,
+        line,
+        isReader: isSame || imports(paths.dirname(name), claude),
+      };
+    }).pipe(Effect.option);
+  }).pipe(Effect.map(Array.getSomes));
   return {
     file,
     line: text.slice(0, change.at).split("\n").length,
@@ -137,8 +150,9 @@ export const remind = Effect.fnUntraced(function* (options: {
     add: change.add,
     written: write && isChange,
     ...(!remove &&
-      Array.isReadonlyArrayNonEmpty(others) && {
-        note: `Claude Code does not read AGENTS.md, because ${others[0]} does not import it. Add the line @AGENTS.md there.`,
+      Array.isReadonlyArrayNonEmpty(readers) &&
+      !readers.some(({ isReader }) => isReader) && {
+        note: `Claude Code does not read AGENTS.md, because ${readers[0].name} does not import it. Add the line ${readers[0].line} there.`,
       }),
   };
 });
