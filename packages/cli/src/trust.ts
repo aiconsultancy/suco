@@ -4,6 +4,9 @@ import { makeRun } from "suco/commands";
 import { TrustNotConfirmed } from "suco/library";
 import { trustProjectAbilities } from "./abilities.ts";
 
+const FOR_AGENTS =
+  "Somebody else committed this code, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.";
+
 /** Agents set one of these for the commands that they run. Some also give them a terminal. */
 const AGENTS = [
   "AI_AGENT",
@@ -34,11 +37,15 @@ const committedByOthers = Effect.fnUntraced(function* (
   if (/^(?:\.\.(?:\/|$)|\/|[A-Za-z]:)/u.test(place)) {
     return folders;
   }
-  // In a Git hook, the environment can name another repository.
+  // The environment can name another repository, as in a Git hook, or change what a path means.
   const git = (...args: ReadonlyArray<string>) =>
-    run("git", `--git-dir=${repository}`, ...args).pipe(
-      Effect.map((text) => text.trim()),
-    );
+    run(
+      "git",
+      "--no-literal-pathspecs",
+      "--no-replace-objects",
+      `--git-dir=${repository}`,
+      ...args,
+    ).pipe(Effect.map((text) => text.trim().toLowerCase()));
   const user = yield* git("config", "user.email").pipe(
     Effect.orElseSucceed(() => ""),
   );
@@ -48,11 +55,7 @@ const committedByOthers = Effect.fnUntraced(function* (
   return yield* Effect.filter(folders, (folder) =>
     // In all branches, because a file can come from another one without a commit here.
     git(
-      "-c",
-      "log.follow=false",
-      "-c",
-      "log.showSignature=false",
-      "log",
+      "rev-list",
       "--all",
       "--format=<%ae>",
       "--",
@@ -62,7 +65,8 @@ const committedByOthers = Effect.fnUntraced(function* (
         log
           .split("\n")
           .some(
-            (author) => author !== "" && !(isKnown && author === `<${user}>`),
+            (line) =>
+              line.startsWith("<") && !(isKnown && line === `<${user}>`),
           ),
       ),
     ),
@@ -105,7 +109,9 @@ export const trust = Effect.fnUntraced(function* (
       if (!isConfirmed) {
         return yield* TrustNotConfirmed.make({
           folders,
-          next: "Somebody else committed this code, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.",
+          next: isPerson
+            ? "You did not confirm it. Read the code, and run this again."
+            : FOR_AGENTS,
         });
       }
     }),

@@ -375,7 +375,8 @@ command to run. This also counts for code that the ability imports, and for a fi
 your agent changed after them.
 
 - A commit is yours if it has the email address of `git config user.email` in this project.
-  Everybody can write any address in a commit, so this protects you from a mistake of an agent,
+  Everybody can write any address in a commit, and a copy of their code in a new folder has no
+  commit, so this protects you from a mistake of an agent,
   and not from an attack. Read the code first.
 - Your agent can trust what nobody committed yet, and what only you committed. Suco tells it to
   do that without a question only if it wrote all of it in the same session. This part is an

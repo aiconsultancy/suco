@@ -47,6 +47,7 @@ beforeAll(async () => {
   project = join(home, "project");
   git(home, "init", "--quiet", "--initial-branch=main", project);
   git(project, "config", "user.email", "me@a.invalid");
+  git(project, "config", "log.follow", "true");
   await ability("of-kim");
   await ability("changed");
   await Bun.write(`${project}/${FOLDER}/_words/en.ts`, "export const a = 1;\n");
@@ -56,7 +57,7 @@ beforeAll(async () => {
   commitAs("kim@a.invalid");
   git(project, "switch", "--quiet", "main");
   await ability("mine");
-  commitAs("me@a.invalid");
+  commitAs("Me@A.invalid");
   await ability("new");
   await ability("uses-kims", 'import "../of-kim/contract.ts";');
   await ability("uses-helper", 'import "../_words/en.ts";');
@@ -115,6 +116,23 @@ test.each([
   expect(trustIn(project, name)).toEqual(expected);
 });
 
+test("trust finds the commits in each folder and environment", () => {
+  const inside = join(project, "src");
+  mkdirSync(inside);
+  expect(trustIn(inside, "of-kim")).toEqual(refused("of-kim"));
+  expect(trustIn(inside, "mine")).toBe("trusted");
+  for (const more of [{ GIT_LITERAL_PATHSPECS: "1" }, { CI: "false" }]) {
+    expect(trustIn(project, "of-kim", more)).toEqual(refused("of-kim"));
+  }
+
+  const replaced = join(home, "replaced");
+  git(home, "clone", "--quiet", project, replaced);
+  git(replaced, "config", "user.email", "me@a.invalid");
+  // The commit of Kim now looks like the one of the user.
+  git(replaced, "replace", "HEAD~1", "HEAD");
+  expect(trustIn(replaced, "of-kim")).toEqual(refused("of-kim"));
+});
+
 test("trust does not guess who committed the code", async () => {
   const shallow = join(home, "shallow");
   git(home, "clone", "--quiet", "--depth=1", `file://${project}`, shallow);
@@ -162,37 +180,44 @@ test("trust needs no person without a repository, and on a build server", () => 
   expect(trustIn(project, "of-kim", agent)).toEqual(refused("of-kim"));
 });
 
+const QUESTION = "do you trust it?";
 test.skipIf(process.platform === "win32").each([
-  ["y", {}, true],
-  ["n", {}, false],
+  ["y", {}, "", "trusted"],
+  ["n", {}, "", "You did not confirm it"],
+  ["\r", {}, "", "You did not confirm it"],
+  ["\u0003", {}, "", "You did not confirm it"],
+  // Nobody sees the question.
+  ["", {}, "| cat", "only the user can trust it"],
   // Codex gives its commands a terminal, and can type in it.
-  ["y", { CODEX_THREAD_ID: "1" }, false],
+  ["", { CODEX_THREAD_ID: "1" }, "", "only the user can trust it"],
 ])(
-  "a person types %s, with %o",
-  async (key, more, isTrusted) => {
+  "a person types %j, with %o %s",
+  async (key, more, pipe, expected) => {
     const state = newState();
     let shown = "";
-    const suco = Bun.spawn([MAIN, "trust", "of-kim"], {
+    const command = `"${MAIN}" trust of-kim ${pipe}`;
+    const suco = Bun.spawn(["sh", "-c", command], {
       cwd: project,
       env: envOf(state, more),
       terminal: {
         data(terminal, data) {
-          const before = shown;
+          const isAsked = shown.includes(QUESTION);
           shown += new TextDecoder().decode(data);
-          if (
-            !before.includes("do you trust it?") &&
-            shown.includes("do you trust it?")
-          ) {
+          if (!isAsked && shown.includes(QUESTION)) {
             terminal.write(key);
           }
         },
       },
     });
-    expect(await suco.exited).toBe(isTrusted ? 0 : 1);
-    expect(shown.includes("do you trust it?")).toBe(
-      !("CODEX_THREAD_ID" in more),
-    );
+    const code = await suco.exited;
+    const isTrusted = expected === "trusted";
+    expect(shown.includes(QUESTION)).toBe(key !== "");
     expect(existsSync(join(state, "suco/trusted"))).toBe(isTrusted);
+    if (!isTrusted) {
+      expect(shown.replaceAll(/\s+/gu, " ")).toContain(expected);
+    }
+    // The code of a pipe is the one of its last command.
+    expect(code).toBe(isTrusted || pipe !== "" ? 0 : 1);
   },
   20_000,
 );
