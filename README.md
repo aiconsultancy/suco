@@ -83,6 +83,23 @@ the plugins prevent that.
 
 Each tool carries read-only and destructive hints. Set the approval rules in your agent.
 
+### Remind agents that work without the plugin
+
+The plugin tells its agent about Suco at the start of each session, and changes no file of your project. An
+agent without the plugin, for example in the cloud or of another person, does not know that
+your project uses Suco. For these, put a reminder in the `AGENTS.md` of the project:
+
+```sh
+suco remind                     # show the change
+suco remind --write             # do it
+suco remind --remove --write    # take it out again
+```
+
+This adds two lines between `<!-- suco:start -->` and `<!-- suco:end -->`. Run it again after
+an update of Suco: it changes only what is between these markers, and nothing if the text is
+the same. Suco never does this by itself. If Claude Code does not read your `AGENTS.md`,
+because there is a `CLAUDE.md` that does not import it, `note` says what to add.
+
 ## Combine abilities in code
 
 An agent can combine abilities in a short JavaScript program, with loops, filters and

@@ -1,6 +1,7 @@
-import { Console, Effect, Option, Runtime, Schema } from "effect";
+import { Console, Effect, Option, Path, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { Catalogue } from "suco/catalogue";
+import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
 import {
   addOwnAbilities,
@@ -193,6 +194,32 @@ const share = Command.make("share", {}, () =>
   ),
 );
 
+const remindCommand = Command.make(
+  "remind",
+  {
+    write: Flag.Boolean("write").pipe(
+      Flag.withDescription(
+        "Change the file. Without this, only show the change",
+      ),
+      Flag.withDefault(false),
+    ),
+    remove: Flag.Boolean("remove").pipe(
+      Flag.withDescription("Take the reminder out again"),
+      Flag.withDefault(false),
+    ),
+  },
+  Effect.fn(function* (options) {
+    const paths = yield* Path.Path;
+    const { root } = yield* projectOf(paths.resolve("."));
+    const { remind } = yield* Effect.promise(() => import("./reminder.ts"));
+    return yield* remind({ root, ...options });
+  }, respond),
+).pipe(
+  Command.withDescription(
+    "Remind agents of Suco in the AGENTS.md of this project",
+  ),
+);
+
 const mcp = Command.make("mcp", {}, () =>
   Effect.promise(() => import("./mcp.ts")).pipe(
     Effect.flatMap(({ mcpServer }) => mcpServer),
@@ -213,6 +240,7 @@ export const cli = Command.make("suco").pipe(
     add,
     trust,
     share,
+    remindCommand,
     mcp,
   ]),
   Command.run({ version }),
