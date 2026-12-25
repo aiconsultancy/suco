@@ -126,9 +126,14 @@ export const BuildPackageLive = BuildPackage.live(
         // Self-imports must resolve through the published package's own exports.
         // Leave ability imports in examples and the loader's module keys as "suco".
         const output = yield* fs.readDirectory(TARGET, { recursive: true });
-        const modules = output.filter((file) =>
-          /^(?:lib|packages|plugins|providers)[\\/].*\.[jt]s$/u.test(file),
-        );
+        const modules = output.filter((file) => {
+          const path = file.replaceAll("\\", "/");
+          // These imports are text for the generated ability, not self-imports.
+          return (
+            /^(?:lib|packages|plugins|providers)\/.*\.[jt]s$/u.test(path) &&
+            !/\/create-ability\/templates\.[jt]s$/u.test(path)
+          );
+        });
         yield* Effect.forEach(
           modules,
           Effect.fnUntraced(function* (file) {

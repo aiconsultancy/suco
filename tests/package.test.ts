@@ -97,14 +97,6 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
     stdout: expect.stringContaining('"ping-host"'),
     exitCode: 0,
   });
-  // Project abilities still import "suco" through the loader.
-  cpSync(
-    join(suco, "examples/.agents/abilities/check-env"),
-    join(program, ".agents/abilities/check-env"),
-    { recursive: true },
-  );
-  expect(run(process.execPath, main, "trust", "check-env").exitCode).toBe(0);
-  expect(run(process.execPath, main, "show", "check-env").exitCode).toBe(0);
   expect(run(process.execPath, main, "list", "subspace")).toMatchObject({
     exitCode: 0,
     stdout: "[]\n",
@@ -121,6 +113,25 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
     stdout: "",
     stderr: "",
     exitCode: 0,
+  });
+});
+
+test("the packaged CLI can load an ability it creates", () => {
+  const main = join(suco, "packages/cli/src/main.ts");
+  const name = "echo-demo";
+  const input = JSON.stringify({
+    repository: program,
+    name,
+    description: "Echo a subject.",
+  });
+  expect(
+    run(process.execPath, main, "run", "create-ability", "--input", input)
+      .exitCode,
+  ).toBe(0);
+  expect(run(process.execPath, main, "trust", name).exitCode).toBe(0);
+  expect(run(process.execPath, main, "show", name)).toMatchObject({
+    exitCode: 0,
+    stdout: expect.stringContaining(name),
   });
 });
 
