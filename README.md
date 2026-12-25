@@ -41,11 +41,11 @@ suco run ping-host --input '{"host":"127.0.0.1"}'
 
 You need [Bun](https://bun.sh) 1.5 or later. If your shell does not find `suco`, add the folder that `bun pm bin -g` prints to your `PATH`.
 
-From version 0.1.0 there are two more ways:
+There are two more ways to install Suco:
 
 - `mise use -g github:aiconsultancy/suco` installs one file that needs no Bun, on macOS and
   on Linux with glibc.
-- `npm install -g suco` installs it from npm. It needs Bun too.
+- `npm install -g @aiconsultancy/suco` installs it from npm. It needs Bun too.
 
 Output is JSON on stdout. If an ability fails, its error is JSON on stderr and the
 exit code is 1.
@@ -476,19 +476,19 @@ composite.
 ## Use abilities in Alchemy
 
 [Alchemy](https://alchemy.run) runs programs in the cloud: agents, schedules, webhooks and
-durable workflows. `suco/alchemy` makes an ability a part of one, with the same contract. It
+durable workflows. `@aiconsultancy/suco/alchemy` makes an ability a part of one, with the same contract. It
 needs `@alchemy.run/ai`, which Suco does not install for you:
 
 ```sh
-bun add github:aiconsultancy/suco @alchemy.run/ai@2.0.0-beta.88
+bun add @aiconsultancy/suco @alchemy.run/ai@2.0.0-beta.88
 ```
 
 `asTool` makes an ability a tool that an Alchemy process can mention:
 
 ```ts
+import { asTool } from "@aiconsultancy/suco/alchemy";
+import { PingHost } from "@aiconsultancy/suco/hosts";
 import * as AI from "@alchemy.run/ai";
-import { asTool } from "suco/alchemy";
-import { PingHost } from "suco/hosts";
 
 export class Watcher extends (AI.Process<Watcher>()("Watcher", {
   description: "Say which hosts do not answer.",
@@ -518,14 +518,14 @@ Effect.fnUntraced(function* ({ host }) {
   a function.
 
 The program must provide the `layer` of each ability, for example `InspectRunsLive.layer` from
-`suco/history`, and what it needs. `suco/linear` exports `Linear.layer` for its abilities.
+`@aiconsultancy/suco/history`, and what it needs. `@aiconsultancy/suco/linear` exports `Linear.layer` for its abilities.
 `sqlHistory` keeps the run history and
 `sqlState` keeps the state, in the SQL database of your program. In a Cloudflare Worker that
 is D1:
 
 ```ts
+import { sqlHistory, sqlState } from "@aiconsultancy/suco/alchemy";
 import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
-import { sqlHistory, sqlState } from "suco/alchemy";
 
 const d1 = yield * Cloudflare.D1.QueryDatabase(Database);
 const abilities = Layer.mergeAll(
@@ -597,28 +597,16 @@ so do not change them by hand. To release that version:
 3. Look at it in "Staged Packages" on npmjs.com, then approve it with your second factor.
    Nobody can install it before that.
 
-npm accepts only this workflow, in the environment `npm` of this repository, which only
-`main` can use. Before the first release, a person with a second factor sets this up once,
-with npm 11.15 or later.
-
-npm shows the email address of your account in each package that you publish, and keeps it
-there. Look at it first with `npm profile get email`. Then make the package, because npm
-cannot allow a workflow for one that does not exist:
+Configure the trusted publisher for `@aiconsultancy/suco` once with a second factor
+and npm 11.15 or later. Only `main` can use the GitHub environment `npm`.
 
 ```sh
-cd "$(mktemp -d)"
-echo '{"name":"suco","version":"0.0.1"}' > package.json
-npm stage publish
+npm trust list @aiconsultancy/suco
+npm trust github @aiconsultancy/suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
 ```
 
-Do not approve this version. Reject it when the first release is out. Now allow the workflow:
-
-```sh
-npm trust github suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
-```
-
-If no version comes out within two days after this command, npm drops it. Then remove the
-old entry (`npm trust list suco`, `npm trust revoke suco --id=<id>`) and run it again.
+npm keeps the publisher email in the public package metadata. Check it with
+`npm profile get email` before publishing.
 
 Suco builds itself with its own abilities, which are in `.agents/abilities`. Read them, then
 make the same files here. This does not publish them:

@@ -3,6 +3,7 @@ import { makeRun } from "suco/commands";
 import { ReplaceFile } from "suco/files";
 import { BuildPackage, PackageNotBuilt } from "./contract.ts";
 
+const PACKAGE = "@aiconsultancy/suco";
 const TARGET = "dist/npm";
 const CONTENTS = [
   "packages/*/src/**",
@@ -63,6 +64,7 @@ const published = ({
   ...manifest
 }: typeof Manifest.Type) => ({
   ...manifest,
+  name: PACKAGE,
   exports: Object.fromEntries(
     Object.entries(manifest.exports).map(([name, source]) => [
       name,
@@ -119,6 +121,32 @@ export const BuildPackageLive = BuildPackage.live(
         const extra = compiled.filter(isExtra);
         yield* Effect.forEach(extra, (file) =>
           fs.remove(paths.join(lib, file)),
+        );
+
+        // Self-imports must resolve through the published package's own exports.
+        // Leave ability imports in examples and the loader's module keys as "suco".
+        const output = yield* fs.readDirectory(TARGET, { recursive: true });
+        const modules = output.filter((file) => {
+          const path = file.replaceAll("\\", "/");
+          // These imports are text for the generated ability, not self-imports.
+          return (
+            /^(?:lib|packages|plugins|providers)\/.*\.[jt]s$/u.test(path) &&
+            !/\/create-ability\/templates\.[jt]s$/u.test(path)
+          );
+        });
+        yield* Effect.forEach(
+          modules,
+          Effect.fnUntraced(function* (file) {
+            const path = paths.join(TARGET, file);
+            const source = yield* fs.readFileString(path);
+            const scoped = source.replace(
+              /(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(["'])suco(?=\/|["'])/gu,
+              "$1$2" + PACKAGE,
+            );
+            if (scoped !== source) {
+              yield* fs.writeFileString(path, scoped);
+            }
+          }),
         );
 
         yield* replaceFile({
