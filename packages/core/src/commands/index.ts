@@ -6,7 +6,10 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()(
   { command: Schema.String, reason: Schema.String },
 ) {}
 
-/** Make a function that runs a command and gets what it prints. */
+/**
+ * Make a function that runs a program and gives what it prints. There is no shell, so
+ * each argument stays as it is. Make it before you return the handler of an ability.
+ */
 export const makeRun = Effect.map(
   ChildProcessSpawner.ChildProcessSpawner,
   (spawner) =>

@@ -71,7 +71,7 @@ export const projectFiles = (name: string, description: string) => {
       { path: `${folder}/live.ts`, contents: live(id) },
     ],
     nextSteps: [
-      `Replace the placeholder Schemas in ${folder}/contract.ts, and set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. Then implement live.ts. Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\` and \`suco/<provider>\`.`,
+      `Replace the placeholder Schemas in ${folder}/contract.ts, and set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. Then implement live.ts. Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\`, \`suco/commands\` and \`suco/<provider>\`. For files, use \`yield* FileSystem.FileSystem\` of \`effect\`. To run a program, put \`CommandFailed\` of \`suco/commands\` in \`errors\`, and get \`const run = yield* makeRun\` before you return the handler: \`yield* run("git", "log")\` gives what it prints.`,
       `To use another ability, import its contract, and put it in \`uses: [PingHost]\`, and in \`errors\` what it can fail with. \`suco show ping-host\` gives the \`import\` of one of Suco. For one of this project it is \`../<name>/contract.ts\`. In live.ts, get it before you return the handler: \`${id}.live(Effect.gen(function* () { const pingHost = yield* PingHost; return ({ subject }) => pingHost({ host: subject }); }))\`.`,
       `Show the user what the code does. After a yes, run \`suco trust ${name}\` in the project, and then \`suco run ${name} --input '{"subject":"example"}'\`. Trust it again after each change. An agent that is connected gets it as a tool from the next start of Suco.`,
     ],

@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
+import { CommandFailed } from "suco/commands";
 import { FileNotWritten, ReplaceFile } from "suco/files";
-import { CommandFailed } from "../_commands/run.ts";
 
 export class PackageNotBuilt extends Schema.TaggedError<PackageNotBuilt>()(
   "PackageNotBuilt",

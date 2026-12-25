@@ -33,6 +33,7 @@ const provided: Provided = {
     "effect/http": Effect.promise(() => import("effect/http")),
     "effect/process": Effect.promise(() => import("effect/process")),
     suco: Effect.promise(() => import("suco")),
+    "suco/commands": Effect.promise(() => import("suco/commands")),
     ...exportsOfProviders,
   },
 };

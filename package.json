@@ -19,6 +19,7 @@
     "./state": "./packages/core/src/state/index.ts",
     "./catalogue": "./packages/core/src/catalogue/index.ts",
     "./sharing": "./packages/core/src/sharing/index.ts",
+    "./commands": "./packages/core/src/commands/index.ts",
     "./local": "./packages/local/src/index.ts",
     "./library": "./packages/library/src/index.ts",
     "./alchemy": "./packages/alchemy/src/index.ts",

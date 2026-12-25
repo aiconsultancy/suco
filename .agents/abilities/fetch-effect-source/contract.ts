@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
-import { CommandFailed } from "../_commands/run.ts";
+import { CommandFailed } from "suco/commands";
 
 export class SourceNotFetched extends Schema.TaggedError<SourceNotFetched>()(
   "SourceNotFetched",

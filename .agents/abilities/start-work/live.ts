@@ -1,5 +1,5 @@
 import { Effect, Path } from "effect";
-import { makeRun } from "../_commands/run.ts";
+import { makeRun } from "suco/commands";
 import { EmailNotPrivate, StartWork } from "./contract.ts";
 
 export const StartWorkLive = StartWork.live(

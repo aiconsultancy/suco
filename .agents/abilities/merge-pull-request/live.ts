@@ -1,5 +1,5 @@
 import { Effect, Schedule } from "effect";
-import { makeRun } from "../_commands/run.ts";
+import { makeRun } from "suco/commands";
 import { CheckPullRequest } from "../check-pull-request/contract.ts";
 import { MergePullRequest, NotReadyToMerge } from "./contract.ts";
 
@@ -30,7 +30,14 @@ export const MergePullRequestLive = MergePullRequest.live(
       const id = String(number);
       const text = ["--subject", `${title} (#${id})`, "--body", summary];
       const only = ["--squash", "--match-head-commit", head];
-      yield* run("gh", "pr", "merge", id, ...only, ...text);
+      yield* run("gh", "pr", "merge", id, ...only, ...text).pipe(
+        // An edit of the text starts a check again, and GitHub waits for its report.
+        Effect.retry({
+          while: ({ reason }) => reason.includes("status check"),
+          schedule: Schedule.spaced(PAUSE),
+          times: 8,
+        }),
+      );
       const field = ["--json", "mergeCommit", "--jq", ".mergeCommit.oid"];
       const commit = yield* run("gh", "pr", "view", id, ...field);
       return { commit: commit.trim() };
