@@ -32,7 +32,7 @@ export const summaryOf = ({ name, description, effect }: AbilityContract) => ({
 const isObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
 /** Rules for a value. Suco checks them, so an agent does not have to read them. */
-const RULES = ["maxItems", "maxLength", "minItems", "minLength", "pattern"];
+const RULES = ["maxLength", "minLength", "pattern"];
 
 /** The JSON Schema without what costs an agent more to read than it helps. */
 export const shortSchemaOf = (schema: unknown): unknown => {
@@ -63,38 +63,79 @@ export const shortSchemaOf = (schema: unknown): unknown => {
   return Object.fromEntries(entries);
 };
 
-/** The type of a value in a few characters, such as `"check" | "lint"` or `string[]`. */
-const typeOf = (schema: unknown): string => {
-  if (!isObject(schema)) {
-    return typeof schema === "string" ? `"${schema}"` : String(schema);
-  }
-  const choices = schema["enum"] ?? schema["anyOf"];
-  if (Array.isArray(choices)) {
-    return choices.map(typeOf).join(" | ");
-  }
-  if (schema["type"] === "array") {
-    const item = typeOf(schema["items"] ?? {});
-    return item.includes(" ") ? `(${item})[]` : `${item}[]`;
-  }
-  return typeof schema["type"] === "string" ? schema["type"] : "unknown";
+/** More than this is not short. */
+const MOST_CHOICES = 8;
+/** What JSON has in place of a number that it does not know. */
+const NO_NUMBERS: ReadonlyArray<unknown> = ["Infinity", "-Infinity", "NaN"];
+
+const choicesOf = (choices: ReadonlyArray<unknown>): string => {
+  const all = choices
+    .map((one) => (isObject(one) ? typeOf(one) : `"${String(one)}"`))
+    .filter((type) => type !== "");
+  return all.length > MOST_CHOICES
+    ? `${all.slice(0, MOST_CHOICES).join(" | ")} | unknown`
+    : all.join(" | ");
 };
 
-const onOneLine = (text: string) => text.replaceAll(/\s+/gu, " ").trim();
+/**
+ * The type of a value in a few characters, such as `"check" | "lint"` or `string[]`. It is
+ * `unknown` if that would take more, and an agent then looks at the Schema of the tool.
+ */
+const typeOf = (schema: unknown): string => {
+  if (!isObject(schema)) {
+    return "unknown";
+  }
+  const { type, properties, prefixItems, items, enum: values, anyOf } = schema;
+  if (Array.isArray(values)) {
+    return choicesOf(values.filter((one) => !NO_NUMBERS.includes(one)));
+  }
+  if (Array.isArray(anyOf)) {
+    return choicesOf(anyOf);
+  }
+  if (type === "array" && isObject(items)) {
+    const item = typeOf(items);
+    // A list that cannot be empty has its first item apart, with the same type.
+    const isList =
+      !Array.isArray(prefixItems) ||
+      prefixItems.every((one) => typeOf(one) === item);
+    if (isList) {
+      return item.includes(" ") ? `(${item})[]` : `${item}[]`;
+    }
+  }
+  if (type === "object" && isObject(properties)) {
+    return fieldsOf(schema);
+  }
+  return typeof type === "string" && type !== "object" && type !== "array"
+    ? type
+    : "unknown";
+};
 
-/** What it does and all of its input, so that an agent can call it at once. */
-export const introductionOf = (contract: AbilityContract) => {
-  const { properties, required } = jsonSchemaOf(contract.input);
+/** A text of the author, which must not look like more than that. */
+const quoted = (text: string) =>
+  text.replaceAll(/\s+/gu, " ").replaceAll("*/", "* /").trim();
+
+const fieldsOf = ({
+  properties,
+  required,
+}: Readonly<Record<string, unknown>>): string => {
   const fields = Object.entries(isObject(properties) ? properties : {}).map(
     ([field, schema]) => {
       const isNeeded = Array.isArray(required) && required.includes(field);
       const about = isObject(schema) ? schema["description"] : undefined;
-      const note =
-        typeof about === "string" ? ` /* ${onOneLine(about)} */` : "";
+      const note = typeof about === "string" ? ` /* ${quoted(about)} */` : "";
       return `${field}${isNeeded ? "" : "?"}: ${typeOf(schema)}${note}`;
     },
   );
-  const input = fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
-  return `- ${onOneLine(contract.description)} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
+  return fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
+};
+
+/** What it does and what it takes, so that an agent can call it at once. */
+export const introductionOf = (contract: AbilityContract) => {
+  const input = contract.input.pipe(jsonSchemaOf, fieldsOf);
+  const call = `- ${quoted(contract.description)} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
+  return /\bunknown\b/u.test(input)
+    ? `${call}\n  Its input has more, so search for this one first.`
+    : call;
 };
 
 const isFrom =

@@ -23,6 +23,8 @@ const READY =
 
 /** Claude Code cuts longer instructions. */
 const MAX_INSTRUCTIONS = 4096;
+/** Kept for the names of the abilities whose input has no place. */
+const ROOM_FOR_NAMES = 400;
 
 /**
  * An agent reads the instructions in each session, and searches for a tool only if it has a
@@ -34,17 +36,27 @@ export const instructionsFor = (contracts: ReadonlyArray<AbilityContract>) => {
   if (own.length === 0) {
     return INSTRUCTIONS;
   }
-  const namesFrom = (start: number) => {
-    const names = own.slice(start).map(({ name }) => toolNameOf(name));
-    return names.length === 0
-      ? ""
-      : `\n- More, to search for by name: ${names.join(", ")}`;
+  /** The names from `start` on that fit in `size`, each of them whole. */
+  const namesFrom = (start: number, size: number) => {
+    let names = "";
+    for (const { name } of own.slice(start)) {
+      const next =
+        names === ""
+          ? `\n- More, to search for by name: ${toolNameOf(name)}`
+          : `${names}, ${toolNameOf(name)}`;
+      if (next.length > size) {
+        break;
+      }
+      names = next;
+    }
+    return names;
   };
   let text = INSTRUCTIONS + READY;
   for (const [i, contract] of own.entries()) {
     const next = `${text}\n${introductionOf(contract)}`;
-    if (next.length + namesFrom(i + 1).length > MAX_INSTRUCTIONS) {
-      return (text + namesFrom(i)).slice(0, MAX_INSTRUCTIONS);
+    const room = i === own.length - 1 ? 0 : ROOM_FOR_NAMES;
+    if (next.length + room > MAX_INSTRUCTIONS) {
+      return text + namesFrom(i, MAX_INSTRUCTIONS - text.length);
     }
     text = next;
   }

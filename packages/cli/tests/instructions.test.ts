@@ -25,11 +25,19 @@ const contractWith = (
   }) {}.contract;
 
 test("the instructions have all that a call of an own ability needs", () => {
-  const steps = Schema.Array(Schema.Literals(["check", "lint"]));
+  const steps = Schema.NonEmptyArray(Schema.Literals(["check", "lint"]));
   const gate = contractWith("run-gate", {
     folder: Schema.NonEmptyString.annotate({ description: "Where\nit is" }),
     steps: Schema.optionalKey(steps),
     note: Schema.NullOr(Schema.String),
+    files: Schema.String.annotate({ description: "Like src/**/*.ts" }),
+    limit: Schema.Number,
+    at: Schema.Struct({ x: Schema.Int, y: Schema.optionalKey(Schema.Int) }),
+    pair: Schema.Tuple([Schema.String, Schema.Boolean]),
+    rest: Schema.TupleWithRest(Schema.Tuple([Schema.String]), [Schema.Int]),
+    more: Schema.Record(Schema.String, Schema.String),
+    paths: Schema.Array(Schema.String),
+    letter: Schema.Literals("a b c d e f g h i j".split(" ")),
   });
   const text = instructionsFor([
     PingHost.contract,
@@ -38,7 +46,8 @@ test("the instructions have all that a call of an own ability needs", () => {
   ]);
   expect(text.slice(text.indexOf(READY)).split("\n").slice(1)).toEqual([
     "- Does it pass? Ignore the rest. Effect: writes.",
-    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null })',
+    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null, files: string /* Like src/** /*.ts */, limit: number, at: { x: integer, y?: integer }, pair: unknown, rest: unknown, more: unknown, paths: string[], letter: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | unknown })',
+    "  Its input has more, so search for this one first.",
     "- Does it pass? Ignore the rest. Effect: writes.",
     "  laranja_now({})",
   ]);
@@ -46,22 +55,31 @@ test("the instructions have all that a call of an own ability needs", () => {
   expect(instructionsFor([PingHost.contract])).not.toContain(READY);
 });
 
-test("the instructions stay short, and name what has no place", () => {
-  const input = {
-    folder: Schema.String.annotate({ description: "x".repeat(300) }),
-  };
-  const contracts = Array.from({ length: 12 }, (_, i) =>
-    contractWith(`ability-${"abcdefghijkl"[i] ?? ""}`, input),
+const twelveWith = (length: number) =>
+  "abcdefghijkl".split("").map((letter) =>
+    contractWith(`ability-${letter}`, {
+      folder: Schema.String.annotate({ description: "x".repeat(length) }),
+    }),
   );
-  const text = instructionsFor(contracts);
-  expect(text.length).toBeLessThanOrEqual(4096);
-  expect(text).toContain("  ability-l({ folder: string /*");
-  expect(text).toMatch(/- More, to search for by name: .*, ability-a$/u);
-  for (const { name } of contracts) {
-    expect(text.split(name)).toHaveLength(2);
+
+test("the instructions stay short, and name what has no place", () => {
+  // With each length, another part of the last one that fits is at the limit.
+  for (let length = 0; length <= 600; length += 20) {
+    const text = instructionsFor(twelveWith(length));
+    expect(text.length).toBeLessThanOrEqual(4096);
+    expect(text).toContain("  ability-l({ folder: string /*");
+    for (const { name } of twelveWith(0)) {
+      expect(text.split(name)).toHaveLength(2);
+    }
   }
-  const many = Array.from({ length: 40 }, () => contracts).flat();
-  expect(instructionsFor(many).length).toBeLessThanOrEqual(4096);
+  expect(instructionsFor(twelveWith(300))).toMatch(
+    /- More, to search for by name: .*, ability-a$/u,
+  );
+  const many = Array.from({ length: 40 }, () => twelveWith(300)).flat();
+  const long = instructionsFor(many);
+  expect(long.length).toBeLessThanOrEqual(4096);
+  expect(long.length).toBeGreaterThan(4000);
+  expect(long).toMatch(/, ability-[a-l]$/u);
 });
 
 test("a tool has a short Schema, also if a field has the name of a rule", () => {
@@ -70,7 +88,7 @@ test("a tool has a short Schema, also if a field has the name of a rule", () => 
       type: "object",
       properties: {
         pattern: { type: "string", pattern: "^a$", description: "Which" },
-        list: { type: "array", minItems: 1, items: { maxLength: 3 } },
+        list: { type: "array", minItems: 1, items: { minLength: 3 } },
       },
       required: ["pattern"],
       additionalProperties: false,
@@ -80,7 +98,7 @@ test("a tool has a short Schema, also if a field has the name of a rule", () => 
     type: "object",
     properties: {
       pattern: { type: "string", description: "Which" },
-      list: { type: "array", items: {} },
+      list: { type: "array", minItems: 1, items: {} },
     },
     required: ["pattern"],
     additionalProperties: false,

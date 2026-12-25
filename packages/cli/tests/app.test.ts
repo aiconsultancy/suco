@@ -105,6 +105,15 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
         });
       }
       expect(tool("check-hosts")?.description).toContain("Effect: destroys.");
+      // Suco checks these rules, so an agent does not have to read them.
+      const { inputSchema, outputSchema } = tool("ping-host") ?? {};
+      const host = { type: "string" };
+      expect(inputSchema).toMatchObject({ properties: { host } });
+      expect(outputSchema).toMatchObject({ properties: { host } });
+      const pattern = ["properties", "host", "pattern"];
+      expect(inputSchema).not.toHaveProperty(pattern);
+      expect(outputSchema).not.toHaveProperty(pattern);
+      expect(outputSchema).not.toHaveProperty("additionalProperties");
       expect(tool("ping-host")?.annotations).toMatchObject({
         readOnlyHint: true,
         destructiveHint: false,
