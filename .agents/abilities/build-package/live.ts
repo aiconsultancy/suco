@@ -10,6 +10,8 @@ const CONTENTS = [
   "providers/*/{src,client}/**",
   "plugins/*.ts",
   "skills/**",
+  "examples/README.md",
+  "examples/.agents/**",
   "bunfig.toml",
   "tsconfig.json",
   "LICENSE",
