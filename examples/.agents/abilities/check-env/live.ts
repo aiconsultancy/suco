@@ -2,7 +2,9 @@ import { Effect, FileSystem } from "effect";
 import { CheckEnv, EnvUnreadable } from "./contract.ts";
 
 const namesIn = (text: string) =>
-  [...text.matchAll(/^\s*(\w+)\s*=/gmu)].map(([, name = ""]) => name);
+  [...text.matchAll(/^\s*(?:export\s+)?(\w+)\s*=/gmu)].map(
+    ([, name = ""]) => name,
+  );
 
 export const CheckEnvLive = CheckEnv.live(
   Effect.gen(function* () {

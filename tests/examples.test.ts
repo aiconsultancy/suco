@@ -15,6 +15,7 @@ test("each command in the README of the examples gives the result there", async 
       env: {
         PATH: `${home}:${process.env["PATH"] ?? ""}`,
         HOME: home,
+        XDG_CONFIG_HOME: join(home, "config"),
         XDG_STATE_HOME: join(home, "state"),
         SUCO_DATA: join(home, "data"),
       },
@@ -29,10 +30,13 @@ test("each command in the README of the examples gives the result there", async 
     const suco = join(home, "suco");
     writeFileSync(
       suco,
-      `#!/bin/sh\nexec "${process.execPath}" "${ROOT}/packages/cli/src/main.ts" "$@"\n`,
+      `#!/bin/sh\nexec "${ROOT}/packages/cli/src/main.ts" "$@"\n`,
     );
     chmodSync(suco, 0o755);
-    writeFileSync(join(project, ".env"), "SHOP_URL=a\nDATABASE_URL=b\n");
+    writeFileSync(
+      join(project, ".env"),
+      "SHOP_URL=a\nexport DATABASE_URL=b\n# MAIL_KEY=c\n",
+    );
     sh(`git init -q && git config user.name a && git config user.email a@a.invalid
       git add . && git commit -qm "The shop" && git tag v1.0.0
       git commit -q --allow-empty -m "feat: send mail"
