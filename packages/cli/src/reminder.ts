@@ -12,6 +12,7 @@ const CLAUDE = [
   { name: "CLAUDE.md", line: "@AGENTS.md" },
   { name: ".claude/CLAUDE.md", line: "@../AGENTS.md" },
 ];
+const CODE = /^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1/gmu;
 const IMPORT = /(?:^|\s)@([\w./-]*AGENTS\.md)\b/gmu;
 
 /** Each agent reads this in each session. So it is short, and names no ability. */
@@ -33,21 +34,53 @@ interface Change {
   readonly add: string;
 }
 
-const countOf = (text: string, part: string) => text.split(part).length - 1;
+/** Where `marker` is a line of its own. In a sentence, it is only an example. */
+const linesWith = (text: string, marker: string) =>
+  [...text.matchAll(new RegExp(`^${marker}(?=[ \\t]*\\r?$)`, "gmu"))].map(
+    ({ index }) => index,
+  );
+/** If a code block is open where `text` ends. */
+const isInCode = (text: string) =>
+  [...text.matchAll(/^ {0,3}(?:```|~~~)/gmu)].length % 2 === 1;
 
 /** Where the block is, or why nobody can say. */
 const blockIn = (text: string) => {
-  const [starts, ends] = [countOf(text, START), countOf(text, END)];
-  if (starts === 0 && ends === 0) {
+  const starts = linesWith(text, START);
+  const ends = linesWith(text, END);
+  const [from] = starts;
+  const [end] = ends;
+  if (from === undefined && end === undefined) {
     return Effect.succeedNone;
   }
-  const from = text.indexOf(START);
-  const to = text.indexOf(END) + END.length;
-  return starts === 1 && ends === 1 && from < to - END.length
-    ? Effect.succeedSome({ from, to })
-    : Effect.fail(
-        `It must have one ${START} and one ${END} after it, but it has ${String(starts)} and ${String(ends)}, or they are in the wrong order. Correct them first`,
-      );
+  if (
+    from === undefined ||
+    end === undefined ||
+    starts.length + ends.length > 2 ||
+    end < from
+  ) {
+    return Effect.fail(
+      `It must have one ${START} and one ${END} after it, but it has ${String(starts.length)} and ${String(ends.length)}, or they are in the wrong order. Correct them first`,
+    );
+  }
+  return isInCode(text.slice(0, from))
+    ? Effect.fail(`${START} is in a code block. Change it there first`)
+    : Effect.succeedSome({ from, to: end + END.length });
+};
+
+/** Take out the block and the empty line that came with it, but not the end of the line before. */
+const removalOf = (
+  text: string,
+  { from, to }: { readonly from: number; readonly to: number },
+  eol: string,
+) => {
+  const before = text.slice(0, from);
+  const after = text.startsWith(eol, to) ? to + eol.length : to;
+  const empty = to === text.length ? eol + eol : eol;
+  const isEmpty =
+    before.endsWith(empty) &&
+    (empty !== eol || before.slice(0, -eol.length).endsWith("\n"));
+  const at = isEmpty ? from - empty.length : from;
+  return { at, remove: text.slice(at, after), add: "" };
 };
 
 /** What to change in `text`, so that it has the reminder or, with `remove`, has it no more. */
@@ -59,6 +92,9 @@ export const changeOf = Effect.fnUntraced(function* (
   const block = [START, ...TEXT, END].join(eol);
   const found = yield* blockIn(text);
   if (Option.isNone(found)) {
+    if (!remove && isInCode(text)) {
+      return yield* Effect.fail("It ends in a code block that is not closed");
+    }
     // Without a line break at the end of the file, there is none after the block.
     const isWhole = text === "" || text.endsWith("\n");
     const empty = text === "" ? "" : eol;
@@ -74,11 +110,7 @@ export const changeOf = Effect.fnUntraced(function* (
       add: old === block ? "" : block,
     };
   }
-  // Also take the empty line that came with the block.
-  const after = text.startsWith(eol, to) ? to + eol.length : to;
-  const lines = after === to ? eol + eol : eol;
-  const at = text.slice(0, from).endsWith(lines) ? from - lines.length : from;
-  return { at, remove: text.slice(at, after), add: "" };
+  return removalOf(text, found.value, eol);
 });
 
 const applied = (text: string, { at, remove, add }: Change) =>
@@ -127,15 +159,19 @@ export const remind = Effect.fnUntraced(function* (options: {
       : fs.writeFileString(real, next);
   }
 
+  // It can exist only since the change.
+  const agents = yield* fs
+    .realPath(file)
+    .pipe(Effect.orElseSucceed(() => file));
   const imports = (folder: string, claude: string) =>
-    [...claude.matchAll(IMPORT)].some(
+    [...claude.replace(CODE, "").matchAll(IMPORT)].some(
       ([, path = ""]) => paths.join(folder, path) === FILE,
     );
   const readers = yield* Effect.forEach(CLAUDE, ({ name, line }) => {
     const path = paths.join(root, name);
     return Effect.gen(function* () {
       const claude = yield* fs.readFileString(path);
-      const isSame = exists && (yield* fs.realPath(path)) === real;
+      const isSame = (yield* fs.realPath(path)) === agents;
       return {
         name,
         line,

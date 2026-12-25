@@ -11,7 +11,6 @@ import {
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
-import { remind } from "./reminder.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
 
@@ -212,6 +211,7 @@ const remindCommand = Command.make(
   Effect.fn(function* (options) {
     const paths = yield* Path.Path;
     const { root } = yield* projectOf(paths.resolve("."));
+    const { remind } = yield* Effect.promise(() => import("./reminder.ts"));
     return yield* remind({ root, ...options });
   }, respond),
 ).pipe(

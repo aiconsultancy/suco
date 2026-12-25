@@ -85,7 +85,7 @@ Each tool carries read-only and destructive hints. Set the approval rules in you
 
 ### Remind agents that work without the plugin
 
-The plugin tells its agent about Suco at the start of each session, and changes no file. An
+The plugin tells its agent about Suco at the start of each session, and changes no file of your project. An
 agent without the plugin, for example in the cloud or of another person, does not know that
 your project uses Suco. For these, put a reminder in the `AGENTS.md` of the project:
 

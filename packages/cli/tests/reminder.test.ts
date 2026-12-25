@@ -48,6 +48,7 @@ test("remind shows the change first, writes it once, and takes it out again", ()
     "# Rules\n\nBe kind.\n",
     "# Rules\r\n\r\nBe kind.\r\n",
     "\uFEFF# Rules\n\nNo line break at the end",
+    "In a sentence, <!-- suco:start --> and <!-- suco:end --> are only text.\n",
     "",
   ]) {
     writeFileSync(agents(), text);
@@ -60,7 +61,7 @@ test("remind shows the change first, writes it once, and takes it out again", ()
     expect(suco("remind", "--write").stdout).toContain('"written": true');
     const written = read();
     expect(written.startsWith(text)).toBe(true);
-    expect(written.split(START)).toHaveLength(2);
+    expect(written.split(START)).toHaveLength(text.split(START).length + 1);
     // It has only the line breaks of the file.
     expect(/\r\n/u.test(written)).toBe(text.includes("\r\n"));
     expect(/[^\r]\n/u.test(written)).toBe(!text.includes("\r\n"));
@@ -94,6 +95,21 @@ test("remind changes only what is between the markers", () => {
   expect(read()).toBe(`# Rules\n\nOne.\n${after.slice(1)}`);
 }, 30_000);
 
+test("remind takes out only what it added", () => {
+  const block = `${START}\nAn old text.\n${END}`;
+  for (const [text, rest] of [
+    [`# Rules\n${block}\n## More\n`, "# Rules\n## More\n"],
+    [`# Rules\n${block}\n`, "# Rules\n"],
+    [`# Rules\n${block}`, "# Rules\n"],
+    [`# Rules\n\n${block}  \n\n## More\n`, "# Rules\n  \n\n## More\n"],
+    [`# Rules\r\nTwo\n\r\n${block}\r\n`, "# Rules\r\nTwo\n"],
+  ] as const) {
+    writeFileSync(agents(), text);
+    expect(suco("remind", "--remove", "--write").exitCode).toBe(0);
+    expect(read()).toBe(rest);
+  }
+}, 30_000);
+
 test("remind refuses a file with markers that are not a pair", () => {
   for (const text of [
     `${START}\nNo end.\n`,
@@ -101,6 +117,7 @@ test("remind refuses a file with markers that are not a pair", () => {
     `${END}\nWrong order.\n${START}\n`,
     `${START}\na\n${END}\n${START}\nb\n${END}\n`,
     `${START}\n${START}\nTwo starts.\n${END}\n`,
+    `# Example\n\n\`\`\`html\n${START}\na\n${END}\n\`\`\`\n`,
   ]) {
     writeFileSync(agents(), text);
     for (const more of [[], ["--remove"]]) {
@@ -110,6 +127,10 @@ test("remind refuses a file with markers that are not a pair", () => {
       expect(read()).toBe(text);
     }
   }
+  const open = "# Example\n\n```\nNo end.\n";
+  writeFileSync(agents(), open);
+  expect(suco("remind", "--write").stderr).toContain("not closed");
+  expect(read()).toBe(open);
   const bytes = Buffer.from([0x23, 0xff, 0xfe, 0x0a]);
   writeFileSync(agents(), bytes);
   expect(suco("remind", "--write").stderr).toContain("UTF-8");
@@ -124,6 +145,9 @@ test("remind makes AGENTS.md, and says if Claude Code does not read it", () => {
   // This one is enough for Claude Code to leave out AGENTS.md.
   writeFileSync(claude, "# Only for Claude\n");
   expect(suco("remind").stdout).toContain("Add the line @AGENTS.md there");
+  expect(suco("remind", "--remove").stdout).not.toContain('"note"');
+  writeFileSync(claude, "```md\n@AGENTS.md\n```\n");
+  expect(suco("remind").stdout).toContain('"note"');
   writeFileSync(claude, "# For Claude\n\n@AGENTS.md\n");
   expect(suco("remind").stdout).not.toContain('"note"');
 
@@ -145,6 +169,8 @@ test("remind makes AGENTS.md, and says if Claude Code does not read it", () => {
 
   expect(suco("remind", "--remove", "--write").exitCode).toBe(0);
   expect(existsSync(agents())).toBe(false);
+  // Now CLAUDE.md is a link to a file that Suco makes.
+  expect(suco("remind", "--write").stdout).not.toContain('"note"');
 }, 60_000);
 
 test("remind follows a link in the project, and refuses one that leaves it", () => {
@@ -155,7 +181,14 @@ test("remind follows a link in the project, and refuses one that leaves it", () 
   expect(lstatSync(agents()).isSymbolicLink()).toBe(true);
   expect(readFileSync(claude, "utf8")).toContain(START);
 
-  const outside = join(home, "mine.md");
+  // The file is not from Suco, also if it has only the reminder.
+  writeFileSync(claude, "");
+  suco("remind", "--write");
+  suco("remind", "--remove", "--write");
+  expect(readFileSync(claude, "utf8")).toBe("");
+
+  // Its path starts like the one of the project.
+  const outside = join(home, "project-other.md");
   writeFileSync(outside, "# Mine\n");
   rmSync(agents());
   symlinkSync(outside, agents());
