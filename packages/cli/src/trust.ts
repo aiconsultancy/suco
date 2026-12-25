@@ -105,7 +105,7 @@ export const trust = Effect.fnUntraced(function* (
       if (!isConfirmed) {
         return yield* TrustNotConfirmed.make({
           folders,
-          next: "Somebody else committed this code, so only the user can trust it. Tell them what it does, and ask them to run the same command in this project, in a terminal of their own.",
+          next: "Somebody else committed this code, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.",
         });
       }
     }),
