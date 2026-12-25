@@ -355,7 +355,7 @@ it again. You trust an ability once for all worktrees of a repository.
 Suco tells your agent that it may trust an ability without a question if it wrote all of it in
 the same session, and that it must ask you for all other code. This is an instruction and not a
 lock, and some models do not follow it. To decide each time, set your agent to ask before it
-runs `suco trust`.
+runs `suco trust`, or `main.ts trust` of the plugin.
 
 A trusted ability has your rights, as each ability has. It can start other programs and
 files, also those of the project. So look for that when you read it.

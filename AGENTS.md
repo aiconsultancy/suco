@@ -125,7 +125,8 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
 
 Work on Suco with its own abilities, in `.agents/abilities`. Read one, trust it with
 `bun packages/cli/src/main.ts trust <name>` after the user agrees, and use `run <name>`. You
-need no yes for one that you wrote completely in this session.
+need no yes for one that you wrote completely in this session, with all that it imports from
+the project.
 
 - `start-work` makes a branch in its own worktree, with the dependencies.
 - `run-checks` gives only what is wrong in the typecheck, the lint and the tests.
