@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dir, "..");
 const OPTIONAL = "@alchemy.run/ai";
 const program = realpathSync(mkdtempSync(join(tmpdir(), "suco-npm-")));
-const suco = join(program, "node_modules/suco");
+const suco = join(program, "node_modules/@aiconsultancy/suco");
 afterAll(() => {
   rmSync(program, { recursive: true, force: true });
 });
@@ -61,7 +61,7 @@ beforeAll(async () => {
 const namesWith = async (kind: "types" | "default") =>
   Object.entries<object>((await manifest()).exports)
     .filter(([, entry]) => Object.hasOwn(entry, kind))
-    .map(([key]) => key.replace(".", "suco"));
+    .map(([key]) => key.replace(".", "@aiconsultancy/suco"));
 
 test("npm package ships clean files, no Subspace, working CLI/version, and plugin start", async () => {
   expect(readdirSync(suco).toSorted()).toEqual([
@@ -86,6 +86,7 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
   ).toEqual([]);
 
   const pkg = await manifest();
+  expect(pkg.name).toBe("@aiconsultancy/suco");
   expect(Object.hasOwn(pkg.exports, "./subspace")).toBe(false);
   expect(readdirSync(join(suco, "providers"))).not.toContain("subspace");
 
@@ -96,6 +97,14 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
     stdout: expect.stringContaining('"ping-host"'),
     exitCode: 0,
   });
+  // Project abilities still import "suco" through the loader.
+  cpSync(
+    join(suco, "examples/.agents/abilities/check-env"),
+    join(program, ".agents/abilities/check-env"),
+    { recursive: true },
+  );
+  expect(run(process.execPath, main, "trust", "check-env").exitCode).toBe(0);
+  expect(run(process.execPath, main, "show", "check-env").exitCode).toBe(0);
   expect(run(process.execPath, main, "list", "subspace")).toMatchObject({
     exitCode: 0,
     stdout: "[]\n",
@@ -130,17 +139,17 @@ const IMPORTED = { stdout: "undefined\n", stderr: "", exitCode: 0 };
 
 withNode("Node can import the compiled files", async () => {
   const names = await namesWith("default");
-  expect(names).toContain("suco/linear");
-  expect(names).not.toContain("suco/local");
-  expect(importInNode(names.filter((n) => n !== "suco/alchemy"))).toEqual(
-    IMPORTED,
-  );
+  expect(names).toContain("@aiconsultancy/suco/linear");
+  expect(names).not.toContain("@aiconsultancy/suco/local");
+  expect(
+    importInNode(names.filter((n) => n !== "@aiconsultancy/suco/alchemy")),
+  ).toEqual(IMPORTED);
 });
 
 const LIBRARY = `
 import { Effect, Schema } from "effect";
-import { Ability, Provider } from "suco";
-import { PingHost, PingHostLive } from "suco/hosts";
+import { Ability, Provider } from "@aiconsultancy/suco";
+import { PingHost, PingHostLive } from "@aiconsultancy/suco/hosts";
 export class CheckHome extends Ability("check-home", {
   description: "Check if the computer at home answers.",
   effect: "reads",
@@ -164,8 +173,8 @@ describe("with the optional package of Alchemy", () => {
     install(OPTIONAL);
   });
 
-  withNode("Node can import `suco/alchemy`", () => {
-    expect(importInNode(["suco/alchemy"])).toEqual(IMPORTED);
+  withNode("Node can import `@aiconsultancy/suco/alchemy`", () => {
+    expect(importInNode(["@aiconsultancy/suco/alchemy"])).toEqual(IMPORTED);
   });
 
   test.each([
@@ -206,7 +215,9 @@ describe("with the optional package of Alchemy", () => {
     );
     const problems = stdout
       .split("\n")
-      .filter((line) => /^(?:all|library|node_modules\/suco)\b/u.test(line));
+      .filter((line) =>
+        /^(?:all|library|node_modules\/@aiconsultancy\/suco)\b/u.test(line),
+      );
     expect(problems).toEqual([
       expect.stringMatching(/^library\.ts.*'string' is not assignable/u),
     ]);
