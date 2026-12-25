@@ -24,8 +24,12 @@ import { Ability } from "suco";
 export class ${id} extends Ability("${name}", {
   description: ${description},
   effect: "reads",
-  input: { subject: Schema.String },
-  output: { result: Schema.String },
+  input: {
+    subject: Schema.String.annotate({ description: "What to look at" }),
+  },
+  output: {
+    result: Schema.String.annotate({ description: "What it found" }),
+  },
 }) {}
 `;
 
@@ -71,7 +75,7 @@ export const projectFiles = (name: string, description: string) => {
       { path: `${folder}/live.ts`, contents: live(id) },
     ],
     nextSteps: [
-      `Replace the placeholder Schemas in ${folder}/contract.ts, and set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. Then implement live.ts. Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\`, \`suco/commands\` and \`suco/<provider>\`. For files, use \`yield* FileSystem.FileSystem\` of \`effect\`. To run a program, put \`CommandFailed\` of \`suco/commands\` in \`errors\`, and get \`const run = yield* makeRun\` before you return the handler: \`yield* run("git", "log")\` gives what it prints. Working examples: https://github.com/aiconsultancy/suco/tree/main/examples`,
+      `Replace the placeholder Schemas in ${folder}/contract.ts, and set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. An agent sees only the texts in \`description\` and \`annotate\`, and no comment in the code: start the description with the question that the ability answers, and explain each field that its name does not explain. Return only what the caller needs, with counts beside long lists. Then implement live.ts. Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\`, \`suco/commands\` and \`suco/<provider>\`. For files, use \`yield* FileSystem.FileSystem\` of \`effect\`. To run a program, put \`CommandFailed\` of \`suco/commands\` in \`errors\`, and get \`const run = yield* makeRun\` before you return the handler: \`yield* run("git", "log")\` gives what it prints. Working examples: https://github.com/aiconsultancy/suco/tree/main/examples`,
       `To use another ability, import its contract, and put it in \`uses: [PingHost]\`, and in \`errors\` what it can fail with. \`suco show ping-host\` gives the \`import\` of one of Suco. For one of this project it is \`../<name>/contract.ts\`. In live.ts, get it before you return the handler: \`${id}.live(Effect.gen(function* () { const pingHost = yield* PingHost; return ({ subject }) => pingHost({ host: subject }); }))\`.`,
       `Tell the user what the code does. If you wrote all of it in this session, with all that it imports from the project, run \`suco trust ${name}\` in the project. If not, do that only after a yes of the user. Then try it with \`suco run ${name} --input '{"subject":"example"}'\`. Trust it again after each change. An agent that is connected gets it as a tool from the next start of Suco.`,
     ],

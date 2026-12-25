@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect";
-import type { AbilityContract } from "suco";
+import { type AbilityContract, toolNameOf } from "suco";
 import { providers } from "./providers.ts";
 
 export interface AbilityGraph {
@@ -29,12 +29,143 @@ export const summaryOf = ({ name, description, effect }: AbilityContract) => ({
   effect,
 });
 
-/** What to import an ability of Suco from. */
-const importOf = ({ key }: AbilityContract) =>
-  providers
-    .filter(({ abilities }) =>
-      abilities.some(({ contract }) => contract.key === key),
+const isObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
+
+/** Rules for a value. Suco checks them, so an agent does not have to read them. */
+const RULES = ["maxLength", "minLength", "pattern"];
+
+/** The JSON Schema without what costs an agent more to read than it helps. */
+export const shortSchemaOf = (schema: unknown): unknown => {
+  if (Array.isArray(schema)) {
+    return schema.map(shortSchemaOf);
+  }
+  if (!isObject(schema)) {
+    return schema;
+  }
+  const entries = Object.entries(schema)
+    .filter(
+      ([key, value]) =>
+        !RULES.includes(key) &&
+        !(key === "additionalProperties" && value === true),
     )
+    .map(([key, value]) => [
+      key,
+      // Here the keys are names, and one can be `pattern`.
+      (key === "properties" || key === "$defs") && isObject(value)
+        ? Object.fromEntries(
+            Object.entries(value).map(([name, field]) => [
+              name,
+              shortSchemaOf(field),
+            ]),
+          )
+        : shortSchemaOf(value),
+    ]);
+  return Object.fromEntries(entries);
+};
+
+/** More than this is not short. */
+const MOST_CHOICES = 8;
+/** What JSON has in place of a number that it does not know. */
+const NO_NUMBERS: ReadonlyArray<unknown> = ["Infinity", "-Infinity", "NaN"];
+
+const literalOf = (value: unknown) =>
+  typeof value === "string"
+    ? `"${value.replaceAll('"', String.raw`\"`)}"`
+    : String(value);
+
+const choicesOf = (choices: ReadonlyArray<unknown>): string => {
+  const all = choices
+    .map((one) => (isObject(one) ? typeOf(one) : literalOf(one)))
+    .filter((type) => type !== "");
+  return all.length > MOST_CHOICES
+    ? `${all.slice(0, MOST_CHOICES).join(" | ")} | unknown`
+    : all.join(" | ");
+};
+
+const listOf = ({
+  prefixItems,
+  items,
+}: Readonly<Record<string, unknown>>): string => {
+  const item = typeOf(items);
+  // A list that cannot be empty has its first item apart, with the same type.
+  if (
+    Array.isArray(prefixItems) &&
+    !prefixItems.every((one) => typeOf(one) === item)
+  ) {
+    return "unknown";
+  }
+  return item.includes(" ") ? `(${item})[]` : `${item}[]`;
+};
+
+/**
+ * The type of a value in a few characters, such as `"check" | "lint"` or `string[]`. It is
+ * `unknown` if that would take more, and an agent then looks at the Schema of the tool.
+ */
+const typeOf = (schema: unknown): string => {
+  if (!isObject(schema)) {
+    return "unknown";
+  }
+  const { type, properties, enum: values, anyOf } = schema;
+  if (Array.isArray(values)) {
+    const isNoNumber =
+      values.length === NO_NUMBERS.length &&
+      values.every((one) => NO_NUMBERS.includes(one));
+    return isNoNumber ? "" : choicesOf(values);
+  }
+  if (Array.isArray(anyOf)) {
+    return choicesOf(anyOf);
+  }
+  if (type === "array") {
+    return listOf(schema);
+  }
+  // Other fields can be in `allOf`.
+  if (type === "object" && isObject(properties) && !("allOf" in schema)) {
+    return fieldsOf(schema);
+  }
+  return typeof type === "string" && type !== "object" ? type : "unknown";
+};
+
+/** A text of the author, which must not look like more than that. */
+const quoted = (text: string) =>
+  text.replaceAll(/\s+/gu, " ").replaceAll("*/", "* /").trim();
+
+const fieldsOf = ({
+  properties,
+  required,
+}: Readonly<Record<string, unknown>>): string => {
+  const fields = Object.entries(isObject(properties) ? properties : {}).map(
+    ([field, schema]) => {
+      const isNeeded = Array.isArray(required) && required.includes(field);
+      const about = isObject(schema) ? schema["description"] : undefined;
+      const note = typeof about === "string" ? ` /* ${quoted(about)} */` : "";
+      return `${field}${isNeeded ? "" : "?"}: ${typeOf(schema)}${note}`;
+    },
+  );
+  return fields.length === 0 ? "{}" : `{ ${fields.join(", ")} }`;
+};
+
+/** What it does and what it takes, so that an agent can call it at once. */
+export const introductionOf = (contract: AbilityContract) => {
+  const input = contract.input.pipe(jsonSchemaOf, fieldsOf);
+  const call = `- ${quoted(contract.description)} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
+  return /\bunknown\b/u.test(input)
+    ? `${call}\n  Its input has more, so search for this one first.`
+    : call;
+};
+
+const isFrom =
+  ({ key }: AbilityContract) =>
+  ({ abilities }: (typeof providers)[number]) =>
+    abilities.some(({ contract }) => contract.key === key);
+
+/** Whether it comes with Suco. */
+export const isOfSuco = (contract: AbilityContract) =>
+  providers.some(isFrom(contract));
+
+/** What to import an ability of Suco from. */
+const importOf = (contract: AbilityContract) =>
+  providers
+    .filter(isFrom(contract))
     .map(({ name }) => ({ import: `suco/${name}` }))[0];
 
 /** An ability's published contract, with its Schemas as JSON Schema. */

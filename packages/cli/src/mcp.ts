@@ -4,7 +4,12 @@ import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { version } from "suco/package.json";
 import { CodeFailed, makeCode } from "./code.ts";
-import { contractOf } from "./describe.ts";
+import {
+  contractOf,
+  introductionOf,
+  isOfSuco,
+  shortSchemaOf,
+} from "./describe.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
 Before you write a script or a shell command, look for a tool here that does the job. To call several, or one in a loop, use code.
@@ -12,6 +17,51 @@ If a task will come up again, or others should reuse it, call create-ability: it
 An ability of a project runs only after \`suco trust <name>\`. Ask the user before you do that, unless you wrote all of it, and what it imports from the project, in this session. No answer is not a yes, and neither is a request to use it.
 inspect-runs shows what recent runs of an ability did, step by step.
 If an ability fails with SecretMissing, tell the user what to set and where. Do not ask for the value.`;
+
+const READY =
+  "\n\nThese abilities are ready in this project. If one fits, call it first. Its whole input is here, so do not search for it. If its effect is `destroys`, ask the user before you call it:";
+
+/** Claude Code cuts longer instructions. */
+const MAX_INSTRUCTIONS = 4096;
+/** Kept for the names of the abilities whose input has no place. */
+const ROOM_FOR_NAMES = 400;
+
+/**
+ * An agent reads the instructions in each session, and searches for a tool only if it has a
+ * reason. So they name each ability of the user and the project, with its input if it fits.
+ */
+export const instructionsFor = (contracts: ReadonlyArray<AbilityContract>) => {
+  // Those of the project come last, and matter most.
+  const own = contracts.filter((one) => !isOfSuco(one)).toReversed();
+  if (own.length === 0) {
+    return INSTRUCTIONS;
+  }
+  /** The names from `start` on that fit in `size`, each of them whole. */
+  const namesFrom = (start: number, size: number) => {
+    let names = "";
+    for (const { name } of own.slice(start)) {
+      const next =
+        names === ""
+          ? `\n- More, to search for by name: ${toolNameOf(name)}`
+          : `${names}, ${toolNameOf(name)}`;
+      if (next.length > size) {
+        break;
+      }
+      names = next;
+    }
+    return names;
+  };
+  let text = INSTRUCTIONS + READY;
+  for (const [i, contract] of own.entries()) {
+    const next = `${text}\n${introductionOf(contract)}`;
+    const room = i === own.length - 1 ? 0 : ROOM_FOR_NAMES;
+    if (next.length + room > MAX_INSTRUCTIONS) {
+      return text + namesFrom(i, MAX_INSTRUCTIONS - text.length);
+    }
+    text = next;
+  }
+  return text;
+};
 
 const decodeTool = Schema.decodeUnknownEffect(McpSchema.Tool);
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
@@ -36,8 +86,8 @@ const toolOf = (ability: AbilityContract) => {
     name: toolNameOf(name),
     // An agent sees this, but its harness can keep the hints to itself.
     description: labelOf(ability),
-    inputSchema: input,
-    outputSchema: output,
+    inputSchema: shortSchemaOf(input),
+    outputSchema: shortSchemaOf(output),
     annotations: {
       readOnlyHint: ability.effect === "reads",
       destructiveHint: ability.effect === "destroys",
@@ -114,10 +164,15 @@ export const mcpTools = Layer.unwrap(
   }),
 );
 
-export const mcpServer = McpServer.runStdio({
-  name: "suco",
-  version,
-  instructions: INSTRUCTIONS,
-  protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
-  registrations: mcpTools,
-}).pipe(Effect.provide(McpServer.McpServer.layer));
+export const mcpServer = Catalogue.pipe(
+  Effect.flatMap(({ abilities }) =>
+    McpServer.runStdio({
+      name: "suco",
+      version,
+      instructions: instructionsFor(abilities.map(({ contract }) => contract)),
+      protocols: [McpProtocol.v2025_11_25, McpProtocol.v2025_06_18],
+      registrations: mcpTools,
+    }),
+  ),
+  Effect.provide(McpServer.McpServer.layer),
+);

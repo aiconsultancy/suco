@@ -84,6 +84,10 @@ the plugins prevent that.
 
 Each tool carries read-only and destructive hints. Set the approval rules in your agent.
 
+At the start of a session, Suco tells the agent the name, the input and the description of each
+ability of yours and of the project, as long as they fit in 4,096 characters. So the agent knows
+them without a search, as it knows the description of a skill.
+
 ### Remind agents that work without the plugin
 
 The plugin tells its agent about Suco at the start of each session, and changes no file of your project. An
