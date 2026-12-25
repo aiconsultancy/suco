@@ -68,13 +68,33 @@ const MOST_CHOICES = 8;
 /** What JSON has in place of a number that it does not know. */
 const NO_NUMBERS: ReadonlyArray<unknown> = ["Infinity", "-Infinity", "NaN"];
 
+const literalOf = (value: unknown) =>
+  typeof value === "string"
+    ? `"${value.replaceAll('"', String.raw`\"`)}"`
+    : String(value);
+
 const choicesOf = (choices: ReadonlyArray<unknown>): string => {
   const all = choices
-    .map((one) => (isObject(one) ? typeOf(one) : `"${String(one)}"`))
+    .map((one) => (isObject(one) ? typeOf(one) : literalOf(one)))
     .filter((type) => type !== "");
   return all.length > MOST_CHOICES
     ? `${all.slice(0, MOST_CHOICES).join(" | ")} | unknown`
     : all.join(" | ");
+};
+
+const listOf = ({
+  prefixItems,
+  items,
+}: Readonly<Record<string, unknown>>): string => {
+  const item = typeOf(items);
+  // A list that cannot be empty has its first item apart, with the same type.
+  if (
+    Array.isArray(prefixItems) &&
+    !prefixItems.every((one) => typeOf(one) === item)
+  ) {
+    return "unknown";
+  }
+  return item.includes(" ") ? `(${item})[]` : `${item}[]`;
 };
 
 /**
@@ -85,29 +105,24 @@ const typeOf = (schema: unknown): string => {
   if (!isObject(schema)) {
     return "unknown";
   }
-  const { type, properties, prefixItems, items, enum: values, anyOf } = schema;
+  const { type, properties, enum: values, anyOf } = schema;
   if (Array.isArray(values)) {
-    return choicesOf(values.filter((one) => !NO_NUMBERS.includes(one)));
+    const isNoNumber =
+      values.length === NO_NUMBERS.length &&
+      values.every((one) => NO_NUMBERS.includes(one));
+    return isNoNumber ? "" : choicesOf(values);
   }
   if (Array.isArray(anyOf)) {
     return choicesOf(anyOf);
   }
-  if (type === "array" && isObject(items)) {
-    const item = typeOf(items);
-    // A list that cannot be empty has its first item apart, with the same type.
-    const isList =
-      !Array.isArray(prefixItems) ||
-      prefixItems.every((one) => typeOf(one) === item);
-    if (isList) {
-      return item.includes(" ") ? `(${item})[]` : `${item}[]`;
-    }
+  if (type === "array") {
+    return listOf(schema);
   }
-  if (type === "object" && isObject(properties)) {
+  // Other fields can be in `allOf`.
+  if (type === "object" && isObject(properties) && !("allOf" in schema)) {
     return fieldsOf(schema);
   }
-  return typeof type === "string" && type !== "object" && type !== "array"
-    ? type
-    : "unknown";
+  return typeof type === "string" && type !== "object" ? type : "unknown";
 };
 
 /** A text of the author, which must not look like more than that. */

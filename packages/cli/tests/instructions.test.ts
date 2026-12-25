@@ -37,6 +37,13 @@ test("the instructions have all that a call of an own ability needs", () => {
     rest: Schema.TupleWithRest(Schema.Tuple([Schema.String]), [Schema.Int]),
     more: Schema.Record(Schema.String, Schema.String),
     paths: Schema.Array(Schema.String),
+    level: Schema.Literals([1, 2]),
+    dry: Schema.Literal(true),
+    tag: Schema.Literal("NaN"),
+    word: Schema.Literals(["NaN", 'a "b"']),
+    open: Schema.StructWithRest(Schema.Struct({ x: Schema.Int }), [
+      Schema.Record(Schema.String, Schema.String),
+    ]),
     letter: Schema.Literals("a b c d e f g h i j".split(" ")),
   });
   const text = instructionsFor([
@@ -46,7 +53,7 @@ test("the instructions have all that a call of an own ability needs", () => {
   ]);
   expect(text.slice(text.indexOf(READY)).split("\n").slice(1)).toEqual([
     "- Does it pass? Ignore the rest. Effect: writes.",
-    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null, files: string /* Like src/** /*.ts */, limit: number, at: { x: integer, y?: integer }, pair: unknown, rest: unknown, more: unknown, paths: string[], letter: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | unknown })',
+    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null, files: string /* Like src/** /*.ts */, limit: number, at: { x: integer, y?: integer }, pair: unknown, rest: unknown, more: unknown, paths: string[], level: 1 | 2, dry: true, tag: "NaN", word: "NaN" | "a \\"b\\"", open: unknown, letter: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | unknown })',
     "  Its input has more, so search for this one first.",
     "- Does it pass? Ignore the rest. Effect: writes.",
     "  laranja_now({})",
@@ -88,7 +95,11 @@ test("a tool has a short Schema, also if a field has the name of a rule", () => 
       type: "object",
       properties: {
         pattern: { type: "string", pattern: "^a$", description: "Which" },
-        list: { type: "array", minItems: 1, items: { minLength: 3 } },
+        list: {
+          type: "array",
+          minItems: 1,
+          items: { minLength: 3, maxLength: 5 },
+        },
       },
       required: ["pattern"],
       additionalProperties: false,
