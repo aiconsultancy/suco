@@ -58,12 +58,13 @@ jobs:
         run: |
           mise exec -- bun packages/cli/src/main.ts trust build-package
           mise exec -- bun packages/cli/src/main.ts run build-package
+          jq -e '.name == "@aiconsultancy/suco"' dist/npm/package.json
           npm pack ./dist/npm
       - name: Keep the package for the next job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
-          path: suco-*.tgz
+          path: aiconsultancy-suco-*.tgz
           if-no-files-found: error
           retention-days: 7
 
@@ -93,8 +94,8 @@ jobs:
           VERSION: ${{ needs.release.outputs.version }}
         # Without `--registry`, the package.json in the file can name another one.
         run: >-
-          npm stage publish --registry=https://registry.npmjs.org --provenance
-          "./suco-$VERSION.tgz"
+          npm stage publish --access public --registry=https://registry.npmjs.org --provenance
+          "./aiconsultancy-suco-$VERSION.tgz"
 
   binaries:
     name: Binaries
