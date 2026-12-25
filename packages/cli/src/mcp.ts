@@ -9,6 +9,7 @@ import { contractOf } from "./describe.ts";
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
 Before you write a script or a shell command, look for a tool here that does the job. To call several, or one in a loop, use code.
 If a task will come up again, or others should reuse it, call create-ability: it scaffolds an ability in this project, which can use other abilities. find-shared-abilities finds those of other people.
+An ability of a project runs only after \`suco trust <name>\`. Ask the user before you do that, unless you wrote all of it in this session. No answer is not a yes, and neither is a request to use it.
 inspect-runs shows what recent runs of an ability did, step by step.
 If an ability fails with SecretMissing, tell the user what to set and where. Do not ask for the value.`;
 
