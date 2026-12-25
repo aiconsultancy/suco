@@ -12,6 +12,9 @@ const ATTESTATION = [
 ];
 const ONLY_DOCUMENTATION = "N/A (documentation only)";
 const PRIVATE = "@users.noreply.github.com";
+/** The files that tell agents and tools how to work here. */
+const RULES =
+  /(?:^|\/)AGENTS\.md$|^(?:\.github|\.agents\/skills|skills|scripts)\/|^(?:Makefile|mise\.toml|prek\.toml)$/u;
 
 export const PullRequest = Schema.Struct({
   title: Schema.String,
@@ -23,6 +26,7 @@ export const PullRequest = Schema.Struct({
   headRefName: Schema.String,
   baseRefName: Schema.String,
   files: Schema.Array(Schema.Struct({ path: Schema.String })),
+  changedFiles: Schema.Int,
   commits: Schema.Array(
     Schema.Struct({
       oid: Schema.String,
@@ -73,6 +77,13 @@ export const stateOf = (pull: typeof PullRequest.Type) => {
   const missing = pull.headRefName.startsWith("release-please--")
     ? ["A maintainer, because only they merge a release"]
     : reviewProblems(pull);
+  const rule = pull.files.find(({ path }) => RULES.test(path));
+  if (rule !== undefined) {
+    missing.push(`A maintainer, because it changes the rules in ${rule.path}`);
+  }
+  if (pull.files.length < pull.changedFiles) {
+    missing.push("A maintainer, because GitHub does not list all its files");
+  }
   if (pull.baseRefName !== "main") {
     missing.push(`Its base is ${pull.baseRefName}, and not main`);
   }
