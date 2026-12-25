@@ -367,7 +367,11 @@ export const Ability = <
   // Decoding accepts an error class instance without a look at its fields.
   const checkError = Schema.encodeUnknownEffect(error);
 
-  const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input));
+  // A misspelt optional field would have no effect, and nobody would notice.
+  const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input), {
+    onExcessProperty: "error",
+    errors: "all",
+  });
   const encodeInput = Schema.encodeUnknownEffect(checkedBefore(input));
   const encodeOutput = Schema.encodeUnknownEffect(checkedBefore(output));
   const encodeError = Schema.encodeUnknownEffect(checkedBefore(error));

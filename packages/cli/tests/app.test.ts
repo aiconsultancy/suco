@@ -114,6 +114,22 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
         destructiveHint: true,
       });
 
+      expect(tool("write-file")?.inputSchema).toMatchObject({
+        additionalProperties: false,
+      });
+      expect(
+        yield* client.callTool({
+          name: "write-file",
+          arguments: { path, contents: "hi", mdoe: "w", dryrun: true },
+        }),
+      ).toMatchObject({
+        isError: true,
+        content: [
+          { text: expect.stringMatching(/\["mdoe"\].*\["dryrun"\]/su) },
+        ],
+      });
+
+      // The call above wrote nothing.
       const write = client.callTool({
         name: "write-file",
         arguments: { path, contents: "hi" },
