@@ -1,5 +1,5 @@
 import { Effect, Option, Predicate, Schema } from "effect";
-import type { AbilityContract, BoundAbility } from "suco";
+import { type AbilityContract, type BoundAbility, checkedBefore } from "suco";
 import { StepRefused } from "../errors.ts";
 import type { Block, Each, Match, Run, Step } from "../schemas.ts";
 import { holds } from "./conditions.ts";
@@ -17,9 +17,10 @@ export type Abilities = ReadonlyMap<
 
 /** Fail as the ability itself did. Its secrets are hidden, which can break a rule. */
 const failAs = ({ errors }: AbilityContract, json: Schema.Json) =>
-  Schema.decodeEffect(Schema.toCodecJson(Schema.Union(errors)), {
-    disableChecks: true,
-  })(json).pipe(Effect.orDie, Effect.flatMap(Effect.fail));
+  Schema.decodeEffect(checkedBefore(Schema.Union(errors)))(json).pipe(
+    Effect.orDie,
+    Effect.flatMap(Effect.fail),
+  );
 
 const blockFor = (error: Schema.Json, caught: Run["catch"] = {}) =>
   Predicate.hasProperty(error, "_tag") &&

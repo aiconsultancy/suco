@@ -19,7 +19,6 @@ import {
   type Typed,
   typed,
   unionOf,
-  withoutChoice,
 } from "./types.ts";
 import { makeTypeOf, quoted, type Report, type Scope } from "./typing.ts";
 import { isData, valueOf } from "./values.ts";
@@ -207,10 +206,7 @@ export const checkWorkflow = (
   return {
     input: fields,
     output: Object.fromEntries(
-      (outputs ?? []).map(({ name, ast: field, maybe }) => [
-        name,
-        codecOf(typed(withoutChoice(field), maybe)),
-      ]),
+      (outputs ?? []).map((field) => [field.name, codecOf(field)]),
     ),
     defaults,
     uses,

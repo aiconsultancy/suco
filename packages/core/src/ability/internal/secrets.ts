@@ -6,10 +6,9 @@ import {
   Record,
   Redacted,
   Schema,
-  SchemaGetter,
-  SchemaParser,
 } from "effect";
 import { SecretMissing } from "../errors.ts";
+import { checkedBefore } from "./json.ts";
 
 /** The secrets that a contract declares: the name of each, and what it is. */
 export type SecretDeclarations = Readonly<Record<string, string>>;
@@ -20,30 +19,6 @@ export type AbilitySecrets<Declared extends SecretDeclarations> = {
     Redacted.Redacted,
     SecretMissing
   >;
-};
-
-/**
- * The JSON of a value that was checked before its secrets were hidden. A text with
- * `<redacted>` in it can break a rule of its field, and that is no fault.
- */
-export const checkedBefore = <A, Encoded>(
-  schema: Schema.Codec<A, Encoded>,
-): Schema.Codec<A, Schema.Json> => {
-  const codec = Schema.toCodecJson(schema);
-  const options = { disableChecks: true };
-  return Schema.Json.pipe(
-    Schema.decodeTo(
-      Schema.declare((_value): _value is A => true),
-      {
-        decode: SchemaGetter.transformEffect(
-          SchemaParser.decodeEffect(codec, options),
-        ),
-        encode: SchemaGetter.transformEffect(
-          SchemaParser.encodeEffect(codec, options),
-        ),
-      },
-    ),
-  );
 };
 
 /** What is in place of a secret. */

@@ -19,10 +19,10 @@ import {
   AbilityFailed,
   InvalidAbilityInput,
 } from "./errors.ts";
+import { checkedBefore, keepFields } from "./internal/json.ts";
 import { type KeptResult, resultsOf } from "./internal/results.ts";
 import {
   type AbilitySecrets,
-  checkedBefore,
   unlessHidden,
   hideSecrets,
   readSecrets,
@@ -374,7 +374,7 @@ export const Ability = <
   const checkInput = Schema.decodeUnknownEffect(Schema.toType(input));
   const checkOutput = unlessHidden(
     output,
-    Schema.decodeUnknownEffect(Schema.toType(output)),
+    keepFields(Schema.decodeUnknownEffect(Schema.toType(output))),
   );
   // Decoding accepts an error class instance without a look at its fields.
   const encodeStrictly = Schema.encodeUnknownEffect(error);

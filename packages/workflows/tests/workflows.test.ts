@@ -9,7 +9,12 @@ import {
   Schema,
   Tracer,
 } from "effect";
-import { Ability, type AbilityImplementation, SecretMissing } from "suco";
+import {
+  Ability,
+  type AbilityImplementation,
+  type AbilityKey,
+  SecretMissing,
+} from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { abilitiesIn, readWorkflow, workflowAbility } from "../src/index.ts";
@@ -101,20 +106,18 @@ const GrowLive = Grow.live(
 );
 const LIVE = [PingLive, ReportLive, ReadAnyLive, GrowLive];
 
-const made = (
-  text: string,
-  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
-) =>
+/** Some can be workflows, which have any name. */
+type Abilities = ReadonlyArray<
+  AbilityImplementation<never, AbilityKey<string> | RunLog>
+>;
+
+const made = (text: string, abilities: Abilities = LIVE) =>
   readWorkflow(text, "yaml").pipe(
     Effect.flatMap((file) => workflowAbility("flow", file, abilities)),
   );
 
 /** Run a workflow as an agent does, and get its output or its error as JSON. */
-const run = (
-  text: string,
-  input: unknown = {},
-  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
-) =>
+const run = (text: string, input: unknown = {}, abilities: Abilities = LIVE) =>
   Effect.gen(function* () {
     const flow = yield* made(text, abilities);
     return yield* Catalogue.use(({ get }) => get("flow")).pipe(
@@ -809,79 +812,76 @@ input: { hosts: { type: array, items: { type: string } } }
 steps: [{ id: a, run: inner, with: { hosts: { $from: input.hosts } } }]
 output: { $from: a }
 `;
-    const again = yield* workflowAbility(
-      "again",
-      yield* readWorkflow(outer, "yaml"),
-      [...LIVE, inner],
-    );
-    const { invoke } = yield* Catalogue.use(({ get }) => get("again")).pipe(
-      Effect.provide(
-        Catalogue.layer([...LIVE, inner, again]).pipe(
-          Layer.provide(RunLog.layerNoop),
-        ),
-      ),
-    );
-    expect(yield* invoke(input)).toEqual(expected);
+    expect(yield* run(outer, input, [...LIVE, inner])).toEqual(expected);
   }).pipe(Effect.runPromise));
 
-test("an output keeps the type that is exact, and what an ability says about it", () =>
+test("what an ability says about a choice stays as it is in another workflow", () =>
   Effect.gen(function* () {
-    const Kind = Schema.Union([
-      Schema.Struct({ kind: Schema.Literal("a"), a: Schema.String }),
-      Schema.Struct({ kind: Schema.Literal("b"), b: Schema.String }),
+    const Problem = Schema.Union([
+      Schema.Struct({
+        service: Schema.String,
+        ticket: Schema.optionalKey(Schema.String),
+      }),
+      Schema.Struct({ service: Schema.String, denied: Schema.Literal(true) }),
     ]).annotate({ description: "One of two" });
-    const Size = Schema.Struct({ width: Schema.Int }).annotate({
-      description: "In pixels",
-    });
-    const Names = Schema.Array(Schema.String)
-      .check(Schema.isMinLength(1))
-      .annotate({ description: "At least one" });
+    const denied = { service: "s", denied: true } as const;
+    class Refused extends Schema.TaggedError<Refused>()("Refused", {
+      problem: Problem,
+    }) {}
     class Give extends Ability("give", {
-      description: "Give a kind.",
+      description: "Give a problem.",
       effect: "reads",
       input: {},
-      output: { kind: Kind, names: Names, size: Size },
+      output: { problem: Problem },
     }) {}
-    const GiveLive = Give.live(
-      Effect.succeed(() =>
-        Effect.succeed({
-          kind: { kind: "b" as const, b: "x" },
-          names: ["n"],
-          size: { width: 1 },
-        }),
-      ),
-    );
-    class Take extends Ability("take", {
-      description: "Take a kind.",
+    class Refuse extends Ability("refuse", {
+      description: "Refuse a problem.",
       effect: "reads",
-      input: { kind: Kind },
-      output: { ok: Schema.Boolean },
+      input: { problem: Problem },
+      output: {},
+      errors: [Refused],
     }) {}
-    const TakeLive = Take.live(
-      Effect.succeed(({ kind }) => Effect.succeed({ ok: kind.kind === "b" })),
-    );
+    const given = [
+      Give.live(Effect.succeed(() => Effect.succeed({ problem: denied }))),
+      Refuse.live(
+        Effect.succeed(({ problem }) =>
+          // Without this, Effect loses the field when it makes the error.
+          Effect.fail(
+            Refused.make(
+              { problem },
+              { parseOptions: { onExcessProperty: "error" } },
+            ),
+          ),
+        ),
+      ),
+    ];
     const inner = yield* workflowAbility(
       "inner",
       yield* readWorkflow(
-        "description: a\nsteps: [{ id: g, run: give }]\noutput: { kind: { $from: g.kind }, names: { $from: g.names }, size: { $from: g.size } }",
+        "description: a\nsteps: [{ id: g, run: give }]\noutput: { problem: { $from: g.problem } }",
         "yaml",
       ),
-      [GiveLive],
+      given,
     );
     const jsonOf = (schema: Schema.Top) =>
       Schema.toJsonSchemaDocument(schema).schema;
     expect(jsonOf(inner.contract.output)).toEqual(jsonOf(Give.contract.output));
-    // The exact type is good for an ability that needs it.
-    const outer = yield* readWorkflow(
-      "description: a\nsteps: [{ id: i, run: inner }, { id: t, run: take, with: { kind: { $from: i.kind } } }]\noutput: { ok: { $from: t.ok } }",
-      "yaml",
+    const refusing = yield* workflowAbility(
+      "refusing",
+      yield* readWorkflow(
+        "description: a\nsteps: [{ id: i, run: inner }, { id: r, run: refuse, with: { problem: { $from: i.problem } } }]\noutput: {}",
+        "yaml",
+      ),
+      [...given, inner],
     );
-    const { contract } = yield* workflowAbility("outer", outer, [
-      GiveLive,
-      TakeLive,
-      inner,
-    ]);
-    expect(contract.name).toBe("outer");
+    const caught = `
+description: Test.
+steps: [{ id: a, run: refusing, catch: { Refused: { output: { $from: error.problem } } } }]
+output: { got: { $from: a } }
+`;
+    expect(yield* run(caught, {}, [...given, inner, refusing])).toEqual({
+      got: denied,
+    });
   }).pipe(Effect.runPromise));
 
 test.each<readonly [Schema.Json, Schema.Json]>([
