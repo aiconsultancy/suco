@@ -485,6 +485,8 @@ that when you read it. An agent has your rights too, so it can go around all of 
 - **Somebody else committed the code:** `suco trust` asks you, in your terminal. For an agent it
   fails with `TrustNotConfirmed`, and tells it to give you the command. This also counts for
   code that the ability imports, and for a file that you or your agent changed after them.
+- **You trust it already, and it did not change:** `suco trust` does not ask again. So an agent can
+  write an ability that uses it.
 - **Nobody committed it yet, or only you did:** `suco trust` does not ask. Suco tells your agent
   to ask you first, unless it wrote all of it in the same session.
 - **How Suco knows:** it compares the email addresses in the commits with `git config user.email`.

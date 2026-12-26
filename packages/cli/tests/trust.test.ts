@@ -83,15 +83,18 @@ const trustIn = (
   folder: string,
   name: string,
   more: Readonly<Record<string, string>> = {},
+  state = newState(),
 ) => {
-  const state = newState();
+  const before = existsSync(join(state, "suco/trusted"));
   const { exitCode, stderr } = Bun.spawnSync([MAIN, "trust", name], {
     cwd: folder,
     env: envOf(state, more),
   });
   const error = String(stderr);
   // It fails before it copies.
-  expect(existsSync(join(state, "suco/trusted"))).toBe(exitCode === 0);
+  expect(existsSync(join(state, "suco/trusted"))).toBe(
+    before || exitCode === 0,
+  );
   if (exitCode === 0) {
     return "trusted";
   }
@@ -181,6 +184,27 @@ test("trust needs no person without a repository, and on a build server", () => 
   expect(trustIn(project, "of-kim", { CI: "true" })).toBe("trusted");
   const agent = { CI: "true", AI_AGENT: "an-agent" };
   expect(trustIn(project, "of-kim", agent)).toEqual(refused("of-kim"));
+});
+
+test("an agent can use in its own ability what the user trusts already", async () => {
+  const shop = join(home, "shop");
+  cpSync(project, shop, { recursive: true });
+  const state = newState();
+  const agent = { AI_AGENT: "an-agent" };
+  const trust = (name: string, more = agent) =>
+    trustIn(shop, name, more, state);
+  expect(trust("uses-kims")).toEqual(refused("of-kim"));
+  // The user has done this.
+  expect(trustIn(shop, "of-kim", { CI: "true" }, state)).toBe("trusted");
+  expect(trust("uses-kims")).toBe("trusted");
+  expect(trust("of-kim")).toBe("trusted");
+  // Nobody trusted this one.
+  expect(trust("uses-helper")).toEqual(refused("_words"));
+
+  // It is another code now, also if the change is not committed.
+  await Bun.write(join(shop, FOLDER, "of-kim/more.ts"), "export {};");
+  expect(trust("uses-kims")).toEqual(refused("of-kim"));
+  expect(trust("of-kim")).toEqual(refused("of-kim"));
 });
 
 const QUESTION = "do you trust it?";

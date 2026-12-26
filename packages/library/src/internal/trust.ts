@@ -1,4 +1,5 @@
-import { Cache, Effect, Path, Schema } from "effect";
+import { Cache, Effect, type FileSystem, Path, Schema } from "effect";
+import type { Digest } from "effect/crypto";
 import { type Check, copyAbilities } from "./add.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
@@ -18,13 +19,26 @@ export interface ProjectAbilities {
 
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
-/** Trust the files that the abilities `names` have now, and those they use, after `check`. */
+/**
+ * Trust the files that the abilities `names` have now, and those they use, after `check`. It does
+ * not get what the user trusts already, as it is now. So an agent can use that in its own ability.
+ */
 export const trustAbilities = Effect.fnUntraced(function* (
   { project, source, directory }: ProjectAbilities,
   names: ReadonlyArray<string>,
   provided: Provided,
   check: Check,
 ) {
+  const paths = yield* Path.Path;
+  const context = yield* Effect.context<
+    Digest.Digest | FileSystem.FileSystem | Path.Path
+  >();
+  const isNew = (name: string) =>
+    Effect.zipWith(
+      readOrigin(paths.join(directory, name)),
+      digestOf(paths.join(source, name)),
+      ({ digest }, now) => digest !== now,
+    ).pipe(Effect.orElseSucceed(() => true));
   return yield* copyAbilities({
     offer: yield* offerOf(source),
     names,
@@ -32,7 +46,11 @@ export const trustAbilities = Effect.fnUntraced(function* (
     provided,
     origin: { repository: project },
     isSucos: true,
-    check,
+    check: (folders) =>
+      Effect.filter(folders, isNew).pipe(
+        Effect.provideContext(context),
+        Effect.flatMap(check),
+      ),
   });
 });
 
