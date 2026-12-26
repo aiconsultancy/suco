@@ -1,0 +1,80 @@
+import { Schema } from "effect";
+
+/** A host name or IP address. It cannot start with "-", so a program never reads it as an option. */
+export const Host = Schema.String.check(
+  Schema.isMaxLength(253),
+  Schema.isPattern(/^[A-Za-z0-9:][A-Za-z0-9.:-]*$/u),
+);
+
+const about = <S extends Schema.Top>(schema: S, description: string) =>
+  Schema.optionalKey(schema.annotate({ description }));
+
+/** How to reach a host. What is not here comes from the `~/.ssh/config` of the user. */
+export const SshHost = Schema.Struct({
+  name: Schema.NonEmptyString.annotate({
+    description: "How the result names it",
+  }),
+  address: Host.annotate({
+    description: "Its name, IP address, or alias in ~/.ssh/config",
+  }),
+  user: about(
+    Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/u)),
+    "The user to log in as",
+  ),
+  port: about(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })),
+    "The port of SSH",
+  ),
+  identityFile: about(
+    Schema.NonEmptyString,
+    "The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried",
+  ),
+  identityAgent: about(
+    Schema.NonEmptyString,
+    "The socket of the SSH agent that has the key",
+  ),
+  hostKeys: about(
+    Schema.NonEmptyArray(
+      Schema.String.check(Schema.isPattern(/^[a-z0-9@.-]+ [A-Za-z0-9+/]+=*$/u)),
+    ),
+    "The public keys that the host can have, such as `ssh-ed25519 AAAA…`. With any other key, the script does not run",
+  ),
+  acceptNewHostKey: about(
+    Schema.Boolean,
+    "Trust the key of a host that this computer does not know yet",
+  ),
+});
+export type SshHost = typeof SshHost.Type;
+
+export const ScriptOptions = Schema.Struct({
+  script: Schema.NonEmptyString.annotate({
+    description: "The text of the script. It gets no stdin",
+  }),
+  sudo: about(
+    Schema.Boolean,
+    "Run it as root, with a sudo that needs no password",
+  ),
+  okExitCodes: about(
+    Schema.NonEmptyArray(Schema.Int),
+    "The exit codes that are ok. Default: 0",
+  ),
+  timeoutSeconds: about(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 86_400 })),
+    "The most time for each host. Default: 300",
+  ),
+});
+export type ScriptOptions = typeof ScriptOptions.Type;
+
+export const HostResult = Schema.Struct({
+  name: Schema.String,
+  ok: Schema.Boolean,
+  exitCode: Schema.NullOr(Schema.Int).annotate({
+    description: "Null if the script did not end",
+  }),
+  stdout: Schema.String,
+  stderr: Schema.String,
+  problem: about(
+    Schema.Literals(["not reached", "time is up"]),
+    "Why the script did not end. After the time is up, it can still run on the host",
+  ),
+});

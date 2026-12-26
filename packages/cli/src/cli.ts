@@ -49,6 +49,14 @@ const ability = Argument.String("ability").pipe(
   Argument.withDescription("The ability's name"),
 );
 
+const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
+
+/** The text of an argument, or that on stdin for `-`. */
+const textOf = (argument: string) =>
+  argument === "-"
+    ? Effect.promise(() => Bun.stdin.text())
+    : Effect.succeed(argument);
+
 /** Who calls, for each command that runs abilities. */
 const caller = {
   session: Flag.String("session").pipe(
@@ -98,16 +106,19 @@ const run = Command.make(
   {
     ability,
     input: Flag.String("input").pipe(
-      Flag.withDescription("The ability's input, as JSON"),
-      Flag.withSchema(Schema.fromJsonString(Schema.Json)),
-      Flag.withDefault({}),
+      Flag.withDescription(
+        "The ability's input, as JSON. Use - to read it from stdin, where no other user can see it",
+      ),
+      Flag.withDefault("{}"),
     ),
     ...caller,
   },
   Effect.fn(function* ({ ability, input: given, ...flags }) {
     const { invoke } = yield* get(ability);
     const calledBy = yield* makeCalledBy;
-    const { call, input } = yield* takeCall(given).pipe(
+    const { call, input } = yield* textOf(given).pipe(
+      Effect.flatMap(decodeJson),
+      Effect.flatMap(takeCall),
       Effect.mapError(({ message }) =>
         InvalidAbilityInput.make({ ability, issue: message }),
       ),
@@ -125,8 +136,8 @@ const code = Command.make(
   Effect.fn(function* ({ program, ...flags }) {
     const runCode = yield* makeCode;
     const calledBy = yield* makeCalledBy;
-    const stdin = Effect.promise(() => Bun.stdin.text());
-    return yield* runCode(program === "-" ? yield* stdin : program).pipe(
+    return yield* textOf(program).pipe(
+      Effect.flatMap(runCode),
       calledBy(callOf(flags)),
     );
   }, respond),

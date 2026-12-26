@@ -7,7 +7,8 @@ import {
   ReplaceFile,
   ValidateConfig,
 } from "suco/files";
-import { Host, PingHost, PingUnavailable } from "../ping-host/contract.ts";
+import { Host } from "../../client/index.ts";
+import { PingHost, PingUnavailable } from "../ping-host/contract.ts";
 
 /** The config file that `check-hosts` reads. */
 export const HostList = Schema.Struct({ hosts: Schema.Array(Host) });

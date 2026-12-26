@@ -43,7 +43,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
     PROVIDERS,
     "package.json",
   ],
-  [PROVIDERS]: [ABILITY, RUNS, SHARING, PROVIDERS],
+  [PROVIDERS]: [ABILITY, COMMANDS, RUNS, SHARING, PROVIDERS],
 };
 
 /** Only this file loads code that the user has, so only it has no fixed path. */
