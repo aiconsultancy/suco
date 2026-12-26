@@ -242,7 +242,10 @@ test("compiled binary isolates hostile projects for all agents and loads user ab
       content: expect.stringMatching(/^\n# Suco\n/u),
     },
   ]);
-  expect(codex.mcpServers.suco.env_vars).toContain("PWD");
+  // Codex passes no other variable. Without the last two, Suco does not find what is trusted.
+  for (const name of ["PWD", "XDG_CONFIG_HOME", "XDG_STATE_HOME"]) {
+    expect(codex.mcpServers.suco.env_vars).toContain(name);
+  }
   const ocCmd = [
     ...Schema.decodeUnknownSync(Command)(oc.servers[0]?.server).command,
   ];

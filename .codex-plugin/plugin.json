@@ -17,7 +17,13 @@
         "plugins/start.ts"
       ],
       "cwd": ".",
-      "env_vars": ["PWD", "LINEAR_API_KEY", "SUCO_DATA"]
+      "env_vars": [
+        "PWD",
+        "LINEAR_API_KEY",
+        "SUCO_DATA",
+        "XDG_CONFIG_HOME",
+        "XDG_STATE_HOME"
+      ]
     }
   },
   "skills": "./skills/"

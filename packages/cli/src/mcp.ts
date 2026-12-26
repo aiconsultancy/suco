@@ -21,6 +21,11 @@ If an ability fails with SecretMissing, tell the user what to set and where. Do 
 const READY =
   "\n\nThese abilities are ready in this project. If one fits, call it first. Its whole input is here, so do not search for it. If its effect is `destroys`, ask the user before you call it:";
 
+const FIRST =
+  "Before you do a task by hand, call its Suco ability, ready in this project: ";
+/** Codex shows an agent only the first line, and cuts it at about 230 characters. */
+const MAX_FIRST = 220;
+
 /** Claude Code cuts longer instructions. */
 const MAX_INSTRUCTIONS = 4096;
 /** Kept for the names of the abilities whose input has no place. */
@@ -36,27 +41,28 @@ export const instructionsFor = (contracts: ReadonlyArray<AbilityContract>) => {
   if (own.length === 0) {
     return INSTRUCTIONS;
   }
-  /** The names from `start` on that fit in `size`, each of them whole. */
-  const namesFrom = (start: number, size: number) => {
-    let names = "";
+  /**
+   * `lead` and the names from `start` on that fit in `size`, each of them whole. Without quotes,
+   * a small model wrote `run_gate` for `run-gate`.
+   */
+  const withNames = (lead: string, start: number, size: number) => {
+    let text = "";
     for (const { name } of own.slice(start)) {
-      const next =
-        names === ""
-          ? `\n- More, to search for by name: ${toolNameOf(name)}`
-          : `${names}, ${toolNameOf(name)}`;
+      const next = `${text === "" ? lead : `${text}, `}"${toolNameOf(name)}"`;
       if (next.length > size) {
         break;
       }
-      names = next;
+      text = next;
     }
-    return names;
+    return text;
   };
-  let text = INSTRUCTIONS + READY;
+  let text = `${withNames(FIRST, 0, MAX_FIRST)}\n${INSTRUCTIONS}${READY}`;
   for (const [i, contract] of own.entries()) {
     const next = `${text}\n${introductionOf(contract)}`;
     const room = i === own.length - 1 ? 0 : ROOM_FOR_NAMES;
     if (next.length + room > MAX_INSTRUCTIONS) {
-      return text + namesFrom(i, MAX_INSTRUCTIONS - text.length);
+      const lead = "\n- More, to search for by name: ";
+      return text + withNames(lead, i, MAX_INSTRUCTIONS - text.length);
     }
     text = next;
   }

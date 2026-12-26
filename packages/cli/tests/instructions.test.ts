@@ -69,6 +69,22 @@ const twelveWith = (length: number) =>
     }),
   );
 
+test("the first line names the abilities, because Codex shows no other", () => {
+  const firstOf = (names: ReadonlyArray<string>) =>
+    instructionsFor([
+      PingHost.contract,
+      ...names.map((name) => contractWith(name, {})),
+    ]).split("\n")[0];
+  const lead = "Before you do a task by hand, call its Suco ability";
+  expect(firstOf(["run-gate", "check-release"])).toBe(
+    `${lead}, ready in this project: "check-release", "run-gate"`,
+  );
+  const many = firstOf(twelveWith(0).map(({ name }) => `${name}-of-shop`));
+  expect(many?.length).toBeLessThanOrEqual(220);
+  expect(many).toMatch(/: "ability-l-of-shop", .*, "ability-[a-k]-of-shop"$/u);
+  expect(firstOf([])).not.toContain(lead);
+});
+
 test("the instructions stay short, and name what has no place", () => {
   // With each length, another part of the last one that fits is at the limit.
   for (let length = 0; length <= 600; length += 20) {
@@ -76,17 +92,17 @@ test("the instructions stay short, and name what has no place", () => {
     expect(text.length).toBeLessThanOrEqual(4096);
     expect(text).toContain("  ability-l({ folder: string /*");
     for (const { name } of twelveWith(0)) {
-      expect(text.split(name)).toHaveLength(2);
+      expect(text.slice(text.indexOf("\n")).split(name)).toHaveLength(2);
     }
   }
   expect(instructionsFor(twelveWith(300))).toMatch(
-    /- More, to search for by name: .*, ability-a$/u,
+    /- More, to search for by name: .*, "ability-a"$/u,
   );
   const many = Array.from({ length: 40 }, () => twelveWith(300)).flat();
   const long = instructionsFor(many);
   expect(long.length).toBeLessThanOrEqual(4096);
   expect(long.length).toBeGreaterThan(4000);
-  expect(long).toMatch(/, ability-[a-l]$/u);
+  expect(long).toMatch(/, "ability-[a-l]"$/u);
 });
 
 test("a tool has a short Schema, also if a field has the name of a rule", () => {
