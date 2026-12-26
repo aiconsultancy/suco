@@ -166,6 +166,14 @@ test("contracts enforce severity, runtime schemas, compile-time uses/state, and 
         yield* Write;
         return () => Effect.succeed({ answer: 1 });
       });
+      class OwnSuco extends Ability("own-suco", {
+        description: "Takes the field of Suco.",
+        effect: "reads",
+        // @ts-expect-error -- Suco takes _suco for itself
+        input: { _suco: Schema.String },
+        output: {},
+      }) {}
+      expect(OwnSuco.contract.name).toBe("own-suco");
       // @ts-expect-error -- Write is missing from uses
       expect(Ask.live(callBoth)).toBeDefined();
       const noUse = Effect.succeed(() => Effect.succeed({ answer: 1 }));

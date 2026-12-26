@@ -60,6 +60,16 @@ test(
         expect(
           yield* Effect.all([
             callerOf({}, "run", "ping-host", "--input", encodeJson(field)),
+            // A flag comes before the field.
+            callerOf(
+              {},
+              "run",
+              "ping-host",
+              "--input",
+              encodeJson({ ...field, _suco: { session: "a", trace: "old" } }),
+              "--trace",
+              "release",
+            ),
             callerOf({ ...a, SUCO_TRACE: "release" }, ...PING),
             callerOf(
               { SUCO_SESSION: "other" },
@@ -71,7 +81,7 @@ test(
               "release",
             ),
           ]),
-        ).toEqual([same, same, same]);
+        ).toEqual([same, same, same, same]);
 
         const others = yield* Effect.all([
           callerOf({ SUCO_SESSION: "b" }, ...PING, "--trace", "release"),
@@ -85,9 +95,6 @@ test(
         expect([noName.trace, noName.parent]).toEqual([undefined, undefined]);
 
         // Without a session, the folder of the project counts.
-        expect((yield* callerOf({}, ...PING, "--trace", "release")).id).toBe(
-          noSession.id,
-        );
         yield* fs.makeDirectory(`${folder}/.git`);
         const elsewhere = yield* callerOf({}, ...PING, "--trace", "release");
         expect(elsewhere.id).not.toBe(noSession.id);
@@ -159,6 +166,7 @@ test(
             {
               // The server lives longer than what started it.
               TRACEPARENT: `00-${"1".repeat(32)}-${"2".repeat(16)}-01`,
+              SUCO_TRACE: "old",
               input: `${callOf({
                 name: "ping-host",
                 arguments: { ...HOST, _suco },
@@ -192,11 +200,17 @@ test("without a session, a name is good for one day", () =>
         Effect.map(({ traceId }) => traceId),
       );
     const names = [{ trace: "release" }, { session: "a", trace: "release" }];
-    const [today, inSession] = yield* Effect.forEach(names, idOf);
-    yield* TestClock.adjust("1 day");
+    const before = yield* Effect.forEach(names, idOf);
+    yield* TestClock.adjust("1 hour");
+    expect(yield* Effect.forEach(names, idOf)).toEqual(before);
+    // No two pairs are the same text.
+    expect(yield* idOf({ session: "a\nb", trace: "c" })).not.toBe(
+      yield* idOf({ session: "a", trace: "b\nc" }),
+    );
+    yield* TestClock.adjust("23 hours");
     const [tomorrow, later] = yield* Effect.forEach(names, idOf);
-    expect(tomorrow).not.toBe(today);
-    expect(later).toBe(inSession);
+    expect(tomorrow).not.toBe(before[0]);
+    expect(later).toBe(before[1]);
   }).pipe(
     Effect.provide([
       BunServices.layer,

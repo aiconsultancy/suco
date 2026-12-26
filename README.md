@@ -204,7 +204,9 @@ suco run ping-host --input '{"host":"example.org"}' --trace release-2.4
 ```
 
 An agent does this with the field `_suco`, which each ability takes beside its own input:
-`{"host":"example.com","_suco":{"trace":"release-2.4"}}`. For a whole shell, set `SUCO_TRACE`.
+`{"host":"example.com","_suco":{"trace":"release-2.4"}}`. For the abilities in a program, it gives
+the field to `code` itself. For a whole shell, set `SUCO_TRACE`. A call with a name is always sampled,
+if `OTEL_TRACES_SAMPLER` asks the parent.
 
 The same name in another session is another trace. Suco finds the session of OpenCode, Codex and
 Claude Code by itself. `--session`, `session` in `_suco`, or `SUCO_SESSION` sets another one.

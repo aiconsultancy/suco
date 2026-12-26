@@ -76,15 +76,20 @@ const sessionOfShell = firstOf([
   "CODEX_THREAD_ID",
   "CLAUDE_CODE_SESSION_ID",
 ]).pipe(Effect.map(Option.getOrUndefined));
-const traceOfShell = firstOf(["SUCO_TRACE"]).pipe(
-  Effect.map(Option.getOrUndefined),
-);
-const parentOfShell = firstOf(["TRACEPARENT"]).pipe(
-  Effect.map(
-    Option.flatMap((traceparent) =>
-      HttpTraceContext.fromHeaders(Headers.fromInput({ traceparent })),
+const traceOfShell = Effect.all({
+  trace: firstOf(["SUCO_TRACE"]).pipe(Effect.map(Option.getOrUndefined)),
+  parent: firstOf(["TRACEPARENT"]).pipe(
+    Effect.map(
+      Option.flatMap((traceparent) =>
+        HttpTraceContext.fromHeaders(Headers.fromInput({ traceparent })),
+      ),
     ),
   ),
+});
+const NO_TRACE = { trace: undefined, parent: Option.none() };
+
+const encodeText = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(Schema.String)),
 );
 
 /** Make what does work for a call: the spans have the session, and are in the trace. */
@@ -97,15 +102,17 @@ export const makeCalledBy = Effect.gen(function* () {
 
   /**
    * All processes that know the session and the name make the same span of them, and nobody has
-   * to start it. Without a session, the name is good for a day in one project.
+   * to start it. Without a session, the name is good for a day in one project. Who gives a name
+   * wants to see the trace, so a sampler that asks the parent keeps it.
    */
   const spanOf = Effect.fnUntraced(function* (
     session: string | undefined,
     trace: string,
   ) {
     const day = DateTime.formatIsoDateUtc(yield* DateTime.now);
-    const owner = session ?? `${project}\n${day}`;
-    const text = `${owner}\n${trace}`;
+    const text = yield* encodeText(
+      session === undefined ? [project, day, trace] : [session, trace],
+    ).pipe(Effect.orDie);
     const hash = yield* digestHex(
       Digest.sha256,
       new TextEncoder().encode(text),
@@ -116,27 +123,29 @@ export const makeCalledBy = Effect.gen(function* () {
     });
   });
 
-  /** A name comes first, then the span that this is in, and then the one of the shell. */
-  const parentOf = (session: string | undefined, trace: string | undefined) =>
-    trace === undefined
-      ? Effect.currentParentSpan.pipe(
-          Effect.matchEffect({
-            onFailure: () => parentOfShell,
-            onSuccess: () => Effect.succeedNone,
-          }),
-        )
-      : spanOf(session, trace).pipe(Effect.asSome);
+  // The MCP server has a span for each call, and lives longer than the shell that started it.
+  const traceAround = Effect.currentParentSpan.pipe(
+    Effect.matchEffect({
+      onFailure: () => traceOfShell,
+      onSuccess: () => Effect.succeed(NO_TRACE),
+    }),
+  );
 
   return (call: Call) =>
     <A, E, R>(work: Effect.Effect<A, E, R>) =>
       Effect.gen(function* () {
         const session = call.session ?? (yield* sessionOfShell);
-        const trace = call.trace ?? (yield* traceOfShell);
+        const around = yield* traceAround;
+        const trace = call.trace ?? around.trace;
+        const parent =
+          trace === undefined
+            ? around.parent
+            : Option.some(yield* spanOf(session, trace));
         const marked = Effect.annotateSpans(work, {
           ...(session !== undefined && { "session.id": session }),
           ...(trace !== undefined && { "suco.trace": trace }),
         });
-        return yield* Option.match(yield* parentOf(session, trace), {
+        return yield* Option.match(parent, {
           onNone: () => marked,
           onSome: (span) => Effect.withParentSpan(marked, span),
         });
