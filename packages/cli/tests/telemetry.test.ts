@@ -222,7 +222,16 @@ test(
           Array(2).fill({ traceId: root?.traceId, parentSpanId: root?.spanId }),
         );
         expect(bad).toMatchObject([
-          { name: "execute_tool code", events: [], status: { code: 2 } },
+          {
+            name: "execute_tool code",
+            attributes: [
+              { value: { stringValue: "execute_tool" } },
+              { key: "gen_ai.tool.name", value: { stringValue: "code" } },
+              { key: "error.type", value: { stringValue: "CodeFailed" } },
+            ],
+            events: [],
+            status: { code: 2 },
+          },
         ]);
         expect(got.map(({ body }) => body).join("\n")).not.toContain("secret");
       }),
