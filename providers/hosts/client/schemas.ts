@@ -81,3 +81,15 @@ export const HostResult = Schema.Struct({
     "Why the script did not end. After the time is up, it can still run on the host. A script that itself ends with 255 also looks like `not reached`, because `ssh` ends so then",
   ),
 });
+
+/** An input for the computers to ask. Without it, an ability asks this computer. */
+export const SshHosts = Schema.optionalKey(
+  // With `NonEmptyArray`, the tool would describe a host two times.
+  Schema.Array(SshHost).check(Schema.isMinLength(1)).annotate({
+    description: "Do it on these over SSH, and not on this computer",
+  }),
+);
+
+export const HostsFailed = Schema.Array(
+  Schema.Struct({ name: Schema.String, reason: Schema.String }),
+).annotate({ description: "The hosts that gave no answer, and why" });

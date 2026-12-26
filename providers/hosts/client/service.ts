@@ -1,8 +1,11 @@
-import { Effect, FileSystem, Option, Path, type Scope } from "effect";
+import { Array, Effect, FileSystem, Option, Path, type Scope } from "effect";
 import { CommandFailed, makeExecute } from "suco/commands";
 import type { HostResult, ScriptOptions, SshHost } from "./schemas.ts";
 
 const TIMEOUT_SECONDS = 300;
+const AT_ONCE = 8;
+/** How an answer names the computer that Suco runs on. */
+const HERE = "this computer";
 /** What `ssh` itself gives if it cannot connect. */
 const NOT_REACHED = 255;
 /**
@@ -62,6 +65,15 @@ const optionsFor = (host: SshHost, knownHosts: string | undefined) => [
     : []),
 ];
 
+const timeIsUp = (name: string): typeof HostResult.Type => ({
+  name,
+  ok: false,
+  exitCode: null,
+  stdout: "",
+  stderr: "",
+  problem: "time is up",
+});
+
 /**
  * Make a function that runs a script on a host over SSH. An ability that only reads with it can
  * say so in its own `effect`, which it cannot if it uses the ability `run-on-hosts`.
@@ -103,14 +115,7 @@ export const makeRunOnHost = Effect.gen(function* () {
       { stdin: script },
     ).pipe(Effect.timeoutOption(`${timeoutSeconds} seconds`));
     if (Option.isNone(ended)) {
-      return {
-        name,
-        ok: false,
-        exitCode: null,
-        stdout: "",
-        stderr: "",
-        problem: "time is up",
-      };
+      return timeIsUp(name);
     }
     const { exitCode, stdout, stderr } = ended.value;
     return exitCode === NOT_REACHED && !okExitCodes.includes(exitCode)
@@ -124,4 +129,75 @@ export const makeRunOnHost = Effect.gen(function* () {
         }
       : { name, ok: okExitCodes.includes(exitCode), exitCode, stdout, stderr };
   }, Effect.scoped);
+});
+
+interface Question<A> {
+  /** Without it, the script runs on this computer. */
+  readonly hosts: ReadonlyArray<SshHost> | undefined;
+  readonly options: ScriptOptions;
+  /** Get the answer from what the script printed. */
+  readonly read: (
+    stdout: string,
+  ) => Effect.Effect<A, { readonly message: string }>;
+}
+
+/**
+ * Make a function that runs a script on each host at the same time, or on this computer, and reads
+ * the answers. A host that gives none does not stop the others.
+ */
+export const makeAskHosts = Effect.gen(function* () {
+  const execute = yield* makeExecute;
+  const runOnHost = yield* makeRunOnHost;
+
+  const runHere = ({
+    script,
+    sudo = false,
+    okExitCodes = [0],
+    timeoutSeconds = TIMEOUT_SECONDS,
+  }: ScriptOptions) =>
+    execute("sh", ["-c", commandFor(sudo)], { stdin: script }).pipe(
+      Effect.timeoutOption(`${timeoutSeconds} seconds`),
+      Effect.map(
+        Option.match({
+          onNone: () => timeIsUp(HERE),
+          onSome: (ended): typeof HostResult.Type => ({
+            name: HERE,
+            ok: okExitCodes.includes(ended.exitCode),
+            ...ended,
+          }),
+        }),
+      ),
+    );
+
+  return Effect.fnUntraced(function* <A extends object>({
+    hosts,
+    options,
+    read,
+  }: Question<A>) {
+    const results =
+      hosts === undefined
+        ? [yield* runHere(options)]
+        : yield* Effect.forEach(hosts, (host) => runOnHost(host, options), {
+            concurrency: AT_ONCE,
+          });
+    const answers = yield* Effect.forEach(
+      results,
+      ({ name, ok, exitCode, stdout, stderr, problem }) =>
+        (ok
+          ? Effect.mapError(read(stdout), ({ message }) => message)
+          : Effect.fail(
+              [problem, stderr.trim()].filter(Boolean).join(": ") ||
+                `The script ended with ${String(exitCode)}`,
+            )
+        ).pipe(
+          Effect.mapBoth({
+            onSuccess: (answer) => ({ name, ...answer }),
+            onFailure: (reason) => ({ name, reason }),
+          }),
+          Effect.result,
+        ),
+    );
+    const [found, failed] = Array.separate(answers);
+    return { found, failed };
+  });
 });

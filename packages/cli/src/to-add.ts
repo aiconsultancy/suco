@@ -7,4 +7,5 @@ export const TO_ADD: ReadonlyArray<string> = [
   "linear",
   "proxmox",
   "ssh",
+  "system",
 ];

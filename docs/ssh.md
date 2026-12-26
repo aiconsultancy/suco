@@ -43,6 +43,8 @@ JSON
 
 A script can do anything, so the effect of `run-on-hosts` is `destroys`. If your ability runs a script
 that only reads, use `makeRunOnHost` from `suco/hosts`, which is built in, and write `effect: "reads"` in its contract.
+To ask several servers the same, or this computer if there are none, use `makeAskHosts`, as the abilities of
+[System](system.md) do.
 
 ## Without SSH
 
