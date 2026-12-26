@@ -205,6 +205,7 @@ test("a workflow loops, branches, catches, and has a contract of its own", () =>
     });
   }).pipe(Effect.runPromise));
 
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 const given = { host: "a", hosts: [] };
 const flowOf = (steps: string, output = "{}") =>
   `description: Test.
@@ -762,3 +763,155 @@ test("Suco says what is wrong with a file that has no steps yet", () =>
       expect(problems.join("\n")).toMatch(expected);
     }
   }).pipe(Effect.runPromise));
+
+/** `report` gives an optional field with it, and `denied` is only in the other case. */
+const EITHER = `
+description: Test.
+input: { hosts: { type: array, items: { type: string } } }
+steps:
+  - id: all
+    each: { $from: input.hosts }
+    as: host
+    steps:
+      - { id: ping, run: ping, with: { host: { $from: host } } }
+      - { id: read, run: read-any, with: { json: 1 } }
+      - id: one
+        match: { $from: ping.up }
+        cases:
+          - matches: true
+            output: { host: { $from: host }, note: { $from: read.note } }
+        else: { output: { host: { $from: host }, denied: true, more: [{ a: 1 }, { b: 2 }] } }
+    output: { of: { $from: one } }
+output:
+  all: { $from: all }
+  mixed: [{ a: 1 }, { a: 1, b: { c: 1 } }, 5, [{ d: 1 }, { e: 1 }]]
+`;
+
+test("no field of an output is lost, also if another case has other fields", () =>
+  Effect.gen(function* () {
+    const input = { hosts: ["shop", "down"] };
+    const expected = {
+      all: [
+        { of: { host: "shop" } },
+        { of: { host: "down", denied: true, more: [{ a: 1 }, { b: 2 }] } },
+      ],
+      mixed: [{ a: 1 }, { a: 1, b: { c: 1 } }, 5, [{ d: 1 }, { e: 1 }]],
+    };
+    expect(yield* run(EITHER, input)).toEqual(expected);
+    const inner = yield* workflowAbility(
+      "inner",
+      yield* readWorkflow(EITHER, "yaml"),
+      LIVE,
+    );
+    const outer = `
+description: Test.
+input: { hosts: { type: array, items: { type: string } } }
+steps: [{ id: a, run: inner, with: { hosts: { $from: input.hosts } } }]
+output: { $from: a }
+`;
+    const again = yield* workflowAbility(
+      "again",
+      yield* readWorkflow(outer, "yaml"),
+      [...LIVE, inner],
+    );
+    const { invoke } = yield* Catalogue.use(({ get }) => get("again")).pipe(
+      Effect.provide(
+        Catalogue.layer([...LIVE, inner, again]).pipe(
+          Layer.provide(RunLog.layerNoop),
+        ),
+      ),
+    );
+    expect(yield* invoke(input)).toEqual(expected);
+  }).pipe(Effect.runPromise));
+
+test("an output keeps the type that is exact, and what an ability says about it", () =>
+  Effect.gen(function* () {
+    const Kind = Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("a"), a: Schema.String }),
+      Schema.Struct({ kind: Schema.Literal("b"), b: Schema.String }),
+    ]).annotate({ description: "One of two" });
+    const Size = Schema.Struct({ width: Schema.Int }).annotate({
+      description: "In pixels",
+    });
+    const Names = Schema.Array(Schema.String)
+      .check(Schema.isMinLength(1))
+      .annotate({ description: "At least one" });
+    class Give extends Ability("give", {
+      description: "Give a kind.",
+      effect: "reads",
+      input: {},
+      output: { kind: Kind, names: Names, size: Size },
+    }) {}
+    const GiveLive = Give.live(
+      Effect.succeed(() =>
+        Effect.succeed({
+          kind: { kind: "b" as const, b: "x" },
+          names: ["n"],
+          size: { width: 1 },
+        }),
+      ),
+    );
+    class Take extends Ability("take", {
+      description: "Take a kind.",
+      effect: "reads",
+      input: { kind: Kind },
+      output: { ok: Schema.Boolean },
+    }) {}
+    const TakeLive = Take.live(
+      Effect.succeed(({ kind }) => Effect.succeed({ ok: kind.kind === "b" })),
+    );
+    const inner = yield* workflowAbility(
+      "inner",
+      yield* readWorkflow(
+        "description: a\nsteps: [{ id: g, run: give }]\noutput: { kind: { $from: g.kind }, names: { $from: g.names }, size: { $from: g.size } }",
+        "yaml",
+      ),
+      [GiveLive],
+    );
+    const jsonOf = (schema: Schema.Top) =>
+      Schema.toJsonSchemaDocument(schema).schema;
+    expect(jsonOf(inner.contract.output)).toEqual(jsonOf(Give.contract.output));
+    // The exact type is good for an ability that needs it.
+    const outer = yield* readWorkflow(
+      "description: a\nsteps: [{ id: i, run: inner }, { id: t, run: take, with: { kind: { $from: i.kind } } }]\noutput: { ok: { $from: t.ok } }",
+      "yaml",
+    );
+    const { contract } = yield* workflowAbility("outer", outer, [
+      GiveLive,
+      TakeLive,
+      inner,
+    ]);
+    expect(contract.name).toBe("outer");
+  }).pipe(Effect.runPromise));
+
+test.each<readonly [Schema.Json, Schema.Json]>([
+  [{ a: 1 }, { a: 1, b: 2 }],
+  [{}, { a: 1 }],
+  [[{ a: 1 }], [{ a: 1, b: 2 }]],
+  [{ a: [{ b: 1 }] }, { a: [{ b: 1, c: 1 }] }],
+  [[[{ a: 1 }]], [[{ a: 1, b: 1 }], 5]],
+  [{ a: { b: null } }, { a: { b: null, c: [] } }],
+  [
+    { kind: "x", a: 1 },
+    { kind: "y", a: { b: 1 } },
+  ],
+])("a case gives all of its output, %j or %j", (one, other) =>
+  Effect.gen(function* () {
+    // Effect takes the first that fits, so the order matters.
+    for (const [first, second] of [
+      [one, other],
+      [other, one],
+    ] as const) {
+      const text = (host: string) =>
+        run(
+          flowOf(
+            `[${PING}, { id: m, match: { $from: ping.up }, cases: [{ matches: true, output: ${encodeJson(first)} }], else: { output: ${encodeJson(second)} } }]`,
+            "{ got: { $from: m } }",
+          ),
+          { host, hosts: [] },
+        );
+      expect(yield* text("shop")).toEqual({ got: first });
+      expect(yield* text("down")).toEqual({ got: second });
+    }
+  }).pipe(Effect.runPromise),
+);
