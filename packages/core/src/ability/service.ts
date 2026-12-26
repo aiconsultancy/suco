@@ -435,7 +435,7 @@ export const Ability = <
         const log = yield* RunLog;
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
-        const handler = yield* build.pipe(showOnly(uses));
+        const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
         const secrets = yield* readSecrets(options.secrets);
         // It can get a secret of an ability that it uses in its own input.
         const hide = yield* hideSecrets(yield* readSecrets(contract.secrets));

@@ -426,6 +426,13 @@ test("code that gives no effect ends only its own call, and an interrupt still r
   }) {}
   const ended: Array<string> = [];
   const notAnEffect: Effect.Effect<Record<string, never>> = Function.cast(5);
+  const notABuild = Effect.flatMap(
+    Effect.succeed(6),
+    Function.cast<
+      number,
+      Effect.Effect<() => Effect.Effect<Record<string, never>>>
+    >,
+  );
   const BrokenLive = Broken.live(
     Effect.succeed(({ waits }) =>
       waits
@@ -445,6 +452,15 @@ test("code that gives no effect ends only its own call, and an interrupt still r
     const exit = yield* Effect.exit(broken({ waits: false }));
     expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
       "Not a valid effect: 5",
+    );
+    const start = Broken.live(notABuild).layer.pipe(
+      Layer.provide(log),
+      Layer.build,
+      Effect.scoped,
+    );
+    const started = yield* Effect.exit(start);
+    expect(Exit.isFailure(started) && Cause.pretty(started.cause)).toContain(
+      "Not a valid effect: 6",
     );
     yield* broken({ waits: true }).pipe(Effect.timeoutOption("10 millis"));
     expect(ended).toEqual(["Failure", "stopped", "Failure"]);
