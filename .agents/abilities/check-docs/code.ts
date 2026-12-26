@@ -37,9 +37,12 @@ export interface Command {
 
 const QUOTED = String.raw`'[^']*'|"(?:[^"\\]|\\.)*"`;
 const REMARK = new RegExp(`${QUOTED}|(?<=^|\\s)#.*$`, "gmu");
-/** It ends where another command begins. A line can go on after a backslash. */
+/**
+ * It ends where another command begins. A line can go on after a backslash. A text in quotes that is
+ * no part of a command is one match too, so that nothing in it is a command.
+ */
 const COMMAND = new RegExp(
-  `(?<=^|[\\s;&|(])suco(?=\\s)(?<rest>(?:[ \\t]+|\\\\\\n|${QUOTED}|[^\\s'"\`;&|<>()\\\\]+|<[a-z][^>\\n]*>)*)`,
+  `${QUOTED}|(?<=^|[\\s;&|(])suco(?=\\s)(?<rest>(?:[ \\t]+|\\\\\\n|${QUOTED}|[^\\s'"\`;&|<>()\\\\]+|<[a-z][^>\\n]*>)*)`,
   "gmu",
 );
 const WORD = new RegExp(`(?:${QUOTED}|[^\\s'"\\\\])+`, "gu");

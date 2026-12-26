@@ -47,9 +47,11 @@ const problemOfInput = (name: string, json: string) => {
   const input = Schema.make<Schema.Codec<unknown, Schema.Json>>(
     Schema.toCodecJson(contract.input).ast,
   );
+  // Each ability takes this field beside its own input.
+  const own = json.replace(/,?\s*"_suco":\s*\{[^{}]*\}/u, "");
   const decoded = Schema.decodeResult(Schema.fromJsonString(input), {
     onExcessProperty: "error",
-  })(json);
+  })(own);
   return Result.isFailure(decoded)
     ? [`${name} refuses this: ${decoded.failure.message}`]
     : [];

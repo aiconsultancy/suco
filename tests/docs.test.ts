@@ -49,11 +49,11 @@ suco run ping-host --trace a --input \\
 suco run ping-host --input - <<'JSON'
 { "host": 1 }
 JSON
-suco run ping-host --input '{"host":"example.com"}' --trace a
+suco run ping-host --input '{"host":"example.com","_suco":{"trace":"a"}}' --trace a
 suco run laranja/say-hello --input '{"anything":1}'
 suco trust my-own to-add gone-own && suco list gone   # suco then stops
 suco code 'return tools["gone-tool"]({}), tools["ping-host"]({ host: "a" })'
-suco run PingHost; echo "suco gone"   # suco now stops
+suco run PingHost; echo "install suco now"   # suco now stops
 suco code "return tools['_docs']({})"
 \`\`\`
 
