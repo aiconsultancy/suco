@@ -1,7 +1,7 @@
 # Composition: workflows, programs and traces
 
-Status: agreed. Step 1 is built, and of step 2 the check and the run, in `packages/workflows`. A
-prototype ran the examples below against `ping-host`, `ensure-linear-issue` and an emulated Linear.
+Status: agreed. Steps 1 and 2 are built, but for the Schema of a run that ended, which nothing needs
+yet. A prototype ran the examples below against `ping-host`, `ensure-linear-issue` and an emulated Linear.
 
 ## Goal
 

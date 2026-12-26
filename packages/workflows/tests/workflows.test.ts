@@ -12,7 +12,7 @@ import {
 import { Ability, type AbilityImplementation, SecretMissing } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
-import { readWorkflow, workflowAbility } from "../src/index.ts";
+import { abilitiesIn, readWorkflow, workflowAbility } from "../src/index.ts";
 
 class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {
   reason: Schema.String,
@@ -686,4 +686,29 @@ output: { $from: a }
       );
     expect(yield* invite(false)).toEqual({ email });
     expect(yield* invite(true)).toEqual({ _tag: "NotInvited", email });
+  }).pipe(Effect.runPromise));
+
+test("Suco knows each ability that a workflow can call", () =>
+  Effect.gen(function* () {
+    const text = `
+description: Test.
+steps:
+  - id: a
+    each: []
+    as: one
+    steps:
+      - { id: b, run: in-each, catch: { Oops: { steps: [{ id: c, run: in-catch }] } } }
+  - id: d
+    match: 1
+    cases: [{ matches: 1, steps: [{ id: e, run: in-case }] }]
+    else: { steps: [{ id: f, run: in-else }, { id: g, run: in-each }] }
+  - { id: h, match: 1, cases: [{ matches: 1 }], else: skip }
+output: {}
+`;
+    expect(abilitiesIn(yield* readWorkflow(text, "yaml"))).toEqual([
+      "in-each",
+      "in-catch",
+      "in-case",
+      "in-else",
+    ]);
   }).pipe(Effect.runPromise));

@@ -41,7 +41,7 @@ test("each command in the README of the examples gives the result there", async 
       git add . && git commit -qm "The shop" && git tag v1.0.0
       git commit -q --allow-empty -m "feat: send mail"
       git commit -q --allow-empty -m "fix: send mail once"
-      suco trust check-deploy && suco trust free-disk-space
+      suco trust check-deploy && suco trust free-disk-space && suco trust check-servers
       echo nested > .git/info/exclude
       for name in old-idea half-done hidden outer locked new-idea; do
         git worktree add -q -b $name ../$name

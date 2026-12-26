@@ -11,9 +11,10 @@ command here and compares the result, so the examples work.
 | [`check-disk-space`](.agents/abilities/check-disk-space)     | Use a function of Node, which is the same on Linux, macOS and Windows |
 | [`find-old-worktrees`](.agents/abilities/find-old-worktrees) | Read what a program prints, and leave out what is not safe            |
 | [`free-disk-space`](.agents/abilities/free-disk-space)       | Delete something, but only what the one above finds                   |
+| [`check-servers`](.agents/abilities/check-servers)           | A workflow in YAML: join others without code                          |
 
-Each has a `contract.ts`, which says what it takes and gives, and a `live.ts`, which does the
-work. To make one like these, call `create-ability`, or run
+All but the last have a `contract.ts`, which says what they take and give, and a `live.ts`, which
+does the work. To make one like these, call `create-ability`, or run
 `suco run create-ability --input '{"repository":".","name":"check-env","description":"…"}'`.
 
 ## Small abilities
@@ -55,7 +56,25 @@ suco run check-deploy --input '{"server":"127.0.0.1"}'
 }
 ```
 
-The history shows what it did:
+## A workflow
+
+`check-servers` has only a [`workflow.yaml`](.agents/abilities/check-servers/workflow.yaml). It calls
+`list-changes` once and `ping-host` for each server, and gives a text for each that does not answer:
+
+```sh
+suco run check-servers --input '{"servers":["127.0.0.1"]}'
+```
+
+```json
+{
+  "changes": ["fix: send mail once", "feat: send mail"],
+  "problems": []
+}
+```
+
+## What an ability did
+
+The history shows what `check-deploy` did:
 
 ```sh
 suco code '

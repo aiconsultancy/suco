@@ -17,6 +17,7 @@ const PUBLIC: ReadonlyArray<string> = [
   "http.response.status_code",
   "session.id",
   "suco.ability.effect",
+  "suco.step",
   "suco.trace",
 ];
 

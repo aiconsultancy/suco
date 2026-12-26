@@ -5,7 +5,13 @@ import { StepRefused, WorkflowInvalid } from "./errors.ts";
 import { checkWorkflow } from "./internal/check.ts";
 import { makeRunBlock } from "./internal/run.ts";
 import { isFields } from "./internal/values.ts";
-import { Workflow } from "./schemas.ts";
+import { type Block, type Step, Workflow } from "./schemas.ts";
+
+/** What a workflow is in, and how it is written there. */
+export const WORKFLOW_FILES = {
+  "workflow.yaml": "yaml",
+  "workflow.jsonc": "jsonc",
+} as const;
 
 const PARSE = {
   yaml: Yaml.parse,
@@ -27,14 +33,36 @@ export const readWorkflow = (text: string, format: keyof typeof PARSE) =>
     Effect.mapError(invalid),
   );
 
+/** An ability that a workflow can call. */
+export type Callable = Pick<
+  AbilityImplementation<unknown, unknown>,
+  "bound" | "contract"
+>;
+
+const abilitiesOf = (step: Step): ReadonlyArray<string> => {
+  if ("run" in step) {
+    return [step.run, ...Object.values(step.catch ?? {}).flatMap(abilitiesIn)];
+  }
+  if ("each" in step) {
+    return abilitiesIn(step);
+  }
+  const { cases, else: other } = step;
+  return [...cases, ...(other === "skip" ? [] : [other])].flatMap(abilitiesIn);
+};
+
+/** The names of the abilities that a workflow, or a part of one, can call. */
+export const abilitiesIn = ({ steps = [] }: Block): ReadonlyArray<string> => [
+  ...new Set(steps.flatMap(abilitiesOf)),
+];
+
 /**
  * Make an ability of a workflow. It can use only `abilities`. The file has no code, and nothing
  * in it is run as code.
  */
-export const workflowAbility = Effect.fnUntraced(function* <Err, R>(
+export const workflowAbility = Effect.fnUntraced(function* (
   name: string,
   file: Workflow,
-  abilities: ReadonlyArray<AbilityImplementation<Err, R>>,
+  abilities: ReadonlyArray<Callable>,
 ) {
   const byName = new Map(abilities.map((one) => [one.contract.name, one]));
   const problems: Array<string> = [];

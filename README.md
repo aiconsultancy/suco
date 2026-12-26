@@ -144,6 +144,7 @@ This gives `{ "value": ["example.invalid"] }`. `suco code -` reads the program f
 | Run       | One execution, linked to the run that called it           | `packages/core/src/runs/`      |
 | Catalogue | The abilities that agents and people can find             | `packages/core/src/catalogue/` |
 | Namespace | Who an added ability is from, as in `laranja/say-hello`   | `packages/library/`            |
+| Workflow  | An ability of steps in a YAML file, without code          | `packages/workflows/`          |
 
 ## Run history
 
@@ -255,7 +256,7 @@ the ability: in `SUCO_DATA`, or in the database of an Alchemy program.
 ## Your own abilities
 
 Suco also loads the abilities in `~/.agents/abilities`, for all your projects. Each
-has a folder with its name, and two files:
+has a folder with its name, and two files, or [one without code](#workflows):
 
 ```ts
 // ~/.agents/abilities/say-hello/contract.ts
@@ -290,6 +291,58 @@ its results there.
 **Suco runs the code of each folder at each start, with your rights.** So put only
 abilities there that you trust. If one does not work, Suco leaves it out with a
 warning, and the others still work. Your ability cannot replace one of Suco.
+
+### Workflows
+
+If an ability only joins others, it needs no code. Put its steps in a `workflow.yaml` or a
+`workflow.jsonc`, in place of the two files:
+
+```yaml
+# ~/.agents/abilities/find-down-hosts/workflow.yaml
+description: Which of these hosts do not answer?
+input:
+  hosts: { type: array, items: { type: string } }
+steps:
+  - id: down
+    each: { $from: input.hosts }
+    as: host
+    atOnce: 8
+    steps:
+      - id: ping
+        run: ping-host
+        with: { host: { $from: host } }
+        catch:
+          PingUnavailable: { output: { reachable: false } }
+      - id: answer
+        match: { $from: ping.reachable }
+        cases:
+          - matches: false
+            output: { $text: [{ $from: host }, " does not answer"] }
+        else: skip
+    output: { $from: answer }
+output:
+  down: { $from: down }
+```
+
+| Part                     | What it does                                                                                                      |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `input`                  | The type of each input, as in JSON Schema. A caller can leave out one that has a `default`                        |
+| `run`, `with`, `catch`   | Calls an ability. `catch` has the steps and the output for an error of it, which has the name `error` there       |
+| `each`, `as`, `atOnce`   | Does its steps for each item of a list, one after the other, or `atOnce`                                          |
+| `match`, `cases`, `else` | Takes the first case that fits. `else` is a block, or `skip`                                                      |
+| `matches`                | The fields that must be equal, or `$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt`, `$gte`                          |
+| `$from`, `$text`         | A value of the input or of an earlier step, and a text of several parts. For data with such a key, write `$$from` |
+
+The abilities that it can call are those of Suco, and those in the folders beside it, also other
+workflows. The rest of its contract comes from them: the output, the errors, the secrets and the effect.
+
+**Suco checks a workflow before it runs.** A wrong name, a wrong type or a value that can be missing
+is a problem with its place, such as `steps[0].with.host: a number is not a text`. What Suco cannot know
+before, such as the content of a config file, it checks when the step runs. Then the workflow ends
+with the error `StepRefused`.
+
+There is no code in a workflow, and Suco never reads a value from outside as a part of it. If you
+need to calculate something, write an ability for it, and call that one.
 
 ### Find work that agents repeat
 
