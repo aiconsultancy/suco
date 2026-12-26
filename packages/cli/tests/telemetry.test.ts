@@ -1,107 +1,15 @@
 import { expect, test } from "bun:test";
-import { fileURLToPath } from "node:url";
-import { BunServices } from "@effect/platform-bun";
-import { Clock, Effect, FileSystem, Schema, type Scope, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { Effect, FileSystem, Schema } from "effect";
+import {
+  AS_JSON,
+  collector,
+  run,
+  spansIn,
+  sucoFor,
+  TRACES,
+} from "./fixtures/collector.ts";
 
-const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
-
-const Attributes = Schema.Array(
-  Schema.Struct({
-    key: Schema.String,
-    value: Schema.Record(Schema.String, Schema.Unknown),
-  }),
-);
-const Span = Schema.Struct({
-  name: Schema.String,
-  traceId: Schema.String,
-  spanId: Schema.String,
-  parentSpanId: Schema.optionalKey(Schema.String),
-  attributes: Attributes,
-  events: Schema.Array(Schema.Unknown),
-  status: Schema.Record(Schema.String, Schema.Unknown),
-});
-const Sent = Schema.fromJsonString(
-  Schema.Struct({
-    resourceSpans: Schema.Array(
-      Schema.Struct({
-        scopeSpans: Schema.Array(Schema.Struct({ spans: Schema.Array(Span) })),
-      }),
-    ),
-  }),
-);
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
-
-interface Got {
-  readonly path: string;
-  readonly type: string | null;
-  readonly body: string;
-}
-
-/** A collector that keeps what it gets, and answers after `delay` milliseconds. */
-const collector = (delay = 0) =>
-  Effect.acquireRelease(
-    Effect.sync(() => {
-      const got: Array<Got> = [];
-      const server = Bun.serve({
-        hostname: "127.0.0.1",
-        port: 0,
-        fetch: async (request) => {
-          const body = await request.text();
-          const type = request.headers.get("content-type");
-          got.push({ path: new URL(request.url).pathname, type, body });
-          await Bun.sleep(delay);
-          return Response.json({});
-        },
-      });
-      return { got, server, url: `http://127.0.0.1:${server.port ?? 0}` };
-    }),
-    ({ server }) => Effect.promise(() => server.stop(true)),
-  );
-
-/** Suco in a new folder, with these variables and no others. */
-const sucoFor = Effect.fnUntraced(function* (endpoint: string) {
-  const fs = yield* FileSystem.FileSystem;
-  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const folder = yield* fs.makeTempDirectoryScoped();
-  const suco = Effect.fnUntraced(function* (
-    env: Readonly<Record<string, string>>,
-    ...args: ReadonlyArray<string>
-  ) {
-    const start = yield* Clock.currentTimeMillis;
-    const { stdout, stderr } = yield* spawner.spawn(
-      ChildProcess.make(MAIN, args, {
-        cwd: folder,
-        env: {
-          HOME: folder,
-          SUCO_DATA: "memory",
-          OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
-          ...env,
-        },
-        extendEnv: true,
-      }),
-    );
-    const textOf = (stream: typeof stdout) =>
-      stream.pipe(Stream.decodeText, Stream.mkString);
-    const [output, problem] = yield* Effect.all(
-      [textOf(stdout), textOf(stderr)],
-      { concurrency: "unbounded" },
-    );
-    const milliseconds = (yield* Clock.currentTimeMillis) - start;
-    return { output, problem, milliseconds };
-  }, Effect.scoped);
-  return { suco, folder };
-});
-
-const run = <A, E>(
-  work: Effect.Effect<A, E, BunServices.BunServices | Scope.Scope>,
-) =>
-  Effect.runPromise(
-    work.pipe(Effect.scoped, Effect.provide(BunServices.layer)),
-  );
-
-const TRACES = { OTEL_TRACES_EXPORTER: "otlp" };
-const AS_JSON = { ...TRACES, OTEL_EXPORTER_OTLP_PROTOCOL: "http/json" };
 /** An ability of the user, whose author puts texts in each place of a span. */
 const LEAKY = {
   contract: `import { Schema } from "effect";
@@ -162,16 +70,7 @@ test(
         yield* fs.writeFileString(`${leaky}/live.ts`, LEAKY.live);
         yield* call("leaky", {});
 
-        const sent = got.filter(({ path }) => path === "/v1/traces");
-        const traces = yield* Effect.forEach(sent, ({ body }) =>
-          Schema.decodeEffect(Sent)(body).pipe(
-            Effect.map(({ resourceSpans }) =>
-              resourceSpans
-                .flatMap(({ scopeSpans }) => scopeSpans)
-                .flatMap(({ spans }) => spans),
-            ),
-          ),
-        );
+        const traces = yield* spansIn(got);
         const [chain = [], failed = [], linear = [], own = []] = traces;
         expect(own.map(({ name }) => name)).toEqual([
           "a part",
@@ -219,6 +118,7 @@ test(
           "http.request.method",
           "http.response.status_code",
         ]);
+        const sent = got.filter(({ path }) => path === "/v1/traces");
         expect(sent.map(({ body }) => body).join("\n")).not.toMatch(
           /secret|127\.0\.0\.1|report\.json/u,
         );

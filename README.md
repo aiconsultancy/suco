@@ -196,6 +196,22 @@ of the error if it failed. **There are no inputs, outputs, addresses, paths or m
 trace.** All names in it come from code: of Suco, or of the author of an ability. With
 `OTEL_LOGS_EXPORTER=otlp`, Suco also sends its log, which does have texts.
 
+To join separate calls in one trace, give each the same name:
+
+```sh
+suco run ping-host --input '{"host":"example.com"}' --trace release-2.4
+suco run ping-host --input '{"host":"example.org"}' --trace release-2.4
+```
+
+An agent does this with the field `_suco`, which each ability takes beside its own input:
+`{"host":"example.com","_suco":{"trace":"release-2.4"}}`. For a whole shell, set `SUCO_TRACE`.
+
+The same name in another session is another trace. Suco finds the session of OpenCode, Codex and
+Claude Code by itself. `--session`, `session` in `_suco`, or `SUCO_SESSION` sets another one.
+Without a session, the name counts for one day in one project. The name and the session are in the
+trace, so do not put a secret in them. If a call has no name, Suco takes the trace of the agent or of
+the variable `TRACEPARENT`, if there is one.
+
 To see them on your computer, start the dashboard of Aspire, and open http://localhost:18888:
 
 ```sh

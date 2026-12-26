@@ -108,7 +108,17 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
       // Suco checks these rules, so an agent does not have to read them.
       const { inputSchema, outputSchema } = tool("ping-host") ?? {};
       const host = { type: "string" };
-      expect(inputSchema).toMatchObject({ properties: { host } });
+      const string = { type: "string" };
+      const _suco = {
+        type: "object",
+        properties: { session: string, trace: string },
+        additionalProperties: false,
+      };
+      expect(inputSchema?.["properties"]).toEqual({ host, _suco });
+      expect(tool("code")?.inputSchema["properties"]).toEqual({
+        program: string,
+        _suco,
+      });
       expect(outputSchema).toMatchObject({ properties: { host } });
       const pattern = ["properties", "host", "pattern"];
       expect(inputSchema).not.toHaveProperty(pattern);

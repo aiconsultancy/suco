@@ -15,7 +15,9 @@ const PUBLIC: ReadonlyArray<string> = [
   "gen_ai.tool.name",
   "http.request.method",
   "http.response.status_code",
+  "session.id",
   "suco.ability.effect",
+  "suco.trace",
 ];
 
 /** The span without texts. An error has its name, and not its message or its stack. */
