@@ -35,11 +35,10 @@ const decode = Schema.decodeUnknownSync(RunOnHosts.contract.output);
 let folder = "";
 let server: Bun.Subprocess | undefined;
 
-const keyIn = (name: string) => {
+const keyIn = (name: string, type = "ed25519") => {
   const path = join(folder, name);
-  Bun.spawnSync(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", path]);
-  const [type, key] = readFileSync(`${path}.pub`, "utf8").split(" ");
-  return `${String(type)} ${String(key)}`;
+  Bun.spawnSync(["ssh-keygen", "-q", "-t", type, "-N", "", "-f", path]);
+  return readFileSync(`${path}.pub`, "utf8").split(" ").slice(0, 2).join(" ");
 };
 
 /** Run the ability as an agent does, with an SSH server on this computer. */
@@ -98,6 +97,8 @@ beforeAll(async () => {
       "RequestTTY force",
       "RemoteCommand echo another",
       `KnownHostsCommand "/bin/cat" "${folder}/trusted"`,
+      "Host localhost",
+      "StrictHostKeyChecking no",
       "",
     ].join("\n"),
   );
@@ -199,6 +200,11 @@ test.skipIf(SSHD === null)(
             hostKeys: [keyIn("other")],
             acceptNewHostKey: true,
           }),
+          // For this name, the user takes each key.
+          here("other type", {
+            address: "localhost",
+            hostKeys: [keyIn("ecdsa", "ecdsa")],
+          }),
           here("nobody there", { ...trusted, port: 1 }),
         ],
         script,
@@ -216,6 +222,14 @@ test.skipIf(SSHD === null)(
           problem: "not reached",
         },
         {
+          name: "other type",
+          ok: false,
+          exitCode: null,
+          stdout: "",
+          stderr: expect.stringContaining("Host key verification failed"),
+          problem: "not reached",
+        },
+        {
           name: "nobody there",
           ok: false,
           exitCode: null,
@@ -224,7 +238,7 @@ test.skipIf(SSHD === null)(
           problem: "not reached",
         },
       ],
-      failed: ["other key", "nobody there"],
+      failed: ["other key", "other type", "nobody there"],
     });
     // Its own file is gone, and no other one.
     expect(readdirSync(join(folder, "far away"))).toHaveLength(1);
