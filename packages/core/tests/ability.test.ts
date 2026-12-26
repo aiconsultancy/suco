@@ -8,6 +8,7 @@ import {
   Effect,
   Exit,
   Fiber,
+  Function,
   Layer,
   Option,
   Schema,
@@ -412,6 +413,59 @@ test("an ability gets each field of its input, also of a later member of a union
     Effect.provide(
       Catalogue.layer([ShowLive]).pipe(Layer.provide(RunLog.layerNoop)),
     ),
+    Effect.runPromise,
+  );
+});
+
+test("code that gives no effect ends only its own call, and an interrupt still reaches it", () => {
+  class Broken extends Ability("broken", {
+    description: "Made for a test.",
+    effect: "reads",
+    input: { waits: Schema.Boolean },
+    output: {},
+  }) {}
+  const ended: Array<string> = [];
+  const notAnEffect: Effect.Effect<Record<string, never>> = Function.cast(5);
+  const notABuild = Effect.flatMap(
+    Effect.succeed(6),
+    Function.cast<
+      number,
+      Effect.Effect<() => Effect.Effect<Record<string, never>>>
+    >,
+  );
+  const BrokenLive = Broken.live(
+    Effect.succeed(({ waits }) =>
+      waits
+        ? Effect.never.pipe(
+            Effect.onInterrupt(() => Effect.sync(() => ended.push("stopped"))),
+          )
+        : notAnEffect,
+    ),
+  );
+  const log = Layer.succeed(RunLog, {
+    record: (_, run) =>
+      Effect.onExit(run, ({ _tag }) => Effect.sync(() => ended.push(_tag))),
+    recent: () => Effect.succeed([]),
+  });
+  return Effect.gen(function* () {
+    const broken = yield* Broken;
+    const exit = yield* Effect.exit(broken({ waits: false }));
+    expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
+      "Not a valid effect: 5",
+    );
+    const start = Broken.live(notABuild).layer.pipe(
+      Layer.provide(log),
+      Layer.build,
+      Effect.scoped,
+    );
+    const started = yield* Effect.exit(start);
+    expect(Exit.isFailure(started) && Cause.pretty(started.cause)).toContain(
+      "Not a valid effect: 6",
+    );
+    yield* broken({ waits: true }).pipe(Effect.timeoutOption("10 millis"));
+    expect(ended).toEqual(["Failure", "stopped", "Failure"]);
+  }).pipe(
+    Effect.provide(BrokenLive.layer.pipe(Layer.provide(log))),
     Effect.runPromise,
   );
 });

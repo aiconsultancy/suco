@@ -201,6 +201,13 @@ const showOnly =
     );
   };
 
+/**
+ * Effect ends a fiber at once if its code gives a value that is not an effect, and then nothing
+ * reports it. In a fiber of its own, an ability cannot end its caller like that.
+ */
+const inOwnFiber = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.raceAllFirst([effect]);
+
 /** `Schema.Struct({})` accepts any value, so no fields means a closed object. */
 function structOf<F extends PureFields>(
   fields: F,
@@ -428,7 +435,7 @@ export const Ability = <
         const log = yield* RunLog;
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
-        const handler = yield* build.pipe(showOnly(uses));
+        const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
         const secrets = yield* readSecrets(options.secrets);
         // It can get a secret of an ability that it uses in its own input.
         const hide = yield* hideSecrets(yield* readSecrets(contract.secrets));
@@ -465,7 +472,10 @@ export const Ability = <
                 Effect.catch(violation("input")),
                 // The checked copy lacks a field that only a later member of a union has.
                 Effect.andThen(
-                  Effect.suspend(() => handler(value, own)).pipe(showOnly([])),
+                  Effect.suspend(() => handler(value, own)).pipe(
+                    showOnly([]),
+                    inOwnFiber,
+                  ),
                 ),
                 Effect.catch((failure) =>
                   checkError(failure).pipe(
