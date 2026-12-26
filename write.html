@@ -79,7 +79,7 @@
       <main id="content">
         <article><h1 id="write-an-ability">Write an ability</h1>
 <p>An ability is a folder with its name and two files. <code>contract.ts</code> says what the ability does, and
-<code>live.ts</code> does it. If an ability only joins other abilities, write a <a href="workflows.html">workflow</a> instead.</p>
+<code>run.ts</code> does it. If an ability only joins other abilities, write a <a href="workflows.html">workflow</a> instead.</p>
 <p>You can also ask your agent: &quot;Make a Suco ability that …&quot;. The Suco skill tells it how.</p>
 <h2 id="choose-the-place">Choose the place<a class="anchor" href="#choose-the-place" aria-label="Link to this part">#</a></h2>
 <div class="table"><table>
@@ -121,20 +121,22 @@ there that you trust.</p>
 </table></div>
 <p>Only <code>description</code>, <code>effect</code>, <code>input</code> and <code>output</code> are required.</p>
 <h2 id="write-the-behaviour">Write the behaviour<a class="anchor" href="#write-the-behaviour" aria-label="Link to this part">#</a></h2>
-<div class="code"><pre><code><span class="remark">// ~/.agents/abilities/say-hello/live.ts</span>
+<div class="code"><pre><code><span class="remark">// ~/.agents/abilities/say-hello/run.ts</span>
 <span class="word">import</span> { Effect } <span class="word">from</span> <span class="text">&quot;effect&quot;</span>;
 <span class="word">import</span> { SayHello } <span class="word">from</span> <span class="text">&quot;./contract.ts&quot;</span>;
 
-<span class="word">export</span> <span class="word">const</span> SayHelloLive = SayHello.live(
+<span class="word">export</span> <span class="word">const</span> SayHelloImplementation = SayHello.implement(
   Effect.succeed(({ name }) =&gt; Effect.succeed({ text: <span class="text">`Hello ${name}`</span> })),
 );
 </code></pre></div>
-<p><code>live</code> takes an Effect that returns the function that does the work. Get what the function needs in that
+<p><code>implement</code> takes an Effect that returns the function that does the work. Get what the function needs in that
 Effect, such as another ability or a function that runs programs.</p>
 <p>Now run it:</p>
 <div class="code"><pre><code><span class="word">suco</span> run say-hello --input <span class="text">'{&quot;name&quot;:&quot;you&quot;}'</span>
 </code></pre></div>
 <p>If an ability does not work, Suco leaves it out with a warning. The other abilities still work.</p>
+<p>Before Suco 0.7.0, <code>run.ts</code> had the name <code>live.ts</code>, and <code>implement</code> the name <code>live</code>. The old names still
+work, with a warning.</p>
 <h2 id="call-another-ability">Call another ability<a class="anchor" href="#call-another-ability" aria-label="Link to this part">#</a></h2>
 <p>This ability runs <code>ping-host</code> for two hosts at the same time:</p>
 <div class="code"><pre><code><span class="remark">// ~/.agents/abilities/compare-hosts/contract.ts</span>
@@ -151,12 +153,12 @@ Effect, such as another ability or a function that runs programs.</p>
   uses: [PingHost],
 }) {}
 </code></pre></div>
-<div class="code"><pre><code><span class="remark">// ~/.agents/abilities/compare-hosts/live.ts</span>
+<div class="code"><pre><code><span class="remark">// ~/.agents/abilities/compare-hosts/run.ts</span>
 <span class="word">import</span> { Effect } <span class="word">from</span> <span class="text">&quot;effect&quot;</span>;
 <span class="word">import</span> { PingHost } <span class="word">from</span> <span class="text">&quot;suco/hosts&quot;</span>;
 <span class="word">import</span> { CompareHosts } <span class="word">from</span> <span class="text">&quot;./contract.ts&quot;</span>;
 
-<span class="word">export</span> <span class="word">const</span> CompareHostsLive = CompareHosts.live(
+<span class="word">export</span> <span class="word">const</span> CompareHostsImplementation = CompareHosts.implement(
   Effect.gen(<span class="word">function</span>* () {
     <span class="word">const</span> pingHost = <span class="word">yield</span>* PingHost;
 

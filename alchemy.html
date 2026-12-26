@@ -117,7 +117,7 @@ field, such as a pattern. A step accepts that. A tool call crashes, after the ab
 <h2 id="provide-the-abilities">Provide the abilities<a class="anchor" href="#provide-the-abilities" aria-label="Link to this part">#</a></h2>
 <p>The program must provide the <code>layer</code> of each ability, and what that layer needs:</p>
 <ul>
-<li><code>InspectRunsLive.layer</code> and the other abilities are in the areas of Suco, such as
+<li><code>InspectRunsImplementation.layer</code> and the other abilities are in the areas of Suco, such as
 <code>@aiconsultancy/suco/history</code>.</li>
 <li><code>sqlHistory</code> keeps the run history, and <code>sqlState</code> keeps the state, in the SQL database of your program.</li>
 </ul>
@@ -127,8 +127,8 @@ field, such as a pattern. A step accepts that. A tool call crashes, after the ab
 
 <span class="word">const</span> d1 = <span class="word">yield</span> * Cloudflare.D1.QueryDatabase(Database);
 <span class="word">const</span> abilities = Layer.mergeAll(
-  CountVisitsLive.layer,
-  InspectRunsLive.layer,
+  CountVisitsImplementation.layer,
+  InspectRunsImplementation.layer,
 ).pipe(
   Layer.provide([sqlHistory({ keepFor: <span class="text">&quot;7 days&quot;</span> }), sqlState]),
   Layer.provide(SQL.D1Layer(d1)),

@@ -108,7 +108,7 @@ not in a repository. If you move a project, its abilities start without state.</
   state: { fields: { calls: Schema.Int }, initial: { calls: 0 } },
 }) {}
 
-<span class="word">export</span> <span class="word">const</span> CountCallsLive = CountCalls.live(
+<span class="word">export</span> <span class="word">const</span> CountCallsImplementation = CountCalls.implement(
   Effect.succeed((_, state) =&gt;
     <span class="remark">// It returns the output, and then the new state. `state.get` only reads.</span>
     state.modify(({ calls }) =&gt; [{ calls: calls + 1 }, { calls: calls + 1 }]),

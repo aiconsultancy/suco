@@ -93,7 +93,7 @@ of it is one trace.</p>
 <tr><th>Way to compose</th><th>Form</th><th>Use it for</th></tr>
 </thead>
 <tbody>
-<tr><td>TypeScript ability</td><td><code>contract.ts</code> and <code>live.ts</code></td><td>All that needs code. This exists.</td></tr>
+<tr><td>TypeScript ability</td><td><code>contract.ts</code> and <code>run.ts</code></td><td>All that needs code. This exists.</td></tr>
 <tr><td>Declared workflow</td><td><code>workflow.yaml</code> or <code>workflow.jsonc</code></td><td>Steps that repeat, and need no code</td></tr>
 <tr><td>Ad hoc program</td><td>JavaScript in the tool <code>code</code></td><td>A job for once, or one that needs calculation</td></tr>
 </tbody>
@@ -306,7 +306,7 @@ attempt, for APIs that know such keys.</li>
 </thead>
 <tbody>
 <tr><td>The file</td><td>One <code>Schema</code>, which also gives the JSON Schema for editors</td></tr>
-<tr><td>A workflow</td><td><code>Ability(...).live(...)</code>, as each other ability</td></tr>
+<tr><td>A workflow</td><td><code>Ability(...).implement(...)</code>, as each other ability</td></tr>
 <tr><td><code>run</code> and <code>catch</code></td><td>The ability itself, and <code>Effect.catchTag</code></td></tr>
 <tr><td><code>each</code> and <code>atOnce</code></td><td><code>Effect.forEach</code> with <code>concurrency</code>. What writes is <code>uninterruptible</code></td></tr>
 <tr><td>Session and trace</td><td><code>Context.Reference</code>, <code>Effect.annotateSpans</code> and <code>Effect.withParentSpan</code></td></tr>
@@ -316,7 +316,7 @@ attempt, for APIs that know such keys.</li>
 </tbody>
 </table></div>
 <h2 id="convert-to-typescript">Convert to TypeScript<a class="anchor" href="#convert-to-typescript" aria-label="Link to this part">#</a></h2>
-<p>This is not built yet. A new command, <code>eject</code>, will write <code>contract.ts</code> and <code>live.ts</code> from a workflow, in the form of
+<p>This is not built yet. A new command, <code>eject</code>, will write <code>contract.ts</code> and <code>run.ts</code> from a workflow, in the form of
 <a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-deploy"><code>check-deploy</code></a>. It goes one way only.</p>
 <h2 id="benchmark">Benchmark<a class="anchor" href="#benchmark" aria-label="Link to this part">#</a></h2>
 <p>One job, with the same operations behind each way: check six services, open the tickets that are
