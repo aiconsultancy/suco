@@ -32,7 +32,7 @@ interface World {
    * A guest that does not hear that it should stop, a full disk, or a task that does nothing. Or
    * `paused`, which Proxmox refuses before it makes a task.
    */
-  readonly problem: "" | "deaf" | "full" | "lazy" | "paused";
+  readonly problem: "" | "deaf" | "full" | "lazy" | "paused" | "strange";
 }
 
 /**
@@ -73,6 +73,7 @@ if (world.problem === "paused") refuse("VM is paused - cannot shutdown");
 let end = "OK";
 const become = (status) => { if (world.ha === undefined) world.status[id] = status; else world.next = status; };
 if (world.problem === "lazy") end = "WARNINGS: 1";
+else if (world.problem === "strange") end = "WARNINGS in the driver of the storage";
 else if (place === "status/start") become("running");
 else if (place === "status/shutdown") {
   if (world.problem === "deaf" && !flag("forceStop")) end = "VM quit/powerdown failed - got timeout";
@@ -327,6 +328,12 @@ test("a task that fails, or does nothing, is not a success", () => {
     ["lazy", "delete-proxmox-snapshot", first, "still has the snapshot first"],
     ["lazy", "start-proxmox-guest", { guest: 201 }, "stopped, and not running"],
     ["lazy", "stop-proxmox-guest", { guest: 103 }, "running, and not stopped"],
+    [
+      "strange",
+      "create-proxmox-snapshot",
+      snapshot,
+      "WARNINGS in the driver of the storage",
+    ],
   ] as const) {
     make({ problem });
     expect(run(name, input)).toMatchObject(failure(reason));
@@ -351,6 +358,19 @@ test("a guest that HA manages is waited for", () => {
   expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
     changed: true,
   });
+  const first = { guest: 103, snapshot: "first", start: true };
+  make({ ha: 3, status: { 103: "stopped" } });
+  expect(run("restore-proxmox-snapshot", first)).toMatchObject({
+    status: "running",
+  });
+  // Nobody waits for a task that has failed: one look before it, and one after it.
+  make({ ha: 3, problem: "deaf" });
+  write("log", "");
+  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject(
+    failure("got timeout"),
+  );
+  const log = readFileSync(join(folder, "log"), "utf8");
+  expect(log.match(/status\/current/gu)).toHaveLength(2);
 }, 60_000);
 
 test("a container keeps no memory, and a template does not change", () => {
@@ -376,7 +396,18 @@ test("it says so if Proxmox can still be at work without the connection", () => 
     run("restore-proxmox-snapshot", { guest: 103, snapshot: "first" }),
   ).toMatchObject(failure("Proxmox can still be at work"));
   rmSync(join(folder, "cut"));
-  write("ssh", "#!/bin/sh\necho 'No route to host' >&2\nexit 255\n");
+  // It finds the guest, and then there is no connection for the change.
+  make();
+  write(
+    "ssh",
+    `#!/bin/sh
+while [ "$1" != -- ]; do shift; done
+shift 2
+cat >"$FAKES/in"
+grep -q "read_status()" "$FAKES/in" && { echo "No route to host" >&2; exit 255; }
+sh -c "$*" <"$FAKES/in"
+`,
+  );
   expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
     error: { reason: "not reached: No route to host" },
   });

@@ -14,9 +14,12 @@ export interface Change {
 const followHa = (until: string) => `for _ in $(seq 120); do
   case "$now" in
     *'"status":"${until}"'*) break ;;
-    *'"managed":1'*) sleep 2; now=$(read_status) ;;
+    *'"managed":1'*) ;;
     *) break ;;
   esac
+  case "$task" in *'"exitstatus":"OK"'* | *'"exitstatus":"WARNINGS: '*) ;; *) break ;; esac
+  sleep 2
+  now=$(read_status)
 done
 `;
 
@@ -52,7 +55,7 @@ export const outcomeOf = (
   { until }: Change,
 ): Effect.Effect<string, string> => {
   const end = task.exitstatus ?? "Proxmox is still at work on it";
-  if (end !== "OK" && !end.startsWith("WARNINGS")) {
+  if (end !== "OK" && !/^WARNINGS: \d+$/u.test(end)) {
     return Effect.fail(end);
   }
   return until === undefined || now.status === until
