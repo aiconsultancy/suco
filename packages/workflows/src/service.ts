@@ -3,6 +3,7 @@ import { Jsonc, Yaml } from "effect/encoding";
 import { Ability, type AbilityImplementation } from "suco";
 import { StepRefused, WorkflowInvalid } from "./errors.ts";
 import { checkWorkflow } from "./internal/check.ts";
+import { problemsIn } from "./internal/problems.ts";
 import { makeRunBlock } from "./internal/run.ts";
 import { isFields } from "./internal/values.ts";
 import { type Block, type Step, Workflow } from "./schemas.ts";
@@ -23,14 +24,19 @@ const decode = Schema.decodeUnknownEffect(Workflow, {
   errors: "all",
 });
 
-const invalid = ({ message }: { readonly message: string }) =>
-  WorkflowInvalid.make({ problems: [message] });
-
 /** Read the text of a workflow. This says nothing yet about the abilities in it. */
 export const readWorkflow = (text: string, format: keyof typeof PARSE) =>
   Effect.fromResult(PARSE[format](text)).pipe(
-    Effect.flatMap(decode),
-    Effect.mapError(invalid),
+    Effect.mapError(({ message }) =>
+      WorkflowInvalid.make({ problems: [message] }),
+    ),
+    Effect.flatMap((data) =>
+      decode(data).pipe(
+        Effect.mapError(({ issue }) =>
+          WorkflowInvalid.make({ problems: problemsIn(issue) }),
+        ),
+      ),
+    ),
   );
 
 /** An ability that a workflow can call. */
