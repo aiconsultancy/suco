@@ -48,14 +48,15 @@ abilities of one area. All of them have their own sources and tests, and one `pa
 | Change what a Worker imports: `packages/alchemy` and all in `tsconfig.portable.json` | `packages/alchemy/AGENTS.md` |
 | Change the command, its start or the MCP server                                      | `packages/cli/AGENTS.md`     |
 
-| Folder             | What it has                                                               | What it can use       |
-| ------------------ | ------------------------------------------------------------------------- | --------------------- |
-| `packages/core`    | What an ability is, its runs, its state, the catalogue and shared indexes | Nothing               |
-| `packages/local`   | Keeps runs and state on this computer, in SQLite                          | core                  |
-| `packages/library` | Abilities in folders: loads, adds, trusts and shares them                 | core                  |
-| `packages/alchemy` | Makes abilities a part of an Alchemy program                              | core                  |
-| `packages/cli`     | The `suco` command and its MCP server. Only it puts all others together   | All                   |
-| `providers/<name>` | The abilities of one area, and the client that they share                 | core, other providers |
+| Folder               | What it has                                                               | What it can use       |
+| -------------------- | ------------------------------------------------------------------------- | --------------------- |
+| `packages/core`      | What an ability is, its runs, its state, the catalogue and shared indexes | Nothing               |
+| `packages/local`     | Keeps runs and state on this computer, in SQLite                          | core                  |
+| `packages/workflows` | Abilities from steps in a file, without code                              | core                  |
+| `packages/library`   | Abilities in folders: loads, adds, trusts and shares them                 | core, workflows       |
+| `packages/alchemy`   | Makes abilities a part of an Alchemy program                              | core                  |
+| `packages/cli`       | The `suco` command and its MCP server. Only it puts all others together   | All                   |
+| `providers/<name>`   | The abilities of one area, and the client that they share                 | core, other providers |
 
 - **Public names.** Import another package only by its name, such as `suco`, `suco/runs` or
   `suco/files`, as an ability of a user does. The root `package.json` lists the names in
