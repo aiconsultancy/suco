@@ -1,0 +1,84 @@
+import { Array, Effect, Option, Schema } from "effect";
+import { Jsonc, Yaml } from "effect/encoding";
+import { Ability, type AbilityImplementation } from "suco";
+import { StepRefused, WorkflowInvalid } from "./errors.ts";
+import { checkWorkflow } from "./internal/check.ts";
+import { makeRunBlock } from "./internal/run.ts";
+import { isFields } from "./internal/values.ts";
+import { Workflow } from "./schemas.ts";
+
+const PARSE = {
+  yaml: Yaml.parse,
+  jsonc: (text: string) => Jsonc.parse(text, { allowTrailingComma: true }),
+};
+
+const decode = Schema.decodeUnknownEffect(Workflow, {
+  onExcessProperty: "error",
+  errors: "all",
+});
+
+const invalid = ({ message }: { readonly message: string }) =>
+  WorkflowInvalid.make({ problems: [message] });
+
+/** Read the text of a workflow. This says nothing yet about the abilities in it. */
+export const readWorkflow = (text: string, format: keyof typeof PARSE) =>
+  Effect.fromResult(PARSE[format](text)).pipe(
+    Effect.flatMap(decode),
+    Effect.mapError(invalid),
+  );
+
+/**
+ * Make an ability of a workflow. It can use only `abilities`. The file has no code, and nothing
+ * in it is run as code.
+ */
+export const workflowAbility = Effect.fnUntraced(function* <Err, R>(
+  name: string,
+  file: Workflow,
+  abilities: ReadonlyArray<AbilityImplementation<Err, R>>,
+) {
+  const byName = new Map(abilities.map((one) => [one.contract.name, one]));
+  const problems: Array<string> = [];
+  const { input, output, defaults, uses, errors } = checkWorkflow(
+    file,
+    (used) => byName.get(used)?.contract,
+    (place, problem) => {
+      if (problem !== undefined) {
+        problems.push(`${place}: ${problem}`);
+      }
+    },
+  );
+  if (Array.isArrayNonEmpty(problems)) {
+    return yield* WorkflowInvalid.make({ problems });
+  }
+  const used = abilities.filter(({ contract }) => uses.has(contract));
+  const Declared = Ability(name, {
+    description: file.description,
+    // The abilities that it uses can make this stronger.
+    effect: "reads",
+    input,
+    output,
+    errors: [...errors, StepRefused],
+    uses: used,
+  });
+  const restore = Schema.decodeUnknownEffect(
+    Schema.toCodecJson(Declared.contract.error),
+  );
+  return Declared.live(
+    Effect.gen(function* () {
+      const bound = yield* Effect.forEach(used, (one) => one.bound);
+      const runBlock = makeRunBlock(
+        new Map(bound.map((one) => [one.contract.name, one])),
+      );
+      return (given) =>
+        runBlock(file, { input: { ...defaults, ...given } }, "").pipe(
+          // The check has refused an output that has no fields.
+          Effect.map(Option.filter(isFields)),
+          Effect.map(Option.getOrElse(() => ({}))),
+          // The caller gets the same error as from the ability itself.
+          Effect.catchTag("AbilityFailed", ({ error }) =>
+            restore(error).pipe(Effect.orDie, Effect.flatMap(Effect.fail)),
+          ),
+        );
+    }),
+  );
+});

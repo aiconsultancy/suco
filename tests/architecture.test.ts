@@ -30,6 +30,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [LOCAL]: [RUNS, STATE],
   [LIBRARY]: [ABILITY, SHARING],
   "packages/alchemy/src": [ABILITY, RUNS, STATE],
+  "packages/workflows/src": [ABILITY],
   "packages/cli/src": [
     ABILITY,
     CATALOGUE,
@@ -51,7 +52,7 @@ const NAME = "[a-z][a-z0-9-]*";
 const SLICE = `(?:index|service|errors|schemas|internal/${NAME})`;
 const PLACES = [
   `packages/core/src/${NAME}/${SLICE}`,
-  `packages/(?:alchemy|library|local)/src/${SLICE}`,
+  `packages/(?:alchemy|library|local|workflows)/src/${SLICE}`,
   `packages/cli/src/${NAME}`,
   `providers/${NAME}/(?:index|client/${SLICE}|src/${NAME}/${NAME})`,
 ].map((place) => new RegExp(`^${place}\\.ts$`, "u"));

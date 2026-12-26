@@ -62,7 +62,7 @@ export interface AbilityContract<
   readonly uses: ReadonlyArray<AbilityContract>;
   readonly input: Input;
   readonly output: Output;
-  readonly errors: ReadonlyArray<Schema.Top & { readonly identifier: string }>;
+  readonly errors: ReadonlyArray<TaggedError>;
   /** All of `errors`, as one Schema. */
   readonly error: Failure;
   /** What it remembers between calls. */

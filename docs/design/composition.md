@@ -1,7 +1,7 @@
 # Composition: workflows, programs and traces
 
-Status: agreed, and not built yet. A prototype ran the examples below against
-`ping-host`, `ensure-linear-issue` and an emulated Linear.
+Status: agreed. Step 1 is built, and of step 2 the check and the run, in `packages/workflows`. A
+prototype ran the examples below against `ping-host`, `ensure-linear-issue` and an emulated Linear.
 
 ## Goal
 
@@ -81,8 +81,10 @@ For one host that answers, one that does not, and one that Linear refuses, it gi
 - **Keys with `$` are from Suco. All else is data.** `$from` gives a value of the input or of an
   earlier step. `$text` joins texts, numbers and booleans. For data with such a key, write it with
   two: `$$schema`.
+- **An input has a type of JSON Schema.** A caller can leave out only one that has a `default`, so
+  each input has a value in the steps.
 - **A condition compares, and does not calculate.** `matches` has the fields that must be equal, and
-  says nothing about the others.
+  says nothing about the others. A value in it can be a `$from` or a `$text` too.
   For more there are `$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt` and `$gte`. There are no
   regular expressions.
 - **`catch` names an error of the ability**, and its block can read the fields of it, as in
@@ -111,10 +113,13 @@ effect of all its abilities. It refuses, with the place in the file:
   step can be left out
 - an ability or an error that does not exist
 - a case that can never fit
-- a key that is there two times, or that Suco does not know
+- a key that Suco does not know, and in YAML one that is there two times
 - a workflow that calls itself, also through another one. So each workflow ends
 
-Rules such as `pattern` are checked when the step runs, as today. A prototype of this check, for
+Rules such as `pattern` are checked in the file for a value that is written there, and else when the
+step runs. The same is true for a value that can be anything, such as the content of a config file. If
+it does not fit then, the workflow ends with the error `StepRefused`, which has the place of the
+step. A prototype of this check, for
 a smaller form of the file, had the right result in 22 of 22 cases.
 
 ## Ad hoc
