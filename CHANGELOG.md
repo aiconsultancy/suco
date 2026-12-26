@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.5.0](https://github.com/aiconsultancy/suco/compare/v0.4.0...v0.5.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* `RunLog.recent` of `suco/runs` takes a query, such as `{ ability: "ping-host" }`, and not a name. `RunHistoryUnavailable` has no field `ability` any more, `RootRun` has the new fields `session` and `trace`, and `readHistory` takes only the read.
+* **workshop:** the field `import` in the output of `suco show` was a path, such as suco/hosts, and is now one or more lines of TypeScript.
+
+### Features
+
+* **cli:** join separate calls in one trace ([#55](https://github.com/aiconsultancy/suco/issues/55)) ([15c88ce](https://github.com/aiconsultancy/suco/commit/15c88ceb6054c58978fb9eee7d002ad4febf3738))
+* **cli:** send traces and logs with OpenTelemetry ([#54](https://github.com/aiconsultancy/suco/issues/54)) ([5ab6ec9](https://github.com/aiconsultancy/suco/commit/5ab6ec9c182919bc63717b0a801922d59afeb69b))
+* **cli:** tell agents which ability does the work of others ([#59](https://github.com/aiconsultancy/suco/issues/59)) ([b35dde1](https://github.com/aiconsultancy/suco/commit/b35dde1d55cc95fe9f4788a36ab888304d7c8b1e))
+* **codex:** show the names of the abilities in Codex too ([#47](https://github.com/aiconsultancy/suco/issues/47)) ([88dd0e7](https://github.com/aiconsultancy/suco/commit/88dd0e75f121260e0fdb339f469f005d4dbeb0d1))
+* find runs by the session of an agent and by name ([#56](https://github.com/aiconsultancy/suco/issues/56)) ([d5a659f](https://github.com/aiconsultancy/suco/commit/d5a659f1be3b6c0bb782f6b027a9d4fb9dd3bd42))
+* let agents take pictures of pages and read traces ([#52](https://github.com/aiconsultancy/suco/issues/52)) ([421c6a4](https://github.com/aiconsultancy/suco/commit/421c6a47afe544e509b2ce7ed5c7b644fa4cca7f))
+* load workflows from YAML and JSONC files ([#58](https://github.com/aiconsultancy/suco/issues/58)) ([a0ce769](https://github.com/aiconsultancy/suco/commit/a0ce769640572fc8c986a9523fe75f4c00078ad3))
+* make an ability of a workflow in YAML ([#57](https://github.com/aiconsultancy/suco/issues/57)) ([1e8c719](https://github.com/aiconsultancy/suco/commit/1e8c7195489ed077ced87ccd53ef5a5d6aa6be80))
+* tell agents about workflows in YAML ([#64](https://github.com/aiconsultancy/suco/issues/64)) ([e5fe69c](https://github.com/aiconsultancy/suco/commit/e5fe69c39c989e8297178c22c520486a86f5f35f))
+* **workshop:** give agents all they need to write an ability ([#50](https://github.com/aiconsultancy/suco/issues/50)) ([03b1426](https://github.com/aiconsultancy/suco/commit/03b1426938d89933442b733f7d541ba4f09d7d47))
+
+
+### Bug Fixes
+
+* **cli:** put all calls of a program in one trace ([#60](https://github.com/aiconsultancy/suco/issues/60)) ([9fa3f32](https://github.com/aiconsultancy/suco/commit/9fa3f32b6e2db54d3145a30f663a8ac78054a760))
+* **core:** lose no field of an output that is one of two types ([#65](https://github.com/aiconsultancy/suco/issues/65)) ([eb68883](https://github.com/aiconsultancy/suco/commit/eb68883b88f3e66e0c7ec9527d4c4ec474b2d47a))
+* **core:** report an ability whose code gives no effect ([#49](https://github.com/aiconsultancy/suco/issues/49)) ([15783fd](https://github.com/aiconsultancy/suco/commit/15783fdcd24eb67d576526957b1d20d48edd14f7))
+* **library:** ask only once about code that did not change ([#62](https://github.com/aiconsultancy/suco/issues/62)) ([82f58c4](https://github.com/aiconsultancy/suco/commit/82f58c4b1b2781cafe4d810df5a7a95e78562eab))
+* say only what is wrong in a workflow ([#63](https://github.com/aiconsultancy/suco/issues/63)) ([8935682](https://github.com/aiconsultancy/suco/commit/89356829c596b938e20e3bcf7b24a88777e6114f))
+
 ## [0.4.0](https://github.com/aiconsultancy/suco/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 
