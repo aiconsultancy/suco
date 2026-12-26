@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Effect, FileSystem, Schema } from "effect";
+import { addFor } from "../../../tests/fixtures/add.ts";
 import {
   AS_JSON,
   collector,
@@ -45,6 +46,7 @@ test(
         const fs = yield* FileSystem.FileSystem;
         const { got, url } = yield* collector();
         const { suco, folder } = yield* sucoFor(url);
+        addFor(folder, "linear");
         const configPath = `${folder}/secret-place.json`;
         yield* fs.writeFileString(configPath, '{"hosts":["127.0.0.1"]}');
         const reportPath = `${folder}/report.json`;

@@ -9,6 +9,7 @@ import { type Call, CallId, makeCalledBy, takeCall } from "./call.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
+import { TO_ADD } from "./to-add.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
 
@@ -192,7 +193,7 @@ const addCommand = Command.make(
   {
     source: Argument.String("source").pipe(
       Argument.withDescription(
-        "The name of abilities of Suco, such as github-pages; or owner/repo on GitHub, a Git URL or a path; end with #<branch, tag or commit> to choose one",
+        `First-party abilities by their name: ${TO_ADD.join(", ")}; or owner/repo on GitHub, a Git URL or a path; end with #<branch, tag or commit> to choose one`,
       ),
     ),
     abilities: Argument.String("ability").pipe(

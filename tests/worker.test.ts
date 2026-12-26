@@ -23,7 +23,6 @@ const ENTRY = `
 import { Effect, Schema } from "effect";
 import { Ability } from "suco";
 import { InspectRunsLive } from "suco/history";
-import { Linear } from "suco/linear";
 import { asTool, runStep, sqlHistory, sqlState } from "suco/alchemy";
 class Hello extends Ability("hello", {
   description: "Say hello.",
@@ -34,7 +33,6 @@ class Hello extends Ability("hello", {
 Hello.live(Effect.succeed(({ name }) => Effect.succeed({ text: name })));
 console.log(asTool(Hello).toolName, typeof runStep);
 console.log(InspectRunsLive.contract.name, typeof sqlHistory(), typeof sqlState);
-console.log(typeof Linear.layer);
 `;
 
 test("a Worker can load abilities and the Alchemy bridge", async () => {
@@ -61,6 +59,6 @@ test("a Worker can load abilities and the Alchemy bridge", async () => {
   ]);
   expect(stderr.toString()).toBe("");
   expect(stdout.toString().trim()).toBe(
-    "hello function\ninspect-runs object object\nobject",
+    "hello function\ninspect-runs object object",
   );
 });

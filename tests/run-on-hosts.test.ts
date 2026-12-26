@@ -12,7 +12,8 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
-import { RunOnHosts } from "suco/hosts";
+import { RunOnHosts } from "../abilities/ssh/run-on-hosts/contract.ts";
+import { addFor } from "./fixtures/add.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -81,6 +82,7 @@ beforeAll(async () => {
   }
   // Each path here and there has a space.
   folder = mkdtempSync(join(tmpdir(), "s ssh-"));
+  addFor(folder, "ssh");
   mkdirSync(join(folder, "far away"));
   await Bun.write(join(folder, "far"), "keep");
   const hostKey = keyIn("host");

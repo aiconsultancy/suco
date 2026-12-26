@@ -124,7 +124,7 @@ scenario(
   "each provider of Suco can be used in a folder",
   (suco) =>
     Effect.sync(() => {
-      const expected = ["files", "history", "hosts", "linear", "workshop"];
+      const expected = ["files", "history", "hosts", "workshop"];
       expect(providers).toEqual(expect.arrayContaining(expected));
       expect(suco("list", "say-hello")).toMatchObject({
         stdout: expect.stringContaining("say-hello"),

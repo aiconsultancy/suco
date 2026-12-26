@@ -187,30 +187,34 @@ const f = require("f");`;
   expect(importsIn(text)).toEqual(["a", "b", "c", "d", "e", "f"]);
 });
 
-const FIND = "providers/linear/src/find-linear-issues/live.ts";
-const HTTP = "providers/linear/client/service.ts";
+const RUNS_OF = "providers/history/src/inspect-runs/live.ts";
+const CLIENT = "providers/hosts/client/service.ts";
 const START = "packages/cli/src/main.ts";
 test.each([
   ["not allowed", `${RUNS}/index.ts`, "../ability/index.ts"],
-  ["not allowed", FIND, "suco/state"],
-  ["not allowed", FIND, "suco/package.json"],
+  ["not allowed", RUNS_OF, "suco/state"],
+  ["not allowed", RUNS_OF, "suco/package.json"],
   ["not allowed", "packages/new/src/index.ts", "suco"],
   ["private", `${ABILITY}/service.ts`, "../runs/schemas.ts"],
-  ["private", FIND, "../create-linear-issue/live.ts"],
-  ["private", FIND, "../../client/schemas.ts"],
-  ["private", "providers/linear/index.ts", "./client/schemas.ts"],
-  ["not the right name", FIND, "../../../files/index.ts"],
-  ["not the right name", FIND, "suco/linear"],
+  ["private", RUNS_OF, "../read-results/live.ts"],
+  [
+    "private",
+    "providers/hosts/src/ping-host/live.ts",
+    "../../client/schemas.ts",
+  ],
+  ["private", "providers/hosts/index.ts", "./client/schemas.ts"],
+  ["not the right name", RUNS_OF, "../../../files/index.ts"],
+  ["not the right name", RUNS_OF, "suco/history"],
   ["not the right name", START, "../../../package.json"],
   ["not portable", `${ABILITY}/service.ts`, "node:path"],
-  ["not portable", FIND, "bun"],
-  ["not portable", FIND, "@effect/platform-bun/BunFileSystem"],
-  ["not in this repository", FIND, "./gone.ts"],
-  ["not in this repository", FIND, "suco/gone"],
+  ["not portable", RUNS_OF, "bun"],
+  ["not portable", RUNS_OF, "@effect/platform-bun/BunFileSystem"],
+  ["not in this repository", RUNS_OF, "./gone.ts"],
+  ["not in this repository", RUNS_OF, "suco/gone"],
   ["not in package.json", START, "@scope/a/b"],
   ["not in package.json", START, "/etc/passwd"],
-  [undefined, FIND, "../create-linear-issue/contract.ts"],
-  [undefined, HTTP, "effect/http"],
+  [undefined, RUNS_OF, "../read-results/contract.ts"],
+  [undefined, CLIENT, "effect/http"],
   [undefined, START, "suco/package.json"],
 ])("the check of the imports says '%s': %s -> %s", (problem, file, path) => {
   expect(problemWith(file, path)).toBe(problem);

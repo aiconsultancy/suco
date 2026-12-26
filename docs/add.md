@@ -3,9 +3,10 @@
 `suco add` copies abilities to `~/.agents/abilities`, so that you can use them in all your projects. An agent
 that is already connected sees them after it starts Suco again.
 
-## Abilities of Suco
+## First-party abilities
 
-Some abilities are only for people who use a certain system, so they are not built in. Add them by a name:
+These come from the makers of Suco. They are only for people who use a certain system, so they are not built
+in. Add them by a name:
 
 ```sh
 suco add github-pages
@@ -13,9 +14,12 @@ suco add github-pages
 
 They fit the version of Suco that you have. After an update of Suco, run the command again to update them too.
 
-| Name           | What you get                                |
-| -------------- | ------------------------------------------- |
-| `github-pages` | [Publish a static website](github-pages.md) |
+| Name           | What you get                                                                 |
+| -------------- | ---------------------------------------------------------------------------- |
+| `github-pages` | [Publish a static website](github-pages.md)                                  |
+| `linear`       | [Find and create issues](linear.md)                                          |
+| `proxmox`      | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
+| `ssh`          | [Run a script on one or more servers](ssh.md)                                |
 
 ## Abilities of other people
 
@@ -72,7 +76,7 @@ The owner, here `laranja`, is the **namespace**:
 - The `~` before a user of SourceHut is left out.
 - If the owner has a character that is not a letter, a digit or a single hyphen, `add` stops. Clone the
   repository, and add its path instead.
-- Your own abilities, those of Suco, those of a project, and those that you add from a path have no namespace.
+- Your own abilities, first-party abilities, those of a project, and those that you add from a path have no namespace.
 
 An agent sees `laranja_say-hello`, because the name of an MCP tool cannot have a `/`.
 

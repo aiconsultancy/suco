@@ -57,7 +57,6 @@ The program must provide the `layer` of each ability, and what that layer needs:
 
 - `InspectRunsLive.layer` and the other abilities are in the areas of Suco, such as
   `@aiconsultancy/suco/history`.
-- `Linear.layer`, from `@aiconsultancy/suco/linear`, is for the abilities of Linear.
 - `sqlHistory` keeps the run history, and `sqlState` keeps the state, in the SQL database of your program.
 
 In a Cloudflare Worker, that database is D1:

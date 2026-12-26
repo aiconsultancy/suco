@@ -1,5 +1,11 @@
 # Linear
 
+Suco does not have these abilities built in. Add them first:
+
+```sh
+suco add linear
+```
+
 Three abilities work with the issues of a [Linear](https://linear.app) team:
 
 | Ability               | What it does                                                                      |

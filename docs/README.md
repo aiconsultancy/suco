@@ -29,23 +29,18 @@ install Suco first, and then read the concepts.
 ## Share and trust
 
 - [Trust the abilities of a project](trust.md): Why Suco asks before it runs code of a project.
-- [Add abilities](add.md): Get more abilities of Suco, and those of other people.
+- [Add abilities](add.md): Get first-party abilities, and those of other people.
 - [Share your abilities](share.md): Publish your abilities, so that others can find them.
 - [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
 
-## Abilities you can add
+## First-party abilities
 
-These are not built in. Add only those that you need.
+These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
 - [GitHub Pages](github-pages.md): Publish a static website.
-
-## Abilities for other systems
-
-You need these only if you use the system.
-
-- [Servers over SSH](servers.md): Run a script on one or more hosts.
-- [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [Linear](linear.md): Find and create issues.
+- [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
+- [SSH](ssh.md): Run a script on one or more servers.
 
 ## Reference
 

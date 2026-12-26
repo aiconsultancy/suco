@@ -1,7 +1,13 @@
 # Proxmox
 
+Suco does not have these abilities built in. Add them first:
+
+```sh
+suco add proxmox
+```
+
 These abilities work with a Proxmox VE cluster. They connect to one node with
-[SSH](servers.md#how-it-connects) and call `pvesh` there, so they need no API token. That node passes a
+[SSH](ssh.md#how-it-connects) and call `pvesh` there, so they need no API token. That node passes a
 request on to the other nodes.
 
 ## List what is there
