@@ -42,6 +42,7 @@
   "include": [
     "packages/**/*.ts",
     "providers/**/*.ts",
+    "abilities/**/*.ts",
     ".agents/abilities/**/*.ts",
     "examples/.agents/abilities/**/*.ts",
     "tests/**/*.ts",

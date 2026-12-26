@@ -144,9 +144,12 @@ export const offerOf = Effect.fnUntraced(function* (root: string) {
 });
 
 /** Find the folder of a repository that has abilities. */
-export const findOffer = Effect.fnUntraced(function* (checkout: string) {
+export const findOffer = Effect.fnUntraced(function* (
+  checkout: string,
+  places = PLACES,
+) {
   const paths = yield* Path.Path;
-  for (const place of PLACES) {
+  for (const place of places) {
     const offer = yield* offerOf(paths.join(checkout, place));
     if (offer.names.length > 0) {
       return Option.some(offer);

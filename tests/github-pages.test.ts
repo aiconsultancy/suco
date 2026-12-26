@@ -16,7 +16,7 @@ import { TestClock } from "effect/testing";
 import {
   type Build,
   waitForBuild,
-} from "../providers/github/src/publish-github-pages/build.ts";
+} from "../abilities/github-pages/publish-github-pages/build.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -42,6 +42,7 @@ if (path === "repos/laranja/shop/pages") {
   give(JSON.parse(readFileSync(file, "utf8")));
 }
 if (path === "repos/laranja/shop/pages/builds/latest") {
+  if (existsSync(dir + "/down")) fail("gh: Server Error (HTTP 500)");
   const commit = String(Bun.spawnSync(["git", "--git-dir", dir + "/remote.git", "rev-parse", "gh-pages"]).stdout).trim();
   give(existsSync(dir + "/broken") ? { url: "builds/1", commit, status: "errored", error: { message: "Page build failed." } } : { url: "builds/2", commit, status: "built", error: { message: null } });
 }
@@ -78,24 +79,27 @@ const git = (...args: ReadonlyArray<string>) => {
 };
 const inRemote = (...args: ReadonlyArray<string>) =>
   git("--git-dir", join(folder, "remote.git"), ...args);
-const publish = (
-  site = "dist",
+const suco = (
+  args: ReadonlyArray<string>,
   more: Readonly<Record<string, string>> = {},
 ) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [
-      process.execPath,
-      MAIN,
-      "run",
-      "publish-github-pages",
-      "--input",
-      JSON.stringify({ folder: site }),
-    ],
+    [process.execPath, MAIN, ...args],
     { cwd: shop, env: { ...env, ...more } },
   );
   const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
   return output;
 };
+const publish = (site = "dist", more: Readonly<Record<string, string>> = {}) =>
+  suco(
+    [
+      "run",
+      "publish-github-pages",
+      "--input",
+      JSON.stringify({ folder: site }),
+    ],
+    more,
+  );
 const filesOf = (ref: string) =>
   inRemote("ls-tree", "-r", "--name-only", ref).split("\n");
 
@@ -115,6 +119,7 @@ beforeEach(() => {
   git("commit", "-qm", "The shop");
   git("clone", "-q", "--bare", shop, join(folder, "remote.git"));
   git("remote", "add", "origin", join(folder, "remote.git"));
+  suco(["add", "github-pages"]);
   write("shop/dist/index.html", "<h1>Shop</h1>");
   write("shop/dist/docs/_a.js", "1");
   write("shop/dist/docs/a.js.map", "{\r\n}");
@@ -173,11 +178,29 @@ test("a folder becomes a site, and the repository of the user stays as it is", (
 test("it also leaves the repository as it is in a hook of Git", () => {
   const settings = readFileSync(join(shop, ".git/config"), "utf8");
   const index = readFileSync(join(shop, ".git/index"));
+  const objects = git("count-objects", "-v");
   const hook = {
     GIT_DIR: join(shop, ".git"),
+    GIT_COMMON_DIR: join(shop, ".git"),
     GIT_INDEX_FILE: join(shop, ".git/index"),
+    GIT_OBJECT_DIRECTORY: join(shop, ".git/objects"),
+    GIT_NAMESPACE: "other",
+    GIT_AUTHOR_NAME: "Bo",
+    GIT_AUTHOR_EMAIL: "bo@example.com",
+    GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
+    GIT_COMMITTER_NAME: "Bo",
+    GIT_COMMITTER_EMAIL: "bo@example.com",
+    GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
   };
   expect(publish("dist", hook)).toMatchObject({ changed: true });
+  expect(git("count-objects", "-v")).toBe(objects);
+  const who = inRemote(
+    "log",
+    "-1",
+    "--format=%an %ae %cn %ce %as %cs",
+    "gh-pages",
+  );
+  expect(who).not.toMatch(/Bo|2020/u);
   expect(filesOf("gh-pages")).toContain("index.html");
   expect(readFileSync(join(shop, ".git/config"), "utf8")).toBe(settings);
   expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
@@ -229,6 +252,18 @@ test("it says so if GitHub does not build the site, or gives none", () => {
     },
   });
   rmSync(join(folder, "plan"));
+  write("down", "");
+  expect(publish()).toMatchObject({
+    error: {
+      _tag: "SiteNotLive",
+      url: "https://laranja.github.io/shop/",
+      reason: "gh: Server Error (HTTP 500)",
+    },
+  });
+  rmSync(join(folder, "down"));
+  expect(readFileSync(join(folder, "log"), "utf8")).toContain(
+    "build_type=legacy",
+  );
   write("broken", "");
   write("shop/dist/new.html", "");
   expect(publish()).toMatchObject({
@@ -287,6 +322,16 @@ test.each<
       build("new", "built", "2"),
     ],
     4,
+    1,
+    false,
+  ],
+  [
+    "is good, after an older one that failed",
+    [
+      ...Array<Build>(7).fill(build("old", "errored")),
+      build("new", "built", "old"),
+    ],
+    8,
     1,
     false,
   ],

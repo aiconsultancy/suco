@@ -110,14 +110,22 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
           Effect.catchTag("PlatformError", ({ message }) => refuse(message)),
         );
       const directory = paths.join(temporary, ".git");
-      const inSite = (...args: ReadonlyArray<string>) =>
+      const runInSite = (
+        args: ReadonlyArray<string>,
+        env: Readonly<Record<string, string | undefined>> = {},
+      ) =>
         execute("git", args, {
           folder,
-          // In a Git hook, these have the paths of the repository of the user.
+          // In a Git hook, these are about the repository of the user.
           env: {
             GIT_DIR: directory,
+            GIT_COMMON_DIR: directory,
             GIT_WORK_TREE: folder,
             GIT_INDEX_FILE: paths.join(directory, "index"),
+            GIT_OBJECT_DIRECTORY: paths.join(directory, "objects"),
+            GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
+            GIT_NAMESPACE: undefined,
+            ...env,
           },
         }).pipe(
           Effect.flatMap(({ exitCode, stdout, stderr }) =>
@@ -125,10 +133,13 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
               ? Effect.succeed(stdout.trim())
               : CommandFailed.make({
                   command: ["git", ...args].join(" "),
-                  reason: stderr.trim(),
+                  reason:
+                    `${stderr}\n${stdout}`.trim() ||
+                    `Exit code ${String(exitCode)}`,
                 }),
           ),
         );
+      const inSite = (...args: ReadonlyArray<string>) => runInSite(args);
       yield* inSite("init", "--quiet");
       yield* inSite("config", "core.autocrlf", "false");
       const include = (blob: string, name: string) =>
@@ -175,16 +186,18 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
       const from = yield* git("rev-parse", "--short", "HEAD");
       const name = yield* setting("user.name");
       const email = yield* setting("user.email");
-      const commit = yield* inSite(
-        "-c",
-        `user.name=${name}`,
-        "-c",
-        `user.email=${email}`,
-        "commit-tree",
-        tree,
-        "-m",
-        `Publish the site from ${from}`,
-        ...(before === undefined ? [] : ["-p", before]),
+      const parent = before === undefined ? [] : ["-p", before];
+      const commit = yield* runInSite(
+        ["commit-tree", tree, "-m", `Publish the site from ${from}`, ...parent],
+        // A hook also has the author and the date of the commit that it is for.
+        {
+          GIT_AUTHOR_NAME: name,
+          GIT_AUTHOR_EMAIL: email,
+          GIT_AUTHOR_DATE: undefined,
+          GIT_COMMITTER_NAME: name,
+          GIT_COMMITTER_EMAIL: email,
+          GIT_COMMITTER_DATE: undefined,
+        },
       );
       yield* inSite("push", "--quiet", remote, `${commit}:${REF}`);
       return { commit, changed: true };

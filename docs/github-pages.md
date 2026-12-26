@@ -1,5 +1,11 @@
 # GitHub Pages
 
+Suco does not have this ability built in. Add it first:
+
+```sh
+suco add github-pages
+```
+
 `publish-github-pages` puts a folder of static files on [GitHub Pages](https://docs.github.com/pages),
 such as a website or built documentation. It waits until GitHub has built the site, and returns its
 address:
@@ -55,5 +61,6 @@ turn on GitHub Pages, so publish once from your computer first.
     git config --global user.name "github-actions[bot]"
     git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
     gh auth setup-git
+    suco add github-pages
     suco run publish-github-pages --input '{"folder":"dist"}'
 ```

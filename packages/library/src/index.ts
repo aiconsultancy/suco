@@ -5,6 +5,7 @@ export {
   type Check,
   foldersIn,
   loadAbilities,
+  type OfSuco,
   type ProjectAbilities,
   shareAbilities,
   trustAbilities,

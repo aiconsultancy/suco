@@ -41,16 +41,16 @@ test("makeExecute gives stdin, a folder and variables to a program, and all that
     Effect.gen(function* () {
       const execute = yield* makeExecute;
       const script =
-        "pwd; cat; echo $MORE ${PATH:+and the others}; echo bad >&2; exit 3";
+        "pwd; cat; echo $MORE ${HOME:+and the others} ${USER-without this one}; echo bad >&2; exit 3";
       const ended = yield* execute("sh", ["-c", script], {
         stdin: "a é",
         folder: "/",
-        env: { MORE: "b" },
+        env: { MORE: "b", USER: undefined },
       });
       expect(ended).toEqual({
         exitCode: 3,
         // It still has the variables of this process.
-        stdout: "/\na éb and the others\n",
+        stdout: "/\na éb and the others without this one\n",
         stderr: "bad\n",
       });
       // It ends without a look at its stdin.

@@ -1,5 +1,4 @@
 import * as files from "suco/files";
-import * as github from "suco/github";
 import * as history from "suco/history";
 import * as hosts from "suco/hosts";
 import * as linear from "suco/linear";
@@ -8,16 +7,7 @@ import * as secrets from "suco/secrets";
 import * as workshop from "suco/workshop";
 
 /** The packages in `providers/`. This is the only list of them. */
-const packages = [
-  files,
-  github,
-  history,
-  hosts,
-  linear,
-  proxmox,
-  secrets,
-  workshop,
-];
+const packages = [files, history, hosts, linear, proxmox, secrets, workshop];
 
 export const providers = packages.map(({ provider }) => provider);
 

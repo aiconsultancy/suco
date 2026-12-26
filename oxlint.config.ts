@@ -41,6 +41,7 @@ const RUN = [
 const SOURCES = [
   "packages/*/src/**/*.ts",
   "providers/*/{index.ts,{src,client}/**/*.ts}",
+  "abilities/**/*.ts",
   ".agents/abilities/**/*.ts",
   "examples/.agents/abilities/**/*.ts",
 ];

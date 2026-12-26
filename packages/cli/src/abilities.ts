@@ -1,3 +1,4 @@
+import { join, parse, resolve } from "node:path";
 import { Effect, FileSystem, Layer, Option, Path, Record } from "effect";
 import { Digest } from "effect/crypto";
 import { UserDirectories } from "effect/persistence";
@@ -8,6 +9,7 @@ import {
   type Check,
   foldersIn,
   loadAbilities,
+  type OfSuco,
   type ProjectAbilities,
   type Provided,
   shareAbilities,
@@ -15,6 +17,7 @@ import {
   trustedFolders,
 } from "suco/library";
 import { projectOf } from "suco/local";
+import { version } from "suco/package.json";
 import { modulesOfProviders, providers } from "./providers.ts";
 
 // Combine the requirements of every provider before building the catalogue.
@@ -51,15 +54,6 @@ const ownDirectory = Effect.gen(function* () {
   return paths.join(home, ".agents/abilities");
 });
 
-/** Add abilities of a Git repository to those of the user. */
-export const addOwnAbilities = Effect.fnUntraced(function* (
-  source: string,
-  names: ReadonlyArray<string>,
-) {
-  const directory = yield* ownDirectory;
-  return yield* addAbilities({ source, names, directory, provided });
-});
-
 /** The abilities of the project that Suco runs in. */
 const projectAbilities = Effect.gen(function* () {
   const paths = yield* Path.Path;
@@ -74,6 +68,40 @@ const projectAbilities = Effect.gen(function* () {
     directory: paths.join(state, "trusted", name),
   };
   return { ...abilities, root };
+});
+
+/** The folder of Suco itself. In a compiled Suco, it is the root of the disk. */
+const SUCO = resolve(import.meta.dir, "../../..");
+const ofSuco: OfSuco = {
+  directory:
+    SUCO === parse(SUCO).root
+      ? Option.none()
+      : Option.some(join(SUCO, "abilities")),
+  ref: `v${version}`,
+};
+
+/** Add abilities to those of the user or, with `isForProject`, to those of this project. */
+export const add = Effect.fnUntraced(function* (options: {
+  readonly source: string;
+  readonly names: ReadonlyArray<string>;
+  readonly isForProject: boolean;
+}) {
+  const directory = yield* options.isForProject
+    ? projectAbilities.pipe(Effect.map(({ source }) => source))
+    : ownDirectory;
+  const added = yield* addAbilities({
+    ...options,
+    directory,
+    hasNamespaces: !options.isForProject,
+    provided,
+    ofSuco,
+  });
+  return options.isForProject
+    ? {
+        ...added,
+        next: `Read their files, and then run: suco trust ${added.abilities.join(" ")}`,
+      }
+    : added;
 });
 
 /**

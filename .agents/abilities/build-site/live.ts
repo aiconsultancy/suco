@@ -1,7 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import type { AbilityContract } from "suco";
 import * as files from "suco/files";
-import * as github from "suco/github";
 import * as history from "suco/history";
 import * as hosts from "suco/hosts";
 import * as linear from "suco/linear";
@@ -19,7 +18,6 @@ const SHELF: ReadonlyArray<AbilityContract> = [
   hosts,
   files,
   linear,
-  github,
   proxmox,
   secrets,
   workshop,

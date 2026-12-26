@@ -1,7 +1,23 @@
-# Add abilities from a Git repository
+# Add abilities
 
-`suco add` copies abilities of other people to `~/.agents/abilities`, so that you can use them in all your
-projects.
+`suco add` copies abilities to `~/.agents/abilities`, so that you can use them in all your projects. An agent
+that is already connected sees them after it starts Suco again.
+
+## Abilities of Suco
+
+Some abilities are only for people who use a certain system, so they are not built in. Add them by a name:
+
+```sh
+suco add github-pages
+```
+
+They fit the version of Suco that you have. After an update of Suco, run the command again to update them too.
+
+| Name           | What you get                                |
+| -------------- | ------------------------------------------- |
+| `github-pages` | [Publish a static website](github-pages.md) |
+
+## Abilities of other people
 
 **Read the code first.** `add` does not run it, but the next start of Suco does, with your permissions.
 
@@ -10,9 +26,21 @@ suco add owner/repo                # all its abilities
 suco add owner/repo say-hello      # one ability, and those that it uses
 suco add owner/repo#v1.2.0         # from a branch, a tag or a full commit
 suco add git@github.com:owner/private-repo.git
+suco add ./tools                   # from a folder on this computer
 ```
 
-An agent that is already connected sees the new abilities after it starts Suco again.
+## Add them to a project
+
+With `--project`, `suco add` copies the abilities to `.agents/abilities` of the project that you are in, for all
+who work on it. Commit the files. Each person then [trusts](trust.md) them once:
+
+```sh
+suco add github-pages --project
+suco trust publish-github-pages
+```
+
+The abilities of a project can use only those of Suco and those beside them. So a
+[workflow](workflows.md) of a project can call such an ability only if the project has it.
 
 ## Find abilities to add
 
@@ -44,7 +72,7 @@ The owner, here `laranja`, is the **namespace**:
 - The `~` before a user of SourceHut is left out.
 - If the owner has a character that is not a letter, a digit or a single hyphen, `add` stops. Clone the
   repository, and add its path instead.
-- Your own abilities, those of a project, and those that you add from a path have no namespace.
+- Your own abilities, those of Suco, those of a project, and those that you add from a path have no namespace.
 
 An agent sees `laranja_say-hello`, because the name of an MCP tool cannot have a `/`.
 

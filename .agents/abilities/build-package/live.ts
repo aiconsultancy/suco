@@ -9,6 +9,7 @@ const CONTENTS = [
   "packages/*/src/**",
   "providers/*/index.ts",
   "providers/*/{src,client}/**",
+  "abilities/**",
   "plugins/*.ts",
   "skills/**",
   "examples/README.md",

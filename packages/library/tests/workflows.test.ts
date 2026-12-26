@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Effect, Schema } from "effect";
 import { collectionPaths } from "../src/internal/git.ts";
+import { PLACES } from "../src/internal/offer.ts";
 import {
   commit,
   inFolder,
@@ -183,7 +184,7 @@ test("a partial checkout has the workflows", () => {
     "abilities/none/workflow.yml",
     "abilities/none/workflow.yaml/a",
   ]);
-  expect(collectionPaths(tree).folders).toEqual(
+  expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set(["abilities/flow", "abilities/other"]),
   );
 });

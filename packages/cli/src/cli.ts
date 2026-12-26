@@ -4,7 +4,7 @@ import { InvalidAbilityInput } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
-import { addOwnAbilities, shareProjectAbilities } from "./abilities.ts";
+import { add, shareProjectAbilities } from "./abilities.ts";
 import { type Call, CallId, makeCalledBy, takeCall } from "./call.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
@@ -187,22 +187,30 @@ const state = Command.make(
   Command.provide(appLayer),
 );
 
-const add = Command.make(
+const addCommand = Command.make(
   "add",
   {
     source: Argument.String("source").pipe(
       Argument.withDescription(
-        "owner/repo on GitHub, a Git URL or a path; end with #<branch, tag or commit> to choose one",
+        "The name of abilities of Suco, such as github-pages; or owner/repo on GitHub, a Git URL or a path; end with #<branch, tag or commit> to choose one",
       ),
     ),
     abilities: Argument.String("ability").pipe(
       Argument.withDescription("The abilities to add. Without any: all"),
       Argument.variadic(),
     ),
+    isForProject: Flag.Boolean("project").pipe(
+      Flag.withDescription(
+        "Add them to this project, for all who work on it, and not only for you",
+      ),
+      Flag.withDefault(false),
+    ),
   },
-  ({ source, abilities }) => respond(addOwnAbilities(source, abilities)),
+  ({ abilities, ...options }) => respond(add({ ...options, names: abilities })),
 ).pipe(
-  Command.withDescription("Add or update abilities from a Git repository"),
+  Command.withDescription(
+    "Add or update abilities, of Suco or from a Git repository",
+  ),
 );
 
 const trust = Command.make(
@@ -274,7 +282,7 @@ export const cli = Command.make("suco").pipe(
     run,
     code,
     state,
-    add,
+    addCommand,
     trust,
     share,
     remindCommand,

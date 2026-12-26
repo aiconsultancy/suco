@@ -20,8 +20,8 @@ export interface Ended {
 /**
  * Make a function that runs a program to its end, whatever its exit code is. It fails only if the
  * program did not start. There is no shell, so each argument stays as it is. Other users of the
- * computer can see the arguments, but not the `stdin`. The program has the variables of Suco, with
- * those of `env`. An interrupt, as of `Effect.timeout`, stops the program.
+ * computer can see the arguments, but not the `stdin`. The program has the variables of Suco, and
+ * `env` can change them, or take one out with `undefined`. An interrupt, as of `Effect.timeout`, stops the program.
  */
 export const makeExecute = Effect.map(
   ChildProcessSpawner.ChildProcessSpawner,
@@ -32,11 +32,11 @@ export const makeExecute = Effect.map(
       {
         stdin,
         folder,
-        env = {},
+        env,
       }: {
         readonly stdin?: string;
         readonly folder?: string;
-        readonly env?: Readonly<Record<string, string>>;
+        readonly env?: Readonly<Record<string, string | undefined>>;
       } = {},
     ): Effect.Effect<Ended, CommandFailed> =>
       Effect.gen(function* () {
@@ -47,8 +47,7 @@ export const makeExecute = Effect.map(
                 ? "ignore"
                 : Stream.make(new TextEncoder().encode(stdin)),
             ...(folder === undefined ? {} : { cwd: folder }),
-            env,
-            extendEnv: true,
+            ...(env === undefined ? {} : { env, extendEnv: true }),
           }),
         );
         return yield* Effect.all(

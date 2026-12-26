@@ -44,7 +44,10 @@ export const waitForBuild = <E>({
     );
   return Effect.gen(function* () {
     const first = yield* look(PATIENCE);
-    const failed = !isNew && first.status === "errored" ? first : undefined;
+    const failed =
+      !isNew && first.commit === commit && first.status === "errored"
+        ? first
+        : undefined;
     if (first.commit !== commit || failed !== undefined) {
       yield* request;
       return yield* look(MOST, failed);

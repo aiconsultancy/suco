@@ -28,9 +28,15 @@ install Suco first, and then read the concepts.
 ## Share and trust
 
 - [Trust the abilities of a project](trust.md): Why Suco asks before it runs code of a project.
-- [Add abilities from a Git repository](add.md): Install the abilities of other people.
+- [Add abilities](add.md): Get more abilities of Suco, and those of other people.
 - [Share your abilities](share.md): Publish your abilities, so that others can find them.
 - [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
+
+## Abilities you can add
+
+These are not built in. Add only those that you need.
+
+- [GitHub Pages](github-pages.md): Publish a static website.
 
 ## Abilities for other systems
 

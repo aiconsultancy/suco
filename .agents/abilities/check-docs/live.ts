@@ -10,6 +10,8 @@ const NOT_OURS = /^(?:CHANGELOG\.md$|\.agents\/skills\/)/u;
 const REPOSITORY = "https://github.com/aiconsultancy/suco/";
 /** The abilities that the documentation can name, beside those of Suco. */
 const FOLDERS = [".agents/abilities", "examples/.agents/abilities"];
+/** It has a folder for each name that `suco add` takes, and that has abilities. */
+const TO_ADD = "abilities";
 const AT_ONCE = { concurrency: 16 };
 
 const Manifest = Schema.fromJsonString(
@@ -64,7 +66,9 @@ export const CheckDocsLive = CheckDocs.live(
       const modules = new Set(
         Object.keys(exports).map((name) => name.replace(/^\./u, "suco")),
       );
-      const folders = yield* Effect.forEach(FOLDERS, (folder) =>
+      const toAdd = yield* fs.readDirectory(TO_ADD);
+      const places = [...FOLDERS, ...toAdd.map((name) => `${TO_ADD}/${name}`)];
+      const folders = yield* Effect.forEach(places, (folder) =>
         fs.readDirectory(folder),
       );
       const own = new Set([
