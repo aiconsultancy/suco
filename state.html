@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>State and kept results · Suco</title>
+    <meta name="description" content="Remember something between calls." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html" aria-current="page">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="state-and-kept-results">State and kept results</h1>
+<p>An ability can remember something between calls in two ways:</p>
+<ul>
+<li><strong>State</strong> is what the ability itself needs the next time, such as the last answer of each host.</li>
+<li><strong>Kept results</strong> are what the ability returned, for a later session or another ability.</li>
+</ul>
+<h2 id="see-and-clear-the-state">See and clear the state<a class="anchor" href="#see-and-clear-the-state" aria-label="Link to this part">#</a></h2>
+<p><code>watch-hosts</code> remembers the last answer of each host, so it returns only what changed:</p>
+<div class="code"><pre><code><span class="word">suco</span> run watch-hosts --input <span class="text">'{&quot;hosts&quot;:[&quot;127.0.0.1&quot;]}'</span>
+<span class="word">suco</span> state watch-hosts           <span class="remark"># show what it remembers here</span>
+<span class="word">suco</span> state watch-hosts --clear   <span class="remark"># forget it</span>
+</code></pre></div>
+<p>Each project has its own state. A project is a Git repository with all its worktrees, or a folder that is
+not in a repository. If you move a project, its abilities start without state.</p>
+<p>An ability can also share its state between all your projects. <code>suco show</code> and <code>suco state</code> then have
+<code>&quot;scope&quot;: &quot;user&quot;</code>.</p>
+<h2 id="give-your-ability-a-state">Give your ability a state<a class="anchor" href="#give-your-ability-a-state" aria-label="Link to this part">#</a></h2>
+<p>The contract says what the ability remembers. The handler gets the state as its second argument:</p>
+<div class="code"><pre><code><span class="word">import</span> { Effect, Schema } <span class="word">from</span> <span class="text">&quot;effect&quot;</span>;
+<span class="word">import</span> { Ability, StateUnavailable } <span class="word">from</span> <span class="text">&quot;suco&quot;</span>;
+
+<span class="word">export</span> <span class="word">class</span> CountCalls <span class="word">extends</span> Ability(<span class="text">&quot;count-calls&quot;</span>, {
+  description: <span class="text">&quot;How often was this called?&quot;</span>,
+  effect: <span class="text">&quot;reads&quot;</span>,
+  input: {},
+  output: { calls: Schema.Int },
+  errors: [StateUnavailable],
+  <span class="remark">// With `scope: &quot;user&quot;`, all your projects share it.</span>
+  state: { fields: { calls: Schema.Int }, initial: { calls: 0 } },
+}) {}
+
+<span class="word">export</span> <span class="word">const</span> CountCallsLive = CountCalls.live(
+  Effect.succeed((_, state) =&gt;
+    <span class="remark">// It returns the output, and then the new state. `state.get` only reads.</span>
+    state.modify(({ calls }) =&gt; [{ calls: calls + 1 }, { calls: calls + 1 }]),
+  ),
+);
+</code></pre></div>
+<p><code>state.modify</code> locks the file, so do the slow work first, and call <code>modify</code> last. If Suco cannot read or
+write the state, the ability fails with <code>StateUnavailable</code>.</p>
+<p>State is plain text in the file <code>state.sqlite</code>, in the folder that
+<a href="history.html#where-suco-keeps-the-history"><code>SUCO_DATA</code></a> sets. Only your user can read the file. Do not put
+a secret in it.</p>
+<h2 id="kept-results">Kept results<a class="anchor" href="#kept-results" aria-label="Link to this part">#</a></h2>
+<p>To keep the last results of an ability, set <code>keepResults</code> in its contract:</p>
+<div class="code"><pre><code><span class="word">export</span> <span class="word">class</span> WatchHosts <span class="word">extends</span> Ability(<span class="text">&quot;watch-hosts&quot;</span>, {
+  <span class="remark">// …</span>
+  keepResults: 20, <span class="remark">// the last 20, for each project</span>
+}) {}
+</code></pre></div>
+<p><code>read-results</code> returns the time, the input and the output of the last calls that did not fail:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-results --input <span class="text">'{&quot;ability&quot;:&quot;watch-hosts&quot;,&quot;limit&quot;:5}'</span>
+</code></pre></div>
+<p>Another ability can call <code>read-results</code>, if it lists it in <code>uses</code>. <code>suco state watch-hosts</code> shows the state
+and the results, and <code>--clear</code> removes both.</p>
+<ul>
+<li><strong>Results are plain text on your disk.</strong> Suco hides the <a href="secrets.html">declared secrets</a> in them, and
+nothing else. Do not keep results that have personal data.</li>
+<li>All kept results of one ability have at most 1.5 MB. Suco removes the oldest first, and does not keep a
+result that is larger than that.</li>
+<li>If Suco cannot keep a result, there is a warning in the log. The ability does not fail.</li>
+</ul>
+<p>In <a href="alchemy.html">Alchemy</a>, state and results are in the database of your program.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="workflows.html"><span>Previous</span>Workflows</a><a rel="next" href="repeated-work.html"><span>Next</span>Find work that agents repeat</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/state.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li></ul></nav>
+    </div>
+  </body>
+</html>

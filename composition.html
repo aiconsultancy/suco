@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The design of composition · Suco</title>
+    <meta name="description" content="Why workflows and programs work as they do." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html" aria-current="page">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="composition-workflows-programs-and-traces">Composition: workflows, programs and traces</h1>
+<p>This page explains why workflows, programs and traces work as they do. To use them, read
+<a href="workflows.html">Workflows</a>, <a href="code.html">Combine abilities in code</a> and <a href="traces.html">Traces and logs</a>.</p>
+<p><strong>What is built:</strong> steps 1 to 4 of the <a href="#steps">steps</a> at the end. Three parts are agreed, but not built yet:
+the <a href="#convert-to-typescript">conversion to TypeScript</a>, <a href="#ready-for-durability">durability</a>, and the Schema of
+a run that ended.</p>
+<h2 id="goal">Goal<a class="anchor" href="#goal" aria-label="Link to this part">#</a></h2>
+<p>An agent can join abilities into something bigger, at run time or for good. The steps then run
+the same way each time, with no model between them. The data between them has a Schema, and all
+of it is one trace.</p>
+<h2 id="a-workflow-is-an-ability">A workflow is an ability<a class="anchor" href="#a-workflow-is-an-ability" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Way to compose</th><th>Form</th><th>Use it for</th></tr>
+</thead>
+<tbody>
+<tr><td>TypeScript ability</td><td><code>contract.ts</code> and <code>live.ts</code></td><td>All that needs code. This exists.</td></tr>
+<tr><td>Declared workflow</td><td><code>workflow.yaml</code> or <code>workflow.jsonc</code></td><td>Steps that repeat, and need no code</td></tr>
+<tr><td>Ad hoc program</td><td>JavaScript in the tool <code>code</code></td><td>A job for once, or one that needs calculation</td></tr>
+</tbody>
+</table></div>
+<p>A declared workflow is in <code>.agents/abilities/&lt;name&gt;</code>, in place of the two TypeScript files. It
+has a name, a contract, a trust step and a history as each other ability has. So a workflow can
+call a workflow, and that needs no new rule.</p>
+<h2 id="the-file">The file<a class="anchor" href="#the-file" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">description</span>: Which hosts are down? Makes sure that each of them has a Linear issue.
+<span class="word">input</span>:
+  <span class="word">team</span>: { type: string }
+  <span class="word">hosts</span>: { type: array, items: { type: string } }
+<span class="word">steps</span>:
+  - <span class="word">id</span>: checks
+    <span class="word">each</span>: { $from: input.hosts }
+    <span class="word">as</span>: host
+    <span class="word">steps</span>:
+      - <span class="word">id</span>: ping
+        <span class="word">run</span>: ping-host
+        <span class="word">with</span>: { host: { $from: host } }
+      - <span class="word">id</span>: report
+        <span class="word">match</span>: { $from: ping }
+        <span class="word">cases</span>:
+          - <span class="word">matches</span>: { reachable: false }
+            <span class="word">steps</span>:
+              - <span class="word">id</span>: ensure
+                <span class="word">run</span>: ensure-linear-issue
+                <span class="word">with</span>:
+                  <span class="word">team</span>: { $from: input.team }
+                  <span class="word">title</span>:
+                    { $text: [<span class="text">&quot;Host &quot;</span>, { $from: host }, <span class="text">&quot; does not answer&quot;</span>] }
+                <span class="word">catch</span>:
+                  <span class="word">LinearAccessDenied</span>: { output: { denied: true } }
+            <span class="word">output</span>:
+              <span class="word">host</span>: { $from: host }
+              <span class="word">issue</span>: { $from: ensure.issue.identifier }
+              <span class="word">denied</span>: { $from: ensure.denied }
+        <span class="word">else</span>: skip
+    <span class="word">output</span>: { $from: report }
+<span class="word">output</span>:
+  <span class="word">down</span>: { $from: checks }
+</code></pre></div>
+<p>For one host that answers, one that does not, and one that Linear refuses, it gives:</p>
+<div class="code"><pre><code>{
+  <span class="word">&quot;down&quot;</span>: [
+    { <span class="word">&quot;host&quot;</span>: <span class="text">&quot;shop.invalid&quot;</span>, <span class="word">&quot;issue&quot;</span>: <span class="text">&quot;ENG-1&quot;</span> },
+    { <span class="word">&quot;host&quot;</span>: <span class="text">&quot;secret.invalid&quot;</span>, <span class="word">&quot;denied&quot;</span>: true }
+  ]
+}
+</code></pre></div>
+<h3 id="rules">Rules<a class="anchor" href="#rules" aria-label="Link to this part">#</a></h3>
+<ul>
+<li><strong>One shape, the block.</strong> A block has <code>steps</code>, and then an <code>output</code>. The file, the body of
+<code>each</code>, each case of <code>match</code> and each <code>catch</code> are blocks.</li>
+<li><strong>Three kinds of step.</strong> <code>run</code> calls an ability. <code>each</code> does a block for each item of a list,
+one after the other, or <code>atOnce: 8</code> at the same time. <code>match</code> takes the first case that fits.
+<code>else</code> is required. It is a block, or <code>skip</code>.</li>
+<li><strong>Keys with <code>$</code> are from Suco. All else is data.</strong> <code>$from</code> gives a value of the input or of an
+earlier step. <code>$text</code> joins texts, numbers and booleans. For data with such a key, write it with
+two: <code>$$schema</code>.</li>
+<li><strong>An input has a type of JSON Schema.</strong> A caller can leave out only one that has a <code>default</code>, so
+each input has a value in the steps.</li>
+<li><strong>A condition compares, and does not calculate.</strong> <code>matches</code> has the fields that must be equal, and
+says nothing about the others. A value in it can be a <code>$from</code> or a <code>$text</code> too.
+For more there are <code>$in</code>, <code>$not</code>, <code>$exists</code>, <code>$lt</code>, <code>$lte</code>, <code>$gt</code> and <code>$gte</code>. There are no
+regular expressions.</li>
+<li><strong><code>catch</code> names an error of the ability</strong>, and its block can read the fields of it, as in
+<code>$from: error.reason</code>. So no step can have the ID <code>error</code> or <code>input</code>.</li>
+<li><strong>An error without a <code>catch</code> ends the workflow.</strong> <code>each</code> then starts no new item. It
+stops the abilities that only read, and lets those that write come to their end.</li>
+<li><strong>What can be missing is allowed only where it can be left out:</strong> in an <code>output</code>, and in an input
+that is not required. There, the field is then not there. In a <code>$text</code>, an <code>each</code> or a required
+input, Suco refuses the file. <code>each</code> leaves out an item without an output.</li>
+</ul>
+<h3 id="no-code-on-purpose">No code, on purpose<a class="anchor" href="#no-code-on-purpose" aria-label="Link to this part">#</a></h3>
+<p>The file has no expressions, no templates and no scripts, and Suco evaluates nothing in it. A
+value from outside is never read as a reference: with the input <code>{&quot;$from&quot;:&quot;input.secret&quot;}</code>, the
+prototype gave back that text, and not the secret. If a workflow needs more, write an ability for
+that part, or convert the workflow to TypeScript.</p>
+<h3 id="checked-before-it-runs">Checked before it runs<a class="anchor" href="#checked-before-it-runs" aria-label="Link to this part">#</a></h3>
+<p>The file has only the description, the input, the steps and the output. Suco works out the rest
+of the contract: the Schema of the output, the errors, <code>uses</code>, the secrets, and the strongest
+effect of all its abilities. It refuses, with the place in the file:</p>
+<ul>
+<li>a reference to nothing, or to a later step</li>
+<li>an input that is missing, unknown or of the wrong type, and one that can be missing because its
+step can be left out</li>
+<li>an ability or an error that does not exist, and two different errors with one name that nobody
+caught</li>
+<li>a case that can never fit</li>
+<li>a key that Suco does not know, and in YAML one that is there two times</li>
+<li>a workflow that calls itself, also through another one. So each workflow ends</li>
+</ul>
+<p>Rules such as <code>pattern</code> are checked in the file for a value that is written there, and else when the
+step runs. The same is true for a value that can be anything, such as the content of a config file. If
+it does not fit then, the workflow ends with the error <code>StepRefused</code>, which has the place of the
+step. A prototype of this check, for
+a smaller form of the file, had the right result in 22 of 22 cases.</p>
+<h2 id="ad-hoc">Ad hoc<a class="anchor" href="#ad-hoc" aria-label="Link to this part">#</a></h2>
+<p>An agent joins abilities for once in a program: in <code>code</code>, or in the code mode of its harness.
+JavaScript has <code>if</code>, <code>switch</code> and loops, and agents know them. The same job:</p>
+<div class="code"><pre><code><span class="word">const</span> down = [];
+<span class="word">for</span> (<span class="word">const</span> host <span class="word">of</span> hosts) {
+  <span class="word">const</span> { reachable } = <span class="word">await</span> tools[<span class="text">&quot;ping-host&quot;</span>]({ host });
+  <span class="word">if</span> (reachable) <span class="word">continue</span>;
+  <span class="word">try</span> {
+    <span class="word">const</span> title = <span class="text">`Host ${host} does not answer`</span>;
+    <span class="word">const</span> { issue } = <span class="word">await</span> tools[<span class="text">&quot;ensure-linear-issue&quot;</span>]({
+      team: <span class="text">&quot;ENG&quot;</span>,
+      title,
+    });
+    down.push({ host, issue: issue.identifier });
+  } <span class="word">catch</span> (error) {
+    <span class="word">if</span> (error._tag !== <span class="text">&quot;LinearAccessDenied&quot;</span>) <span class="word">throw</span> error;
+    down.push({ host, denied: true });
+  }
+}
+<span class="word">return</span> { down };
+</code></pre></div>
+<p><code>code</code> cannot call an ability with the effect <code>destroys</code>. A saved workflow that uses one has that
+effect itself, so the agent asks the user first.</p>
+<p><strong>There is no tool for a workflow without a file.</strong> It was built and measured, and then left out: in
+the <a href="#benchmark">benchmark</a>, no agent used it on its own in 8 runs, and the same steps in one program took
+fewer tokens. Its description is 400 tokens in each session.</p>
+<h2 id="the-same-call-and-result-for-each-ability">The same call and result for each ability<a class="anchor" href="#the-same-call-and-result-for-each-ability" aria-label="Link to this part">#</a></h2>
+<p>Each ability takes one more optional field, <code>_suco</code>, which its author does not declare:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>session</code></td><td>The session of the agent. Suco finds it by itself in most harnesses.</td></tr>
+<tr><td><code>trace</code></td><td>A name that joins separate calls in one trace, such as <code>release-2.4</code></td></tr>
+</tbody>
+</table></div>
+<p>Suco takes this field out before it checks the input, so the ability never sees it. It adds about
+420 tokens to the list of the tools, for 14 abilities. Suco takes the first of
+these that it finds: <code>_suco</code>, then what the harness sends with the call (OpenCode and Codex send
+a session, and some clients <code>traceparent</code>), then the environment (Claude Code sets a session, and
+a shell can have <code>TRACEPARENT</code>).</p>
+<p><strong>In Effect, there is no wrapper.</strong> To call an ability gives <code>Effect&lt;Output, Failure&gt;</code>, as today: the
+output is the success, each error is typed, and <code>Effect.catchTag</code> takes one. The session and the
+trace are a <code>Context.Reference</code> with a safe default, as the present run is now. Suco sets it once,
+where a call comes in, so no ability has to pass it on.</p>
+<p><strong>Outside of Effect, a run that ended is one Schema</strong>, made from the contract. This is not built yet,
+because nothing needs it:</p>
+<div class="code"><pre><code><span class="word">const</span> EndedRun = ({ contract }) =&gt;
+  Schema.Struct({
+    ability: AbilityName,
+    run: RunId,
+    session: Schema.OptionFromNullOr(Schema.String),
+    trace: Schema.OptionFromNullOr(Schema.String),
+    exit: Schema.Exit(contract.output, contract.error, Defect),
+  });
+</code></pre></div>
+<p><code>Exit</code> is what Effect has for the end of a run, with success, error, bug and interrupt. <code>_meta</code>
+of MCP, a flag of <code>suco run</code> and later the stored steps can use this one Schema. The history keeps only how
+a run ended, as today, and not its output. In a probe, a run
+went to JSON and back, and its error was a <code>FileExists</code> again, which <code>catchTag</code> takes. For a bug, it
+has no text, because that can hold anything, also a secret.</p>
+<p>An agent still sees only the output, as today, so it stays as its Schema says, and can go into the
+next ability as it is. The agent
+needs no ID from it to join calls, because it chooses the name in <code>trace</code> itself.</p>
+<p>What an ability with a side effect returns stays the choice of its author. The advice in the
+skill: return the ID, and what the next step needs.</p>
+<h2 id="traces-and-logs">Traces and logs<a class="anchor" href="#traces-and-logs" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Standard variables turn it on</strong>, such as <code>OTEL_EXPORTER_OTLP_ENDPOINT</code> and
+<code>OTEL_TRACES_EXPORTER=otlp</code>. Effect has the exporter. The prototype needed 5 lines and no
+package. A command took 2 to 7 ms longer.</li>
+<li><strong>One span for each ability</strong>, below the ability or the workflow that called it. The prototype
+had this for a workflow, for <code>code</code> and for the MCP server.</li>
+<li><strong>Calls with the same <code>trace</code> are in one trace</strong>, also from other processes. Suco makes the ID
+of the trace from the session and the name. Without a session, it takes the project and the day, so
+that <code>release</code> of today is not that of last week. In Jaeger, two runs were in one tree. Jaeger marks
+such a trace as &quot;Incomplete&quot;, because no span is the parent of all.</li>
+<li><strong>Names that other tools know:</strong> <code>execute_tool ping-host</code>, also for a workflow, with
+<code>gen_ai.tool.name</code>, <code>session.id</code>, <code>error.type</code>, and <code>suco.step</code> for the step. The <code>gen_ai</code> names can
+still change.</li>
+<li><strong>No inputs and outputs</strong>, no texts of errors and no paths, if the user does not turn them on.
+Suco hides declared secrets in them also then.</li>
+<li><strong>A slow collector does not hold up a command</strong> for more than half a second.</li>
+<li><strong>Each viewer that knows OpenTelemetry works.</strong> The prototype showed its traces in Jaeger and in
+the dashboard of Aspire 17, which also took the logs. The documentation gets one command to start
+that dashboard. Suco itself does not depend on Aspire, and has no AppHost: an agent starts Suco,
+so there is nothing to start and join, and the command line of Aspire is more than 200 MB.</li>
+<li><code>LOG_LEVEL</code> stays, and the same exporter can take the logs. The history gets the session and
+the trace, so <code>inspect-runs</code> can show all runs of a session.</li>
+</ul>
+<h2 id="ready-for-durability">Ready for durability<a class="anchor" href="#ready-for-durability" aria-label="Link to this part">#</a></h2>
+<p>Not in the first version. These parts are, because they are hard to add later:</p>
+<ul>
+<li><strong>Each step has an ID</strong>, and its place gives a path, such as <code>checks[1]/report/ensure</code>. Two
+steps of a block cannot have the same ID. In a test with <code>effect/workflow</code>, a second step of
+the same name got the result of the first.</li>
+<li><strong>All calls go through one function.</strong> Later, that function stores the result of each step, and
+gives it back after a crash. In a test, a workflow was killed after step 2, and a new process
+ran only step 3.</li>
+<li><strong>The contract says if a call can run twice:</strong> <code>repeatable</code>. It is true for <code>reads</code>, and false
+for the others if the author says nothing. The handler gets a key that is the same in each
+attempt, for APIs that know such keys.</li>
+<li><strong>If Suco does not know whether a step that is not <code>repeatable</code> happened, it stops and asks.</strong></li>
+</ul>
+<p>A run belongs to the file as it was. If the file changed, Suco does not resume it.</p>
+<h2 id="how-it-is-written">How it is written<a class="anchor" href="#how-it-is-written" aria-label="Link to this part">#</a></h2>
+<p>Suco builds nothing that Effect has:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Part</th><th>Effect</th></tr>
+</thead>
+<tbody>
+<tr><td>The file</td><td>One <code>Schema</code>, which also gives the JSON Schema for editors</td></tr>
+<tr><td>A workflow</td><td><code>Ability(...).live(...)</code>, as each other ability</td></tr>
+<tr><td><code>run</code> and <code>catch</code></td><td>The ability itself, and <code>Effect.catchTag</code></td></tr>
+<tr><td><code>each</code> and <code>atOnce</code></td><td><code>Effect.forEach</code> with <code>concurrency</code>. What writes is <code>uninterruptible</code></td></tr>
+<tr><td>Session and trace</td><td><code>Context.Reference</code>, <code>Effect.annotateSpans</code> and <code>Effect.withParentSpan</code></td></tr>
+<tr><td>Spans and logs</td><td><code>Effect.withSpan</code>, <code>Effect.log</code> and <code>Otlp.layerFromConfig</code> in one place</td></tr>
+<tr><td>The end of a run</td><td><code>Exit</code> and <code>Schema.Exit</code></td></tr>
+<tr><td>Durable steps, later</td><td><code>Activity</code> of <code>effect/workflow</code>, which stores the same <code>Exit</code></td></tr>
+</tbody>
+</table></div>
+<h2 id="convert-to-typescript">Convert to TypeScript<a class="anchor" href="#convert-to-typescript" aria-label="Link to this part">#</a></h2>
+<p>This is not built yet. A new command, <code>eject</code>, will write <code>contract.ts</code> and <code>live.ts</code> from a workflow, in the form of
+<a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-deploy"><code>check-deploy</code></a>. It goes one way only.</p>
+<h2 id="benchmark">Benchmark<a class="anchor" href="#benchmark" aria-label="Link to this part">#</a></h2>
+<p>One job, with the same operations behind each way: check six services, open the tickets that are
+missing, go on if one is denied, and write a report. The end state had to be exactly right. All
+runs were with OpenCode, on 26 December 2026.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Way</th><th>Astra medium: right, tokens, time</th><th>Haiku: right, tokens, time</th></tr>
+</thead>
+<tbody>
+<tr><td>Three skills with scripts</td><td>8 of 8, 50,500, 28 s</td><td>4 of 8, 72,200, 11 s</td></tr>
+<tr><td>Four abilities</td><td>8 of 8, 51,100, 20 s</td><td>8 of 8, 68,500, 9 s</td></tr>
+<tr><td>Four abilities, told to write one program</td><td>4 of 4, 38,600, 20 s</td><td>4 of 4, 60,800, 14 s</td></tr>
+<tr><td>The tool <code>workflow</code>, told to use it</td><td>4 of 4, 44,900, 24 s</td><td>4 of 4, 83,300, 40 s</td></tr>
+<tr><td><strong>A saved workflow</strong></td><td>12 of 12, <strong>24,100</strong>, 10 s</td><td>12 of 12, <strong>32,600</strong>, 5 s</td></tr>
+</tbody>
+</table></div>
+<p>The numbers are medians. A saved workflow takes less than half the tokens of the skills or of the
+single abilities. This is one job, and Claude Code is not tested.</p>
+<h2 id="steps">Steps<a class="anchor" href="#steps" aria-label="Link to this part">#</a></h2>
+<p>Each is a pull request of its own, and useful without the next one.</p>
+<ol>
+<li><code>_suco</code>, the session, the result, traces and logs</li>
+<li>Workflow files: the check, the run, the derived contract</li>
+<li>The tool <code>workflow</code>: built, measured and left out</li>
+<li>The benchmark</li>
+<li>The conversion to TypeScript</li>
+<li>Resume after a crash</li>
+</ol>
+<h2 id="left-out">Left out<a class="anchor" href="#left-out" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Parallel branches.</strong> <code>each</code> has <code>atOnce</code>. More can come when a real workflow needs it.</li>
+<li><strong>Retries and timeouts in the file.</strong> They need <code>repeatable</code> first, so they come with step 6.</li>
+<li><strong>Jumps to another step, and <code>while</code>.</strong> Without them, each workflow ends.</li>
+<li><strong>Undo.</strong> An ability that takes something back is one more ability.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="release.html"><span>Previous</span>Release Suco</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/design/composition.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#goal">Goal</a></li><li><a href="#a-workflow-is-an-ability">A workflow is an ability</a></li><li><a href="#the-file">The file</a></li><li><a class="deep" href="#rules">Rules</a></li><li><a class="deep" href="#no-code-on-purpose">No code, on purpose</a></li><li><a class="deep" href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#ad-hoc">Ad hoc</a></li><li><a href="#the-same-call-and-result-for-each-ability">The same call and result for each ability</a></li><li><a href="#traces-and-logs">Traces and logs</a></li><li><a href="#ready-for-durability">Ready for durability</a></li><li><a href="#how-it-is-written">How it is written</a></li><li><a href="#convert-to-typescript">Convert to TypeScript</a></li><li><a href="#benchmark">Benchmark</a></li><li><a href="#steps">Steps</a></li><li><a href="#left-out">Left out</a></li></ul></nav>
+    </div>
+  </body>
+</html>

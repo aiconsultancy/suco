@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Servers over SSH · Suco</title>
+    <meta name="description" content="Run a script on one or more hosts." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html" aria-current="page">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="servers-over-ssh">Servers over SSH</h1>
+<p><code>run-on-hosts</code> runs a shell script on one or more hosts over SSH, and returns the exit code and the output of
+each host. It works on 8 hosts at the same time, unless you set <code>atOnce</code>. A host that fails does not stop the others.</p>
+<div class="code"><pre><code><span class="word">suco</span> run run-on-hosts --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;hosts&quot;</span>: [
+    { <span class="text">&quot;name&quot;</span>: <span class="text">&quot;web&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;192.0.2.10&quot;</span>, <span class="text">&quot;user&quot;</span>: <span class="text">&quot;admin&quot;</span> },
+    { <span class="text">&quot;name&quot;</span>: <span class="text">&quot;backup&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;backup-alias&quot;</span> }
+  ],
+  <span class="text">&quot;script&quot;</span>: <span class="text">&quot;df -h /&quot;</span>,
+  <span class="text">&quot;timeoutSeconds&quot;</span>: 30
+}
+JSON
+</code></pre></div>
+<h2 id="how-it-connects">How it connects<a class="anchor" href="#how-it-connects" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>It uses your <code>ssh</code></strong>, with your keys and your <code>~/.ssh/config</code>. It cannot ask you for a password, so
+a key with a password must be in an SSH agent.</li>
+<li><strong>It does not trust a new host by itself.</strong> Set <code>acceptNewHostKey</code> to trust a host that this computer
+does not know. To accept only certain keys, set <code>hostKeys</code>.</li>
+<li><strong><code>&quot;sudo&quot;: true</code> runs the script as root</strong>, with a <code>sudo</code> that needs no password.</li>
+</ul>
+<h2 id="how-to-read-the-result">How to read the result<a class="anchor" href="#how-to-read-the-result" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><code>failed</code> has the names of the hosts whose script did not end with 0, or with a code in
+<code>okExitCodes</code>. In a <a href="workflows.html">workflow</a>, <code>matches: { failed: [] }</code> goes on only if all hosts are
+correct.</li>
+<li>A host with the <code>problem</code> <code>not reached</code> had the exit code 255. <code>ssh</code> gives this code if it cannot
+connect, so your script must not end with 255.</li>
+<li>After <code>timeoutSeconds</code>, Suco stops waiting. The default is 300. The script can continue on the host.</li>
+</ul>
+<h2 id="use-it-in-your-own-ability">Use it in your own ability<a class="anchor" href="#use-it-in-your-own-ability" aria-label="Link to this part">#</a></h2>
+<p>A script can do anything, so the effect of <code>run-on-hosts</code> is <code>destroys</code>. If your ability runs a script
+that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, and write <code>effect: &quot;reads&quot;</code> in its contract.</p>
+<h2 id="check-hosts-without-ssh">Check hosts without SSH<a class="anchor" href="#check-hosts-without-ssh" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ping-host</code></td><td>Says if one host answers a ping</td></tr>
+<tr><td><code>check-hosts</code></td><td>Pings the hosts in a config file, and writes a report</td></tr>
+<tr><td><code>watch-hosts</code></td><td>Pings hosts, and returns only <a href="state.html">what changed since the last call</a></td></tr>
+</tbody>
+</table></div>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="github-pages.html"><span>Previous</span>GitHub Pages</a><a rel="next" href="proxmox.html"><span>Next</span>Proxmox</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/servers.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#how-it-connects">How it connects</a></li><li><a href="#how-to-read-the-result">How to read the result</a></li><li><a href="#use-it-in-your-own-ability">Use it in your own ability</a></li><li><a href="#check-hosts-without-ssh">Check hosts without SSH</a></li></ul></nav>
+    </div>
+  </body>
+</html>

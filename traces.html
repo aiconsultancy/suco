@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Traces and logs · Suco</title>
+    <meta name="description" content="Send what Suco does to an OpenTelemetry tool." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html" aria-current="page">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="traces-and-logs">Traces and logs</h1>
+<p>Suco can send what it does to a tool for <a href="https://opentelemetry.io">OpenTelemetry</a>, such as Jaeger or
+the dashboard of <a href="https://aspire.dev">Aspire</a>.</p>
+<h2 id="try-it-on-your-computer">Try it on your computer<a class="anchor" href="#try-it-on-your-computer" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>
+<p>Start the dashboard of Aspire:</p>
+<div class="code"><pre><code><span class="word">docker</span> run --rm -p 127.0.0.1:18888:18888 -p 127.0.0.1:4318:18890 \
+  -e ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true mcr.microsoft.com/aspire/dashboard
+</code></pre></div>
+</li>
+<li>
+<p>In another terminal, set the standard variables, and run an ability:</p>
+<div class="code"><pre><code><span class="word">export</span> OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+<span class="word">export</span> OTEL_TRACES_EXPORTER=otlp
+<span class="word">suco</span> run ping-host --input <span class="text">'{&quot;host&quot;:&quot;127.0.0.1&quot;}'</span>
+</code></pre></div>
+</li>
+<li>
+<p>Open http://localhost:18888, and select <strong>Traces</strong>.</p>
+</li>
+</ol>
+<h2 id="what-a-trace-has">What a trace has<a class="anchor" href="#what-a-trace-has" aria-label="Link to this part">#</a></h2>
+<p>An ability, with all that it calls, is one trace. Each call has its duration, its effect, and the name
+of the error if it failed.</p>
+<p><strong>A trace has no inputs, outputs, addresses, paths or messages.</strong> All names in it come from code: from
+Suco, or from the author of an ability.</p>
+<p>With <code>OTEL_LOGS_EXPORTER=otlp</code>, Suco also sends its log. The log does have texts.</p>
+<h2 id="join-calls-in-one-trace">Join calls in one trace<a class="anchor" href="#join-calls-in-one-trace" aria-label="Link to this part">#</a></h2>
+<p>To join separate calls in one trace, give each call the same name:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ping-host --input <span class="text">'{&quot;host&quot;:&quot;example.com&quot;}'</span> --trace release-2.4
+<span class="word">suco</span> run ping-host --input <span class="text">'{&quot;host&quot;:&quot;example.org&quot;}'</span> --trace release-2.4
+</code></pre></div>
+<div class="table"><table>
+<thead>
+<tr><th>Who calls</th><th>How to give the name</th></tr>
+</thead>
+<tbody>
+<tr><td>You, one command</td><td>The flag <code>--trace</code></td></tr>
+<tr><td>You, a whole shell</td><td>The variable <code>SUCO_TRACE</code></td></tr>
+<tr><td>An agent</td><td>The field <code>_suco</code> beside the input: <code>{&quot;host&quot;:&quot;…&quot;,&quot;_suco&quot;:{&quot;trace&quot;:&quot;release-2.4&quot;}}</code></td></tr>
+<tr><td>A program</td><td>The field <code>_suco</code> of the tool <code>code</code>. It counts for all calls of the program</td></tr>
+</tbody>
+</table></div>
+<p><strong>Do not put a secret in the name.</strong> The name and the session are in the trace.</p>
+<p>The same name in another session is another trace. Suco finds the session of Claude Code, Codex and
+OpenCode by itself. To set another session, use the flag <code>--session</code>, the field <code>session</code> in <code>_suco</code>, or
+the variable <code>SUCO_SESSION</code>. Without a session, the name counts for one day in one project.</p>
+<p>If a call has no name, Suco uses the trace of the agent, or the trace in the variable <code>TRACEPARENT</code>, if
+there is one. A call with a name is always sampled if <code>OTEL_TRACES_SAMPLER</code> depends on the parent.</p>
+<h2 id="if-nothing-arrives">If nothing arrives<a class="anchor" href="#if-nothing-arrives" aria-label="Link to this part">#</a></h2>
+<p>A problem with telemetry never stops an ability. If the collector does not answer, a command waits for
+half a second, or as long as <code>OTEL_EXPORTER_OTLP_TIMEOUT</code> says, in milliseconds.</p>
+<ul>
+<li>Set <code>LOG_LEVEL=Debug</code> to see why nothing arrives.</li>
+<li>Suco sends over HTTP. If the variables ask for gRPC, Suco sends nothing.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="history.html"><span>Previous</span>Run history</a><a rel="next" href="schedule.html"><span>Next</span>Run at set times</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/traces.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#try-it-on-your-computer">Try it on your computer</a></li><li><a href="#what-a-trace-has">What a trace has</a></li><li><a href="#join-calls-in-one-trace">Join calls in one trace</a></li><li><a href="#if-nothing-arrives">If nothing arrives</a></li></ul></nav>
+    </div>
+  </body>
+</html>

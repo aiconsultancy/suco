@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concepts · Suco</title>
+    <meta name="description" content="The words that Suco uses, and how the parts fit together." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html" aria-current="page">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="concepts">Concepts</h1>
+<p>An <strong>ability</strong> is a capability with a name, such as <code>ping-host</code>. Its <strong>contract</strong> says what it
+takes, what it returns and how it can fail. Suco checks each input and each output against the
+contract, so the caller of an ability gets the declared output or a declared error.</p>
+<p>An ability can use others. <code>check-hosts</code> calls <code>validate-config</code>, <code>ping-host</code> and <code>replace-file</code>,
+and lists them in its contract. An ability can call only the abilities that it lists.</p>
+<h2 id="words">Words<a class="anchor" href="#words" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Word</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td>Ability</td><td>A capability with a name, a contract and a behaviour</td></tr>
+<tr><td>Contract</td><td>The description, input, output, errors and effect of an ability, in <code>contract.ts</code></td></tr>
+<tr><td>Behaviour</td><td>The code that does the work, in <code>live.ts</code></td></tr>
+<tr><td>Effect</td><td>What an ability does to the world: <code>reads</code>, <code>writes</code> or <code>destroys</code></td></tr>
+<tr><td>Composite</td><td>An ability that calls other abilities. It lists them in <code>uses</code></td></tr>
+<tr><td>Workflow</td><td>An ability made of steps in a YAML or JSONC file, without code</td></tr>
+<tr><td>Program</td><td>A short JavaScript text that calls abilities one time, with the tool <code>code</code></td></tr>
+<tr><td>Provider</td><td>The abilities of one area in Suco, such as <code>suco/hosts</code>, and the client they share</td></tr>
+<tr><td>Catalogue</td><td>The <a href="catalogue.html">list</a> of all built-in and first-party abilities</td></tr>
+<tr><td>Run</td><td>One call of an ability. Suco links it to the run that called it</td></tr>
+<tr><td>Namespace</td><td>The owner of an ability that you added, such as <code>laranja</code> in <code>laranja/say-hello</code></td></tr>
+</tbody>
+</table></div>
+<p>Suco is written with <a href="https://effect.website">Effect</a>. The effect of an ability is a label for
+safety, and is not the <code>Effect</code> type of that library.</p>
+<h2 id="the-three-effects">The three effects<a class="anchor" href="#the-three-effects" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Effect</th><th>Meaning</th><th>Example</th></tr>
+</thead>
+<tbody>
+<tr><td><code>reads</code></td><td>It changes nothing that you would notice</td><td><code>ping-host</code></td></tr>
+<tr><td><code>writes</code></td><td>It adds or changes something, and removes nothing</td><td><code>write-file</code></td></tr>
+<tr><td><code>destroys</code></td><td>It can delete or replace something, or run any command</td><td><code>replace-file</code></td></tr>
+</tbody>
+</table></div>
+<p>A composite has the strongest effect of itself and the abilities that it uses. An ability that remembers
+something has at least the effect <code>writes</code>.</p>
+<p>Suco does not ask you before an ability writes or destroys. The effect becomes a hint on the MCP tool, and your
+agent decides if it asks you. There is one limit: a <a href="code.html">program</a> cannot call an ability that destroys.</p>
+<h2 id="where-abilities-come-from">Where abilities come from<a class="anchor" href="#where-abilities-come-from" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Place</th><th>Who can use them</th><th>Does Suco ask first?</th></tr>
+</thead>
+<tbody>
+<tr><td>Suco itself</td><td>You</td><td>No</td></tr>
+<tr><td><code>~/.agents/abilities</code></td><td>You, in all folders</td><td>No. <a href="add.html">You wrote or added them</a></td></tr>
+<tr><td><code>.agents/abilities</code> of a project</td><td>All who work on it</td><td>Yes. <a href="trust.html">You trust each one first</a></td></tr>
+</tbody>
+</table></div>
+<p>An ability from one place cannot replace an ability from a place above it.</p>
+<h2 id="skills-and-abilities">Skills and abilities<a class="anchor" href="#skills-and-abilities" aria-label="Link to this part">#</a></h2>
+<p>A skill is a text that tells an agent how to do something. The agent reads the text, and does the
+steps itself each time. An ability is a program that does the steps, with a checked result.</p>
+<p>Use a skill for judgement, such as how to review a change. Use an ability for steps that must run
+the same way each time. A skill can tell the agent which abilities to call.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="agents.html"><span>Previous</span>Use Suco from an agent</a><a rel="next" href="catalogue.html"><span>Next</span>Abilities catalogue</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/concepts.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#words">Words</a></li><li><a href="#the-three-effects">The three effects</a></li><li><a href="#where-abilities-come-from">Where abilities come from</a></li><li><a href="#skills-and-abilities">Skills and abilities</a></li></ul></nav>
+    </div>
+  </body>
+</html>

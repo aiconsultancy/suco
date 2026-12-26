@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Proxmox · Suco</title>
+    <meta name="description" content="List, start, stop and snapshot virtual machines and containers." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html" aria-current="page">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="proxmox">Proxmox</h1>
+<p>These abilities work with a Proxmox VE cluster. They connect to one node with
+<a href="servers.html#how-it-connects">SSH</a> and call <code>pvesh</code> there, so they need no API token. That node passes a
+request on to the other nodes.</p>
+<h2 id="list-what-is-there">List what is there<a class="anchor" href="#list-what-is-there" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-proxmox-inventory --input <span class="text">'{&quot;address&quot;:&quot;pve1&quot;,&quot;user&quot;:&quot;root&quot;}'</span>
+</code></pre></div>
+<p>This lists the nodes, virtual machines, containers and storages, with their state, size and load. It
+changes nothing.</p>
+<ul>
+<li>If the user is not root, set <code>sudo</code>. The <code>sudo</code> on the node must need no password.</li>
+<li><code>&quot;addresses&quot;: true</code> also asks each running guest for its IP addresses. A virtual machine needs the
+QEMU guest agent for that.</li>
+</ul>
+<h2 id="change-one-guest">Change one guest<a class="anchor" href="#change-one-guest" aria-label="Link to this part">#</a></h2>
+<p>A guest is a virtual machine or a container. <code>guest</code> is its number or its exact name. If no guest has
+that name, or more than one, the ability changes nothing.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>start-proxmox-guest</code></td><td>Starts the guest</td></tr>
+<tr><td><code>stop-proxmox-guest</code></td><td>Shuts the guest down. With <code>force</code>, turns it off if it does not stop</td></tr>
+<tr><td><code>read-proxmox-snapshots</code></td><td>Lists its snapshots</td></tr>
+<tr><td><code>create-proxmox-snapshot</code></td><td>Makes a snapshot, for example before an upgrade</td></tr>
+<tr><td><code>restore-proxmox-snapshot</code></td><td>Goes back to a snapshot. <strong>All that changed since then is lost</strong></td></tr>
+<tr><td><code>delete-proxmox-snapshot</code></td><td>Deletes a snapshot</td></tr>
+</tbody>
+</table></div>
+<div class="code"><pre><code><span class="word">suco</span> run create-proxmox-snapshot --input \
+  <span class="text">'{&quot;address&quot;:&quot;pve1&quot;,&quot;user&quot;:&quot;root&quot;,&quot;guest&quot;:&quot;homebridge&quot;,&quot;snapshot&quot;:&quot;before-upgrade&quot;}'</span>
+</code></pre></div>
+<p>Each ability waits until Proxmox is done, and then asks Proxmox if the task succeeded. If the connection
+breaks while Proxmox works, the error says that Proxmox can still be at work. Look at the guest before
+you try again.</p>
+<p>A snapshot is on the same disk as the guest, so it is not a backup.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="servers.html"><span>Previous</span>Servers over SSH</a><a rel="next" href="linear.html"><span>Next</span>Linear</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/proxmox.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#list-what-is-there">List what is there</a></li><li><a href="#change-one-guest">Change one guest</a></li></ul></nav>
+    </div>
+  </body>
+</html>

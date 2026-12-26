@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Use abilities in Alchemy · Suco</title>
+    <meta name="description" content="Tools and durable steps for programs in the cloud." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html" aria-current="page">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="use-abilities-in-alchemy">Use abilities in Alchemy</h1>
+<p><a href="https://alchemy.run">Alchemy</a> runs programs in the cloud: agents, schedules, webhooks and durable
+workflows. <code>@aiconsultancy/suco/alchemy</code> makes an ability a part of such a program, with the same contract.</p>
+<h2 id="install">Install<a class="anchor" href="#install" aria-label="Link to this part">#</a></h2>
+<p><code>@aiconsultancy/suco/alchemy</code> needs <code>@alchemy.run/ai</code>, which Suco does not install for you:</p>
+<div class="code"><pre><code><span class="word">bun</span> add @aiconsultancy/suco @alchemy.run/ai@2.0.0-beta.88
+</code></pre></div>
+<p>Suco is TypeScript that is not compiled. So your <code>tsconfig.json</code> must have <code>allowImportingTsExtensions</code>.</p>
+<p>An ability that starts programs, such as <code>ping-host</code>, cannot run in a Cloudflare Worker.</p>
+<h2 id="give-an-ability-to-an-agent">Give an ability to an agent<a class="anchor" href="#give-an-ability-to-an-agent" aria-label="Link to this part">#</a></h2>
+<p><code>asTool</code> makes an ability a tool that an Alchemy process can mention:</p>
+<div class="code"><pre><code><span class="word">import</span> { asTool } <span class="word">from</span> <span class="text">&quot;@aiconsultancy/suco/alchemy&quot;</span>;
+<span class="word">import</span> { PingHost } <span class="word">from</span> <span class="text">&quot;@aiconsultancy/suco/hosts&quot;</span>;
+<span class="word">import</span> * as AI <span class="word">from</span> <span class="text">&quot;@alchemy.run/ai&quot;</span>;
+
+<span class="word">export</span> <span class="word">class</span> Watcher <span class="word">extends</span> (AI.Process&lt;Watcher&gt;()(<span class="text">&quot;Watcher&quot;</span>, {
+  description: <span class="text">&quot;Say which hosts do not answer.&quot;</span>,
+})<span class="text">`Check each host with ${asTool(PingHost)}.`</span>) {}
+</code></pre></div>
+<h2 id="make-a-call-a-durable-step">Make a call a durable step<a class="anchor" href="#make-a-call-a-durable-step" aria-label="Link to this part">#</a></h2>
+<p><code>runStep</code> makes a call one step of a durable workflow. If the program stops, the workflow goes on later, and
+does not run a step again that has ended:</p>
+<div class="code"><pre><code>Effect.fnUntraced(<span class="word">function</span>* ({ host }) {
+  <span class="word">const</span> before = <span class="word">yield</span>* runStep(<span class="text">&quot;ping before&quot;</span>, PingHost, { host });
+  <span class="word">yield</span>* DurableDeferred.<span class="word">await</span>(Approved);
+  <span class="word">const</span> after = <span class="word">yield</span>* runStep(<span class="text">&quot;ping after&quot;</span>, PingHost, { host });
+  <span class="word">return</span> [before.reachable, after.reachable];
+});
+</code></pre></div>
+<ul>
+<li><strong>Give each step of a workflow its own name.</strong> A second step with the same name gets the result of the first.</li>
+<li><strong>A step that is cut off runs again from its start.</strong> Be careful with an ability that writes or destroys, and
+with a composite, because all its abilities run again.</li>
+<li><strong>Do not return a secret.</strong> Suco replaces a declared secret with <code>&lt;redacted&gt;</code>, which can break the rule of a
+field, such as a pattern. A step accepts that. A tool call crashes, after the ability did its work.</li>
+</ul>
+<p>In a schedule or a webhook, call an ability as in any other code: <code>yield* PingHost</code> gives a function.</p>
+<h2 id="provide-the-abilities">Provide the abilities<a class="anchor" href="#provide-the-abilities" aria-label="Link to this part">#</a></h2>
+<p>The program must provide the <code>layer</code> of each ability, and what that layer needs:</p>
+<ul>
+<li><code>InspectRunsLive.layer</code> and the other abilities are in the areas of Suco, such as
+<code>@aiconsultancy/suco/history</code>.</li>
+<li><code>Linear.layer</code>, from <code>@aiconsultancy/suco/linear</code>, is for the abilities of Linear.</li>
+<li><code>sqlHistory</code> keeps the run history, and <code>sqlState</code> keeps the state, in the SQL database of your program.</li>
+</ul>
+<p>In a Cloudflare Worker, that database is D1:</p>
+<div class="code"><pre><code><span class="word">import</span> { sqlHistory, sqlState } <span class="word">from</span> <span class="text">&quot;@aiconsultancy/suco/alchemy&quot;</span>;
+<span class="word">import</span> * as SQL <span class="word">from</span> <span class="text">&quot;@alchemy.run/cloudflare/D1/SQL&quot;</span>;
+
+<span class="word">const</span> d1 = <span class="word">yield</span> * Cloudflare.D1.QueryDatabase(Database);
+<span class="word">const</span> abilities = Layer.mergeAll(
+  CountVisitsLive.layer,
+  InspectRunsLive.layer,
+).pipe(
+  Layer.provide([sqlHistory({ keepFor: <span class="text">&quot;7 days&quot;</span> }), sqlState]),
+  Layer.provide(SQL.D1Layer(d1)),
+);
+</code></pre></div>
+<p><code>sqlHistory</code> and <code>sqlState</code> work with each <code>SqlClient</code> of Effect for SQLite. They make the tables <code>suco_runs</code>,
+<code>suco_callers</code> and <code>suco_state</code> the first time that you use them.</p>
+<h3 id="the-history">The history<a class="anchor" href="#the-history" aria-label="Link to this part">#</a></h3>
+<ul>
+<li>It keeps the runs of 30 days, unless you set <code>keepFor</code>. It removes older runs while a program uses it, so a run
+can stay for up to an hour longer, or until the next use.</li>
+<li>An ability waits until its run is recorded, because a Worker cannot work after its answer. If that fails, the
+ability still works, and there is a warning in the log.</li>
+<li><code>withoutHistory</code> keeps no history.</li>
+</ul>
+<h3 id="the-state">The state<a class="anchor" href="#the-state" aria-label="Link to this part">#</a></h3>
+<ul>
+<li>All programs that use the same database share the state, also in different stages. So give each stage its own
+database.</li>
+<li>Two calls at the same time do not lose a change, but <code>modify</code> can run its function again. So do nothing else in
+that function.</li>
+<li>Without <code>sqlState</code>, an ability that has state fails with <code>StateUnavailable</code>.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="settings.html"><span>Previous</span>Settings and files</a><a rel="next" href="develop.html"><span>Next</span>Develop Suco</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/alchemy.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#install">Install</a></li><li><a href="#give-an-ability-to-an-agent">Give an ability to an agent</a></li><li><a href="#make-a-call-a-durable-step">Make a call a durable step</a></li><li><a href="#provide-the-abilities">Provide the abilities</a></li><li><a class="deep" href="#the-history">The history</a></li><li><a class="deep" href="#the-state">The state</a></li></ul></nav>
+    </div>
+  </body>
+</html>

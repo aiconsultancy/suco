@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub Pages · Suco</title>
+    <meta name="description" content="Publish a static website." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html" aria-current="page">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="github-pages">GitHub Pages</h1>
+<p>Suco does not have this ability built in. Add it first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add github-pages
+</code></pre></div>
+<p><code>publish-github-pages</code> puts a folder of static files on <a href="https://docs.github.com/pages">GitHub Pages</a>,
+such as a website or built documentation. It waits until GitHub has built the site, and returns its
+address:</p>
+<div class="code"><pre><code><span class="word">suco</span> run publish-github-pages --input <span class="text">'{&quot;folder&quot;:&quot;dist&quot;}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;url&quot;</span>: <span class="text">&quot;https://laranja.github.io/shop/&quot;</span>,
+  <span class="word">&quot;commit&quot;</span>: <span class="text">&quot;3f1c0e7d5b2a4968c1d0e9f8a7b6c5d4e3f2a1b0&quot;</span>,
+  <span class="word">&quot;changed&quot;</span>: true
+}
+</code></pre></div>
+<p><strong>Everybody can then read these files</strong>, also if the repository is private. So the effect of this
+ability is <code>destroys</code>, and your agent can ask you first.</p>
+<h2 id="what-it-needs">What it needs<a class="anchor" href="#what-it-needs" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><code>git</code>, and <a href="https://cli.github.com"><code>gh</code></a> with a sign-in. For the first publication, you must be an
+administrator of the repository.</li>
+<li>A clone of the repository as the current folder, with GitHub as the remote <code>origin</code>.</li>
+<li>An <code>index.html</code> in the folder.</li>
+</ul>
+<h2 id="what-it-does">What it does<a class="anchor" href="#what-it-does" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>It refuses a folder that has a <code>.git</code>, a <code>.env</code> file or a symbolic link, and a repository whose site comes from
+another place than the branch <code>gh-pages</code>.</li>
+<li>It commits the files to the branch <code>gh-pages</code>, and pushes that branch. It works in a temporary
+repository, so your files and your branches stay as they are.</li>
+<li>It turns on GitHub Pages, if the repository has no site yet.</li>
+<li>It waits up to ten minutes until the new version is live.</li>
+</ol>
+<p>Files that are no longer in the folder go away. The domain of the site, which GitHub keeps in the file
+<code>CNAME</code>, stays. If nothing changed, it makes no commit, and <code>changed</code> is <code>false</code>.</p>
+<p>Each version of the site is one commit on <code>gh-pages</code>. To go back to an earlier version, revert the
+commit on that branch.</p>
+<h2 id="in-a-workflow-of-github-actions">In a workflow of GitHub Actions<a class="anchor" href="#in-a-workflow-of-github-actions" aria-label="Link to this part">#</a></h2>
+<p>The token of the workflow needs the permissions <code>contents: write</code> and <code>pages: write</code>. That token cannot
+turn on GitHub Pages, so publish once from your computer first.</p>
+<p><code>git</code> has no name and no email address there, and no sign-in. This step needs both:</p>
+<div class="code"><pre><code>- <span class="word">env</span>:
+    <span class="word">GH_TOKEN</span>: ${{ github.token }}
+  <span class="word">run</span>: |
+    git config --global user.name <span class="text">&quot;github-actions[bot]&quot;</span>
+    git config --global user.email <span class="text">&quot;41898282+github-actions[bot]@users.noreply.github.com&quot;</span>
+    gh auth setup-git
+    suco add github-pages
+    suco run publish-github-pages --input '{<span class="word">&quot;folder&quot;</span>:<span class="text">&quot;dist&quot;</span>}'
+</code></pre></div>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="subspace.html"><span>Previous</span>Move to the Subspace collection</a><a rel="next" href="servers.html"><span>Next</span>Servers over SSH</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/github-pages.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-it-needs">What it needs</a></li><li><a href="#what-it-does">What it does</a></li><li><a href="#in-a-workflow-of-github-actions">In a workflow of GitHub Actions</a></li></ul></nav>
+    </div>
+  </body>
+</html>

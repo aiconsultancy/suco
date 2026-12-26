@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run history · Suco</title>
+    <meta name="description" content="See what an ability did, step by step." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html" aria-current="page">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="run-history">Run history</h1>
+<p>Suco records each run: its name, its start time, its outcome, the session of the agent, and the
+abilities that it called. It does not record the input or the output, unless the ability
+<a href="state.html#kept-results">keeps its results</a>.</p>
+<h2 id="see-the-latest-runs">See the latest runs<a class="anchor" href="#see-the-latest-runs" aria-label="Link to this part">#</a></h2>
+<p><code>inspect-runs</code> shows the last five runs, with every step:</p>
+<div class="code"><pre><code><span class="word">suco</span> run inspect-runs --input <span class="text">'{&quot;ability&quot;:&quot;check-hosts&quot;}'</span>
+<span class="word">suco</span> run inspect-runs --input <span class="text">'{&quot;trace&quot;:&quot;release-2.4&quot;,&quot;limit&quot;:20}'</span>
+</code></pre></div>
+<p>You can ask for the runs of an ability, of the session of an agent, or of a
+<a href="traces.html#join-calls-in-one-trace">name that joins calls</a>.</p>
+<h2 id="where-suco-keeps-the-history">Where Suco keeps the history<a class="anchor" href="#where-suco-keeps-the-history" aria-label="Link to this part">#</a></h2>
+<p>The variable <code>SUCO_DATA</code> sets where Suco keeps the history, the state and the kept results:</p>
+<div class="table"><table>
+<thead>
+<tr><th><code>SUCO_DATA</code></th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td>Not set or empty</td><td>In your <a href="settings.html#files">state folder</a>. On Linux, this is <code>~/.local/state/suco</code></td></tr>
+<tr><td>An absolute path</td><td>In that folder. If Suco cannot use it, Suco stops</td></tr>
+<tr><td><code>memory</code></td><td>In memory. It is lost when the process exits</td></tr>
+</tbody>
+</table></div>
+<p>The history is in the file <code>history.sqlite</code>. Several processes can use the same folder.</p>
+<p>The file keeps about 20 MB, which is about 70,000 runs if you count each step. Then Suco forgets the
+oldest runs, but not a run that has not ended. If a process was killed, its run stays <code>running</code>. After
+a day, Suco can forget that run too. With <code>memory</code>, the limit is the same.</p>
+<h2 id="what-happens-if-the-history-fails">What happens if the history fails<a class="anchor" href="#what-happens-if-the-history-fails" aria-label="Link to this part">#</a></h2>
+<p>The history never delays an ability, and never makes one fail. Suco writes it in the background:</p>
+<ul>
+<li>If Suco cannot record a run, there is a warning in the log.</li>
+<li>A command exits after its history is written. If another process locks the file for more than one
+second at that moment, or if you stop the command again, the rest of its history is lost.</li>
+<li><code>inspect-runs</code> waits up to three seconds for the history to be up to date, and then fails.</li>
+</ul>
+<h2 id="old-files">Old files<a class="anchor" href="#old-files" aria-label="Link to this part">#</a></h2>
+<p>An older Suco used <code>history-1.sqlite</code>, or a higher number, and <code>history.lock</code>. Suco does not read or
+delete these files. You can delete them when no older Suco runs.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="secrets.html"><span>Previous</span>Secrets</a><a rel="next" href="traces.html"><span>Next</span>Traces and logs</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/history.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-the-latest-runs">See the latest runs</a></li><li><a href="#where-suco-keeps-the-history">Where Suco keeps the history</a></li><li><a href="#what-happens-if-the-history-fails">What happens if the history fails</a></li><li><a href="#old-files">Old files</a></li></ul></nav>
+    </div>
+  </body>
+</html>

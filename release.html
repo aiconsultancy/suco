@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Release Suco · Suco</title>
+    <meta name="description" content="Publish a version, for maintainers." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html" aria-current="page">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="release-suco">Release Suco</h1>
+<p>This page is for maintainers. <a href="https://github.com/googleapis/release-please">release-please</a> keeps a pull
+request open with the next version and the changelog. It makes both from the titles of the commits on <code>main</code>, so
+do not change them by hand.</p>
+<h2 id="release-the-next-version">Release the next version<a class="anchor" href="#release-the-next-version" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>On the pull request, select <strong>Approve workflows to run</strong>. GitHub asks for this because a program made the pull
+request, and asks again after each merge to <code>main</code>.</li>
+<li>When the checks pass, merge the pull request. The workflow <code>Release</code> then does this:
+<ul>
+<li>It makes the tag and the release on GitHub.</li>
+<li>It tests the npm package, and sends it to npm.</li>
+<li>It adds a binary for each system to the release.</li>
+</ul>
+</li>
+<li>On npmjs.com, open <strong>Staged Packages</strong>. Look at the package, and approve it with your second factor. Nobody can
+install it from npm before that.</li>
+</ol>
+<p><strong>npm shows the email address of the publisher to everybody.</strong> Check yours with <code>npm profile get email</code> first.</p>
+<h2 id="set-up-npm-one-time">Set up npm, one time<a class="anchor" href="#set-up-npm-one-time" aria-label="Link to this part">#</a></h2>
+<p>The package <code>@aiconsultancy/suco</code> needs a trusted publisher. This needs npm 11.15 or later, and your second factor:</p>
+<div class="code"><pre><code><span class="word">npm</span> trust list @aiconsultancy/suco
+<span class="word">npm</span> trust github @aiconsultancy/suco --file release.yml --repo aiconsultancy/suco --env npm --allow-stage-publish
+</code></pre></div>
+<p>Only <code>main</code> can use the GitHub environment <code>npm</code>.</p>
+<h2 id="make-the-same-files-on-your-computer">Make the same files on your computer<a class="anchor" href="#make-the-same-files-on-your-computer" aria-label="Link to this part">#</a></h2>
+<p>Suco builds itself with its own abilities. Read them, and then run them. This publishes nothing:</p>
+<div class="code"><pre><code><span class="word">suco</span> trust build-package build-binary
+<span class="word">suco</span> run build-package     <span class="remark"># the npm package, in dist/npm</span>
+<span class="word">suco</span> run build-binary      <span class="remark"># the binary for this computer</span>
+</code></pre></div>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="develop.html"><span>Previous</span>Develop Suco</a><a rel="next" href="composition.html"><span>Next</span>The design of composition</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/release.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#release-the-next-version">Release the next version</a></li><li><a href="#set-up-npm-one-time">Set up npm, one time</a></li><li><a href="#make-the-same-files-on-your-computer">Make the same files on your computer</a></li></ul></nav>
+    </div>
+  </body>
+</html>

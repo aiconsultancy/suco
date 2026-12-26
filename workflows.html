@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workflows · Suco</title>
+    <meta name="description" content="Join abilities in a YAML file, without code." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html" aria-current="page">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="workflows">Workflows</h1>
+<p>A workflow is an ability that joins other abilities, and needs no code. Put its steps in a
+<code>workflow.yaml</code> or a <code>workflow.jsonc</code>, in the folder of the ability:</p>
+<div class="code"><pre><code><span class="remark"># ~/.agents/abilities/find-down-hosts/workflow.yaml</span>
+<span class="word">description</span>: Which of these hosts do not answer?
+<span class="word">input</span>:
+  <span class="word">hosts</span>: { type: array, items: { type: string } }
+<span class="word">steps</span>:
+  - <span class="word">id</span>: down
+    <span class="word">each</span>: { $from: input.hosts }
+    <span class="word">as</span>: host
+    <span class="word">atOnce</span>: 8
+    <span class="word">steps</span>:
+      - <span class="word">id</span>: ping
+        <span class="word">run</span>: ping-host
+        <span class="word">with</span>: { host: { $from: host } }
+        <span class="word">catch</span>:
+          <span class="word">PingUnavailable</span>: { output: { reachable: false } }
+      - <span class="word">id</span>: answer
+        <span class="word">match</span>: { $from: ping.reachable }
+        <span class="word">cases</span>:
+          - <span class="word">matches</span>: false
+            <span class="word">output</span>: { $text: [{ $from: host }, <span class="text">&quot; does not answer&quot;</span>] }
+        <span class="word">else</span>: skip
+    <span class="word">output</span>: { $from: answer }
+<span class="word">output</span>:
+  <span class="word">down</span>: { $from: down }
+</code></pre></div>
+<p>Run it as you run each other ability:</p>
+<div class="code"><pre><code><span class="word">suco</span> run find-down-hosts --input <span class="text">'{&quot;hosts&quot;:[&quot;127.0.0.1&quot;]}'</span>
+</code></pre></div>
+<h2 id="the-parts-of-the-file">The parts of the file<a class="anchor" href="#the-parts-of-the-file" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Part</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>description</code></td><td>What the workflow does. An agent chooses it by this text</td></tr>
+<tr><td><code>input</code></td><td>The type of each input, as in JSON Schema. An input is optional only if it has a <code>default</code></td></tr>
+<tr><td><code>steps</code></td><td>What to do, in this order. Each step has an <code>id</code>, which names its result</td></tr>
+<tr><td><code>output</code></td><td>The fields that the workflow returns. A field whose value is missing is left out</td></tr>
+</tbody>
+</table></div>
+<p>There are three kinds of step:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Step</th><th>Its keys</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>run</code></td><td><code>with</code>, <code>catch</code></td><td>Calls an ability</td></tr>
+<tr><td><code>each</code></td><td><code>as</code>, <code>atOnce</code>, <code>steps</code>, <code>output</code></td><td>Does its steps for each item of a list, one after the other. With <code>atOnce</code>, from 1 to 100, it does up to that many at the same time</td></tr>
+<tr><td><code>match</code></td><td><code>cases</code>, <code>else</code></td><td>Takes the first case that fits. <code>else</code> is required: it has <code>steps</code>, an <code>output</code> or both, or it is <code>skip</code></td></tr>
+</tbody>
+</table></div>
+<p>And two ways to use a value:</p>
+<ul>
+<li><code>{ $from: ping.reachable }</code> is a value of the input or of an earlier step.</li>
+<li><code>{ $text: [&quot;Host &quot;, { $from: host }, &quot; is down&quot;] }</code> joins texts, numbers and booleans.</li>
+</ul>
+<p>If your data has a key that starts with <code>$</code>, write two of them, as in <code>$$from</code>.</p>
+<h2 id="conditions">Conditions<a class="anchor" href="#conditions" aria-label="Link to this part">#</a></h2>
+<p><code>matches</code> has the fields that must be equal. It ignores all other fields. For more than equality, use
+<code>$in</code>, <code>$not</code>, <code>$exists</code>, <code>$lt</code>, <code>$lte</code>, <code>$gt</code> or <code>$gte</code>:</p>
+<div class="code"><pre><code><span class="word">cases</span>:
+  - <span class="word">matches</span>: { state: { $in: [open, new] }, age: { $gt: 30 } }
+</code></pre></div>
+<h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this part">#</a></h2>
+<p>An error ends the workflow, and the caller gets it. To handle the error instead, name it in the <code>catch</code> of the
+step. Inside <code>catch</code>, <code>steps</code> and <code>output</code> can read the fields of the error, such as
+<code>{ $from: error.reason }</code>.</p>
+<h2 id="which-abilities-it-can-call">Which abilities it can call<a class="anchor" href="#which-abilities-it-can-call" aria-label="Link to this part">#</a></h2>
+<p>A workflow can call the abilities of Suco, and those in the folders beside it, also other workflows. Suco
+works out the rest of the contract from them: the type of the output, the errors, the secrets and the
+effect.</p>
+<h2 id="checked-before-it-runs">Checked before it runs<a class="anchor" href="#checked-before-it-runs" aria-label="Link to this part">#</a></h2>
+<p>Suco checks the whole file before it runs a step. A wrong name, a wrong type, or a value that can be
+missing is a problem, and Suco says where it is, such as
+<code>steps[0].with.host: a number is not a text</code>.</p>
+<p>Some things are only known later, such as the content of a config file. Suco checks these when the step
+runs. If the value does not fit, the workflow ends with the error <code>StepRefused</code>.</p>
+<h2 id="no-code-on-purpose">No code, on purpose<a class="anchor" href="#no-code-on-purpose" aria-label="Link to this part">#</a></h2>
+<p>A workflow has no expressions and no scripts, and Suco never reads a value from outside as a part of the
+workflow. If you need to calculate something, <a href="write.html">write an ability</a> for it, and call that one.</p>
+<p><a href="composition.html">The design of composition</a> has the full rules, and the reasons for them.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="write.html"><span>Previous</span>Write an ability</a><a rel="next" href="state.html"><span>Next</span>State and kept results</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/workflows.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-parts-of-the-file">The parts of the file</a></li><li><a href="#conditions">Conditions</a></li><li><a href="#errors">Errors</a></li><li><a href="#which-abilities-it-can-call">Which abilities it can call</a></li><li><a href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#no-code-on-purpose">No code, on purpose</a></li></ul></nav>
+    </div>
+  </body>
+</html>

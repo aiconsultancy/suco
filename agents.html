@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Use Suco from an agent · Suco</title>
+    <meta name="description" content="Add the plugin or the MCP server, and remind other agents." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html" aria-current="page">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="use-suco-from-an-agent">Use Suco from an agent</h1>
+<p>Suco is a plugin for Claude Code, Codex and OpenCode. The plugin gives the agent each ability as
+an MCP tool, and a skill that says when to look for one. <a href="https://bun.sh">Bun</a> 1.5 or later must
+be on your <code>PATH</code>.</p>
+<h2 id="add-the-plugin">Add the plugin<a class="anchor" href="#add-the-plugin" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Agent</th><th>Commands</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add aiconsultancy/suco</code>, then <code>claude plugin install suco@aiconsultancy</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add aiconsultancy/suco</code>, then <code>codex plugin add suco@aiconsultancy</code></td></tr>
+<tr><td>OpenCode</td><td><code>opencode plugin add github:aiconsultancy/suco</code></td></tr>
+</tbody>
+</table></div>
+<p>Restart the agent after that.</p>
+<p>The first start installs the locked dependencies, which takes a few seconds. On Linux and macOS,
+Suco then compiles itself in the background, to a file of about 170 MB in <code>node_modules/.suco</code> of
+the plugin. Later starts use that file, and take about 0.05 seconds instead of 0.2. After an
+update of Suco or Bun, the next start makes a new file and removes the old one. If this fails,
+Suco runs from its source.</p>
+<h2 id="use-another-agent">Use another agent<a class="anchor" href="#use-another-agent" aria-label="Link to this part">#</a></h2>
+<p><code>suco mcp</code> is an MCP server over stdio. <a href="install.html#install-it-yourself">Install the command</a>,
+and add this to the MCP settings of your agent:</p>
+<div class="code"><pre><code>{ <span class="word">&quot;command&quot;</span>: <span class="text">&quot;suco&quot;</span>, <span class="word">&quot;args&quot;</span>: [<span class="text">&quot;mcp&quot;</span>] }
+</code></pre></div>
+<p>If the agent does not find <code>suco</code>, use the full path that <code>command -v suco</code> prints.</p>
+<blockquote>
+<p><strong>Do not start Suco from source in the folder of another project</strong>, as in
+<code>bun /path/to/suco/packages/cli/src/main.ts</code>. Bun reads <code>.env</code>, <code>bunfig.toml</code> and
+<code>tsconfig.json</code> from the folder that it starts in. The project could then run its own code in
+Suco, or change where your keys go. The <code>suco</code> command and the plugins prevent that.</p>
+</blockquote>
+<h2 id="what-the-agent-sees">What the agent sees<a class="anchor" href="#what-the-agent-sees" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Tools.</strong> Each ability is a tool, and has a read-only or a destructive hint. Suco does not ask
+for approval itself. Set in your agent which tools it can use without a question.</li>
+<li><strong>Your own abilities, by name.</strong> At the start of a session, Suco tells the agent the name, the
+input and the description of each ability of yours and of the project, up to 4,096 characters.
+The agent then knows them without a search.</li>
+<li><strong>The tool <code>code</code>.</strong> It runs a <a href="code.html">program that combines abilities</a>.</li>
+</ul>
+<p>A tool name in MCP cannot have a <code>/</code>. So the agent sees an ability with a
+<a href="add.html#namespaces">namespace</a>, such as <code>laranja/say-hello</code>, as <code>laranja_say-hello</code>.</p>
+<h2 id="remind-agents-that-do-not-have-the-plugin">Remind agents that do not have the plugin<a class="anchor" href="#remind-agents-that-do-not-have-the-plugin" aria-label="Link to this part">#</a></h2>
+<p>The plugin changes no file of your project. An agent without the plugin, such as one in the cloud
+or that of a colleague, does not know that your project uses Suco. To tell it, put a reminder in
+the <code>AGENTS.md</code> of the project:</p>
+<div class="code"><pre><code><span class="word">suco</span> remind                     <span class="remark"># show the change</span>
+<span class="word">suco</span> remind --write             <span class="remark"># make the change</span>
+<span class="word">suco</span> remind --remove --write    <span class="remark"># take the reminder out again</span>
+</code></pre></div>
+<p>The reminder is between the lines <code>&lt;!-- suco:start --&gt;</code> and <code>&lt;!-- suco:end --&gt;</code>. After an update of
+Suco, run <code>suco remind --write</code> again. It changes only the text between these lines.</p>
+<p>Claude Code reads <code>CLAUDE.md</code>. If your project has one that does not import <code>AGENTS.md</code>, the
+output has a <code>note</code> that says what to add.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="install.html"><span>Previous</span>Install Suco</a><a rel="next" href="concepts.html"><span>Next</span>Concepts</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/agents.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#add-the-plugin">Add the plugin</a></li><li><a href="#use-another-agent">Use another agent</a></li><li><a href="#what-the-agent-sees">What the agent sees</a></li><li><a href="#remind-agents-that-do-not-have-the-plugin">Remind agents that do not have the plugin</a></li></ul></nav>
+    </div>
+  </body>
+</html>

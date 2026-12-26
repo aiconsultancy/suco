@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Examples · Suco</title>
+    <meta name="description" content="A small project with seven abilities that work." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html" aria-current="page">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="examples">Examples</h1>
+<p>A small project with its own abilities, and what an agent does with them. A test runs each
+command here and compares the result, so the examples work.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it shows</th></tr>
+</thead>
+<tbody>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-env"><code>check-env</code></a></td><td>Read files, and give an error that the caller can handle</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/list-changes"><code>list-changes</code></a></td><td>Run a program</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-deploy"><code>check-deploy</code></a></td><td>A bigger ability that uses these two, and <code>ping-host</code> of Suco</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-disk-space"><code>check-disk-space</code></a></td><td>Use a function of Node, which is the same on Linux, macOS and Windows</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/find-old-worktrees"><code>find-old-worktrees</code></a></td><td>Read what a program prints, and leave out what is not safe</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/free-disk-space"><code>free-disk-space</code></a></td><td>Delete something, but only what the one above finds</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-servers"><code>check-servers</code></a></td><td>A workflow in YAML: join others without code</td></tr>
+</tbody>
+</table></div>
+<p>All but the last have a <code>contract.ts</code>, which says what they take and give, and a <code>live.ts</code>, which
+does the work. To make one like these, call <code>create-ability</code>, or run
+<code>suco run create-ability --input '{&quot;repository&quot;:&quot;.&quot;,&quot;name&quot;:&quot;check-env&quot;,&quot;description&quot;:&quot;…&quot;}'</code>.</p>
+<h2 id="small-abilities">Small abilities<a class="anchor" href="#small-abilities" aria-label="Link to this part">#</a></h2>
+<p>This project needs three settings, and <code>.env</code> has two of them:</p>
+<div class="code"><pre><code><span class="word">suco</span> run check-env
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;missing&quot;</span>: [<span class="text">&quot;MAIL_KEY&quot;</span>] }
+</code></pre></div>
+<p>There were two commits since the last tag:</p>
+<div class="code"><pre><code><span class="word">suco</span> run list-changes
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;tag&quot;</span>: <span class="text">&quot;v1.0.0&quot;</span>, <span class="word">&quot;commits&quot;</span>: [<span class="text">&quot;fix: send mail once&quot;</span>, <span class="text">&quot;feat: send mail&quot;</span>] }
+</code></pre></div>
+<h2 id="a-bigger-ability">A bigger ability<a class="anchor" href="#a-bigger-ability" aria-label="Link to this part">#</a></h2>
+<p><code>check-deploy</code> lists the others in <code>uses</code>, and it can call only these. In <code>errors</code>, it has what
+they can fail with, so that its caller knows it.</p>
+<div class="code"><pre><code><span class="word">suco</span> run check-deploy --input <span class="text">'{&quot;server&quot;:&quot;127.0.0.1&quot;}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;ready&quot;</span>: false,
+  <span class="word">&quot;problems&quot;</span>: [<span class="text">&quot;MAIL_KEY is not in .env&quot;</span>],
+  <span class="word">&quot;changes&quot;</span>: [<span class="text">&quot;fix: send mail once&quot;</span>, <span class="text">&quot;feat: send mail&quot;</span>]
+}
+</code></pre></div>
+<h2 id="a-workflow">A workflow<a class="anchor" href="#a-workflow" aria-label="Link to this part">#</a></h2>
+<p><code>check-servers</code> has only a <a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-servers/workflow.yaml"><code>workflow.yaml</code></a>. It calls
+<code>list-changes</code> once and <code>ping-host</code> for each server, and gives a text for each that does not answer:</p>
+<div class="code"><pre><code><span class="word">suco</span> run check-servers --input <span class="text">'{&quot;servers&quot;:[&quot;127.0.0.1&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;changes&quot;</span>: [<span class="text">&quot;fix: send mail once&quot;</span>, <span class="text">&quot;feat: send mail&quot;</span>],
+  <span class="word">&quot;problems&quot;</span>: []
+}
+</code></pre></div>
+<h2 id="what-an-ability-did">What an ability did<a class="anchor" href="#what-an-ability-did" aria-label="Link to this part">#</a></h2>
+<p>The history shows what <code>check-deploy</code> did:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const { runs } = await tools[&quot;inspect-runs&quot;]({ ability: &quot;check-deploy&quot; });
+  return runs[0].steps.map((step) =&gt; step.ability).sort();
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;value&quot;</span>: [<span class="text">&quot;check-deploy&quot;</span>, <span class="text">&quot;check-env&quot;</span>, <span class="text">&quot;list-changes&quot;</span>, <span class="text">&quot;ping-host&quot;</span>] }
+</code></pre></div>
+<h2 id="look-ask-then-delete">Look, ask, then delete<a class="anchor" href="#look-ask-then-delete" aria-label="Link to this part">#</a></h2>
+<p>A checkout in a Git worktree with its own <code>node_modules</code> is large, and agents that work side
+by side leave many of them. Three abilities clean them up. Two only look, and the third
+deletes, so its effect is <code>destroys</code>. You say to your agent:</p>
+<div class="code"><pre><code>Use Suco: if less than 10% of the disk is free, find the worktrees that nobody used for
+30 days. Show me the list, and delete them after I say yes.
+</code></pre></div>
+<p>The agent looks first. This changes nothing, so it can do it in one program:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const { freePercent } = await tools[&quot;check-disk-space&quot;]({});
+  if (freePercent &gt;= 10) return { freePercent };
+  return { freePercent, ...(await tools[&quot;find-old-worktrees&quot;]({ days: 30 })) };
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;value&quot;</span>: {
+    <span class="word">&quot;freePercent&quot;</span>: 6,
+    <span class="word">&quot;worktrees&quot;</span>: [{ <span class="word">&quot;folder&quot;</span>: <span class="text">&quot;/home/you/old-idea&quot;</span>, <span class="word">&quot;branch&quot;</span>: <span class="text">&quot;old-idea&quot;</span> }]
+  }
+}
+</code></pre></div>
+<p>After your yes, it calls the third one. A program in <code>code</code> cannot do that, because the ability
+destroys. So it is a call of its own, and you can set your agent to ask for your approval of
+such calls. If you do not ask for the list, an agent can delete at once:</p>
+<div class="code"><pre><code><span class="word">suco</span> run free-disk-space --input <span class="text">'{&quot;belowPercent&quot;:10,&quot;days&quot;:30}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;freePercent&quot;</span>: 11,
+  <span class="word">&quot;removed&quot;</span>: [{ <span class="word">&quot;folder&quot;</span>: <span class="text">&quot;/home/you/old-idea&quot;</span>, <span class="word">&quot;branch&quot;</span>: <span class="text">&quot;old-idea&quot;</span> }],
+  <span class="word">&quot;failed&quot;</span>: []
+}
+</code></pre></div>
+<p>The branch <code>old-idea</code> is still there. Worktrees with changes that are not in a commit stay,
+and so do those that are locked, that have another worktree in them, or that Git changed in
+the last 30 days. Files that Git
+ignores, such as <code>.env</code>, go with the folder.</p>
+<p>To use the three in your own project, copy their folders to its <code>.agents/abilities</code>, read
+them, and run <code>suco trust free-disk-space</code>.</p>
+<h2 id="ad-hoc-in-code">Ad hoc, in code<a class="anchor" href="#ad-hoc-in-code" aria-label="Link to this part">#</a></h2>
+<p>If a combination is for this moment only, a program is enough. An agent sends it with the
+tool <code>code</code>. In a terminal it is <code>suco code</code>.</p>
+<p>Ask several things at the same time, and give only what matters:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const hosts = [&quot;127.0.0.1&quot;, &quot;shop.invalid&quot;, &quot;mail.invalid&quot;];
+  const answers = await Promise.all(hosts.map((host) =&gt; tools[&quot;ping-host&quot;]({ host })));
+  return hosts.filter((_, i) =&gt; !answers[i].reachable);
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;value&quot;</span>: [<span class="text">&quot;shop.invalid&quot;</span>, <span class="text">&quot;mail.invalid&quot;</span>] }
+</code></pre></div>
+<p>Go on if one of them fails:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const jsonSchema = { type: &quot;object&quot;, required: [&quot;port&quot;] };
+  const check = async (path) =&gt; {
+    try {
+      await tools[&quot;validate-config&quot;]({ path, jsonSchema });
+      return [path, &quot;correct&quot;];
+    } catch (e) {
+      return [path, e._tag];
+    }
+  };
+  const files = [&quot;config/shop.yaml&quot;, &quot;config/mail.yaml&quot;, &quot;config/old.yaml&quot;];
+  return Object.fromEntries(await Promise.all(files.map(check)));
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;value&quot;</span>: {
+    <span class="word">&quot;config/shop.yaml&quot;</span>: <span class="text">&quot;correct&quot;</span>,
+    <span class="word">&quot;config/mail.yaml&quot;</span>: <span class="text">&quot;ConfigInvalid&quot;</span>,
+    <span class="word">&quot;config/old.yaml&quot;</span>: <span class="text">&quot;ConfigUnreadable&quot;</span>
+  }
+}
+</code></pre></div>
+<p>Use the answer of one ability for the next, also with those of the project:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const { commits } = await tools[&quot;list-changes&quot;]({});
+  if (!commits.some((commit) =&gt; commit.startsWith(&quot;feat&quot;))) return &quot;Nothing new&quot;;
+  const { missing } = await tools[&quot;check-env&quot;]({});
+  return { features: commits.filter((commit) =&gt; commit.startsWith(&quot;feat&quot;)), missing };
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;value&quot;</span>: { <span class="word">&quot;features&quot;</span>: [<span class="text">&quot;feat: send mail&quot;</span>], <span class="word">&quot;missing&quot;</span>: [<span class="text">&quot;MAIL_KEY&quot;</span>] } }
+</code></pre></div>
+<p>If you write the same program a second time, make it an ability, so that the next agent finds
+it.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="repeated-work.html"><span>Previous</span>Find work that agents repeat</a><a rel="next" href="trust.html"><span>Next</span>Trust the abilities of a project</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/examples/README.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#small-abilities">Small abilities</a></li><li><a href="#a-bigger-ability">A bigger ability</a></li><li><a href="#a-workflow">A workflow</a></li><li><a href="#what-an-ability-did">What an ability did</a></li><li><a href="#look-ask-then-delete">Look, ask, then delete</a></li><li><a href="#ad-hoc-in-code">Ad hoc, in code</a></li></ul></nav>
+    </div>
+  </body>
+</html>

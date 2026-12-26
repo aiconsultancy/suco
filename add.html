@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add abilities · Suco</title>
+    <meta name="description" content="Get more abilities of Suco, and those of other people." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html" aria-current="page">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="add-abilities">Add abilities</h1>
+<p><code>suco add</code> copies abilities to <code>~/.agents/abilities</code>, so that you can use them in all your projects. An agent
+that is already connected sees them after it starts Suco again.</p>
+<h2 id="abilities-of-suco">Abilities of Suco<a class="anchor" href="#abilities-of-suco" aria-label="Link to this part">#</a></h2>
+<p>Some abilities are only for people who use a certain system, so they are not built in. Add them by a name:</p>
+<div class="code"><pre><code><span class="word">suco</span> add github-pages
+</code></pre></div>
+<p>They fit the version of Suco that you have. After an update of Suco, run the command again to update them too.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Name</th><th>What you get</th></tr>
+</thead>
+<tbody>
+<tr><td><code>github-pages</code></td><td><a href="github-pages.html">Publish a static website</a></td></tr>
+</tbody>
+</table></div>
+<h2 id="abilities-of-other-people">Abilities of other people<a class="anchor" href="#abilities-of-other-people" aria-label="Link to this part">#</a></h2>
+<p><strong>Read the code first.</strong> <code>add</code> does not run it, but the next start of Suco does, with your permissions.</p>
+<div class="code"><pre><code><span class="word">suco</span> add owner/repo                <span class="remark"># all its abilities</span>
+<span class="word">suco</span> add owner/repo say-hello      <span class="remark"># one ability, and those that it uses</span>
+<span class="word">suco</span> add owner/repo#v1.2.0         <span class="remark"># from a branch, a tag or a full commit</span>
+<span class="word">suco</span> add git@github.com:owner/private-repo.git
+<span class="word">suco</span> add ./tools                   <span class="remark"># from a folder on this computer</span>
+</code></pre></div>
+<h2 id="add-them-to-a-project">Add them to a project<a class="anchor" href="#add-them-to-a-project" aria-label="Link to this part">#</a></h2>
+<p>With <code>--project</code>, <code>suco add</code> copies the abilities to <code>.agents/abilities</code> of the project that you are in, for all
+who work on it. Commit the files. Each person then <a href="trust.html">trusts</a> them once:</p>
+<div class="code"><pre><code><span class="word">suco</span> add github-pages --project
+<span class="word">suco</span> trust publish-github-pages
+</code></pre></div>
+<p>The abilities of a project can use only those of Suco and those beside them. So a
+<a href="workflows.html">workflow</a> of a project can call such an ability only if the project has it.</p>
+<h2 id="find-abilities-to-add">Find abilities to add<a class="anchor" href="#find-abilities-to-add" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-shared-abilities --input <span class="text">'{&quot;query&quot;:&quot;rss&quot;}'</span>
+</code></pre></div>
+<p>This searches the repositories on GitHub that have the topic <code>suco-abilities</code>. It reads the
+<a href="share.html">index</a> of at most 100 of them, and returns at most 50 abilities. It does not run their code.</p>
+<p>Everybody can give a repository this topic, and nobody checks the abilities or their texts.</p>
+<p>To find private repositories too, set the <a href="secrets.html">secret</a> <code>GITHUB_TOKEN</code> to a token that can read them.</p>
+<h2 id="namespaces">Namespaces<a class="anchor" href="#namespaces" aria-label="Link to this part">#</a></h2>
+<p>The owner of the repository comes before the name of the ability. So abilities with the same name from two
+people work side by side:</p>
+<div class="code"><pre><code><span class="word">suco</span> add laranja/tools
+<span class="word">suco</span> run laranja/say-hello --input <span class="text">'{&quot;name&quot;:&quot;you&quot;}'</span>
+</code></pre></div>
+<p>The owner, here <code>laranja</code>, is the <strong>namespace</strong>:</p>
+<ul>
+<li>It is in lower case, and does not have the host. <code>laranja</code> on GitHub and <code>laranja</code> on GitLab have the same
+namespace.</li>
+<li>The <code>~</code> before a user of SourceHut is left out.</li>
+<li>If the owner has a character that is not a letter, a digit or a single hyphen, <code>add</code> stops. Clone the
+repository, and add its path instead.</li>
+<li>Your own abilities, those of Suco, those of a project, and those that you add from a path have no namespace.</li>
+</ul>
+<p>An agent sees <code>laranja_say-hello</code>, because the name of an MCP tool cannot have a <code>/</code>.</p>
+<h2 id="update-or-remove-an-ability">Update or remove an ability<a class="anchor" href="#update-or-remove-an-ability" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>To update,</strong> run the same <code>suco add</code> command again. Suco does not replace an ability that you made or
+changed.</li>
+<li><strong>To remove,</strong> delete its folder in <code>~/.agents/abilities/&lt;owner&gt;</code>.</li>
+</ul>
+<p>The file <code>.origin.json</code> in that folder has the exact commit that the ability comes from.</p>
+<p>An older Suco added abilities without a namespace. Delete such a folder, and add the ability again.</p>
+<h2 id="collections">Collections<a class="anchor" href="#collections" aria-label="Link to this part">#</a></h2>
+<p>The <a href="https://github.com/aiconsultancy/subspace/tree/main/abilities">Subspace collection</a> has abilities for the
+issues, projects and decisions of Subspace. Read its code, and then run <code>suco add aiconsultancy/subspace</code>. If
+you used the Subspace abilities that were in Suco before, read the <a href="subspace.html">migration guide</a>.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="trust.html"><span>Previous</span>Trust the abilities of a project</a><a rel="next" href="share.html"><span>Next</span>Share your abilities</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/add.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#abilities-of-suco">Abilities of Suco</a></li><li><a href="#abilities-of-other-people">Abilities of other people</a></li><li><a href="#add-them-to-a-project">Add them to a project</a></li><li><a href="#find-abilities-to-add">Find abilities to add</a></li><li><a href="#namespaces">Namespaces</a></li><li><a href="#update-or-remove-an-ability">Update or remove an ability</a></li><li><a href="#collections">Collections</a></li></ul></nav>
+    </div>
+  </body>
+</html>

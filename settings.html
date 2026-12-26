@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings and files · Suco</title>
+    <meta name="description" content="Environment variables, and where Suco keeps its files." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html" aria-current="page">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="settings-and-files">Settings and files</h1>
+<h2 id="environment-variables">Environment variables<a class="anchor" href="#environment-variables" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Variable</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SUCO_DATA</code></td><td>Where Suco keeps <a href="history.html#where-suco-keeps-the-history">history, state and results</a></td></tr>
+<tr><td><code>SUCO_TRACE</code></td><td>Joins all calls in this shell in <a href="traces.html#join-calls-in-one-trace">one trace</a></td></tr>
+<tr><td><code>SUCO_SESSION</code></td><td>Sets the session of the agent for the trace</td></tr>
+<tr><td><code>TRACEPARENT</code></td><td>The trace of the caller, for a call without a name</td></tr>
+<tr><td><code>OTEL_EXPORTER_OTLP_ENDPOINT</code></td><td>Where Suco sends <a href="traces.html">traces and logs</a></td></tr>
+<tr><td><code>OTEL_TRACES_EXPORTER</code></td><td><code>otlp</code> turns traces on</td></tr>
+<tr><td><code>OTEL_LOGS_EXPORTER</code></td><td><code>otlp</code> turns logs on</td></tr>
+<tr><td><code>OTEL_EXPORTER_OTLP_TIMEOUT</code></td><td>How long a command waits for the collector, in milliseconds. The default is 500</td></tr>
+<tr><td><code>LOG_LEVEL</code></td><td>The lowest level that Suco logs: <code>All</code>, <code>Trace</code>, <code>Debug</code>, <code>Info</code>, <code>Warn</code>, <code>Error</code>, <code>Fatal</code> or <code>None</code>. The default is <code>Warn</code>. With any other value, Suco does not start</td></tr>
+<tr><td><code>CI</code></td><td>On a build server without an agent, <code>suco trust</code> does <a href="trust.html#when-suco-asks-you">not ask</a></td></tr>
+<tr><td><code>LINEAR_API_URL</code></td><td>Another address for the <a href="linear.html">Linear</a> abilities</td></tr>
+</tbody>
+</table></div>
+<p>Each <a href="secrets.html">secret</a> is a variable too, such as <code>LINEAR_API_KEY</code> and <code>GITHUB_TOKEN</code>.</p>
+<h2 id="files">Files<a class="anchor" href="#files" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>What</th><th>Linux</th><th>macOS</th><th>Windows</th></tr>
+</thead>
+<tbody>
+<tr><td>Your abilities</td><td><code>~/.agents/abilities</code></td><td><code>~/.agents/abilities</code></td><td><code>%USERPROFILE%\.agents\abilities</code></td></tr>
+<tr><td>Your secrets</td><td><code>~/.config/suco/secrets.env</code></td><td><code>~/Library/Application Support/suco/secrets.env</code></td><td><code>%APPDATA%\suco\secrets.env</code></td></tr>
+<tr><td>The state folder</td><td><code>~/.local/state/suco</code></td><td><code>~/Library/Application Support/suco</code></td><td><code>%LOCALAPPDATA%\suco</code></td></tr>
+</tbody>
+</table></div>
+<p>The abilities of a project are in <code>.agents/abilities</code> at its top level, on each system.</p>
+<p>If <code>XDG_CONFIG_HOME</code> is an absolute path, your secrets are in <code>suco/secrets.env</code> in that folder, on each
+system. In the same way, <code>XDG_STATE_HOME</code> moves the state folder.</p>
+<p>The state folder has:</p>
+<div class="table"><table>
+<thead>
+<tr><th>File or folder</th><th>What it has</th><th>Does <code>SUCO_DATA</code> move it?</th></tr>
+</thead>
+<tbody>
+<tr><td><code>history.sqlite</code></td><td>The <a href="history.html">run history</a></td><td>Yes</td></tr>
+<tr><td><code>state.sqlite</code></td><td>The <a href="state.html">state and the kept results</a></td><td>Yes</td></tr>
+<tr><td><code>trusted</code></td><td>The copies of the project abilities that <a href="trust.html">you trust</a></td><td>No</td></tr>
+</tbody>
+</table></div>
+<p>You can delete each of these when Suco does not run. Suco then forgets what was in it.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="commands.html"><span>Previous</span>Commands</a><a rel="next" href="alchemy.html"><span>Next</span>Use abilities in Alchemy</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/settings.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#environment-variables">Environment variables</a></li><li><a href="#files">Files</a></li></ul></nav>
+    </div>
+  </body>
+</html>

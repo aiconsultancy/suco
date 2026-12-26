@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Documentation · Suco</title>
+    <meta name="description" content="How to install Suco, use its abilities, and write your own." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="suco-documentation">Suco documentation</h1>
+<p>Suco gives AI agents typed abilities that they can find, run and combine. If you are new here,
+install Suco first, and then read the concepts.</p>
+<h2 id="start">Start<a class="anchor" href="#start" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="install.html">Install Suco</a>: Install the command, and run your first ability.</li>
+<li><a href="agents.html">Use Suco from an agent</a>: Add the plugin or the MCP server, and remind other agents.</li>
+<li><a href="concepts.html">Concepts</a>: The words that Suco uses, and how the parts fit together.</li>
+</ul>
+<h2 id="use-abilities">Use abilities<a class="anchor" href="#use-abilities" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="catalogue.html">Abilities catalogue</a>: All built-in and first-party abilities, with a filter.</li>
+<li><a href="code.html">Combine abilities in code</a>: Call several abilities in one short program.</li>
+<li><a href="secrets.html">Secrets</a>: Give an ability a key, also from 1Password, a cloud or an encrypted file.</li>
+<li><a href="history.html">Run history</a>: See what an ability did, step by step.</li>
+<li><a href="traces.html">Traces and logs</a>: Send what Suco does to an OpenTelemetry tool.</li>
+<li><a href="schedule.html">Run at set times</a>: Start an ability with a systemd timer.</li>
+</ul>
+<h2 id="write-abilities">Write abilities<a class="anchor" href="#write-abilities" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="write.html">Write an ability</a>: A contract, a behaviour, and what they can import.</li>
+<li><a href="workflows.html">Workflows</a>: Join abilities in a YAML file, without code.</li>
+<li><a href="state.html">State and kept results</a>: Remember something between calls.</li>
+<li><a href="repeated-work.html">Find work that agents repeat</a>: Get ideas for abilities from your agent history.</li>
+<li><a href="examples.html">Examples</a>: A small project with seven abilities that work.</li>
+</ul>
+<h2 id="share-and-trust">Share and trust<a class="anchor" href="#share-and-trust" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="trust.html">Trust the abilities of a project</a>: Why Suco asks before it runs code of a project.</li>
+<li><a href="add.html">Add abilities</a>: Get more abilities of Suco, and those of other people.</li>
+<li><a href="share.html">Share your abilities</a>: Publish your abilities, so that others can find them.</li>
+<li><a href="subspace.html">Move to the Subspace collection</a>: For abilities that Suco had before 0.2.</li>
+</ul>
+<h2 id="abilities-you-can-add">Abilities you can add<a class="anchor" href="#abilities-you-can-add" aria-label="Link to this part">#</a></h2>
+<p>These are not built in. Add only those that you need.</p>
+<ul>
+<li><a href="github-pages.html">GitHub Pages</a>: Publish a static website.</li>
+</ul>
+<h2 id="abilities-for-other-systems">Abilities for other systems<a class="anchor" href="#abilities-for-other-systems" aria-label="Link to this part">#</a></h2>
+<p>You need these only if you use the system.</p>
+<ul>
+<li><a href="servers.html">Servers over SSH</a>: Run a script on one or more hosts.</li>
+<li><a href="proxmox.html">Proxmox</a>: List, start, stop and snapshot virtual machines and containers.</li>
+<li><a href="linear.html">Linear</a>: Find and create issues.</li>
+</ul>
+<h2 id="reference">Reference<a class="anchor" href="#reference" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="commands.html">Commands</a>: Each <code>suco</code> command and its flags.</li>
+<li><a href="settings.html">Settings and files</a>: Environment variables, and where Suco keeps its files.</li>
+<li><a href="alchemy.html">Use abilities in Alchemy</a>: Tools and durable steps for programs in the cloud.</li>
+</ul>
+<h2 id="work-on-suco">Work on Suco<a class="anchor" href="#work-on-suco" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="develop.html">Develop Suco</a>: Set up a checkout, run the checks, and add an ability.</li>
+<li><a href="release.html">Release Suco</a>: Publish a version, for maintainers.</li>
+<li><a href="composition.html">The design of composition</a>: Why workflows and programs work as they do.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="next" href="install.html"><span>Next</span>Install Suco</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/README.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#start">Start</a></li><li><a href="#use-abilities">Use abilities</a></li><li><a href="#write-abilities">Write abilities</a></li><li><a href="#share-and-trust">Share and trust</a></li><li><a href="#abilities-you-can-add">Abilities you can add</a></li><li><a href="#abilities-for-other-systems">Abilities for other systems</a></li><li><a href="#reference">Reference</a></li><li><a href="#work-on-suco">Work on Suco</a></li></ul></nav>
+    </div>
+  </body>
+</html>

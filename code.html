@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Combine abilities in code · Suco</title>
+    <meta name="description" content="Call several abilities in one short program." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html" aria-current="page">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="combine-abilities-in-code">Combine abilities in code</h1>
+<p>An agent can combine abilities in a short JavaScript program, with loops, filters and calls at the
+same time. It sends the program with the MCP tool <code>code</code>. In a terminal, use <code>suco code</code>:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const hosts = [&quot;github.com&quot;, &quot;example.org&quot;, &quot;example.invalid&quot;];
+  const answers = await Promise.all(hosts.map((host) =&gt; tools[&quot;ping-host&quot;]({ host })));
+  return hosts.filter((_, i) =&gt; !answers[i].reachable);
+'</span>
+</code></pre></div>
+<p>This prints <code>{ &quot;value&quot;: [&quot;example.invalid&quot;] }</code>. To read the program from stdin, use <code>suco code -</code>.</p>
+<h2 id="what-a-program-can-do">What a program can do<a class="anchor" href="#what-a-program-can-do" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Call an ability</strong> with <code>await tools[&quot;ping-host&quot;]({ host: &quot;127.0.0.1&quot; })</code>.</li>
+<li><strong>Find abilities.</strong> <code>search(&quot;&quot;)</code> lists all abilities. <code>search(&quot;words&quot;)</code> gives the contracts of
+those that match.</li>
+<li><strong>Handle an error.</strong> In <code>catch (e)</code>, <code>e._tag</code> is the name of the error, and <code>e</code> has its fields.</li>
+</ul>
+<p>A program is plain JavaScript, on purpose. Agents write it reliably, and nobody keeps it. The
+sandbox has <code>Promise</code>, but not the Effect library. Each call is still a normal run: Suco checks the
+input and the output, and puts the call in the <a href="history.html">history</a>.</p>
+<p><code>Promise.all</code> stops at the first call that fails. To go on with the other results, use
+<code>Promise.allSettled</code>, or put a <code>try</code> around each call. In the example above, <code>Promise.all</code> is
+correct, because <code>ping-host</code> gives <code>&quot;reachable&quot;: false</code> for a host that does not answer.</p>
+<h2 id="what-a-program-cannot-do">What a program cannot do<a class="anchor" href="#what-a-program-cannot-do" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>It has no files, network, packages or timers. It can only call abilities.</li>
+<li>It cannot call an ability with the effect <code>destroys</code>, such as <code>replace-file</code>. The agent must call
+that ability as its own tool, so that the agent can ask you first.</li>
+<li>It cannot run for more than five seconds in which no ability runs, or for more than one hour in
+total.</li>
+<li>It cannot return more than 1 MB.</li>
+</ul>
+<h2 id="see-what-a-program-called">See what a program called<a class="anchor" href="#see-what-a-program-called" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run inspect-runs --input <span class="text">'{&quot;ability&quot;:&quot;code&quot;}'</span>
+</code></pre></div>
+<p>This shows the abilities that the latest programs called. Suco does not keep the text of a
+program.</p>
+<h2 id="when-to-use-something-else">When to use something else<a class="anchor" href="#when-to-use-something-else" aria-label="Link to this part">#</a></h2>
+<p>If you need the same program a second time, save it, so that the next agent finds it. Write a
+<a href="workflows.html">workflow</a> if it only joins abilities, and an <a href="write.html">ability</a> if it needs code.</p>
+<p>The <a href="examples.html#ad-hoc-in-code">examples</a> have more programs. A test runs each of them.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="catalogue.html"><span>Previous</span>Abilities catalogue</a><a rel="next" href="secrets.html"><span>Next</span>Secrets</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/code.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-a-program-can-do">What a program can do</a></li><li><a href="#what-a-program-cannot-do">What a program cannot do</a></li><li><a href="#see-what-a-program-called">See what a program called</a></li><li><a href="#when-to-use-something-else">When to use something else</a></li></ul></nav>
+    </div>
+  </body>
+</html>

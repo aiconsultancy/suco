@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Commands · Suco</title>
+    <meta name="description" content="Each `suco` command and its flags." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html" aria-current="page">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="commands">Commands</h1>
+<div class="table"><table>
+<thead>
+<tr><th>Command</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>suco list [words]</code></td><td>Lists the abilities that match each word, or all of them</td></tr>
+<tr><td><code>suco show &lt;ability&gt;</code></td><td>Shows the contract of an ability, and the abilities that it uses</td></tr>
+<tr><td><code>suco run &lt;ability&gt;</code></td><td>Runs an ability, and prints its output as JSON</td></tr>
+<tr><td><code>suco code &lt;program&gt;</code></td><td>Runs a <a href="code.html">JavaScript program</a> that calls abilities</td></tr>
+<tr><td><code>suco state &lt;ability&gt;</code></td><td>Shows or clears what an ability <a href="state.html">remembers</a> in this project</td></tr>
+<tr><td><code>suco add &lt;source&gt; [names]</code></td><td><a href="add.html">Adds or updates</a> abilities, of Suco or from a Git repository</td></tr>
+<tr><td><code>suco trust &lt;names&gt;</code></td><td><a href="trust.html">Lets Suco run</a> abilities of this project, as their files are now</td></tr>
+<tr><td><code>suco share</code></td><td>Checks the abilities of this repository, and <a href="share.html">writes the index</a> for others</td></tr>
+<tr><td><code>suco remind</code></td><td><a href="agents.html#remind-agents-that-do-not-have-the-plugin">Reminds agents</a> of Suco in <code>AGENTS.md</code></td></tr>
+<tr><td><code>suco mcp</code></td><td>Starts the <a href="agents.html#use-another-agent">MCP server</a>, over stdio</td></tr>
+</tbody>
+</table></div>
+<h2 id="flags-of-a-command">Flags of a command<a class="anchor" href="#flags-of-a-command" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Command</th><th>Flag</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>suco run</code></td><td><code>--input &lt;json&gt;</code></td><td>The input. The default is <code>{}</code>. With <code>-</code>, Suco reads it from stdin</td></tr>
+<tr><td><code>suco run</code>, <code>suco code</code></td><td><code>--trace &lt;name&gt;</code></td><td>Joins all calls with this name in <a href="traces.html#join-calls-in-one-trace">one trace</a></td></tr>
+<tr><td><code>suco run</code>, <code>suco code</code></td><td><code>--session &lt;id&gt;</code></td><td>Sets the session of the agent for the trace</td></tr>
+<tr><td><code>suco state</code></td><td><code>--clear</code></td><td>Forgets the state and the kept results</td></tr>
+<tr><td><code>suco add</code></td><td><code>--project</code></td><td>Adds them to <a href="add.html#add-them-to-a-project">this project</a>, and not only for you</td></tr>
+<tr><td><code>suco remind</code></td><td><code>--write</code></td><td>Changes the file. Without this, Suco only shows the change</td></tr>
+<tr><td><code>suco remind</code></td><td><code>--remove</code></td><td>Takes the reminder out again</td></tr>
+</tbody>
+</table></div>
+<p><strong>Use <code>--input -</code> for an input that is private.</strong> Other users of the computer can see the arguments of a
+command, but not its stdin:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ping-host --input - &lt;&lt;<span class="text">'JSON'</span>
+{ <span class="text">&quot;host&quot;</span>: <span class="text">&quot;127.0.0.1&quot;</span> }
+JSON
+</code></pre></div>
+<h2 id="flags-of-each-command">Flags of each command<a class="anchor" href="#flags-of-each-command" aria-label="Link to this part">#</a></h2>
+<div class="table"><table>
+<thead>
+<tr><th>Flag</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--help</code></td><td>Shows help for the command</td></tr>
+<tr><td><code>--version</code></td><td>Shows the version of Suco</td></tr>
+<tr><td><code>--log-level &lt;level&gt;</code></td><td>Sets the lowest level that the command logs, such as <code>debug</code>. For the start of Suco and for <a href="traces.html">telemetry</a>, set the variable <a href="settings.html"><code>LOG_LEVEL</code></a></td></tr>
+<tr><td><code>--completions &lt;shell&gt;</code></td><td>Prints a completion script for <code>bash</code>, <code>zsh</code>, <code>fish</code>, <code>powershell</code>, <code>sh</code> or <code>pwsh</code></td></tr>
+<tr><td><code>--wizard</code></td><td>Asks you for each argument and flag</td></tr>
+</tbody>
+</table></div>
+<h2 id="output">Output<a class="anchor" href="#output" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>Suco prints the output as JSON on stdout, and the exit code is 0.</li>
+<li>If a command fails, Suco prints the error as JSON on stderr, and the exit code is 1. <code>_tag</code> names the error.</li>
+<li>If an ability fails with one of its own errors, <code>_tag</code> is <code>AbilityFailed</code>, and <code>error._tag</code> names the error of
+the ability.</li>
+<li>A wrong flag, or a wrong setting at the start, gives a text on stderr and not JSON. The exit code is 1 too.</li>
+<li>Logs go to stderr.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="linear.html"><span>Previous</span>Linear</a><a rel="next" href="settings.html"><span>Next</span>Settings and files</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/commands.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#flags-of-a-command">Flags of a command</a></li><li><a href="#flags-of-each-command">Flags of each command</a></li><li><a href="#output">Output</a></li></ul></nav>
+    </div>
+  </body>
+</html>

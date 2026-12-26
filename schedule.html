@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run at set times · Suco</title>
+    <meta name="description" content="Start an ability with a systemd timer." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html" aria-current="page">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
+<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="run-at-set-times">Run at set times</h1>
+<p>Suco has no scheduler, because your computer has one. This example runs an ability every five
+minutes with systemd.</p>
+<ol>
+<li>
+<p>Write the service:</p>
+<div class="code"><pre><code><span class="remark"># ~/.config/systemd/user/check-shop.service</span>
+[Service]
+<span class="word">Type</span>=oneshot
+<span class="word">ExecStart</span>=%h/.bun/bin/suco run ping-host --input '{<span class="word">&quot;host&quot;</span>:<span class="text">&quot;example.com&quot;</span>}'
+</code></pre></div>
+<p><code>ExecStart</code> needs the full path of <code>suco</code>, which <code>command -v suco</code> prints. Here <code>%h</code> is your
+home folder.</p>
+</li>
+<li>
+<p>Write the timer:</p>
+<div class="code"><pre><code><span class="remark"># ~/.config/systemd/user/check-shop.timer</span>
+[Timer]
+<span class="word">OnCalendar</span>=*:0/5
+
+[Install]
+<span class="word">WantedBy</span>=timers.target
+</code></pre></div>
+</li>
+<li>
+<p>Start the timer:</p>
+<div class="code"><pre><code><span class="word">systemctl</span> --user enable --now check-shop.timer
+</code></pre></div>
+</li>
+</ol>
+<p>An ability that fails has the exit code 1, so systemd shows the service as failed.</p>
+<h2 id="what-a-service-does-not-have">What a service does not have<a class="anchor" href="#what-a-service-does-not-have" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>The settings of your shell.</strong> Put the <a href="secrets.html#set-a-secret">secrets</a> in <code>secrets.env</code>. If
+the service does not find <code>bun</code> or another program, set <code>Environment=PATH=…</code> in it.</li>
+<li><strong>A project.</strong> Suco keeps <a href="state.html">state and results</a> for each project, and outside of a Git
+repository for each folder. Give services that work together the same <code>WorkingDirectory</code>.</li>
+</ul>
+<p>For schedules in the cloud, see <a href="alchemy.html">Use abilities in Alchemy</a>.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="traces.html"><span>Previous</span>Traces and logs</a><a rel="next" href="write.html"><span>Next</span>Write an ability</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/schedule.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-a-service-does-not-have">What a service does not have</a></li></ul></nav>
+    </div>
+  </body>
+</html>
