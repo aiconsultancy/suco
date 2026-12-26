@@ -540,16 +540,6 @@ test("a workflow uses a workflow, and the text of the file must be right", () =>
       down: [{ host: "down", issue: "OPS-1" }],
     });
 
-    for (const [text, problem] of [
-      ["a: 1\na: 2", "Duplicate key"],
-      ["description: a\nsteps: []\noutput: {}", '["steps"]'],
-      [flowOf("[{ id: a, run: ping, wiht: {} }]"), "wiht"],
-      [flowOf("[{ id: a.b, run: ping }]"), "Expected letters"],
-      ["description: a\ninput: { a: { type: strin } }", "strin"],
-    ] as const) {
-      const { problems } = yield* Effect.flip(readWorkflow(text, "yaml"));
-      expect(problems.join("\n")).toContain(problem);
-    }
     const typedInput = `
 description: Test.
 input:
@@ -711,4 +701,64 @@ output: {}
       "in-case",
       "in-else",
     ]);
+  }).pipe(Effect.runPromise));
+
+test.each<readonly [string, ReadonlyArray<string>]>([
+  // Two models forgot this one, and got 74 lines about all that is not wrong.
+  [
+    "[{ id: a, each: [1], as: x, steps: [{ id: m, match: 1, cases: [{ matches: 1, output: 1 }] }], output: 1 }]",
+    ["steps[0].steps[0].else: this is missing"],
+  ],
+  [
+    "[{ id: a, run: ping, wiht: {} }]",
+    ["steps[0].wiht: Suco does not know this here"],
+  ],
+  [
+    "[{ id: a, run: ping }, { id: b, each: [1] }, { id: c }, 5]",
+    [
+      "steps[1].as: this is missing",
+      "steps[2]: a step has one of run, each, match",
+      "steps[3]: Expected object",
+    ],
+  ],
+  [
+    "[{ id: a, run: ping, catch: { Unavailable: { steps: [{ id: b, rnu: ping }] } } }]",
+    ["steps[0].catch.Unavailable.steps[0]: a step has one of run, each, match"],
+  ],
+  [
+    "[{ id: m, match: 1, cases: [{ matches: 1 }], else: { step: [] } }]",
+    ["steps[0].else.step: Suco does not know this here"],
+  ],
+  [
+    "[{ id: m, match: 1, cases: [{ matches: 1 }], else: nothing }]",
+    ['steps[0].else: Expected "skip" | object'],
+  ],
+  [
+    "[{ id: a.b, run: ping }]",
+    ["steps[0].id: Expected letters, digits, - or _"],
+  ],
+  ["[{ id: a, run: 5 }]", ["steps[0].run: Expected string"]],
+  ["[]", ["steps[0]: this is missing"]],
+])("Suco says only what is wrong in %s", (steps, expected) =>
+  Effect.gen(function* () {
+    const { problems } = yield* Effect.flip(
+      readWorkflow(flowOf(steps), "yaml"),
+    );
+    expect(problems.join("\n")).toBe(expected.join("\n"));
+  }).pipe(Effect.runPromise),
+);
+
+test("Suco says what is wrong with a file that has no steps yet", () =>
+  Effect.gen(function* () {
+    for (const [text, expected] of [
+      ["a: 1\na: 2", /^Duplicate key 'a' at line 2$/u],
+      ["", /^Expected object$/u],
+      [
+        "description: a\ninput: { a: { type: strin } }\noutput: {}",
+        /^input\.a\.type: Expected "array" \| .*\nsteps: this is missing$/u,
+      ],
+    ] as const) {
+      const { problems } = yield* Effect.flip(readWorkflow(text, "yaml"));
+      expect(problems.join("\n")).toMatch(expected);
+    }
   }).pipe(Effect.runPromise));
