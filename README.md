@@ -675,6 +675,22 @@ suco run read-proxmox-inventory --input '{"address":"pve1","user":"root"}'
 - `"addresses": true` also asks each guest that runs for its IP addresses. A VM needs the QEMU guest
   agent for that.
 
+These work with one VM or container. `guest` is its number or its exact name. They wait until Proxmox
+is done:
+
+| Ability                                     | What it does                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `start-proxmox-guest`, `stop-proxmox-guest` | Start it, or shut it down. With `force`, turn it off if it does not stop |
+| `read-proxmox-snapshots`                    | List its snapshots                                                       |
+| `create-proxmox-snapshot`                   | Make one, for example before an upgrade                                  |
+| `restore-proxmox-snapshot`                  | Go back to one. What changed since then is lost                          |
+| `delete-proxmox-snapshot`                   | Delete one                                                               |
+
+```sh
+suco run create-proxmox-snapshot --input \
+  '{"address":"pve1","user":"root","guest":"homebridge","snapshot":"before-upgrade"}'
+```
+
 ## At set times
 
 Suco has no scheduler, because your computer has one. For example, a systemd service and its timer:

@@ -1,7 +1,7 @@
-import { Schema, Struct } from "effect";
+import { Schema } from "effect";
 import { Ability } from "suco";
 import { CommandFailed } from "suco/commands";
-import { SshHost } from "suco/hosts";
+import { ProxmoxFailed, ProxmoxHost } from "../../client/index.ts";
 
 const optional = Schema.optionalKey;
 
@@ -50,23 +50,12 @@ export const ProxmoxStorage = Schema.Struct({
   disk: optional(Usage),
 });
 
-export class ProxmoxFailed extends Schema.TaggedError<ProxmoxFailed>()(
-  "ProxmoxFailed",
-  { address: Schema.String, reason: Schema.String },
-) {}
-
 export class ReadProxmoxInventory extends Ability("read-proxmox-inventory", {
   description:
     "List the nodes, VMs, containers and storages of a Proxmox VE cluster, with their state, size and load. Asks one node over SSH, and changes nothing.",
   effect: "reads",
   input: {
-    ...Struct.omit(SshHost.fields, ["name"]),
-    sudo: optional(
-      Schema.Boolean.annotate({
-        description:
-          "If the user is not root: ask as root, with a sudo that needs no password",
-      }),
-    ),
+    ...ProxmoxHost.fields,
     addresses: optional(
       Schema.Boolean.annotate({
         description:
