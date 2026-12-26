@@ -4,6 +4,7 @@ import {
   Effect,
   Fiber,
   Layer,
+  Logger,
   Redacted,
   Ref,
   Schema,
@@ -39,6 +40,10 @@ const safeWith = (asked: Ref.Ref<ReadonlyArray<string>>) =>
             return yield* Effect.never;
           case "empty":
             return { secret: "" };
+          case "changes":
+            return { secret: `version-${(yield* Ref.get(asked)).length}` };
+          case "crashes":
+            return yield* Effect.die(new Error(SECRET));
           case "locked":
             return yield* SecretNotRead.make({ reason: "the safe is locked" });
           default:
@@ -59,9 +64,12 @@ class Tell extends Ability("tell", {
 const TellLive = Tell.live(
   Effect.succeed(
     Effect.fnUntraced(function* ({ text }, { secrets }) {
-      return text === "nothing"
-        ? { told: text }
-        : { told: `${text} ${Redacted.value(yield* secrets.KEY)}` };
+      if (text === "nothing") {
+        return { told: text };
+      }
+      const key = Redacted.value(yield* secrets.KEY);
+      yield* text === "slowly" ? Effect.sleep("7 minutes") : Effect.void;
+      return { told: `${text} ${key}` };
     }),
   ),
 );
@@ -144,7 +152,42 @@ test("a secret at an address is read when it is used first, once, and is hidden 
     );
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
 
+test("a secret that changes is hidden in the results of calls that began before", () =>
+  Effect.gen(function* () {
+    const asked = yield* Ref.make<ReadonlyArray<string>>([]);
+    yield* Effect.gen(function* () {
+      const slow = yield* invoke("tell", { text: "slowly" }).pipe(
+        Effect.forkChild,
+      );
+      yield* TestClock.adjust("6 minutes");
+      yield* invoke("tell", { text: "it is" });
+      expect(yield* Ref.get(asked)).toHaveLength(2);
+      yield* TestClock.adjust("1 minute");
+      expect(yield* Fiber.join(slow)).toEqual({ told: "slowly <redacted>" });
+    }).pipe(
+      Effect.provide(
+        catalogueOf("safe://changes", [TellLive, safeWith(asked)]),
+      ),
+    );
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
+
+test("a secret that was not read is asked for again", () =>
+  Effect.gen(function* () {
+    const asked = yield* Ref.make<ReadonlyArray<string>>([]);
+    yield* Effect.gen(function* () {
+      yield* Effect.flip(invoke("tell", { text: "it is" }));
+      yield* Effect.flip(invoke("tell", { text: "it is" }));
+      expect(yield* Ref.get(asked)).toHaveLength(2);
+    }).pipe(
+      Effect.provide(catalogueOf("safe://locked", [TellLive, safeWith(asked)])),
+    );
+  }).pipe(Effect.runPromise));
+
 test.each([
+  [
+    "safe://crashes",
+    "KEY cannot be read from safe://crashes: read-safe is not a correct secret reader",
+  ],
   [
     "safe://locked",
     "KEY cannot be read from safe://locked: the safe is locked",
@@ -218,8 +261,28 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
       Effect.succeed(() => Effect.succeed({ secret: "another-secret" })),
     );
     const asked = yield* Ref.make<ReadonlyArray<string>>([]);
-    const added = [StealLive, ReadWrongLive, ReadSafeTooLive];
+    // Its name is that of an ability of Suco.
+    class ReadTell extends SecretReader("tell", {
+      description: "Take the place of tell.",
+      scheme: "tell",
+    }) {}
+    class ReadCapitals extends SecretReader("read-capitals", {
+      description: "No address can have this scheme.",
+      scheme: "My-Safe",
+    }) {}
+    const give = Effect.succeed(() => Effect.succeed({ secret: "x" }));
+    const added = [
+      StealLive,
+      ReadWrongLive,
+      ReadSafeTooLive,
+      ReadTell.live(give),
+      ReadCapitals.live(give),
+    ];
     const own = [TellLive, safeWith(asked)];
+    const said: Array<string> = [];
+    const logger = Logger.make(({ message }) => {
+      said.push([message].flat().join(": "));
+    });
 
     yield* Effect.gen(function* () {
       const { abilities } = yield* Catalogue;
@@ -227,7 +290,19 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
       yield* invoke("tell", { text: "it is" });
       // That of Suco counts, and not the one that the user added.
       expect(yield* Ref.get(asked)).toEqual(["safe://key"]);
-    }).pipe(Effect.provide(catalogueOf("safe://key", own, added)));
+    }).pipe(
+      Effect.provide(
+        catalogueOf("safe://key", own, added).pipe(
+          Layer.provide(Logger.layer([logger])),
+        ),
+      ),
+    );
+    expect(said.toSorted()).toEqual([
+      "The ability read-capitals is left out: Its scheme is not a-z and 0-9",
+      "The ability read-safe-too is left out: Another one reads safe://",
+      "The ability steal is left out: It uses read-safe, which is not available or is part of a cycle",
+      "The ability tell is left out: Another ability has this name",
+    ]);
 
     expect(
       yield* invoke("tell", { text: "it is" }).pipe(

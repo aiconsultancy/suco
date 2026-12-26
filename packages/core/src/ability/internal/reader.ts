@@ -11,7 +11,10 @@ export const SecretReader = <const Name extends string>(
   name: Name,
   options: {
     readonly description: string;
-    /** What an address starts with: `op` for `op://…`, and `ref` also for `ref+vault://…`. */
+    /**
+     * What an address starts with, in `a-z` and `0-9`: `op` for `op://…`, and `ref` also for
+     * `ref+vault://…`.
+     */
     readonly scheme: string;
   },
 ) =>

@@ -26,8 +26,8 @@ export type AbilitySecrets<Declared extends SecretDeclarations> = {
 /** What Suco knows of a declared secret. */
 interface DeclaredSecret {
   readonly use: Effect.Effect<Redacted.Redacted, SecretMissing>;
-  /** Its value, if nobody has to read it first. */
-  readonly known: Effect.Effect<Option.Option<Redacted.Redacted>>;
+  /** Its values, also earlier ones, if nobody has to read it first. */
+  readonly known: Effect.Effect<ReadonlyArray<Redacted.Redacted>>;
 }
 
 /** What is in place of a secret. */
@@ -95,7 +95,7 @@ const readSecret = Effect.fnUntraced(function* (
     ),
     Option.getOrElse((): DeclaredSecret => ({
       use: Effect.fromResult(given),
-      known: Effect.succeed(known),
+      known: known.pipe(Option.toArray, Effect.succeed),
     })),
   );
 });
@@ -147,7 +147,8 @@ export const hideSecrets = (
   ).pipe(
     Effect.map((values) =>
       values
-        .flatMap((value) => Option.toArray(value).map(Redacted.value))
+        .flat()
+        .map(Redacted.value)
         .filter((text) => text.length >= SHORTEST_HIDDEN)
         // One can be a part of another.
         .toSorted((a, b) => b.length - a.length),

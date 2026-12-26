@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, Path, Record } from "effect";
+import { Effect, FileSystem, Layer, Option, Path, Record } from "effect";
 import { Digest } from "effect/crypto";
 import { UserDirectories } from "effect/persistence";
 import { Provider } from "suco";
@@ -24,7 +24,10 @@ const { abilities: ownAbilities } = Provider("builtins", {
 
 /** What the abilities in folders get from Suco. */
 const provided: Provided = {
-  abilities: ownAbilities,
+  // A workflow cannot use a secret reader.
+  abilities: ownAbilities.filter(({ contract }) =>
+    Option.isNone(contract.scheme),
+  ),
   names: new Set([
     "code",
     ...ownAbilities.map(({ contract }) => contract.name),

@@ -17,13 +17,17 @@ const FRESH: Duration.Input = "5 minutes";
 const MOST = 1000;
 
 /** The kind of an address can say more after a `+`, as in `ref+vault://`. */
+export const isScheme = (text: string) => /^[a-z][a-z0-9]*$/u.test(text);
 const ADDRESS = /^([a-z][a-z0-9]*)(?:\+[a-z0-9.-]+)?:\/\//u;
 
 /** A secret that the user keeps in another place, such as 1Password. */
 interface SecretAtAddress {
   readonly read: Effect.Effect<Redacted.Redacted, SecretNotRead>;
-  /** The secret, if something has read it. To hide one must not read it. */
-  readonly known: Effect.Effect<Option.Option<Redacted.Redacted>>;
+  /**
+   * What has been read here so far. To hide a secret must not read it. When it changes, a call that
+   * began before still has the one of before.
+   */
+  readonly known: Effect.Effect<ReadonlyArray<Redacted.Redacted>>;
 }
 
 /** Get the text at an address, such as `op://vault/item/field`. */
@@ -44,9 +48,9 @@ export class SecretReaders extends Context.Reference<{
 export const makeSecretReaders = Effect.fnUntraced(function* (
   readers: ReadonlyMap<string, ReadAddress>,
 ) {
-  const known = yield* Ref.make<ReadonlyMap<string, Redacted.Redacted>>(
-    new Map(),
-  );
+  const known = yield* Ref.make<
+    ReadonlyMap<string, ReadonlyArray<Redacted.Redacted>>
+  >(new Map());
   const readerOf = (address: string) =>
     readers.get(ADDRESS.exec(address)?.[1] ?? "");
 
@@ -66,7 +70,12 @@ export const makeSecretReaders = Effect.fnUntraced(function* (
       return yield* SecretNotRead.make({ reason: "it is empty" });
     }
     const secret = Redacted.make(text);
-    yield* Ref.update(known, (all) => new Map(all).set(address, secret));
+    yield* Ref.update(known, (all) => {
+      const before = all.get(address) ?? [];
+      return before.some((one) => Redacted.value(one) === text)
+        ? all
+        : new Map(all).set(address, [...before, secret]);
+    });
     return secret;
   });
   const cache = yield* Cache.makeWith(lookup, {
@@ -81,7 +90,7 @@ export const makeSecretReaders = Effect.fnUntraced(function* (
         : Option.some({
             read: Cache.get(cache, address),
             known: Ref.get(known).pipe(
-              Effect.map((all) => Option.fromUndefinedOr(all.get(address))),
+              Effect.map((all) => all.get(address) ?? []),
             ),
           }),
   });

@@ -15,7 +15,11 @@ import {
   AbilityName,
   SecretNotRead,
 } from "../../ability/index.ts";
-import { makeSecretReaders, SecretReaders } from "../../ability/service.ts";
+import {
+  isScheme,
+  makeSecretReaders,
+  SecretReaders,
+} from "../../ability/service.ts";
 import { AbilityRejected } from "../errors.ts";
 
 /** How long an optional ability can take to start. */
@@ -31,26 +35,24 @@ const decodeRead = Schema.decodeUnknownEffect(
 );
 const decodeNotRead = Schema.decodeUnknownOption(SecretNotRead);
 
-/** Read an address with `reader`. Its error can be of code that the user added. */
-const readWith =
-  ({ contract, invoke }: BoundAbility) =>
-  (address: string) =>
+/** Read an address with `reader`. It can be code that the user added. */
+const readWith = ({ contract, invoke }: BoundAbility) => {
+  const notCorrect = SecretNotRead.make({
+    reason: `${contract.name} is not a correct secret reader`,
+  });
+  return (address: string) =>
     invoke({ address }).pipe(
       Effect.flatMap(decodeRead),
       Effect.map(({ secret }) => secret),
       Effect.mapError((error) =>
-        (error._tag === "AbilityFailed"
-          ? decodeNotRead(error.error)
-          : Option.none()
-        ).pipe(
-          Option.getOrElse(() =>
-            SecretNotRead.make({
-              reason: `${contract.name} is not a correct secret reader`,
-            }),
-          ),
-        ),
+        error._tag === "AbilityFailed"
+          ? Option.getOrElse(decodeNotRead(error.error), () => notCorrect)
+          : notCorrect,
       ),
+      // What a crash says can have the secret.
+      Effect.catchDefect(() => notCorrect),
     );
+};
 
 const isReader = ({ contract }: { readonly contract: AbilityContract }) =>
   Option.isSome(contract.scheme);
@@ -92,6 +94,9 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
 
   const abilities: BoundAbility[] = [];
   const names = new Set<string>();
+  const reserved = new Set(
+    implementations.map(({ contract }) => contract.name),
+  );
   const keys = new Set<string>();
   // The first of a name counts, also if it does not start.
   const register = Effect.fnUntraced(function* (
@@ -109,7 +114,7 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
         yield* reject(name, "Suco reserves code for JavaScript programs");
       } else if (required && !isAbilityName(name)) {
         yield* reject(name, "The name is not kebab-case");
-      } else if (names.has(name)) {
+      } else if (names.has(name) || (!required && reserved.has(name))) {
         yield* reject(name, "Another ability has this name");
       } else {
         names.add(name);
@@ -157,13 +162,16 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
   const readers = new Map<string, ReturnType<typeof readWith>>();
   for (const reader of abilities.splice(0)) {
     const scheme = Option.getOrElse(reader.contract.scheme, () => "");
-    if (readers.has(scheme)) {
+    if (!isScheme(scheme)) {
+      yield* leaveOut(reader.contract.name, "Its scheme is not a-z and 0-9");
+    } else if (readers.has(scheme)) {
       yield* leaveOut(reader.contract.name, `Another one reads ${scheme}://`);
     } else {
       readers.set(scheme, readWith(reader));
     }
   }
   usable.clear();
+  started = Context.makeUnsafe(new Map());
   const secretReaders = yield* makeSecretReaders(readers);
 
   yield* Effect.gen(function* () {

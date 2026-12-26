@@ -29,7 +29,11 @@ import {
   type SecretDeclarations,
   secretsFor,
 } from "./internal/secrets.ts";
-export { makeSecretReaders, SecretReaders } from "./internal/readers.ts";
+export {
+  isScheme,
+  makeSecretReaders,
+  SecretReaders,
+} from "./internal/readers.ts";
 import {
   type AbilityState,
   connectState,

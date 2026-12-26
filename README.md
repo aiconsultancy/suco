@@ -615,7 +615,8 @@ export const ReadPassSecretLive = ReadPassSecret.live(
 );
 ```
 
-Only Suco calls a reader. Agents do not see it, and no other ability can use it.
+A `scheme` has only `a-z` and `0-9`. With `ref`, it also reads addresses such as `ref+vault://…`. Only
+Suco calls a reader. Agents do not see it, and no other ability can use it.
 
 In [Alchemy](#use-abilities-in-alchemy), a secret comes from the `secrets` of your stack.
 
@@ -694,6 +695,9 @@ WantedBy=timers.target
 
 `systemctl --user enable --now check-shop.timer` starts it. An ability that fails has the exit code 1,
 so systemd shows it as failed. It has no settings of your shell, so set the [secrets](#secrets) for it.
+
+Suco keeps state and results for each project, and outside of a Git repository for each folder. So give
+services that work together the same `WorkingDirectory`.
 
 ## Linear
 
