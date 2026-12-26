@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Schedule, Schema } from "effect";
+import { Effect, FileSystem, Path, Schedule, Schema } from "effect";
 import { FileExists } from "suco/files";
 import { CapturePage, PageNotCaptured } from "./contract.ts";
 
@@ -8,6 +8,7 @@ const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 export const CapturePageLive = CapturePage.live(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+    const paths = yield* Path.Path;
 
     return ({ url, path, waitFor = "", width = 1280, height = 800 }) => {
       const failed = (reason: string) => PageNotCaptured.make({ url, reason });
@@ -39,26 +40,30 @@ export const CapturePageLive = CapturePage.live(
             mobile: false,
           }),
         );
-        const text = yield* quote(waitFor).pipe(Effect.orDie);
-        const isReady = ask(() =>
-          view.evaluate<boolean>(`document.body.innerText.includes(${text})`),
-        );
-        yield* Effect.repeat(isReady, {
-          until: (ready) => ready,
-          schedule: Schedule.spaced("100 millis"),
-        });
-        const title = yield* ask(() => view.evaluate<string>("document.title"));
-        const png = yield* ask(() => view.screenshot({ encoding: "buffer" }));
-        // It does not replace a file.
-        yield* fs
-          .writeFile(path, png, { flag: "wx" })
-          .pipe(
-            Effect.mapError(({ reason, message }) =>
-              reason._tag === "AlreadyExists"
-                ? FileExists.make({ path })
-                : failed(message),
+        if (waitFor !== "") {
+          const text = yield* quote(waitFor).pipe(Effect.orDie);
+          const isReady = ask(() =>
+            view.evaluate<boolean>(
+              `(document.body?.innerText ?? "").includes(${text})`,
             ),
           );
+          yield* Effect.repeat(isReady, {
+            until: (ready) => ready,
+            schedule: Schedule.spaced("100 millis"),
+          });
+        }
+        const title = yield* ask(() => view.evaluate<string>("document.title"));
+        const png = yield* ask(() => view.screenshot({ encoding: "buffer" }));
+        const folder = paths.dirname(path);
+        yield* fs.makeDirectory(folder, { recursive: true }).pipe(
+          // It does not replace a file.
+          Effect.andThen(fs.writeFile(path, png, { flag: "wx" })),
+          Effect.mapError(({ reason, message }) =>
+            reason._tag === "AlreadyExists"
+              ? FileExists.make({ path })
+              : failed(message),
+          ),
+        );
         return { path, title };
       }).pipe(
         Effect.scoped,

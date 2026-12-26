@@ -19,11 +19,13 @@ export const Span = Schema.Struct({
 
 export class ReadTraces extends Ability("read-traces", {
   description:
-    "What did a program do, how long did each part take, and what failed? Gives the latest OpenTelemetry traces of a running Aspire dashboard, each as a tree.",
+    "What did a program do, how long did each part take, and what failed? Gives the latest OpenTelemetry traces of a Aspire dashboard that runs on this computer, each as a tree.",
   effect: "reads",
   input: {
-    dashboard: Schema.optionalKey(Schema.String).annotate({
-      description: "http://127.0.0.1:18888 if absent",
+    port: Schema.optionalKey(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65_535 })),
+    ).annotate({
+      description: "The one of the dashboard on this computer. 18888 if absent",
     }),
     trace: Schema.optionalKey(
       Schema.String.check(Schema.isPattern(/^[\da-f]{32}$/u)),
@@ -39,7 +41,11 @@ export class ReadTraces extends Ability("read-traces", {
         "The number of traces that fit, also those that are not here",
     }),
     traces: Schema.Array(
-      Schema.Struct({ id: Schema.String, spans: Schema.Array(Span) }),
+      Schema.Struct({
+        id: Schema.String,
+        spanCount: Schema.Int,
+        spans: Schema.Array(Span).annotate({ description: "The first 200" }),
+      }),
     ),
   },
   errors: [TracesUnreadable],

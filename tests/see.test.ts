@@ -22,14 +22,17 @@ const layerWith = (env: Record<string, string>) =>
   );
 const serve = (answer: (request: Request) => Response) => {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: answer });
+  const port = server.port ?? 0;
   return {
-    url: `http://127.0.0.1:${server.port}`,
+    port,
+    url: `http://127.0.0.1:${port}`,
     [Symbol.asyncDispose]: () => server.stop(true),
   };
 };
 
+const ID = "0123456789abcdef0123456789abcdef";
 const span = (spanId: string, start: number, end: number, more: object) => ({
-  traceId: "0123456789abcdef0123456789abcdef",
+  traceId: ID,
   spanId,
   name: spanId,
   startTimeUnixNano: `${1798280820000 + start}000000`,
@@ -40,8 +43,8 @@ const stringOf = (key: string, stringValue: string) => ({
   key,
   value: { stringValue },
 });
-/** An answer of Aspire 17.0.1, with other spans. */
-const ANSWER = {
+/** An answer in the form of Aspire 17.0.1. */
+const answerWith = (spans: ReadonlyArray<object>) => ({
   data: {
     resourceSpans: [
       {
@@ -51,84 +54,122 @@ const ANSWER = {
             { key: "service.instance.id", value: {} },
           ],
         },
-        scopeSpans: [
-          {
-            spans: [
-              span("late", 30, 40, { parentSpanId: "first" }),
-              span("early", 10, 20, {
-                parentSpanId: "first",
-                status: { code: 2, message: "no stock" },
-              }),
-              span("deep", 11, 12, { parentSpanId: "early" }),
-              span("first", 0, 50, {
-                parentSpanId: "in-another-program",
-                attributes: [stringOf("error.type", "OutOfStock")],
-                status: { code: 2, message: "no stock" },
-              }),
-            ],
-          },
-        ],
+        scopeSpans: [{ spans }],
       },
     ],
   },
   totalCount: 7,
-};
+});
+const failedWith = (message: string) => ({ status: { code: 2, message } });
+const SPANS = [
+  span("late", 30, 40, { parentSpanId: "first" }),
+  // The clocks of two computers are not the same.
+  span("early", -5, 5, { parentSpanId: "first", ...failedWith("no stock") }),
+  span("deep", 11, 12, { parentSpanId: "early" }),
+  span("egg", 61, 62, { parentSpanId: "hen" }),
+  span("hen", 60, 61, { parentSpanId: "egg", ...failedWith("") }),
+  span("first", 0, 50, {
+    parentSpanId: "in-another-program",
+    attributes: [stringOf("error.type", "OutOfStock")],
+    ...failedWith("no stock"),
+  }),
+];
 
-test("read-traces gives a tree, and says what is wrong", async () => {
+test("read-traces gives a tree, and its key to nobody else", async () => {
   const asked: Array<string> = [];
-  await using dashboard = serve((request) => {
-    const { pathname, search } = new URL(request.url);
-    asked.push(pathname + search);
-    if (request.headers.get("x-api-key") !== "right") {
-      return new Response(null, { status: 401 });
-    }
-    return pathname.endsWith("0")
-      ? new Response(null, { status: 404 })
-      : Response.json(ANSWER);
+  const stolen: Array<string> = [];
+  await using other = serve(({ headers }) => {
+    stolen.push(...headers.keys());
+    return Response.json(answerWith(SPANS));
   });
-  const url = `${dashboard.url}/`;
+  const answers: Readonly<Record<string, () => Response>> = {
+    "": () => Response.json(answerWith(SPANS)),
+    "/none": () => new Response(null, { status: 404 }),
+    "/moved": () => Response.redirect(other.url),
+    "/many": () =>
+      Response.json(
+        answerWith(
+          Array.from({ length: 250 }, (_, i) => span(`${i}`, i, i, {})),
+        ),
+      ),
+  };
+  const nameOf: Readonly<Record<string, string>> = {
+    [`/${"0".repeat(32)}`]: "/none",
+    [`/${"1".repeat(32)}`]: "/moved",
+    [`/${"2".repeat(32)}`]: "/many",
+  };
+  await using dashboard = serve(({ url, headers }) => {
+    const { pathname, search } = new URL(url);
+    const path = pathname.replace("/api/telemetry/traces", "");
+    asked.push(pathname + search);
+    return headers.get("x-api-key") === "right"
+      ? (answers[nameOf[path] ?? path]?.() ?? new Response())
+      : new Response(null, { status: 401 });
+  });
+  const { port } = dashboard;
   const read = (
     key: string,
     more: { readonly trace?: string; readonly onlyFailed?: boolean } = {},
   ) =>
     ReadTraces.pipe(
-      Effect.flatMap((readTraces) => readTraces({ dashboard: url, ...more })),
+      Effect.flatMap((readTraces) => readTraces({ port, ...more })),
       Effect.provide(layerWith({ ASPIRE_DASHBOARD_API_KEY: key })),
     );
-  const { total, traces } = await Effect.runPromise(
-    read("right", { onlyFailed: true }),
-  );
-  expect(total).toBe(7);
-  const service = "shop";
-  expect(traces).toEqual([
-    {
-      id: "0123456789abcdef0123456789abcdef",
-      spans: [
-        {
-          name: "first",
-          service,
-          depth: 0,
-          milliseconds: 50.5,
-          error: "OutOfStock",
-        },
-        {
-          name: "early",
-          service,
-          depth: 1,
-          milliseconds: 10.5,
-          error: "no stock",
-        },
-        { name: "deep", service, depth: 2, milliseconds: 1.5 },
-        { name: "late", service, depth: 1, milliseconds: 10.5 },
-      ],
-    },
-  ]);
+
+  const found = await Effect.runPromise(read("right", { onlyFailed: true }));
   expect(asked).toEqual(["/api/telemetry/traces?limit=5&hasError=true"]);
-  const none = "0".repeat(32);
-  expect(await Effect.runPromise(read("right", { trace: none }))).toEqual({
-    total: 0,
-    traces: [],
+  const service = "shop";
+  expect(found).toEqual({
+    total: 7,
+    traces: [
+      {
+        id: ID,
+        spanCount: 6,
+        spans: [
+          {
+            name: "first",
+            service,
+            depth: 0,
+            milliseconds: 50.5,
+            error: "OutOfStock",
+          },
+          {
+            name: "early",
+            service,
+            depth: 1,
+            milliseconds: 10.5,
+            error: "no stock",
+          },
+          { name: "deep", service, depth: 2, milliseconds: 1.5 },
+          { name: "late", service, depth: 1, milliseconds: 10.5 },
+          // These two say that each is above the other.
+          {
+            name: "hen",
+            service,
+            depth: 0,
+            milliseconds: 1.5,
+            error: "failed",
+          },
+          { name: "egg", service, depth: 1, milliseconds: 1.5 },
+        ],
+      },
+    ],
   });
+
+  const many = await Effect.runPromise(
+    read("right", { trace: "2".repeat(32) }),
+  );
+  expect(
+    many.traces.map(({ spanCount, spans }) => [spanCount, spans.length]),
+  ).toEqual([[250, 200]]);
+  expect(
+    await Effect.runPromise(read("right", { trace: "0".repeat(32) })),
+  ).toEqual({ total: 0, traces: [] });
+  const moved = read("right", { trace: "1".repeat(32) });
+  expect(await moved.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
+    _tag: "TracesUnreadable",
+  });
+  expect(stolen).toEqual([]);
   expect(
     await read("wrong").pipe(Effect.flip, Effect.runPromise),
   ).toMatchObject({
@@ -140,73 +181,70 @@ test("read-traces gives a tree, and says what is wrong", async () => {
 const hasBrowser = ["chromium", "google-chrome", "google-chrome-stable"].some(
   (name) => Bun.which(name) !== null,
 );
+const CHANGE = `document.body.innerText = 'It has "3" apples'`;
+const PAGES: Readonly<Record<string, readonly [string, string]>> = {
+  "/": [
+    "text/html",
+    `<title>Shop</title><body>Loading<script>setTimeout(() => { ${CHANGE} }, 300)</script>`,
+  ],
+  "/never": ["text/html", "<title>Shop</title><body>Loading"],
+  "/picture": ["image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"/>'],
+};
 test.skipIf(!hasBrowser)(
   "capture-page waits for a text, and replaces no file",
   async () => {
     const folder = await mkdtemp(join(tmpdir(), "suco-see-"));
-    await using site = serve(
-      () =>
-        new Response(
-          `<title>Shop</title><body>Loading<script>setTimeout(() => { document.body.innerText = 'It has "3" apples' }, 300)</script>`,
-          { headers: { "content-type": "text/html" } },
-        ),
-    );
-    const path = join(folder, "page.png");
-    const capture = (
-      url: string,
-      file: string,
-      more: { readonly waitFor?: string } = { waitFor: '"3" apples' },
-    ) =>
+    await using site = serve(({ url }) => {
+      const [type, body] = PAGES[new URL(url).pathname] ?? ["text/plain", ""];
+      return new Response(body, { headers: { "content-type": type } });
+    });
+    const capture = (page: string, name: string, waitFor?: string) =>
       CapturePage.pipe(
         Effect.flatMap((capturePage) =>
           capturePage({
-            url,
-            path: file,
-            ...more,
+            url: `${site.url}${page}`,
+            path: join(folder, name),
             width: 640,
             height: 480,
+            ...(waitFor !== undefined && { waitFor }),
           }),
         ),
         Effect.provide(layerWith({})),
       );
+    const apples = '"3" apples';
+    const read = (name: string) => readFileSync(join(folder, name));
     try {
-      expect(await Effect.runPromise(capture(site.url, path))).toEqual({
-        path,
-        title: "Shop",
-      });
-      const png = readFileSync(path);
+      expect(await Effect.runPromise(capture("/", "page.png", apples))).toEqual(
+        { path: join(folder, "page.png"), title: "Shop" },
+      );
+      const png = read("page.png");
       expect(png.subarray(1, 4).toString()).toBe("PNG");
       expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([640, 480]);
-      const early = join(folder, "early.png");
-      await Effect.runPromise(capture(site.url, early, {}));
-      expect(readFileSync(early).equals(png)).toBe(false);
+      await Effect.runPromise(capture("/never", "new/never.png"));
+      expect(read("new/never.png").equals(png)).toBe(false);
+      await Effect.runPromise(capture("/picture", "picture.png"));
+      expect(read("picture.png").subarray(1, 4).toString()).toBe("PNG");
 
       // One process, such as the MCP server, takes many, also at the same time.
-      const files = ["1.png", "2.png", "3.png"].map((name) =>
-        join(folder, name),
-      );
+      const names = ["1.png", "2.png", "3.png"];
       await Effect.runPromise(
-        Effect.forEach(files, (file) => capture(site.url, file), {
+        Effect.forEach(names, (name) => capture("/", name, apples), {
           concurrency: "unbounded",
         }),
       );
-      expect(files.filter((file) => readFileSync(file).equals(png))).toEqual(
-        files,
-      );
-      const again = await capture(site.url, path).pipe(
-        Effect.flip,
-        Effect.runPromise,
-      );
-      expect(again).toMatchObject({ _tag: "FileExists", path });
-      expect(readFileSync(path).equals(png)).toBe(true);
-      const other = join(folder, "other.png");
-      const nobody = "http://127.0.0.1:9";
-      const failed = await capture(nobody, other).pipe(
-        Effect.flip,
-        Effect.runPromise,
-      );
-      expect(failed).toMatchObject({ _tag: "PageNotCaptured", url: nobody });
-      expect(existsSync(other)).toBe(false);
+      expect(names.filter((name) => read(name).equals(png))).toEqual(names);
+
+      const again = capture("/never", "page.png");
+      expect(await again.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
+        _tag: "FileExists",
+      });
+      expect(read("page.png").equals(png)).toBe(true);
+      await site[Symbol.asyncDispose]();
+      const nobody = capture("/", "nobody.png");
+      expect(await nobody.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
+        _tag: "PageNotCaptured",
+      });
+      expect(existsSync(join(folder, "nobody.png"))).toBe(false);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
