@@ -60,7 +60,9 @@ test("the instructions have all that a call of an own ability needs", () => {
     "  laranja_now({})",
   ]);
   expect(text).toContain("ask the user before you call it");
-  expect(instructionsFor([PingHost.contract])).not.toContain(READY);
+  const alone = instructionsFor([PingHost.contract]);
+  expect(alone).not.toContain(READY);
+  expect(alone).toContain("not here: github-pages, linear, proxmox, ssh.");
 });
 
 const twelveWith = (length: number) =>

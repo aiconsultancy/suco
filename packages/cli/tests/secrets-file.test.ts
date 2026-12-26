@@ -10,15 +10,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import {
-  API_KEY,
-  linearWorkspace,
-} from "../../../providers/linear/tests/fixtures/linear.ts";
+import { addFor } from "../../../tests/fixtures/add.ts";
+import { API_KEY, linearWorkspace } from "../../../tests/fixtures/linear.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const home = mkdtempSync(join(tmpdir(), "suco-secrets-"));
 const dir = join(home, ".config/suco");
 const file = join(dir, "secrets.env");
+addFor(home, "linear");
 afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });

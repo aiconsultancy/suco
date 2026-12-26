@@ -157,7 +157,7 @@ const IMPORTED = { stdout: "undefined\n", stderr: "", exitCode: 0 };
 
 withNode("Node can import the compiled files", async () => {
   const names = await namesWith("default");
-  expect(names).toContain("@aiconsultancy/suco/linear");
+  expect(names).toContain("@aiconsultancy/suco/history");
   expect(names).not.toContain("@aiconsultancy/suco/local");
   expect(
     importInNode(names.filter((n) => n !== "@aiconsultancy/suco/alchemy")),

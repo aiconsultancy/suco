@@ -7,6 +7,9 @@ abilities.
 Your agent gets the abilities as tools. You can run the same abilities in a terminal, and write
 your own.
 
+**[Read the documentation](https://aiconsultancy.github.io/suco/)**, or look in the
+**[abilities catalogue](https://aiconsultancy.github.io/suco/catalogue.html)**.
+
 ## Let your agent install it
 
 Give this prompt to your coding agent:
@@ -80,7 +83,8 @@ so you notice a misspelt name.
 | Use abilities that other people wrote       | [Add abilities](docs/add.md)                                             |
 | Change Suco                                 | [Develop Suco](docs/develop.md)                                          |
 
-[All documentation](docs/README.md) lists every page.
+The [documentation](https://aiconsultancy.github.io/suco/) has all pages, with a search. The same pages are in
+[`docs/`](docs/README.md).
 
 ## Licence
 

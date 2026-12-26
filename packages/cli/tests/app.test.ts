@@ -244,8 +244,10 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
   });
   expect(shown.stdout).toContain("FileNotWritten");
   expect(suco("show", "ping-host").stdout).toContain('"pattern"');
-  expect(JSON.parse(suco("show", "ensure-linear-issue").stdout)).toMatchObject({
-    secrets: { LINEAR_API_KEY: expect.any(String) },
+  expect(
+    JSON.parse(suco("show", "find-shared-abilities").stdout),
+  ).toMatchObject({
+    secrets: { GITHUB_TOKEN: expect.any(String) },
   });
 
   const failed = suco("run", "validate-config", "--input", "{}");

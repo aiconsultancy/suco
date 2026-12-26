@@ -3,6 +3,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { addFor } from "./fixtures/add.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -201,6 +202,7 @@ const run = (input: Readonly<Record<string, unknown>>) => {
 
 beforeAll(async () => {
   folder = mkdtempSync(join(tmpdir(), "suco-proxmox-"));
+  addFor(folder, "proxmox");
   await write("ssh", SSH);
   await write("pvesh", PVESH);
   await write("sudo", '#!/bin/sh\n[ "$1" = -n ] && shift\nexec "$@"\n');

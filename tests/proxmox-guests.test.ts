@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { addFor } from "./fixtures/add.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -108,6 +109,7 @@ exec sh -c "$*"
 `;
 
 const folder = mkdtempSync(join(tmpdir(), "suco-guests-"));
+addFor(folder, "proxmox");
 const write = (name: string, text: string) => {
   writeFileSync(join(folder, name), text);
   chmodSync(join(folder, name), 0o700);
