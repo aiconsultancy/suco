@@ -504,9 +504,10 @@ scenario("a new ability of a project runs after trust", (_, home, __, run) =>
       run(work, "run", "create-ability", "--input", JSON.stringify(input));
     expect(create().stdout).toContain("suco trust read-dns");
     expect(create().stderr).toContain("FileExists");
-    const read = () => run(work, "run", "read-dns", ...INPUT);
-    expect(read().exitCode).toBe(1);
+    const folder = '{"folder":"none"}';
+    const read = () => run(work, "run", "read-dns", "--input", folder);
+    expect(read().stderr).toContain("AbilityNotFound");
     expect(run(work, "trust", "read-dns").exitCode).toBe(0);
-    expect(read().stdout).toContain('"result": "you"');
+    expect(read().stderr).toContain('"path": "none"');
   }),
 );

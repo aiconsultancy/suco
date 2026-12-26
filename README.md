@@ -357,7 +357,8 @@ suco run create-ability --input \
   '{"repository":".","name":"check-release","description":"Say if this project is ready for a release."}'
 ```
 
-It writes the contract and the behaviour, and prints the next steps. The
+It writes a contract and a behaviour that work, but only as an example, and prints the next
+steps. The
 [examples](https://github.com/aiconsultancy/suco/blob/main/examples/README.md) show abilities that read files, run a program and use others.
 
 Everybody who can change the project can change them, so **Suco does not run one
