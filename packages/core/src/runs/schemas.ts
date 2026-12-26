@@ -24,9 +24,21 @@ export const RunNode = Schema.Struct({
 });
 export type RunNode = typeof RunNode.Type;
 
+/** Who called, if that is known: a session of an agent, and a name that joins calls. */
+export const Caller = Schema.Struct({
+  session: Schema.NullOr(Schema.String),
+  trace: Schema.NullOr(Schema.String),
+});
+export type Caller = typeof Caller.Type;
+
+/** A run as a store keeps it: a row that has its caller. */
+export const StoredRun = Schema.Struct({ ...RunNode.fields, ...Caller.fields });
+export type StoredRun = typeof StoredRun.Type;
+
 /** A run that no other ability started, with every step it caused. */
 export const RootRun = Schema.Struct({
   rootId: RootRunId,
+  ...Caller.fields,
   steps: Schema.Array(RunNode),
 });
 export type RootRun = typeof RootRun.Type;

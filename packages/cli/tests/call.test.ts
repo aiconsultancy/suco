@@ -12,7 +12,9 @@ import {
   sucoFor,
 } from "./fixtures/collector.ts";
 
-const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
+const Json = Schema.fromJsonString(Schema.Json);
+const encodeJson = Schema.encodeSync(Json);
+const decodeJson = Schema.decodeEffect(Json);
 const HOST = { host: "127.0.0.1" };
 const PING = ["run", "ping-host", "--input", encodeJson(HOST)] as const;
 
@@ -220,3 +222,28 @@ test("without a session, a name is good for one day", () =>
     ]),
     Effect.runPromise,
   ));
+
+test(
+  "the history shows the runs of a name, from different processes",
+  () =>
+    run(
+      Effect.gen(function* () {
+        const { suco, folder } = yield* sucoFor("http://127.0.0.1:9");
+        const kept = { SUCO_DATA: `${folder}/data` };
+        yield* suco({ ...kept, SUCO_SESSION: "a" }, ...PING, "--trace", "x");
+        yield* suco({ ...kept, SUCO_SESSION: "b" }, ...PING, "--trace", "x");
+        yield* suco({ ...kept, SUCO_SESSION: "b" }, ...PING);
+        const query = encodeJson({ trace: "x" });
+        const args = ["run", "inspect-runs", "--input", query] as const;
+        const { output } = yield* suco(kept, ...args);
+        expect(yield* decodeJson(output)).toMatchObject({
+          runs: ["a", "b"].map((session) => ({
+            session,
+            trace: "x",
+            steps: [{ ability: "ping-host", status: "succeeded" }],
+          })),
+        });
+      }),
+    ),
+  30_000,
+);

@@ -1,5 +1,5 @@
 import { Context, type Effect } from "effect";
-import type { RootRun, RunNode } from "suco/runs";
+import type { RootRun, RunQuery, StoredRun } from "suco/runs";
 import type { DatabaseFailed } from "../errors.ts";
 
 export interface RunStoreContract {
@@ -9,11 +9,11 @@ export interface RunStoreContract {
    * called when no other process can write.
    */
   readonly apply: (
-    take: () => ReadonlyArray<RunNode>,
+    take: () => ReadonlyArray<StoredRun>,
   ) => Effect.Effect<void, DatabaseFailed>;
-  /** The latest root runs that ran `ability`, oldest first. */
+  /** The latest root runs, oldest first. */
   readonly latest: (
-    ability: string,
+    query: RunQuery,
   ) => Effect.Effect<ReadonlyArray<RootRun>, DatabaseFailed>;
 }
 

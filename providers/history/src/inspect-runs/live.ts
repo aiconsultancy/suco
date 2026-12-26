@@ -6,7 +6,6 @@ export const InspectRunsLive = InspectRuns.live(
   Effect.gen(function* () {
     const log = yield* RunLog;
 
-    return ({ ability }) =>
-      log.recent(ability).pipe(Effect.map((runs) => ({ runs })));
+    return (query) => log.recent(query).pipe(Effect.map((runs) => ({ runs })));
   }),
 );

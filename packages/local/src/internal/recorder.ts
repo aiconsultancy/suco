@@ -4,7 +4,7 @@ import {
   readHistory,
   recordWith,
   RunLog,
-  type RunNode,
+  type StoredRun,
   warnNotRecorded,
 } from "suco/runs";
 import { localRunsLayer, memoryRunsLayer } from "./runs.ts";
@@ -38,10 +38,10 @@ export const recorderLayer = Layer.effect(
     const store = yield* RunStore;
     const random = yield* SecureRandom.SecureRandom;
     // Abilities do not wait for their history, which can be slow or fail.
-    const waiting = yield* Queue.bounded<RunNode>(MAX_WAITING);
+    const waiting = yield* Queue.bounded<StoredRun>(MAX_WAITING);
 
     /** Keep a change later. If too many wait, this one is lost. */
-    const later = (change: RunNode) =>
+    const later = (change: StoredRun) =>
       Effect.suspend(() =>
         Queue.offerUnsafe(waiting, change)
           ? Effect.void
@@ -53,7 +53,7 @@ export const recorderLayer = Layer.effect(
      * after that. Any other failure loses them.
      */
     const writeBatch = Effect.suspend(() => {
-      const batch: Array<RunNode> = [];
+      const batch: Array<StoredRun> = [];
       const take = () => {
         while (batch.length < BATCH) {
           const next = Queue.takeUnsafe(waiting);
@@ -113,11 +113,8 @@ export const recorderLayer = Layer.effect(
 
     return RunLog.of({
       record: recordWith(random, later),
-      recent: (ability) =>
-        readHistory(
-          ability,
-          writeAll.pipe(Effect.andThen(store.latest(ability))),
-        ),
+      recent: (query) =>
+        readHistory(writeAll.pipe(Effect.andThen(store.latest(query)))),
     });
   }),
 );

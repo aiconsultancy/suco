@@ -13,7 +13,7 @@ import {
 import { SqlClient } from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { Ability, StateUnavailable } from "suco";
-import { RunLog } from "suco/runs";
+import { CurrentCaller, RunLog } from "suco/runs";
 import { AbilityStates } from "suco/state";
 import { sqlHistory, sqlState } from "../src/index.ts";
 
@@ -62,7 +62,7 @@ test("sqlHistory records trees, running/interrupted runs, and returns last five 
       yield* log.record("root", log.record("middle", leaves));
       expect(yield* countRows("suco_runs")).toBe(42);
 
-      const [run, ...others] = yield* log.recent("leaf");
+      const [run, ...others] = yield* log.recent({ ability: "leaf" });
       expect(others).toEqual([]);
       const steps = run?.steps ?? [];
       const root = steps.find(({ ability }) => ability === "root");
@@ -82,7 +82,7 @@ test("sqlHistory records trees, running/interrupted runs, and returns last five 
       const fiber = yield* log
         .record(
           "slow",
-          log.recent("slow").pipe(
+          log.recent({ ability: "slow" }).pipe(
             Effect.map(([r]) => r?.steps.map(({ status }) => status)),
             Effect.orDie,
             Effect.flatMap((status) => Ref.set(inside, status)),
@@ -95,7 +95,7 @@ test("sqlHistory records trees, running/interrupted runs, and returns last five 
       );
       expect(yield* Ref.get(inside)).toEqual(["running"]);
       yield* Fiber.interrupt(fiber);
-      expect((yield* log.recent("slow"))[0]?.steps).toMatchObject([
+      expect((yield* log.recent({ ability: "slow" }))[0]?.steps).toMatchObject([
         { status: "failed", reason: "interrupted" },
       ]);
 
@@ -106,12 +106,43 @@ test("sqlHistory records trees, running/interrupted runs, and returns last five 
           .pipe(Effect.ignore),
       );
       yield* log.record("other", Effect.void);
-      const recent = yield* log.recent("often");
+      const recent = yield* log.recent({ ability: "often" });
       expect(recent).toHaveLength(5);
       expect(recent.at(-1)?.steps[0]?.reason).toBe("Broken");
       const ids = recent.map(({ rootId }) => String(rootId));
       expect(ids).toEqual(ids.toSorted((a, b) => a.localeCompare(b)));
     }).pipe(Effect.provide(withHistory())),
+  ));
+
+test("sqlHistory finds the runs of a session and of a name", () =>
+  Effect.gen(function* () {
+    const log = yield* RunLog;
+    const callers = [
+      { session: "a", trace: "release" },
+      { session: "b", trace: "release" },
+      { session: null, trace: null },
+    ];
+    yield* Effect.forEach(callers, (caller) =>
+      log
+        .record("work", log.record("step", Effect.void))
+        .pipe(Effect.provideService(CurrentCaller, caller)),
+    );
+    const [a, b] = callers;
+    const both = { trace: "release", ability: "step" };
+    expect(yield* log.recent({})).toMatchObject(callers);
+    expect(yield* log.recent({ limit: 1 })).toMatchObject(callers.slice(-1));
+    expect(yield* log.recent({ session: "b" })).toMatchObject([
+      { ...b, steps: [{ ability: "work" }, { ability: "step" }] },
+    ]);
+    expect(yield* log.recent(both)).toMatchObject([a, b]);
+    expect(yield* log.recent({ ...both, session: "c" })).toEqual([]);
+    expect(yield* countRows("suco_callers")).toBe(2);
+    yield* TestClock.adjust("2 hours");
+    expect(yield* log.recent({})).toEqual([]);
+    expect(yield* countRows("suco_callers")).toBe(0);
+  }).pipe(
+    Effect.provide([withHistory("1 hour"), TestClock.layer()]),
+    Effect.runPromise,
   ));
 
 test.each<readonly [string, Duration.Input, Duration.Input, Duration.Input]>([
@@ -124,10 +155,10 @@ test.each<readonly [string, Duration.Input, Duration.Input, Duration.Input]>([
       yield* log.record("old", Effect.void);
       yield* TestClock.adjust(before);
       yield* log.record("new", Effect.void);
-      expect(yield* log.recent("old")).toHaveLength(1);
+      expect(yield* log.recent({ ability: "old" })).toHaveLength(1);
       yield* TestClock.adjust(after);
-      expect(yield* log.recent("old")).toHaveLength(0);
-      expect(yield* log.recent("new")).toHaveLength(1);
+      expect(yield* log.recent({ ability: "old" })).toHaveLength(0);
+      expect(yield* log.recent({ ability: "new" })).toHaveLength(1);
     }).pipe(Effect.provide([withHistory(keepFor), TestClock.layer()])),
   ),
 );
@@ -149,7 +180,7 @@ test("sqlHistory handles partial chunk failure, column transforms, and unwritabl
           "root",
           steps.pipe(Effect.andThen(log.record("last", Effect.void))),
         );
-        const [run] = yield* log.recent("root");
+        const [run] = yield* log.recent({ ability: "root" });
         expect(
           (run?.steps ?? []).map(({ ability }) => String(ability)),
         ).toEqual(["root", ...Array.from({ length: 14 }, () => "step")]);
@@ -160,7 +191,7 @@ test("sqlHistory handles partial chunk failure, column transforms, and unwritabl
       yield* Effect.gen(function* () {
         const log = yield* RunLog;
         yield* log.record("root", Effect.void);
-        expect(yield* log.recent("root")).toHaveLength(1);
+        expect(yield* log.recent({ ability: "root" })).toHaveLength(1);
         const { modify, read } = (yield* AbilityStates).slot("a", "project");
         yield* modify(() => Effect.succeed([undefined, Option.some(1)]));
         expect(yield* read).toEqual(Option.some(1));
@@ -183,7 +214,7 @@ test("sqlHistory handles partial chunk failure, column transforms, and unwritabl
         yield* sql`CREATE VIEW suco_runs AS SELECT 1`;
         const log = yield* RunLog;
         expect(yield* log.record("root", Effect.succeed(1))).toBe(1);
-        expect((yield* Effect.flip(log.recent("root")))._tag).toBe(
+        expect((yield* Effect.flip(log.recent({ ability: "root" })))._tag).toBe(
           "RunHistoryUnavailable",
         );
       }).pipe(Effect.provide(withHistory()));

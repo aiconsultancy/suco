@@ -11,6 +11,7 @@ import {
 import { Digest } from "effect/crypto";
 import { Headers, HttpTraceContext } from "effect/http";
 import { projectOf } from "suco/local";
+import { CurrentCaller } from "suco/runs";
 
 export const CallId = Schema.NonEmptyString.check(Schema.isMaxLength(200));
 
@@ -141,10 +142,16 @@ export const makeCalledBy = Effect.gen(function* () {
           trace === undefined
             ? around.parent
             : Option.some(yield* spanOf(session, trace));
-        const marked = Effect.annotateSpans(work, {
-          ...(session !== undefined && { "session.id": session }),
-          ...(trace !== undefined && { "suco.trace": trace }),
-        });
+        const marked = work.pipe(
+          Effect.annotateSpans({
+            ...(session !== undefined && { "session.id": session }),
+            ...(trace !== undefined && { "suco.trace": trace }),
+          }),
+          Effect.provideService(CurrentCaller, {
+            session: session ?? null,
+            trace: trace ?? null,
+          }),
+        );
         return yield* Option.match(parent, {
           onNone: () => marked,
           onSome: (span) => Effect.withParentSpan(marked, span),
