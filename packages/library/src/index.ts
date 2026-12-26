@@ -1,8 +1,9 @@
-export { TrustNotConfirmed } from "./errors.ts";
+export { AbilitiesNotAdded, TrustNotConfirmed } from "./errors.ts";
+export { OF_SUCO } from "./internal/git.ts";
 export type { Provided } from "./internal/modules.ts";
 export {
   addAbilities,
-  type Check,
+  type CheckTrust,
   foldersIn,
   loadAbilities,
   type OfSuco,

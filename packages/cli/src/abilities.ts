@@ -5,10 +5,12 @@ import { UserDirectories } from "effect/persistence";
 import { Provider } from "suco";
 import { Catalogue } from "suco/catalogue";
 import {
+  AbilitiesNotAdded,
   addAbilities,
-  type Check,
+  type CheckTrust,
   foldersIn,
   loadAbilities,
+  OF_SUCO,
   type OfSuco,
   type ProjectAbilities,
   type Provided,
@@ -19,6 +21,7 @@ import {
 import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
 import { modulesOfProviders, providers } from "./providers.ts";
+import { TO_ADD } from "./to-add.ts";
 
 // Combine the requirements of every provider before building the catalogue.
 const { abilities: ownAbilities } = Provider("builtins", {
@@ -73,6 +76,7 @@ const projectAbilities = Effect.gen(function* () {
 /** The folder of Suco itself. In a compiled Suco, it is the root of the disk. */
 const SUCO = resolve(import.meta.dir, "../../..");
 const ofSuco: OfSuco = {
+  names: TO_ADD,
   directory:
     SUCO === parse(SUCO).root
       ? Option.none()
@@ -86,9 +90,23 @@ export const add = Effect.fnUntraced(function* (options: {
   readonly names: ReadonlyArray<string>;
   readonly isForProject: boolean;
 }) {
-  const directory = yield* options.isForProject
-    ? projectAbilities.pipe(Effect.map(({ source }) => source))
-    : ownDirectory;
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const own = yield* ownDirectory;
+  const project = yield* projectAbilities;
+  const home = paths.resolve(own, "../..");
+  const isHome = yield* fs.realPath(home).pipe(
+    Effect.zipWith(fs.realPath(project.root), (a, b) => a === b),
+    Effect.orElseSucceed(() => false),
+  );
+  if (options.isForProject && isHome) {
+    // Suco runs all abilities there, and asks nobody to trust them.
+    return yield* AbilitiesNotAdded.make({
+      repository: options.source,
+      reason: `${home} is your home folder, and not a project. Leave out --project`,
+    });
+  }
+  const directory = options.isForProject ? project.source : own;
   const added = yield* addAbilities({
     ...options,
     directory,
@@ -96,21 +114,28 @@ export const add = Effect.fnUntraced(function* (options: {
     provided,
     ofSuco,
   });
-  return options.isForProject
-    ? {
-        ...added,
-        next: `Read their files, and then run: suco trust ${added.abilities.join(" ")}`,
-      }
-    : added;
+  if (!options.isForProject) {
+    return added;
+  }
+  const [first, ...others] = added.abilities;
+  // No command for all of those of other people: it would invite to trust what nobody has read.
+  const names =
+    others.length === 0 || added.repository === OF_SUCO
+      ? added.abilities.join(" ")
+      : "<name>";
+  return {
+    ...added,
+    next: `Read ${first === undefined || others.length > 0 ? "what you need" : first}, and what it imports, in ${directory}, and then run: suco trust ${names}`,
+  };
 });
 
 /**
- * Trust abilities of this project, as their files are now. In a repository, `checkIn` gets its
- * Git folder and where the abilities are in the project, and can refuse.
+ * Trust abilities of this project, as their files are now. `checkIn` gets the
+ * Git folder, if there is one, and where the abilities are in the project. It can refuse.
  */
 export const trustProjectAbilities = Effect.fnUntraced(function* (
   names: ReadonlyArray<string>,
-  checkIn: (repository: string, place: string) => Check,
+  checkIn: (repository: string | undefined, place: string) => CheckTrust,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
@@ -120,11 +145,9 @@ export const trustProjectAbilities = Effect.fnUntraced(function* (
     .realPath(abilities.source)
     .pipe(Effect.orElseSucceed(() => abilities.source));
   const place = paths.relative(root, real).replaceAll("\\", "/");
-  // Without a repository, both are the folder.
-  const check: Check =
-    abilities.project === root
-      ? () => Effect.void
-      : checkIn(abilities.project, place);
+  // Without a repository, both are the folder of the project.
+  const repository = abilities.project === root ? undefined : abilities.project;
+  const check = checkIn(repository, place);
   return yield* trustAbilities(abilities, names, provided, check);
 });
 

@@ -12,8 +12,9 @@ import {
   hasCode,
 } from "./internal/offer.ts";
 
-export { addAbilities, type Check, type OfSuco } from "./internal/add.ts";
+export { addAbilities, type OfSuco } from "./internal/add.ts";
 export {
+  type CheckTrust,
   type ProjectAbilities,
   trustAbilities,
   trustedFolders,

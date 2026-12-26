@@ -3,7 +3,6 @@ import { AbilitiesNotAdded, type TrustNotConfirmed } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
 import type { Provided } from "./modules.ts";
 import {
-  directoriesIn,
   findOffer,
   hasCode,
   isHelper,
@@ -339,6 +338,7 @@ export const checkOffered = (offer: Offer, name: string, provided: Provided) =>
 
 /** The abilities that Suco has, but not built in. People add them by a name, such as `github-pages`. */
 export interface OfSuco {
+  readonly names: ReadonlyArray<string>;
   /** Where a folder for each name is. A compiled Suco has none, and gets them from GitHub. */
   readonly directory: Option.Option<string>;
   /** The tag of this version of Suco. */
@@ -373,26 +373,25 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
     });
 
   return yield* Effect.gen(function* () {
-    if (
-      name !== undefined &&
-      ref === undefined &&
-      Option.isSome(options.ofSuco.directory)
-    ) {
-      const directory = options.ofSuco.directory.value;
-      const offer = yield* offerOf(paths.join(directory, name));
-      if (offer.names.length === 0) {
-        const all = yield* directoriesIn(directory, () => true);
+    const { ofSuco } = options;
+    if (name !== undefined && ref === undefined) {
+      if (!ofSuco.names.includes(name)) {
         return yield* failed(
-          `Suco has no abilities with the name ${name}. It has ${all.map((one) => one.name).join(", ")}`,
+          `Suco has no abilities with the name ${name}. It has ${ofSuco.names.join(", ")}. For a folder on this computer, use ./${name}`,
         );
       }
-      return yield* copy(offer);
+      const local = Option.map(ofSuco.directory, (directory) =>
+        paths.join(directory, name),
+      );
+      if (Option.isSome(local) && (yield* fs.exists(local.value))) {
+        return yield* copy(yield* offerOf(local.value));
+      }
     }
     const places = name === undefined ? PLACES : [`abilities/${name}`];
     const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "suco-" });
     const commit = yield* checkOut(
       repository,
-      ref ?? options.ofSuco.ref,
+      ref ?? ofSuco.ref,
       checkout,
       places,
     );

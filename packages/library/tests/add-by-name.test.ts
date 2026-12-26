@@ -5,6 +5,7 @@ import {
   commit,
   contract,
   git,
+  greet,
   live,
   sayHello,
   scenario,
@@ -15,7 +16,10 @@ const FOLDER = ".agents/abilities";
 const NAME = "publish-github-pages";
 const REPOSITORY = "https://github.com/aiconsultancy/suco.git";
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
-const SETS = readdirSync(new URL("../../../abilities", import.meta.url));
+/** Those in the repository. */
+const SETS = readdirSync(
+  new URL("../../../abilities", import.meta.url),
+).toSorted();
 
 scenario(
   "abilities of Suco are not built in, and a name adds them",
@@ -37,7 +41,7 @@ scenario(
       // The names are the folders in the repository, and nothing else.
       for (const name of ["github-page", "core"]) {
         expect(suco("add", name).stderr).toContain(
-          `Suco has no abilities with the name ${name}. It has ${SETS.join(", ")}`,
+          `Suco has no abilities with the name ${name}. It has ${SETS.join(", ")}. For a folder on this computer, use ./${name}`,
         );
       }
       yield* write(`${home}/${FOLDER}/${NAME}`, { "live.ts": "" });
@@ -90,7 +94,7 @@ scenario("a project can have its own copy", (suco, home, _start, sucoIn) =>
     ).toEqual({
       repository: REPOSITORY,
       abilities: [NAME],
-      next: `Read their files, and then run: suco trust ${NAME}`,
+      next: `Read ${NAME}, and what it imports, in ${project}/${FOLDER}, and then run: suco trust ${NAME}`,
     });
     expect(existsSync(`${home}/${FOLDER}/${NAME}`)).toBe(false);
     expect(
@@ -104,11 +108,34 @@ scenario("a project can have its own copy", (suco, home, _start, sucoIn) =>
     yield* write(home, {
       ".gitconfig": `[url "${home}/hub/"]\n  insteadOf = https://github.com/\n`,
     });
-    yield* commit(`${home}/hub/laranja/tools.git`, sayHello);
+    yield* commit(`${home}/hub/laranja/tools.git`, { ...sayHello, ...greet });
     expect(inProject("add", "laranja/tools", "--project").stdout).toContain(
-      "suco trust say-hello",
+      "suco trust <name>",
     );
     expect(existsSync(`${project}/${FOLDER}/say-hello/live.ts`)).toBe(true);
+    // Nobody has committed the code of other people yet, and only the user can trust it.
+    const refused = inProject("trust", "greet");
+    expect(refused.stderr).toContain("only the user can trust it");
+    expect(yield* decodeJson(refused.stderr)).toMatchObject({
+      folders: ["greet", "say-hello"],
+    });
+    expect(inProject("list").stdout).not.toContain("greet");
     expect(suco("list").stdout).not.toContain("say-hello");
   }),
+);
+
+scenario(
+  "the home folder is no project, because nobody trusts what is there",
+  (suco, home, _start, sucoIn) =>
+    Effect.gen(function* () {
+      git(home, "init", "-q");
+      yield* write(home, { "notes/a.md": "" });
+      for (const folder of [home, `${home}/notes`]) {
+        expect(
+          sucoIn(folder, "add", "github-pages", "--project").stderr,
+        ).toContain("is your home folder, and not a project");
+      }
+      expect(existsSync(`${home}/${FOLDER}/${NAME}`)).toBe(false);
+      expect(suco("add", "github-pages").exitCode).toBe(0);
+    }),
 );

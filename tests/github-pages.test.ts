@@ -227,6 +227,8 @@ test("nothing is published if it is not a site, or if GitHub has another one", (
   rmSync(join(shop, "dist/main.ts"));
   git("config", "--unset", "user.email");
   expect(publish()).toMatchObject(refused("no user.email"));
+  git("config", "user.email", "");
+  expect(publish()).toMatchObject(refused("no user.email"));
   git("config", "user.email", "1+ana@users.noreply.github.com");
   const url = "https://laranja.github.io/shop/";
   for (const pages of [

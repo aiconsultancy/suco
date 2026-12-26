@@ -44,8 +44,10 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
     /** Who the commit is from. Everybody can read it, so do not let Git guess it. */
     const setting = (key: string) =>
       git("config", key).pipe(
-        Effect.mapError(() =>
-          refuse(`Git has no ${key} here. Set it with git config ${key}`),
+        Effect.orElseSucceed(() => ""),
+        Effect.filterOrFail(
+          (value) => value !== "",
+          () => refuse(`Git has no ${key} here. Set it with git config ${key}`),
         ),
       );
 

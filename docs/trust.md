@@ -45,11 +45,11 @@ If you want more than guidance, set your agent to ask you before it runs `suco t
 
 ## When Suco asks you
 
-| Who wrote the code                          | What `suco trust` does                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Somebody else committed it                  | It asks you in your terminal. For an agent, it fails with `TrustNotConfirmed`, and tells the agent to give you the command |
-| Only you committed it, or nobody did yet    | It does not ask. Suco tells your agent to ask you first, unless the agent wrote all of the code in the same session        |
-| You trust it already, and it did not change | It does not ask again. So an agent can write an ability that uses it                                                       |
+| Who wrote the code                                                           | What `suco trust` does                                                                                                     |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Somebody else committed it, or you got it with `suco add` from somebody else | It asks you in your terminal. For an agent, it fails with `TrustNotConfirmed`, and tells the agent to give you the command |
+| Only you committed it, or nobody did yet                                     | It does not ask. Suco tells your agent to ask you first, unless the agent wrote all of the code in the same session        |
+| You trust it already, and it did not change                                  | It does not ask again. So an agent can write an ability that uses it                                                       |
 
 "Somebody else" also applies to files that the ability imports, and to files that you or your agent changed after
 somebody else committed them.
