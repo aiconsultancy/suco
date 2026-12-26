@@ -1,6 +1,7 @@
 import { Option, Predicate, Schema } from "effect";
 import * as suco from "suco";
 import { type AbilityContract, toolNameOf } from "suco";
+import * as commands from "suco/commands";
 import { modulesOfProviders, providers } from "./providers.ts";
 
 export interface AbilityGraph {
@@ -175,7 +176,11 @@ const importOf = ({ key, errors }: AbilityContract) => {
       (Predicate.hasProperty(value, "contract") &&
         Predicate.hasProperty(value.contract, "key") &&
         value.contract.key === key));
-  return Object.entries({ ...modulesOfProviders, suco })
+  return Object.entries({
+    ...modulesOfProviders,
+    suco,
+    "suco/commands": commands,
+  })
     .map(([path, exports]): [string, ReadonlyArray<string>] => [
       path,
       Object.entries(exports)

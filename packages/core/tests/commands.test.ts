@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
-import { Effect } from "effect";
-import { makeRun } from "suco/commands";
+import { Effect, Option } from "effect";
+import { makeExecute, makeRun } from "suco/commands";
 
 const failed = (command: string, reason: string) => ({
   command,
@@ -35,3 +35,29 @@ test.each<[string, readonly [string, ...ReadonlyArray<string>], unknown]>([
     }).pipe(Effect.provide(BunServices.layer)),
   ),
 );
+
+test("makeExecute gives stdin and a folder to a program, and all that it did", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const execute = yield* makeExecute;
+      const script = "pwd; cat; echo bad >&2; exit 3";
+      const ended = yield* execute("sh", ["-c", script], {
+        stdin: "a é",
+        folder: "/",
+      });
+      expect(ended).toEqual({
+        exitCode: 3,
+        stdout: "/\na é",
+        stderr: "bad\n",
+      });
+      // It ends without a look at its stdin.
+      const large = { stdin: "x".repeat(1_000_000) };
+      expect(yield* execute("true", [], large)).toMatchObject({ exitCode: 0 });
+      const failure = yield* Effect.flip(execute("no-such-program", ["x"]));
+      expect(failure.command).toBe("no-such-program x");
+      const late = execute("sleep", ["20"]).pipe(
+        Effect.timeoutOption("50 millis"),
+      );
+      expect(Option.isNone(yield* late)).toBe(true);
+    }).pipe(Effect.provide(BunServices.layer)),
+  ));

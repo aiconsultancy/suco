@@ -282,7 +282,8 @@ export const SayHelloLive = SayHello.live(
 ```
 
 An ability can import `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`
-and `suco/commands`, which runs a program and gives what it prints. To use an ability
+and `suco/commands`. Its `makeRun` runs a program and gives what it prints, and `makeExecute` can also
+give the program a stdin and a folder, and gives its exit code. To use an ability
 of Suco, copy the `import` that `suco show ping-host` gives, which has the ability and its
 errors. To use one of yours, import it from `../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
 them. It must not write to stdout, for example with `console.log`, because Suco sends
@@ -587,6 +588,60 @@ in the message of a crash.
 
 An ability has all your rights, so it can also read a secret that it does not declare. The
 list tells you what you need, and does not protect you from the code.
+
+## Scripts on your servers
+
+`run-on-hosts` runs a shell script on one or more hosts over SSH, at the same time. It gives the exit
+code and the output of each host. One that fails or does not answer does not stop the others:
+
+```sh
+suco run run-on-hosts --input - <<'JSON'
+{
+  "hosts": [
+    { "name": "web", "address": "192.0.2.10", "user": "admin" },
+    { "name": "backup", "address": "backup-alias" }
+  ],
+  "script": "df -h /",
+  "timeoutSeconds": 30
+}
+JSON
+```
+
+- **It uses your `ssh`**, with your keys and your `~/.ssh/config`. It asks nothing, so a key with a
+  password needs an agent.
+- **It does not trust a new host by itself.** `acceptNewHostKey` trusts one that this computer does
+  not know, and `hostKeys` takes only the keys that you give.
+- **`sudo: true` runs the script as root**, with a `sudo` that needs no password.
+- `failed` in the output has the names of the hosts that did not end with 0, or with one of
+  `okExitCodes`. A workflow can go on only with `matches: { failed: [] }`.
+- A host with `not reached` as its `problem` has an exit code of 255, which is what `ssh` gives if it
+  cannot connect. So a script must not end with 255.
+- After `timeoutSeconds`, 300 if you say nothing, Suco stops waiting. The script can then still run
+  on the host.
+
+A script can do anything, so the effect is `destroys`. If your own ability runs a script that only
+reads, use `makeRunOnHost` of `suco/hosts`, and say `effect: "reads"` in its contract.
+
+## At set times
+
+Suco has no scheduler, because your computer has one. For example, a systemd service and its timer:
+
+```ini
+# ~/.config/systemd/user/check-shop.service
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/suco run ping-host --input '{"host":"example.com"}'
+
+# ~/.config/systemd/user/check-shop.timer
+[Timer]
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl --user enable --now check-shop.timer` starts it. An ability that fails has the exit code 1,
+so systemd shows it as failed. For secrets of 1Password, start `op run --env-file=<file> -- suco run …`.
 
 ## Linear
 

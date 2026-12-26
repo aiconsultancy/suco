@@ -6,37 +6,80 @@ export class CommandFailed extends Schema.TaggedError<CommandFailed>()(
   { command: Schema.String, reason: Schema.String },
 ) {}
 
+const failedAs =
+  (command: string, args: ReadonlyArray<string>) => (reason: string) =>
+    CommandFailed.make({ command: [command, ...args].join(" "), reason });
+
+/** What a program did. */
+export interface Ended {
+  readonly exitCode: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/**
+ * Make a function that runs a program to its end, whatever its exit code is. It fails only if the
+ * program did not start. There is no shell, so each argument stays as it is. Other users of the
+ * computer can see the arguments, but not the `stdin`. An interrupt, as of `Effect.timeout`,
+ * stops the program.
+ */
+export const makeExecute = Effect.map(
+  ChildProcessSpawner.ChildProcessSpawner,
+  (spawner) =>
+    (
+      command: string,
+      args: ReadonlyArray<string>,
+      {
+        stdin,
+        folder,
+      }: { readonly stdin?: string; readonly folder?: string } = {},
+    ): Effect.Effect<Ended, CommandFailed> =>
+      Effect.gen(function* () {
+        const handle = yield* spawner.spawn(
+          ChildProcess.make(command, args, {
+            stdin:
+              stdin === undefined
+                ? "ignore"
+                : Stream.make(new TextEncoder().encode(stdin)),
+            ...(folder === undefined ? {} : { cwd: folder }),
+          }),
+        );
+        return yield* Effect.all(
+          {
+            stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
+            stderr: handle.stderr.pipe(Stream.decodeText, Stream.mkString),
+            exitCode: handle.exitCode,
+          },
+          { concurrency: "unbounded" },
+        );
+      }).pipe(
+        Effect.catchTag("PlatformError", ({ message }) =>
+          failedAs(command, args)(message),
+        ),
+        Effect.scoped,
+      ),
+);
+
 /**
  * Make a function that runs a program and gives what it prints. There is no shell, so
  * each argument stays as it is. Make it before you return the handler of an ability.
  */
 export const makeRun = Effect.map(
-  ChildProcessSpawner.ChildProcessSpawner,
-  (spawner) =>
-    (command: string, ...args: ReadonlyArray<string>) => {
-      const failed = (reason: string) =>
-        CommandFailed.make({ command: [command, ...args].join(" "), reason });
-      return Effect.gen(function* () {
-        const { stdout, stderr, exitCode } = yield* spawner.spawn(
-          ChildProcess.make(command, args, { stdin: "ignore" }),
-        );
-        const [output, problem, code] = yield* Effect.all(
-          [
-            stdout.pipe(Stream.decodeText, Stream.mkString),
-            stderr.pipe(Stream.decodeText, Stream.mkString),
-            exitCode,
-          ],
-          { concurrency: "unbounded" },
-        );
-        // TypeScript prints its errors on stdout.
-        return code === 0
-          ? output
-          : yield* failed(
-              `${problem}\n${output}`.trim() || `Exit code ${String(code)}`,
-            );
-      }).pipe(
-        Effect.catchTag("PlatformError", ({ message }) => failed(message)),
-        Effect.scoped,
-      );
-    },
+  makeExecute,
+  (execute) =>
+    (command: string, ...args: ReadonlyArray<string>) =>
+      execute(command, args).pipe(
+        Effect.flatMap(({ exitCode, stdout, stderr }) =>
+          // TypeScript prints its errors on stdout.
+          exitCode === 0
+            ? Effect.succeed(stdout)
+            : failedAs(
+                command,
+                args,
+              )(
+                `${stderr}\n${stdout}`.trim() ||
+                  `Exit code ${String(exitCode)}`,
+              ),
+        ),
+      ),
 );

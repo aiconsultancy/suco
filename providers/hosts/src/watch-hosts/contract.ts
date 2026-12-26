@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { Ability, StateUnavailable } from "suco";
-import { Host, PingHost, PingUnavailable } from "../ping-host/contract.ts";
+import { Host } from "../../client/index.ts";
+import { PingHost, PingUnavailable } from "../ping-host/contract.ts";
 
 export const HostChange = Schema.Struct({
   host: Host,
