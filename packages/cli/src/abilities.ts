@@ -84,29 +84,34 @@ const ofSuco: OfSuco = {
   ref: `v${version}`,
 };
 
+/** Where `suco add --project` puts abilities. */
+const folderOfProject = Effect.fnUntraced(function* (source: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const project = yield* projectAbilities;
+  const home = paths.resolve(yield* ownDirectory, "../..");
+  const isHome = yield* fs.realPath(home).pipe(
+    Effect.zipWith(fs.realPath(project.root), (a, b) => a === b),
+    Effect.orElseSucceed(() => false),
+  );
+  // Suco runs all abilities there, and asks nobody to trust them.
+  return isHome
+    ? yield* AbilitiesNotAdded.make({
+        repository: source,
+        reason: `${home} is your home folder, and not a project. Leave out --project`,
+      })
+    : project.source;
+});
+
 /** Add abilities to those of the user or, with `isForProject`, to those of this project. */
 export const add = Effect.fnUntraced(function* (options: {
   readonly source: string;
   readonly names: ReadonlyArray<string>;
   readonly isForProject: boolean;
 }) {
-  const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
-  const own = yield* ownDirectory;
-  const project = yield* projectAbilities;
-  const home = paths.resolve(own, "../..");
-  const isHome = yield* fs.realPath(home).pipe(
-    Effect.zipWith(fs.realPath(project.root), (a, b) => a === b),
-    Effect.orElseSucceed(() => false),
-  );
-  if (options.isForProject && isHome) {
-    // Suco runs all abilities there, and asks nobody to trust them.
-    return yield* AbilitiesNotAdded.make({
-      repository: options.source,
-      reason: `${home} is your home folder, and not a project. Leave out --project`,
-    });
-  }
-  const directory = options.isForProject ? project.source : own;
+  const directory = yield* options.isForProject
+    ? folderOfProject(options.source)
+    : ownDirectory;
   const added = yield* addAbilities({
     ...options,
     directory,
