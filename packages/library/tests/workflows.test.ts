@@ -105,7 +105,7 @@ scenario(
     "two-files/workflow.yaml": GREET_HOSTS,
     "two-files/workflow.jsonc": GREET_TWICE,
     // Suco has this name, so `greet-hosts` does not call it.
-    "ping-host/workflow.yaml": calling("say-hello"),
+    "ping-host/workflow.yaml": calling("greet-hosts"),
   },
 );
 

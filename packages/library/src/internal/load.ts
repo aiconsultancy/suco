@@ -121,12 +121,17 @@ export const loadFolders = Effect.fnUntraced(function* (
     ({ workflow, ...one }) =>
       Option.toArray(workflow).map((file) => ({ ...one, workflow: file })),
   );
+  const names = new Set(
+    provided.abilities.map(({ contract }) => contract.name),
+  );
   const besides = ({ folder }: AbilityFolder, name: string) =>
     paths.join(paths.dirname(folder), name);
   while (waiting.length > 0) {
     const later = new Set(waiting.map(({ folder }) => folder));
     const isReady = (one: WorkflowFolder) =>
-      !abilitiesIn(one.workflow).some((used) => later.has(besides(one, used)));
+      !abilitiesIn(one.workflow).some(
+        (used) => !names.has(used) && later.has(besides(one, used)),
+      );
     const ready = waiting.filter(isReady);
     if (ready.length === 0) {
       yield* load(waiting, ({ folder }) =>
