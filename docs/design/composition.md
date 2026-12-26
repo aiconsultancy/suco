@@ -1,6 +1,6 @@
 # Composition: workflows, programs and traces
 
-Status: agreed. Steps 1 and 2 are built, but for the Schema of a run that ended, which nothing needs
+Status: agreed. Steps 1 to 4 are done, but for the Schema of a run that ended, which nothing needs
 yet. A prototype ran the examples below against `ping-host`, `ensure-linear-issue` and an emulated Linear.
 
 ## Goal
@@ -15,7 +15,6 @@ of it is one trace.
 | ------------------ | ----------------------------------- | --------------------------------------------- |
 | TypeScript ability | `contract.ts` and `live.ts`         | All that needs code. This exists.             |
 | Declared workflow  | `workflow.yaml` or `workflow.jsonc` | Steps that repeat, and need no code           |
-| Ad hoc workflow    | The same data, in one tool call     | The same, before you save it                  |
 | Ad hoc program     | JavaScript in the tool `code`       | A job for once, or one that needs calculation |
 
 A declared workflow is in `.agents/abilities/<name>`, in place of the two TypeScript files. It
@@ -125,13 +124,8 @@ a smaller form of the file, had the right result in 22 of 22 cases.
 
 ## Ad hoc
 
-**As data.** A new tool `workflow` takes the same structure as the file, with its input. Suco
-checks it first, and then runs it. An agent can call it from the code mode of its harness, and
-`suco workflow -` reads it from stdin. It can use only abilities that Suco offers already. To keep
-it, the agent writes the same data to `workflow.yaml`, and trusts it as each other ability.
-
-**As a program.** `code` stays as it is. JavaScript has `if`, `switch` and loops, and agents know
-them. The same job:
+An agent joins abilities for once in a program: in `code`, or in the code mode of its harness.
+JavaScript has `if`, `switch` and loops, and agents know them. The same job:
 
 ```js
 const down = [];
@@ -153,8 +147,12 @@ for (const host of hosts) {
 return { down };
 ```
 
-Neither can call an ability with the effect `destroys`, as `code` cannot today. A saved workflow
-that uses one has that effect itself, so the agent asks the user first.
+`code` cannot call an ability with the effect `destroys`. A saved workflow that uses one has that
+effect itself, so the agent asks the user first.
+
+**There is no tool for a workflow without a file.** It was built and measured, and then left out: in
+the [benchmark](#benchmark), no agent used it on its own in 8 runs, and the same steps in one program took
+fewer tokens. Its description is 400 tokens in each session.
 
 ## The same call and result for each ability
 
@@ -265,14 +263,20 @@ Suco builds nothing that Effect has:
 
 ## Benchmark
 
-Four ways to do the same jobs of 4 to 8 steps, with the same operations behind them: several
-skills with scripts, the abilities as single tools, an ad hoc workflow, and a declared workflow.
-The jobs have side effects, a branch, and an error that we plant.
+One job, with the same operations behind each way: check six services, open the tickets that are
+missing, go on if one is denied, and write a report. The end state had to be exactly right. All
+runs were with OpenCode, on 26 December 2026.
 
-In this order: the right end state, each side effect exactly once, the same end state in 8 of 8
-runs, recovery after the error, model turns, tokens and time. One variation changes the job a
-little, so that the declared workflow does not fit any more. To see 20% fewer tokens for sure
-takes about 32 runs for each way.
+| Way                                       | Astra medium: right, tokens, time | Haiku: right, tokens, time |
+| ----------------------------------------- | --------------------------------- | -------------------------- |
+| Three skills with scripts                 | 8 of 8, 50,500, 28 s              | 4 of 8, 72,200, 11 s       |
+| Four abilities                            | 8 of 8, 51,100, 20 s              | 8 of 8, 68,500, 9 s        |
+| Four abilities, told to write one program | 4 of 4, 38,600, 20 s              | 4 of 4, 60,800, 14 s       |
+| The tool `workflow`, told to use it       | 4 of 4, 44,900, 24 s              | 4 of 4, 83,300, 40 s       |
+| **A saved workflow**                      | 12 of 12, **24,100**, 10 s        | 12 of 12, **32,600**, 5 s  |
+
+The numbers are medians. A saved workflow takes less than half the tokens of the skills or of the
+single abilities. This is one job, and Claude Code is not tested.
 
 ## Steps
 
@@ -280,7 +284,7 @@ Each is a pull request of its own, and useful without the next one.
 
 1. `_suco`, the session, the result, traces and logs
 2. Workflow files: the check, the run, the derived contract
-3. The tool `workflow`
+3. The tool `workflow`: built, measured and left out
 4. The benchmark
 5. `suco eject`
 6. Resume after a crash
