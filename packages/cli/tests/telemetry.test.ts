@@ -198,3 +198,34 @@ test(
     ),
   30_000,
 );
+
+test(
+  "a program is one trace, with its abilities below it",
+  () =>
+    run(
+      Effect.gen(function* () {
+        const { got, url } = yield* collector();
+        const { suco } = yield* sucoFor(url);
+        const ping = 'tools["ping-host"]({ host: "127.0.0.1" })';
+        const program = `return await Promise.all([${ping}, ${ping}])`;
+        yield* suco(AS_JSON, "code", program);
+        yield* suco(AS_JSON, "code", 'throw new Error("secret-text")');
+        const [good = [], bad = []] = yield* spansIn(got);
+        const root = good.at(-1);
+        expect(good.map(({ name }) => name)).toEqual([
+          "execute_tool ping-host",
+          "execute_tool ping-host",
+          "execute_tool code",
+        ]);
+        expect(root?.parentSpanId).toBeUndefined();
+        expect(good.slice(0, -1)).toMatchObject(
+          Array(2).fill({ traceId: root?.traceId, parentSpanId: root?.spanId }),
+        );
+        expect(bad).toMatchObject([
+          { name: "execute_tool code", events: [], status: { code: 2 } },
+        ]);
+        expect(got.map(({ body }) => body).join("\n")).not.toContain("secret");
+      }),
+    ),
+  30_000,
+);

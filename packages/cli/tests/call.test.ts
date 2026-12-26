@@ -57,7 +57,12 @@ test(
         expect(first.output).toContain('"reachable": true');
 
         // The flags, the field, the environment and `code` say the same.
-        const same = { ...first, output: expect.any(String) };
+        const same = {
+          ...first,
+          output: expect.any(String),
+          // In `code`, the span of the program is between.
+          parent: expect.any(String),
+        };
         const field = { ...HOST, _suco: { session: "a", trace: "release" } };
         expect(
           yield* Effect.all([
