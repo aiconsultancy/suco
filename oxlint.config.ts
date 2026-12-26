@@ -172,7 +172,7 @@ export default defineConfig({
       rules: { "effecttsgo/strict-effect-provide": "off" },
     },
     {
-      // Only this file and the tests may run an Effect.
+      // The start of the command. Only it, through `boot.ts`, and the tests may run an Effect.
       files: ["packages/cli/src/main.ts"],
       rules: { "eslint/no-restricted-properties": ["error", CATCH_CAUSE] },
     },

@@ -40,6 +40,7 @@ const template = \`
 // This is \${here ? \`a\` : 1} text, and not a \`comment\`.
 \`;
 const quote = /["'\`]/u.test(url); // \`here\`
+const isWeb = (text) => /^\\/\\/[\`]/u.test(text); // \`web\`
 /*
  * \`setting\` and \`Makefile\` are there, and \`onlyInDocs\` is not. Neither are \`her\`, \`$from\` and
  * \`.gone\`, but \`target\` and \`b.ts\` are.
@@ -81,7 +82,8 @@ test(
             { at: "a.ts:2", names: ["gone", "alsoGone"] },
             { at: "a.ts:3", names: ["last"] },
             { at: "a.ts:5", names: ["gone.ts"] },
-            { at: "a.ts:10", names: ["onlyInDocs", "her", "$from", ".gone"] },
+            { at: "a.ts:10", names: ["web"] },
+            { at: "a.ts:11", names: ["onlyInDocs", "her", "$from", ".gone"] },
           ],
         });
       }),
