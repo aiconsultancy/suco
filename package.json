@@ -25,6 +25,7 @@
     "./workflows": "./packages/workflows/src/index.ts",
     "./alchemy": "./packages/alchemy/src/index.ts",
     "./files": "./providers/files/index.ts",
+    "./github": "./providers/github/index.ts",
     "./history": "./providers/history/index.ts",
     "./hosts": "./providers/hosts/index.ts",
     "./linear": "./providers/linear/index.ts",
