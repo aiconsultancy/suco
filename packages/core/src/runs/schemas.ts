@@ -31,7 +31,7 @@ export const Caller = Schema.Struct({
 });
 export type Caller = typeof Caller.Type;
 
-/** A run as a store keeps it: a row that has its caller. */
+/** A run with its caller, as a store gets it and gives it back. */
 export const StoredRun = Schema.Struct({ ...RunNode.fields, ...Caller.fields });
 export type StoredRun = typeof StoredRun.Type;
 

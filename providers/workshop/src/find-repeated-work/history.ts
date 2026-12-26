@@ -30,7 +30,7 @@ const scriptsIn = (code: string) =>
       .replaceAll(/\\([^])/gu, "$1"),
   );
 
-/** `["bash", "-lc", "git push"]` runs its last word. */
+/** Get the script of a command. In `["bash", "-lc", "git push"]`, it is the last item. */
 const scriptOf = (command: string | ReadonlyArray<string>) => {
   if (typeof command === "string") {
     return command;
@@ -161,7 +161,7 @@ const sessionsIn = Effect.fnUntraced(function* (
   return { ran: sessions.flat(), isWhole: failures.length === 0 };
 });
 
-/** In milliseconds. No date can be later. */
+/** The latest date that JavaScript can have, in milliseconds. */
 const LAST_DATE = 8_640_000_000_000_000;
 
 /** The two forms of the database of OpenCode: the tables of calls and sessions. */
@@ -182,7 +182,7 @@ const OpenCodeRows = Schema.decodeUnknownEffect(
   ),
 );
 
-/** Read the database of OpenCode, and leave it as it is. */
+/** Read the database of OpenCode, without a change to it. */
 const openCodeIn = Effect.fnUntraced(function* (file: string, since: number) {
   const fs = yield* FileSystem.FileSystem;
   if (!(yield* fs.exists(file))) {
@@ -248,7 +248,7 @@ export const readHistory = Effect.fnUntraced(function* (since: number) {
   const home = yield* Effect.orDie(directories.home);
   const claude = paths.join(home, ".claude", "projects");
   const codex = paths.join(home, ".codex", "sessions");
-  // It has this directory on each OS.
+  // OpenCode uses this directory on each OS.
   const openCode = paths.join(home, ".local/share/opencode/opencode.db");
 
   const histories = yield* Effect.forEach(

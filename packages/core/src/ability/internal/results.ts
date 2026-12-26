@@ -12,7 +12,7 @@ export type KeptResult = typeof KeptResult.Type;
 
 const decodeResults = Schema.decodeUnknownEffect(Schema.Array(KeptResult));
 
-/** D1 of Cloudflare keeps at most 2 MB in a value, and this has some reserve. */
+/** D1 of Cloudflare keeps at most 2 MB in one value. This limit leaves some reserve. */
 const MAX_BYTES = 1_500_000;
 
 const encoder = new TextEncoder();
@@ -20,7 +20,7 @@ const encodeResult = Schema.encodeEffect(Schema.fromJsonString(KeptResult));
 const bytesOf = (result: KeptResult) =>
   encodeResult(result).pipe(
     Effect.orDie,
-    // With the comma after it.
+    // The comma after the result counts too.
     Effect.map((json) => encoder.encode(json).length + 1),
   );
 

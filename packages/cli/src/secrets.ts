@@ -1,7 +1,7 @@
 import { ConfigProvider, Effect, FileSystem, Path } from "effect";
 import { UserDirectories } from "effect/persistence";
 
-/** The rights of a group and of others. Windows has other rules for this. */
+/** The permissions of the group and of all other users. Windows has other rules for this. */
 const OTHERS = 0o077;
 const ON_WINDOWS = process.platform === "win32";
 
@@ -25,9 +25,8 @@ const readFrom = Effect.fnUntraced(function* (directory: string) {
 });
 
 /**
- * Add the secrets that the user keeps in a file. An agent that is not started from
- * a shell does not have the variables of that shell. A variable counts before the
- * file.
+ * Add the secrets that the user keeps in a file, for an agent that does not have the variables of a
+ * shell. A variable wins over the file.
  */
 export const secretsLayer = ConfigProvider.layerAdd(
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the directories of each OS, and the Effect version is pinned

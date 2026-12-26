@@ -26,16 +26,16 @@ export type AbilitySecrets<Declared extends SecretDeclarations> = {
 /** What Suco knows of a declared secret. */
 interface DeclaredSecret {
   readonly use: Effect.Effect<Redacted.Redacted, SecretMissing>;
-  /** Its values, also earlier ones, if nobody has to read it first. */
+  /** Its values so far, also earlier ones. This never starts a read. */
   readonly known: Effect.Effect<ReadonlyArray<Redacted.Redacted>>;
 }
 
-/** What is in place of a secret. */
+/** What Suco puts in the place of a secret. */
 const HIDDEN = "<redacted>";
 
 /**
- * Do `check`, but let a value pass that breaks only rules, and has a hidden secret in it: an
- * ability that this one uses has hidden it.
+ * Do `check`, but accept a value that only breaks rules and has a hidden secret in it. An ability
+ * that this one uses has hidden that secret.
  */
 export const unlessHidden = <A, Encoded, E>(
   schema: Schema.Codec<A, Encoded>,
@@ -55,12 +55,13 @@ export const unlessHidden = <A, Encoded, E>(
     );
 };
 
-/** A shorter one can be a part of texts that have nothing to do with it. */
+/** A shorter value can be a part of texts that have nothing to do with the secret. */
 const SHORTEST_HIDDEN = 8;
 
 /**
- * Read a secret now. If there is none, fail when it is used. One at an address, such as
- * `op://vault/item/field`, is read when it is used first: the user can have to say yes to that.
+ * Read a secret now. If it is not set, fail when the ability uses it. A secret at an address, such
+ * as `op://vault/item/field`, is not read now, but when the ability uses it, because the user may
+ * have to confirm that.
  */
 const readSecret = Effect.fnUntraced(function* (
   secret: string,
@@ -150,7 +151,7 @@ export const hideSecrets = (
         .flat()
         .map(Redacted.value)
         .filter((text) => text.length >= SHORTEST_HIDDEN)
-        // One can be a part of another.
+        // One value can be a part of another, so the longest goes first.
         .toSorted((a, b) => b.length - a.length),
     ),
   );

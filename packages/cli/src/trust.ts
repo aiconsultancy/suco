@@ -24,9 +24,9 @@ const isSet = (name: string) =>
   );
 
 /**
- * Which `folders` in `place` of the project have a commit of somebody else. A commit is of the
- * user if it has the email address that Git uses for them in this repository. In a clone
- * without the whole history, or outside of the project, nobody can say it.
+ * The `folders` in `place` of the project that have a commit of somebody else. A commit is from the
+ * user if it has the email address that Git uses for the user in this repository. In a clone
+ * without the whole history, or outside of the project, this is not known.
  */
 const committedByOthers = Effect.fnUntraced(function* (
   run: Effect.Success<typeof makeRun>,

@@ -17,12 +17,12 @@ import {
   type ProxmoxSnapshot,
 } from "./schemas.ts";
 
-/** A text as one argument in a script. */
+/** Quote a text as one argument of a script. */
 export const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 
 /**
- * `pvesh` ends with 255 if it fails, which `ssh` does if it does not reach the host. With this, a
- * script says that it was reached.
+ * `pvesh` ends with 255 if it fails, and so does `ssh` if it cannot connect. This gives a failure
+ * of `pvesh` another code, so that the two are different.
  */
 const ASK = `set -e
 ask() { pvesh "$@" || exit 1; }
@@ -43,7 +43,7 @@ export const makeAskProxmox = Effect.map(
       return runOnHost(
         { ...given, name: given.address },
         {
-          // The first line says that a change has begun.
+          // An empty first line says that the script has started on the node.
           script: `${ASK}${changes ? "echo\n" : ""}${script}`,
           sudo,
           timeoutSeconds: changes ? 3600 : 120,
@@ -58,7 +58,7 @@ export const makeAskProxmox = Effect.map(
                 [
                   problem,
                   stderr.trim(),
-                  // Proxmox goes on without the connection.
+                  // Proxmox continues without the connection.
                   changes &&
                     (problem === "time is up" ||
                       (problem !== undefined && stdout !== "")) &&
@@ -92,7 +92,7 @@ const Snapshots = Schema.Struct({
   vmstate: optional(Flag),
 }).pipe(Schema.Array, Schema.fromJsonString);
 
-/** The one with this name, before something is done to it that nobody can take back. */
+/** Find the snapshot with this name, before a change that nobody can undo. */
 export const findSnapshot = (
   snapshots: ReadonlyArray<typeof ProxmoxSnapshot.Type>,
   snapshot: string,
@@ -106,7 +106,7 @@ export const findSnapshot = (
       }),
   );
 
-/** Make a function that finds one guest of the cluster, and gives what one can do with it. */
+/** Make a function that finds one guest of the cluster, and gives what you can do with it. */
 export const makeFindGuest = Effect.map(makeAskProxmox, (askProxmox) =>
   Effect.fnUntraced(function* ({
     guest: wanted,
@@ -157,7 +157,7 @@ export const makeFindGuest = Effect.map(makeAskProxmox, (askProxmox) =>
       ).pipe(
         Effect.map((all) =>
           all
-            // This one is not a snapshot, but the guest as it is now.
+            // `current` is not a snapshot, but the guest as it is now.
             .filter((one) => one.name !== "current")
             .toSorted((a, b) => (a.snaptime ?? 0) - (b.snaptime ?? 0))
             .map(({ snaptime, vmstate, description, ...one }) => ({

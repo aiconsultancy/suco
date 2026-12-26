@@ -87,7 +87,7 @@ export const trustProjectAbilities = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const { root, ...abilities } = yield* projectAbilities;
-  // Git knows nothing of a file behind a link, only of the place where it is.
+  // Git knows a file only by its real place, and not by a link to it.
   const real = yield* fs
     .realPath(abilities.source)
     .pipe(Effect.orElseSucceed(() => abilities.source));
@@ -138,7 +138,10 @@ const loaded = Effect.gen(function* () {
   );
 });
 
-/** The abilities that come with Suco, and those that the user added. */
+/**
+ * The abilities that come with Suco, those of the user, and those of this project that the user
+ * trusts.
+ */
 export const catalogueLayer = Layer.unwrap(
   loaded.pipe(Effect.map((others) => Catalogue.layer(ownAbilities, others))),
 );

@@ -29,7 +29,7 @@ const discard = (path: string) => {
   try {
     rmSync(path, { force: true });
   } catch {
-    // Its folder is not usable, which is why the build failed.
+    // This process cannot use that folder, which is also why the build failed.
   }
 };
 

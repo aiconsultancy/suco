@@ -22,7 +22,7 @@ export const loggingLayer = Layer.mergeAll(
   Layer.succeed(Logger.LogToStderr, true),
 ).pipe(Layer.provide(AppConfig.layer));
 
-/** Run history is worth keeping, but not without a limit: about 70,000 runs. */
+/** The history has a limit. This is enough for about 70,000 runs. */
 const HISTORY_BYTES = 20_000_000;
 
 const historyIn = (directory: string) =>
@@ -32,7 +32,10 @@ const historyInMemory = memoryHistoryLayer(HISTORY_BYTES);
 // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
 const defaultDirectory = UserDirectories.make().state("suco");
 
-/** Where runs live. Only a directory that the user chose must be usable. */
+/**
+ * Where Suco keeps the runs. If it cannot use a directory that the user chose, it stops. If it
+ * cannot use its own, it gives a warning, and keeps them in memory.
+ */
 const historyLayer = Layer.unwrap(
   Effect.gen(function* () {
     const { data } = yield* AppConfig;
@@ -54,7 +57,10 @@ const historyLayer = Layer.unwrap(
   }),
 ).pipe(Layer.provide(AppConfig.layer));
 
-/** Where abilities keep their state. Lost state is an error, not a warning. */
+/**
+ * Where abilities keep their state. A problem here is an error and not only a warning, because the
+ * state would be lost.
+ */
 const statesLayer = Layer.unwrap(
   AppConfig.pipe(
     Effect.map(({ data }) =>

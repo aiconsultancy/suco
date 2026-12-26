@@ -113,7 +113,10 @@ export interface BoundAbility extends AnyAbility {
     readonly stored: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
     readonly clear: Effect.Effect<void, StateUnavailable>;
   }>;
-  /** What it kept. An earlier version of it can have kept some too. */
+  /**
+   * The results that it kept. They can come from an earlier version of the ability, also if this
+   * version keeps none.
+   */
   readonly results: {
     /** Oldest first. */
     readonly stored: Effect.Effect<ReadonlyArray<KeptResult>, StateUnavailable>;
@@ -358,7 +361,7 @@ export const Ability = <
     name,
     key,
     description: options.description,
-    // To remember is to write.
+    // An ability that remembers something writes it.
     effect: strongest(
       options.state === undefined || options.effect === "destroys"
         ? options.effect
@@ -456,7 +459,7 @@ export const Ability = <
         // call hides the abilities of the caller, which are in its context.
         const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
         const secrets = secretsFor<K>(yield* readSecrets(options.secrets));
-        // It can get a secret of an ability that it uses in its own input.
+        // Its own input can have a secret of an ability that it uses.
         const hide = hideSecrets(yield* readSecrets(contract.secrets));
         const hideInInput = hide(input);
         const hideInOutput = hide(output);
@@ -464,7 +467,7 @@ export const Ability = <
         const states = yield* AbilityStates;
         const own = { ...connectState(states, name, state), secrets };
         const { keep } = resultsOf(states, name);
-        /** The work is done, so a result that cannot be kept is no failure. */
+        /** The work is done, so it is not an error if Suco cannot keep the result. */
         const keepResult = (
           given: Schema.Struct<I>["Type"],
           result: Schema.Struct<O>["Type"],
@@ -489,7 +492,8 @@ export const Ability = <
               name,
               checkInput(value).pipe(
                 Effect.catch(violation("input")),
-                // The checked copy lacks a field that only a later member of a union has.
+                // Pass on `value` and not the checked copy, which does not have a field that only a
+                // later member of a union has.
                 Effect.andThen(
                   Effect.suspend(() => handler(value, own)).pipe(
                     showOnly([]),
@@ -513,7 +517,7 @@ export const Ability = <
               ),
             )
             .pipe(
-              // The names that OpenTelemetry has for the tools of an agent.
+              // OpenTelemetry has these names for the tools of an agent.
               Effect.withSpan(`execute_tool ${name}`, {
                 attributes: {
                   "gen_ai.operation.name": "execute_tool",

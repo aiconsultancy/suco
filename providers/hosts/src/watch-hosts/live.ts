@@ -3,8 +3,8 @@ import { PingHost } from "../ping-host/contract.ts";
 import { WatchHosts } from "./contract.ts";
 
 /**
- * The 2 seconds of a ping include the start of its process. With more at once, a
- * slow machine reports hosts that answer as not reachable.
+ * A ping has 2 seconds, and these include the start of its process. With more pings at once, a slow
+ * computer reports hosts that answer as not reachable.
  */
 const PING_CONCURRENCY = 16;
 

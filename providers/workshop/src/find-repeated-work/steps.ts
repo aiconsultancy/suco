@@ -20,8 +20,8 @@ interface Series {
 const wordsOf = (text: string) => new Set(text.split(/\s+/u));
 
 /**
- * A command can have a secret or the name of a customer in each of its words. So a
- * step has only words of these lists, and `…` for a name that is not in them.
+ * Each word of a command can have a secret or the name of a customer in it. So a step has only
+ * words from these lists, and `…` for any other name.
  */
 const PROGRAMS = wordsOf(
   `ansible-playbook biome black certbot cmake ctest cypress eslint ffmpeg gitleaks
@@ -29,14 +29,14 @@ const PROGRAMS = wordsOf(
   packer pandoc pg_dump pg_restore playwright pre-commit prek prettier psql pytest
   redis-cli rsync ruff scp shellcheck sqlite3 ssh tsc vagrant vitest webpack`,
 );
-/** Alone, these say nothing, so they need a word of `SUBCOMMANDS` after them. */
+/** These programs say nothing alone, so a step also needs a word of `SUBCOMMANDS`. */
 const WITH_SUBCOMMANDS = wordsOf(
   `alchemy apt aws az brew bun bundle bunx cargo composer deno docker dotnet fly
   gcloud gem gh git glab go gradle helm heroku kubectl mise mix npm npx nix pip pnpm
   podman poetry pulumi rails rustup suco supabase systemctl terraform tofu uv uvx
   vercel wrangler yarn`,
 );
-/** Those that only look are not here, such as `git status`. */
+/** Most subcommands that only look, such as `git status`, are not in this list. */
 const SUBCOMMANDS = wordsOf(
   `add api apply audit auth backup bench benchmark build bundle cache check checkout
   checks cherry ci clean client clippy clone cloud codegen commit compose container
@@ -51,9 +51,9 @@ const SUBCOMMANDS = wordsOf(
   ui unit up update upgrade validate verify version view volume watch web worker
   workflow worktree`,
 );
-/** For these, it takes two words, as in `gh pr view`. */
+/** These programs need two words, as in `gh pr view`. */
 const HAS_TWO = wordsOf("aws az gcloud gh glab");
-/** After these, a name comes that says more, as in `npm run build`. */
+/** After these, a name says more, as in `npm run build`. */
 const HAS_NAME =
   /^(?:bun (?:run|x)|(?:docker|podman) compose|dotnet ef|(?:npm|pnpm) (?:exec|run)|(?:mise|poetry|uv|yarn) run|bundle exec)$/u;
 /** Such an option can be before a subcommand: `git -C folder add`. */
@@ -61,7 +61,7 @@ const OPTION_WITH_VALUE = /^-[Ccfnp]$/u;
 
 /** Words that can be before a command. */
 const KEYWORDS = wordsOf("! { do elif else if then until while");
-/** They run the command that comes after them and their options. */
+/** These run the command that comes after them and their options. */
 const WRAPPERS = wordsOf(
   "command exec flock nice nohup setsid sudo time timeout",
 );
@@ -95,8 +95,8 @@ const withoutTexts = (script: string) => {
 };
 
 /**
- * The parts of a shell script. A comment, a line that goes on, and white space end a
- * word. Quotes, and `&` in a redirection, are a part of one.
+ * The parts of a shell script. A comment, a continued line and white space end a word. Quotes, and
+ * `&` in a redirection, are a part of a word.
  */
 const TOKEN =
   /(?<=^|[\s;])#[^\n]*|\\\n|[<>]&|&>|'[^']*'|"(?:[^"\\]|\\[^])*"|\\[^]|[;|&()\n]|[^\S\n]+|[^\s;|&()'"\\]+/gu;
@@ -179,7 +179,7 @@ export const stepsIn = (script: string): ReadonlyArray<string> =>
 
 const LONGEST = 6;
 
-/** Each series of two or more different steps, as often as it is there. */
+/** Each series of two or more different steps. A series that occurs twice is here twice. */
 const seriesIn = (steps: ReadonlyArray<string>) =>
   steps.flatMap((_, start) => {
     const next = steps.slice(start, start + LONGEST);
@@ -189,9 +189,8 @@ const seriesIn = (steps: ReadonlyArray<string>) =>
   });
 
 /**
- * Find the series of steps that agents did at least `minTimes`. Those that would
- * save the most calls come first. One that has half of its steps in a better one is
- * left out.
+ * Find the series of steps that agents did at least `minTimes`, and put those first that would save
+ * the most calls. Leave out a series that has half of its steps in a better one.
  */
 export const repeatedIn = (
   ran: ReadonlyArray<Ran>,

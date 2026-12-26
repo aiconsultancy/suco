@@ -6,9 +6,9 @@ const FILE = ".origin.json";
 /** Where an ability comes from. It is in the folder of the ability. */
 const Origin = Schema.Struct({
   repository: Schema.String,
-  /** Only if it comes from another repository. */
+  /** A project ability has none, because Suco copies its files as they are now. */
   commit: Schema.optionalKey(Schema.String),
-  /** Of all files when they were added, to see if the user changed them. */
+  /** The digest of all files when Suco copied them. It shows if the user changed them. */
   digest: Schema.String,
   /** The digest of each other folder that it imports, also through another one. */
   imports: Schema.Record(Schema.String, Schema.String).pipe(Schema.optionalKey),

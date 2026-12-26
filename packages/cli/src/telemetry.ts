@@ -8,7 +8,7 @@ import {
 } from "effect/observability";
 import { version } from "suco/package.json";
 
-/** All that a span can say. Others can have an address, a path or a text of the user. */
+/** The attributes that Suco sends. Any other can have an address, a path or a text of the user. */
 const PUBLIC: ReadonlyArray<string> = [
   "error.type",
   "gen_ai.operation.name",
@@ -21,7 +21,7 @@ const PUBLIC: ReadonlyArray<string> = [
   "suco.trace",
 ];
 
-/** The span without texts. An error has its name, and not its message or its stack. */
+/** The span without texts. An error keeps its name, and loses its message and its stack. */
 const withoutTexts = (span: OtlpTracer.OtlpSpan): OtlpTracer.OtlpSpan => {
   const shown = span.attributes.filter(({ key }) => PUBLIC.includes(key));
   const error = span.events
@@ -58,7 +58,7 @@ const withPrivacy = Layer.effect(
   ),
 );
 
-/** The exporter tries again without a word, so this is what says why nothing arrives. */
+/** The exporter tries again without a message, so this logs why nothing arrives. */
 const clientLayer = Layer.effect(
   HttpClient.HttpClient,
   HttpClient.HttpClient.pipe(

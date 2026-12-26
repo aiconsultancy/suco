@@ -15,7 +15,7 @@ const isOfOtherKind = (issue: Issue) =>
       part.path.some((key) => KINDS.includes(key)),
   );
 
-/** Without what is only wrong because Suco also tried what the author did not mean. */
+/** Leave out the issues that exist only because Suco also tried the other kinds of step. */
 const relevant = (issue: Issue): Issue => {
   if (issue._tag === "Pointer") {
     return new SchemaIssue.Pointer(issue.path, relevant(issue.issue));
@@ -51,14 +51,17 @@ const format = SchemaIssue.makeFormatterStandardSchemaV1({
   },
 });
 
-/** As in `steps[0].with`. The whole file has no place. */
+/** A place such as `steps[0].with`. For the whole file, it is empty. */
 const placeOf = (path: ReadonlyArray<unknown>) =>
   path
     .map((key) => (typeof key === "number" ? `[${key}]` : `.${String(key)}`))
     .join("")
     .replace(/^\./u, "");
 
-/** What is wrong with the form of a file, each with its place, as the check does it. */
+/**
+ * What is wrong with the form of a file. Each problem starts with its place, as in the check of the
+ * types.
+ */
 export const problemsIn = (issue: Issue) => {
   const problems = format(relevant(issue)).issues.map(
     ({ path = [], message }) =>

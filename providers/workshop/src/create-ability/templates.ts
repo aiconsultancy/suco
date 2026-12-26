@@ -66,7 +66,7 @@ test("${name} returns its result", () =>
   ));
 `;
 
-/** Abilities of a project can import this, and those of Suco cannot. */
+/** The generated ability imports this. */
 const COMMANDS = "suco/commands";
 
 /** The same as the example in the skill `suco`. */

@@ -3,7 +3,10 @@ import { Data, Option, Predicate, Schema } from "effect";
 type Json = Schema.Json;
 type Fields = Readonly<Record<string, Json>>;
 
-/** What a value of the file means. Suco reads only the file so, and no value from outside. */
+/**
+ * What a value of the file means. Suco reads only the file in this way, and never a value from
+ * outside.
+ */
 export type Form = Data.TaggedEnum<{
   Data: { readonly value: boolean | null | number | string };
   From: { readonly path: ReadonlyArray<string> };
@@ -52,7 +55,7 @@ export const formOf = (value: Json): Form => {
   });
 };
 
-/** Whether all of it is in the file. */
+/** Whether the whole value is in the file, without a reference. */
 export const isData = (value: Json): boolean =>
   Form.$match(formOf(value), {
     Data: () => true,
@@ -63,7 +66,7 @@ export const isData = (value: Json): boolean =>
     Wrong: () => false,
   });
 
-/** The input and the outputs of the steps so far, by name. */
+/** The input and the outputs of the earlier steps, by name. */
 export type Known = Fields;
 
 export const fieldOf = (key: string) => (value: Json) =>
@@ -71,7 +74,7 @@ export const fieldOf = (key: string) => (value: Json) =>
     ? Option.fromUndefinedOr(value[key])
     : Option.none();
 
-/** The value of a value in the file. None if a step that was left out has it. */
+/** What a value in the file stands for. None if it comes from a step that was left out. */
 export const valueOf = (value: Json, known: Known): Option.Option<Json> =>
   Form.$match(formOf(value), {
     Data: ({ value: data }) => Option.some(data),
@@ -84,7 +87,7 @@ export const valueOf = (value: Json, known: Known): Option.Option<Json> =>
       Option.all(
         parts.map((part) =>
           valueOf(part, known).pipe(
-            // Suco can know only now that this is no text.
+            // Only now can Suco know that this is a list or an object, and not a text.
             Option.filter((value) => !Predicate.isObjectOrArray(value)),
           ),
         ),

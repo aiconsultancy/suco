@@ -7,9 +7,9 @@ import {
 } from "effect";
 
 /**
- * Do `parse`, and keep each field that the Schema knows. Effect takes the first member of a union
- * that fits, and leaves out a field that only a later one has. So this asks first for members that
- * have all fields. If the value also has a field that no member knows, it gets what Effect gives.
+ * Do `parse`, but keep each field that the Schema knows. For a union, Effect takes the first member
+ * that fits, and drops the fields that only a later member has. So this first asks for a member
+ * that knows all fields of the value. If there is none, it does what Effect does.
  */
 export const keepFields =
   <A, B, E, R>(
@@ -46,8 +46,8 @@ export const jsonOf = <A, Encoded>(
 };
 
 /**
- * The JSON of a value that was checked before its secrets were hidden. A text with
- * `<redacted>` in it can break a rule of its field, and that is no fault.
+ * The JSON of a value that was checked before its secrets were hidden. A text with `<redacted>` in
+ * it can break a rule of its field, and here that is not an error.
  */
 export const checkedBefore = <A, Encoded>(schema: Schema.Codec<A, Encoded>) =>
   jsonOf(schema, { disableChecks: true });
