@@ -14,7 +14,7 @@ import {
   greet,
   HELLO,
   inFolder,
-  live,
+  implementation,
   sayHello,
   scenario,
   write,
@@ -35,8 +35,8 @@ scenario(
       const project = `${home}/work`;
       const ready = {
         "_words/en.ts": "export {};",
-        "say-hello/live.ts":
-          'import "../_words/en.ts";\n' + sayHello["say-hello/live.ts"],
+        "say-hello/run.ts":
+          'import "../_words/en.ts";\n' + sayHello["say-hello/run.ts"],
         "say-hello/contract.ts": described(
           "SayHello",
           "say-hello",
@@ -80,10 +80,10 @@ scenario(
 const example = (
   name: string,
   description: string,
-  code = live("Example", HELLO),
+  code = implementation("Example", HELLO),
 ) => ({
   [name + "/contract.ts"]: described("Example", name, description),
-  [name + "/live.ts"]: code,
+  [name + "/run.ts"]: code,
 });
 
 scenario(

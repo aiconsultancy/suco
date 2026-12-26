@@ -3,17 +3,17 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer, type Schema } from "effect";
 import { RunLog } from "suco/runs";
 import { ReplaceFile } from "../src/replace-file/contract.ts";
-import { ReplaceFileLive } from "../src/replace-file/live.ts";
+import { ReplaceFileImplementation } from "../src/replace-file/run.ts";
 import { ValidateConfig } from "../src/validate-config/contract.ts";
-import { ValidateConfigLive } from "../src/validate-config/live.ts";
+import { ValidateConfigImplementation } from "../src/validate-config/run.ts";
 import { WriteFile } from "../src/write-file/contract.ts";
-import { WriteFileLive } from "../src/write-file/live.ts";
+import { WriteFileImplementation } from "../src/write-file/run.ts";
 
 const freshLayer = () =>
   Layer.mergeAll(
-    WriteFileLive.layer,
-    ReplaceFileLive.layer,
-    ValidateConfigLive.layer,
+    WriteFileImplementation.layer,
+    ReplaceFileImplementation.layer,
+    ValidateConfigImplementation.layer,
   ).pipe(
     Layer.provide(RunLog.layerNoop),
     Layer.provideMerge(BunServices.layer),

@@ -124,7 +124,7 @@ export interface BoundAbility extends AnyAbility {
   };
 }
 
-/** Marks what `live` returns. */
+/** Marks what `implement` returns. */
 const Implementation: unique symbol = Symbol("suco/ability/Implementation");
 
 /** What the catalogue registers. */
@@ -136,8 +136,8 @@ export interface AbilityImplementation<Err, R> extends AnyAbility {
   readonly withName: (name: string) => AbilityImplementation<Err, R>;
 }
 
-/** What `live` returns, with the ability that its layer provides. */
-export interface LiveAbility<
+/** What `implement` returns, with the ability that its layer provides. */
+export interface NamedImplementation<
   Name extends string,
   Err,
   R,
@@ -147,7 +147,7 @@ export interface LiveAbility<
 }
 
 /**
- * Whether a value of unknown origin comes from `live`. It cannot tell which
+ * Whether a value of unknown origin comes from `implement`. It cannot tell which
  * services the ability needs: if one is missing, the ability does not start.
  */
 export const isImplementation = (
@@ -234,7 +234,7 @@ type AbilityNamesIn<R> = R extends AbilityKey<infer Name> ? Name : never;
 
 /**
  * Resolves to an unsatisfiable type that names each ability `uses` gets wrong.
- * `live` enforces the same rule at run time.
+ * `implement` enforces the same rule at run time.
  */
 type MatchesUses<
   R,
@@ -278,10 +278,12 @@ export interface DeclaredAbility<
     AbilityKey<Name>
   >;
   /** Give the ability its behaviour. */
-  readonly live: <Err, R>(
+  readonly implement: <Err, R>(
     build: Effect.Effect<Behaviour<I, O, E, S, K>, Err, R> &
       MatchesUses<R, Uses>,
-  ) => LiveAbility<Name, Err, Exclude<R | RunLog, Scope.Scope>>;
+  ) => NamedImplementation<Name, Err, Exclude<R | RunLog, Scope.Scope>>;
+  /** @deprecated Its name is `implement` now. A later version does not have this one. */
+  readonly live: DeclaredAbility<Name, I, O, E, Uses, S, K>["implement"];
 }
 
 const SEVERITY: Readonly<Record<AbilityEffect, number>> = {
@@ -302,8 +304,8 @@ const strongest = (
 
 /**
  * Declare an ability: a capability with a Schema for what it takes, what it
- * returns and how it fails. `live` implements it. An ability that calls other
- * abilities resolves them with `yield*` in `live`, and lists them in `uses`.
+ * returns and how it fails. `implement` adds the code. An ability that calls other
+ * abilities resolves them with `yield*` in `implement`, and lists them in `uses`.
  */
 export const Ability = <
   const Name extends string,
@@ -440,7 +442,8 @@ export const Ability = <
     static readonly contract = contract;
     static readonly handler = Tag;
 
-    static live<Err, R>(
+    static implement<Err, R>(
+      this: void,
       build: Effect.Effect<Behaviour<I, O, E, S, K>, Err, R> &
         MatchesUses<R, Uses>,
     ) {
@@ -540,5 +543,7 @@ export const Ability = <
       });
       return named(name);
     }
+
+    static readonly live = this.implement;
   };
 };

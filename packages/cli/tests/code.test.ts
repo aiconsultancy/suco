@@ -8,7 +8,10 @@ import { Ability } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { Server } from "../../../tests/e2e/program.ts";
-import { contract, live } from "../../library/tests/fixtures/own-abilities.ts";
+import {
+  contract,
+  implementation,
+} from "../../library/tests/fixtures/own-abilities.ts";
 import { makeCode } from "../src/code.ts";
 
 class NotFound extends Schema.TaggedError<NotFound>()("NotFound", {
@@ -39,7 +42,7 @@ class ReplaceItem extends Ability("replace-item", {
 }) {}
 
 const layer = Catalogue.layer([
-  FindItem.live(
+  FindItem.implement(
     Effect.succeed(({ id }) =>
       id === "absent"
         ? NotFound.make({ id })
@@ -47,8 +50,8 @@ const layer = Catalogue.layer([
           TestClock.adjust("10 minutes").pipe(Effect.as({ found: id })),
     ),
   ),
-  RemoveItem.live(Effect.succeed(() => Effect.die("It ran"))),
-  ReplaceItem.live(Effect.as(RemoveItem, () => Effect.die("It ran"))),
+  RemoveItem.implement(Effect.succeed(() => Effect.die("It ran"))),
+  ReplaceItem.implement(Effect.as(RemoveItem, () => Effect.die("It ran"))),
 ]).pipe(
   Layer.provideMerge(RunLog.layerNoop),
   Layer.provideMerge(TestClock.layer()),
@@ -230,7 +233,7 @@ test("calls run at the same time, and a program never sees a secret", async () =
       `import { SecretMissing } from "suco";
       export class Refused extends Schema.TaggedError()("Refused", { reason: Schema.String }) {}`,
     ),
-    "live.ts": live(
+    "run.ts": implementation(
       "Echo",
       `Effect.gen(function* () {
         const second = yield* Deferred.make();
@@ -264,7 +267,7 @@ test("a program that ends stops the process of an ability that still runs", asyn
   using app = fixture();
   await app.write("slow", {
     "contract.ts": contract("Slow", "slow"),
-    "live.ts": live(
+    "run.ts": implementation(
       "Slow",
       `Effect.gen(function* () {
         const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

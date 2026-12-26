@@ -5,7 +5,7 @@ import { McpProtocol, McpTest } from "effect/ai";
 import { Digest, SecureRandom } from "effect/crypto";
 import { Ability, isImplementation, StateUnavailable } from "suco";
 import { Catalogue } from "suco/catalogue";
-import { InspectRunsLive } from "suco/history";
+import { InspectRunsImplementation } from "suco/history";
 import { memoryHistoryLayer } from "suco/local";
 import { memoryStatesLayer } from "suco/state";
 import { mcpTools } from "../../cli/src/mcp.ts";
@@ -77,7 +77,7 @@ const counterOf = (owner: string) => {
     errors: [StateUnavailable],
     state: { fields: total, initial: { total: 0 } },
   }) {}
-  return Count.live(
+  return Count.implement(
     Effect.succeed((_, { modify }) =>
       modify(({ total: before }) => {
         const after = { total: before + 1 };
@@ -142,7 +142,7 @@ test("withName renames abilities and namespaces isolate MCP tools, state, and hi
     Effect.scoped,
     Effect.provide(
       Catalogue.layer(
-        [InspectRunsLive],
+        [InspectRunsImplementation],
         ["laranja", "aicd"]
           .map((owner): unknown => counterOf(owner))
           .filter(isImplementation),
@@ -165,16 +165,17 @@ test("partial checkout picks the first collection with an ability and includes i
   ]);
   expect(collectionPaths(tree, PLACES).folders.size).toBe(0);
   tree.add("hello/contract.ts");
+  // The name from before Suco 0.7.0 counts too.
   tree.add("hello/live.ts");
   expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set(["hello", "_other"]),
   );
   tree.add(".agents/abilities/hello/contract.ts");
-  tree.add(".agents/abilities/hello/live.ts");
+  tree.add(".agents/abilities/hello/run.ts");
   expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set([".agents/abilities/hello"]),
   );
-  tree.add("abilities/read/live.ts");
+  tree.add("abilities/read/run.ts");
   tree.add("abilities/_text/more/en.ts");
   expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set(["abilities/read", "abilities/_text"]),

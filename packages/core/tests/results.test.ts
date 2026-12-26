@@ -7,7 +7,7 @@ import {
   Predicate,
   Schema,
 } from "effect";
-import { ReadResults, ReadResultsLive } from "suco/history";
+import { ReadResults, ReadResultsImplementation } from "suco/history";
 import { Ability } from "../src/ability/index.ts";
 import { RunLog } from "../src/runs/index.ts";
 import { AbilityStates, memoryStatesLayer } from "../src/state/index.ts";
@@ -21,7 +21,7 @@ class Measure extends Ability("measure", {
   output: { text: Schema.String },
   keepResults: 3,
 }) {}
-const MeasureLive = Measure.live(
+const MeasureImplementation = Measure.implement(
   Effect.succeed(({ size }) => Effect.succeed({ text: "x".repeat(size) })),
 );
 
@@ -33,16 +33,16 @@ class Send extends Ability("send", {
   secrets: { SEND_KEY: "a key" },
   keepResults: 2,
 }) {}
-const SendLive = Send.live(
+const SendImplementation = Send.implement(
   Effect.succeed(({ text }) =>
     Effect.succeed({ sent: text === "" ? 1n : text }),
   ),
 );
 
 const abilities = Layer.mergeAll(
-  MeasureLive.layer,
-  SendLive.layer,
-  ReadResultsLive.layer,
+  MeasureImplementation.layer,
+  SendImplementation.layer,
+  ReadResultsImplementation.layer,
 );
 const withMemory = (env: Readonly<Record<string, string>> = {}) =>
   abilities.pipe(

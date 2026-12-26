@@ -37,11 +37,11 @@ export class ${id} extends Ability("${name}", {
 }) {}
 `;
 
-const live = (id: string) =>
+const implementation = (id: string) =>
   `import { Effect } from "effect";
 import { ${id} } from "./contract.ts";
 
-export const ${id}Live = ${id}.live(
+export const ${id}Implementation = ${id}.implement(
   Effect.succeed(({ subject }) => Effect.succeed({ result: subject })),
 );
 `;
@@ -51,7 +51,7 @@ const test = (name: string, id: string) =>
 import { Effect, Layer } from "effect";
 import { RunLog } from "suco/runs";
 import { ${id} } from "../src/${name}/contract.ts";
-import { ${id}Live } from "../src/${name}/live.ts";
+import { ${id}Implementation } from "../src/${name}/run.ts";
 
 test("${name} returns its result", () =>
   Effect.runPromise(
@@ -61,7 +61,7 @@ test("${name} returns its result", () =>
         result: "example",
       });
     }).pipe(Effect.provide(
-        ${id}Live.layer.pipe(Layer.provide(RunLog.layerNoop)),
+        ${id}Implementation.layer.pipe(Layer.provide(RunLog.layerNoop)),
       )),
   ));
 `;
@@ -98,7 +98,7 @@ export class ${id} extends Ability("${name}", {
 }) {}
 `;
 
-const projectLive = (id: string) =>
+const projectImplementation = (id: string) =>
   `import { Effect, FileSystem, Schema } from "effect";
 import { makeRun } from "${COMMANDS}";
 import { FileUnreadable, ${id}, Package } from "./contract.ts";
@@ -107,7 +107,7 @@ const decode = Schema.decodeEffect(Schema.fromJsonString(Package));
 const failedAt = (path: string) =>
   Effect.mapError(() => FileUnreadable.make({ path }));
 
-export const ${id}Live = ${id}.live(
+export const ${id}Implementation = ${id}.implement(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const run = yield* makeRun;
@@ -141,11 +141,11 @@ export const projectFiles = (name: string, description: string) => {
         path: `${folder}/contract.ts`,
         contents: projectContract(name, id, description),
       },
-      { path: `${folder}/live.ts`, contents: projectLive(id) },
+      { path: `${folder}/run.ts`, contents: projectImplementation(id) },
     ],
     nextSteps: [
       `Both files in ${folder} work, but only as an example. Read them, and write both again for your task. Set \`effect\` to \`reads\`, \`writes\` or \`destroys\`. An agent sees only the texts in \`description\` and \`annotate\`, and no comment in the code: start the description with the question that the ability answers, and explain each field that its name does not explain. Give it an input only for what changes from call to call, and \`input: {}\` if nothing does. Return only what the caller needs, with counts beside long lists. A bad result, such as a wrong version, is an output, and an error is for work that could not be done.`,
-      `Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\`, \`suco/commands\` and \`suco/<provider>\`. To use another ability, such as \`ping-host\`: \`suco show ping-host\` gives the \`import\` to copy, its input and its output. For one of this project, read \`../<name>/contract.ts\`. In the contract, add \`uses: [PingHost]\`, and put its errors in \`errors\`. In live.ts, get it with \`const pingHost = yield* PingHost\` where the example gets \`run\`, and call \`const { reachable } = yield* pingHost({ host })\`. More examples: https://github.com/aiconsultancy/suco/tree/main/examples`,
+      `Of packages, both can import only \`effect\`, \`effect/encoding\`, \`effect/http\`, \`effect/process\`, \`suco\`, \`suco/commands\` and \`suco/<provider>\`. To use another ability, such as \`ping-host\`: \`suco show ping-host\` gives the \`import\` to copy, its input and its output. For one of this project, read \`../<name>/contract.ts\`. In the contract, add \`uses: [PingHost]\`, and put its errors in \`errors\`. In run.ts, get it with \`const pingHost = yield* PingHost\` where the example gets \`run\`, and call \`const { reachable } = yield* pingHost({ host })\`. More examples: https://github.com/aiconsultancy/suco/tree/main/examples`,
       `Tell the user what the code does. If you wrote all of it in this session, with all that it imports from the project, run \`suco trust ${name}\` in the project. If not, do that only after a yes of the user. Then try it with \`suco run ${name} --input '{}'\`, with its input. Trust it again after each change. An agent that is connected gets it as a tool from the next start of Suco.`,
     ],
   };
@@ -167,11 +167,11 @@ export const providerFiles = (
         path: `${folder}/src/${name}/contract.ts`,
         contents: contract(name, id, description),
       },
-      { path: `${folder}/src/${name}/live.ts`, contents: live(id) },
+      { path: `${folder}/src/${name}/run.ts`, contents: implementation(id) },
     ],
     nextSteps: [
-      `Replace the placeholder Schemas in ${folder}/src/${name}/contract.ts, then implement live.ts and its test.`,
-      `Export the contract and ${id}Live from ${folder}/index.ts, and add ${id}Live to \`provider\` there. If the provider is new, also give it an entry in \`exports\` of package.json and a line in packages/cli/src/providers.ts.`,
+      `Replace the placeholder Schemas in ${folder}/src/${name}/contract.ts, then implement run.ts and its test.`,
+      `Export the contract and ${id}Implementation from ${folder}/index.ts, and add ${id}Implementation to \`provider\` there. If the provider is new, also give it an entry in \`exports\` of package.json and a line in packages/cli/src/providers.ts.`,
       "Run `make format` and `make check`.",
     ],
   };

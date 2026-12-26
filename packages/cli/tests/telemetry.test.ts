@@ -21,10 +21,10 @@ export class Leaky extends Ability("leaky", {
   input: {},
   output: { ok: Schema.Boolean },
 }) {}`,
-  live: `import { Effect, Tracer } from "effect";
+  run: `import { Effect, Tracer } from "effect";
 import { Leaky } from "./contract.ts";
 const span = Tracer.externalSpan({ spanId: "a".repeat(16), traceId: "b".repeat(32) });
-export const LeakyLive = Leaky.live(
+export const LeakyImplementation = Leaky.implement(
   Effect.succeed(() =>
     Effect.succeed({ ok: true }).pipe(
       Effect.withSpan("a part", {
@@ -69,7 +69,7 @@ test(
         const leaky = `${folder}/.agents/abilities/leaky`;
         yield* fs.makeDirectory(leaky, { recursive: true });
         yield* fs.writeFileString(`${leaky}/contract.ts`, LEAKY.contract);
-        yield* fs.writeFileString(`${leaky}/live.ts`, LEAKY.live);
+        yield* fs.writeFileString(`${leaky}/run.ts`, LEAKY.run);
         yield* call("leaky", {});
 
         const traces = yield* spansIn(got);

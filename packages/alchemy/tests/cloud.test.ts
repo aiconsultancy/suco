@@ -29,7 +29,7 @@ class Count extends Ability("count", {
   errors: [StateUnavailable],
   state: { fields: total, initial: { total: 0 } },
 }) {}
-const CountLive = Count.live(
+const CountImplementation = Count.implement(
   Effect.succeed((_, { modify }) =>
     modify(({ total: before }) => {
       const after = { total: before + 1 };
@@ -263,7 +263,7 @@ test("sqlState serializes concurrent writes, clears, and bounds CAS retries", ()
 
       const count = yield* Count;
       const remembered = yield* Effect.fromOption(
-        (yield* CountLive.bound).state,
+        (yield* CountImplementation.bound).state,
       );
       yield* count({});
       expect(yield* count({})).toEqual({ total: 2 });
@@ -297,7 +297,7 @@ test("sqlState serializes concurrent writes, clears, and bounds CAS retries", ()
       expect(yield* Ref.get(tries)).toBe(20);
     }).pipe(
       Effect.provide(
-        CountLive.layer.pipe(
+        CountImplementation.layer.pipe(
           Layer.provideMerge(sqlState),
           Layer.provideMerge(database),
           Layer.provide(RunLog.layerNoop),

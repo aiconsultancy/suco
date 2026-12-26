@@ -28,10 +28,10 @@ const bump = ({ total: n }: { readonly total: number }) => {
   const next = { total: n + 1 };
   return [next, next] as const;
 };
-const CountHereLive = CountHere.live(
+const CountHereImplementation = CountHere.implement(
   Effect.succeed((_, { modify }) => modify(bump)),
 );
-const CountAllLive = CountAll.live(
+const CountAllImplementation = CountAll.implement(
   Effect.succeed((_, { modify }) => modify(bump)),
 );
 
@@ -47,7 +47,10 @@ const inDir = <A, E>(
   );
 
 const countersIn = (dir: string, from: string) =>
-  Layer.mergeAll(CountHereLive.layer, CountAllLive.layer).pipe(
+  Layer.mergeAll(
+    CountHereImplementation.layer,
+    CountAllImplementation.layer,
+  ).pipe(
     Layer.provideMerge(localStatesLayer(Effect.succeed(dir), from)),
     Layer.provide(RunLog.layerNoop),
     Layer.provide(BunServices.layer),
@@ -148,7 +151,7 @@ test(
             _tag: "StateUnavailable",
             reason: expect.stringContaining("suco state count-here --clear"),
           });
-          const { stored, clear } = yield* CountHereLive.bound.pipe(
+          const { stored, clear } = yield* CountHereImplementation.bound.pipe(
             Effect.flatMap((b) => Effect.fromOption(b.state)),
           );
           expect(yield* stored).toEqual(Option.some(old));

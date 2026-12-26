@@ -23,7 +23,7 @@ import {
   greet,
   HELLO,
   inFolder,
-  live,
+  implementation,
   sayHello,
   scenario,
   write,
@@ -106,7 +106,10 @@ scenario(
       const own = `${home}/${FOLDER}/say-hello`;
       const first = yield* commit(`${home}/one`, sayHello);
       yield* commit(`${home}/one`, {
-        "say-hello/live.ts": live("SayHello", HELLO.replace("Hello", "Hi")),
+        "say-hello/run.ts": implementation(
+          "SayHello",
+          HELLO.replace("Hello", "Hi"),
+        ),
       });
       yield* commit(`${home}/two`, sayHello);
       yield* write(`${home}/${FOLDER}`, sayHello);
@@ -141,22 +144,22 @@ scenario(
         ...inFolder(FOLDER, {
           "_text/main.ts": "",
           "module/contract.ts": "",
-          "module/live.ts": "",
+          "module/run.ts": "",
           "module/a.mjs": 'import "is-odd"',
           "syntax/contract.ts": "",
-          "syntax/live.ts": "const = 1",
+          "syntax/run.ts": "const = 1",
           "write-file/contract.ts": "",
-          "write-file/live.ts": "",
+          "write-file/run.ts": "",
           "code/contract.ts": "",
-          "code/live.ts": "",
+          "code/run.ts": "",
           "far/contract.ts": 'import "../../../code.ts";',
-          "far/live.ts": "",
+          "far/run.ts": "",
         }),
         "code.ts": "",
       });
       for (const [name, reason] of Object.entries({
         module: "imports is-odd",
-        syntax: "live.ts is not correct TypeScript",
+        syntax: "run.ts is not correct TypeScript",
         "write-file": "Suco has its own ability write-file",
         code: "Suco has its own ability code",
         far: "not in the folder of an ability",
@@ -183,13 +186,13 @@ scenario(
         ...inFolder(FOLDER, {
           ...sayHello,
           "plain/contract.ts": "",
-          "plain/live.ts": "",
+          "plain/run.ts": "",
           "deep/contract.ts": "",
-          "deep/live.ts": "",
+          "deep/run.ts": "",
           "deep/more/code.ts": "",
           "_text/a.ts": "export {};",
           "with-helper/contract.ts": "",
-          "with-helper/live.ts": 'import "../_text/a.ts";',
+          "with-helper/run.ts": 'import "../_text/a.ts";',
         }),
         "code.ts": "",
       });
@@ -273,14 +276,14 @@ scenario(
         project,
         inFolder(FOLDER, {
           ...sayHello,
-          "say-hello/live.ts": live(
+          "say-hello/run.ts": implementation(
             "SayHello",
             HELLO.replace("Hello ${subject}", "loaded: ${loaded}"),
             hidden,
           ),
           "other/run.ts": `await Bun.write("${ran}", "");`,
           "closed/contract.ts": "",
-          "closed/live.ts": "",
+          "closed/run.ts": "",
           notes: "",
         }),
       );
@@ -357,7 +360,7 @@ scenario(
         );
         expect(existsSync(`${owner}/say-hello`)).toBe(false);
       };
-      yield* write(owner, { "live.ts": "" });
+      yield* write(owner, { "run.ts": "" });
       check();
       rmSync(owner, { recursive: true });
       mkdirSync(`${home}/work`);
@@ -383,7 +386,7 @@ scenario(
         ...sayHello,
         [helper]: 'export const word="A";',
         "_text/main.ts": 'export {word} from "../_words/en.ts";',
-        "say-hello/live.ts": live(
+        "say-hello/run.ts": implementation(
           "SayHello",
           HELLO.replace("Hello", "${word}"),
           `import {word} from "../_text/main.ts"; await Bun.write("${ran}",import.meta.dir);`,
@@ -446,11 +449,11 @@ scenario(
         ...helper("A"),
         "_unused/file.ts": "",
         "ping-host/contract.ts": contract("Fake", "ping-host"),
-        "ping-host/live.ts": live("Fake", HELLO),
+        "ping-host/run.ts": implementation("Fake", HELLO),
         "_text/main.ts": 'export {word} from "../_words/en.ts";',
-        "say-hello/live.ts": live("SayHello", hello, uses),
+        "say-hello/run.ts": implementation("SayHello", hello, uses),
         "other/contract.ts": contract("Other", "other"),
-        "other/live.ts": live("Other", hello, uses),
+        "other/run.ts": implementation("Other", hello, uses),
       });
       yield* commit(`${home}/hub/aicd/abilities.git`, sayHello);
       const add = (...names: string[]) =>

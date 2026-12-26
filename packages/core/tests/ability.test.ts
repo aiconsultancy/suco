@@ -28,7 +28,7 @@ class Answer extends Ability("answer", {
   input: {},
   output: { answer: Schema.Int },
 }) {}
-const AnswerLive = Answer.live(
+const AnswerImplementation = Answer.implement(
   Effect.succeed(() => Effect.succeed({ answer: 42 })),
 );
 
@@ -39,7 +39,7 @@ class Ask extends Ability("ask", {
   output: { answer: Schema.Int },
   uses: [Answer],
 }) {}
-const AskLive = Ask.live(
+const AskImplementation = Ask.implement(
   Effect.gen(function* () {
     const answer = yield* Answer;
     return () => answer({});
@@ -59,7 +59,7 @@ class Peek extends Ability("peek", {
   input: {},
   output: { atStart: Schema.Boolean, atCall: Schema.Boolean },
 }) {}
-const PeekLive = Peek.live(
+const PeekImplementation = Peek.implement(
   Effect.gen(function* () {
     const atStart = Option.isSome(yield* Effect.serviceOption(Answer));
     return () => {
@@ -83,7 +83,7 @@ class Relay extends Ability("relay", {
   output: { atStart: Schema.Boolean, atCall: Schema.Boolean },
   uses: [Answer, Peek],
 }) {}
-const RelayLive = Relay.live(
+const RelayImplementation = Relay.implement(
   Effect.gen(function* () {
     yield* Answer;
     const seen = yield* (yield* Peek)({});
@@ -118,7 +118,7 @@ test("contracts enforce severity, runtime schemas, compile-time uses/state, and 
       ]);
 
       // Runtime input, output, and error contract violations become defects.
-      const writeLayer = Write.live(
+      const writeLayer = Write.implement(
         Effect.succeed(({ value }) => Effect.succeed({ value: value + 0.5 })),
       ).layer.pipe(Layer.provide(RunLog.layerNoop));
       const badIn = yield* Write.pipe(
@@ -150,7 +150,7 @@ test("contracts enforce severity, runtime schemas, compile-time uses/state, and 
       const badErr = yield* Reject.pipe(
         Effect.flatMap((fn) => fn({})),
         Effect.provide(
-          Reject.live(
+          Reject.implement(
             Effect.succeed(() => Lookalike.make({ code: 0.5 })),
           ).layer.pipe(Layer.provide(RunLog.layerNoop)),
         ),
@@ -175,15 +175,15 @@ test("contracts enforce severity, runtime schemas, compile-time uses/state, and 
       }) {}
       expect(OwnSuco.contract.name).toBe("own-suco");
       // @ts-expect-error -- Write is missing from uses
-      expect(Ask.live(callBoth)).toBeDefined();
+      expect(Ask.implement(callBoth)).toBeDefined();
       const noUse = Effect.succeed(() => Effect.succeed({ answer: 1 }));
       const withState = Effect.succeed((_: object, _s: unknown) =>
         Effect.succeed({ answer: 1 }),
       );
       // @ts-expect-error -- Answer is declared in uses but not yielded
-      expect(Ask.live(noUse)).toBeDefined();
+      expect(Ask.implement(noUse)).toBeDefined();
       // @ts-expect-error -- Answer declares no state
-      expect(Answer.live(withState)).toBeDefined();
+      expect(Answer.implement(withState)).toBeDefined();
 
       // Two copies of Suco in one process assign distinct contract keys.
       const script = `const k=[];for(const c of["","?copy"]){const{Ability}=await import("./src/ability/service.ts"+c);k.push(Ability("g",{description:"",effect:"reads",input:{},output:{}}).contract.key);}console.log(new Set(k).size);`;
@@ -197,7 +197,7 @@ test("contracts enforce severity, runtime schemas, compile-time uses/state, and 
 test("catalogue isolates undeclared abilities and rejects bad names, deps, and spoofing", () =>
   Effect.runPromise(
     Effect.gen(function* () {
-      const answerLayer = AnswerLive.layer.pipe(
+      const answerLayer = AnswerImplementation.layer.pipe(
         Layer.provide(RunLog.layerNoop),
       );
       const hidden = { atStart: false, atCall: false };
@@ -211,9 +211,11 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         expect(yield* (yield* cat.get("relay")).invoke({})).toEqual(hidden);
       }).pipe(
         Effect.provide(
-          catalogueOf(AnswerLive, PeekLive, RelayLive).pipe(
-            Layer.provide(answerLayer),
-          ),
+          catalogueOf(
+            AnswerImplementation,
+            PeekImplementation,
+            RelayImplementation,
+          ).pipe(Layer.provide(answerLayer)),
         ),
       );
 
@@ -223,7 +225,7 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         input: {},
         output: { answer: Schema.Int },
       }) {}
-      const ImpostorLive = Impostor.live(
+      const ImpostorImplementation = Impostor.implement(
         Effect.succeed(() => Effect.succeed({ answer: 0 })),
       );
       class Shouting extends Ability("Bad Name", {
@@ -232,16 +234,16 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         input: {},
         output: {},
       }) {}
-      const ShoutingLive = Shouting.live(
+      const ShoutingImplementation = Shouting.implement(
         Effect.succeed(() => Effect.succeed({})),
       );
 
       for (const [list, ability] of [
-        [[AnswerLive, ImpostorLive], "answer"],
-        [[ImpostorLive, AskLive], "ask"],
-        [[AskLive], "ask"],
-        [[ShoutingLive], "Bad Name"],
-        [[AnswerLive.withName("code")], "code"],
+        [[AnswerImplementation, ImpostorImplementation], "answer"],
+        [[ImpostorImplementation, AskImplementation], "ask"],
+        [[AskImplementation], "ask"],
+        [[ShoutingImplementation], "Bad Name"],
+        [[AnswerImplementation.withName("code")], "code"],
       ] as const) {
         const err = yield* Layer.build(catalogueOf(...list)).pipe(
           Effect.scoped,
@@ -250,7 +252,7 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         expect(err).toMatchObject({ ability });
       }
 
-      // Same-name contract with different key is not satisfied by AnswerLive.
+      // Same-name contract with different key is not satisfied by AnswerImplementation.
       class Confused extends Ability("confused", {
         description: "Declares Answer, calls Impostor.",
         effect: "reads",
@@ -260,8 +262,8 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
       }) {}
       const exit = yield* Layer.build(
         catalogueOf(
-          AnswerLive,
-          Confused.live(
+          AnswerImplementation,
+          Confused.implement(
             Effect.gen(function* () {
               const imp = yield* Impostor;
               return () => imp({});
@@ -275,10 +277,10 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
 
       // Optional ability cannot shadow a built-in contract key.
       const added: ReadonlyArray<unknown> = [
-        Answer.live(
+        Answer.implement(
           Effect.succeed(() => Effect.succeed({ answer: 0 })),
         ).withName("mine/answer"),
-        AskLive.withName("mine/ask"),
+        AskImplementation.withName("mine/ask"),
       ];
       yield* Effect.gen(function* () {
         const cat = yield* Catalogue;
@@ -291,9 +293,10 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
         });
       }).pipe(
         Effect.provide(
-          Catalogue.layer([AnswerLive], added.filter(isImplementation)).pipe(
-            Layer.provide(RunLog.layerNoop),
-          ),
+          Catalogue.layer(
+            [AnswerImplementation],
+            added.filter(isImplementation),
+          ).pipe(Layer.provide(RunLog.layerNoop)),
         ),
       );
     }),
@@ -319,9 +322,9 @@ test("providers share clients internally, preserve them on rename, and isolate c
         const { n } = yield* Client;
         return () => Effect.succeed({ n });
       });
-      const ALive = A.live(readClient);
-      const BLive = B.live(readClient);
-      const OutLive = Out.live(
+      const AImplementation = A.implement(readClient);
+      const BImplementation = B.implement(readClient);
+      const OutImplementation = Out.implement(
         Effect.gen(function* () {
           const atStart = yield* Effect.serviceOption(Client);
           return () =>
@@ -343,7 +346,7 @@ test("providers share clients internally, preserve them on rename, and isolate c
 
       let made = 0;
       const shared = Provider("p", {
-        abilities: [ALive, BLive],
+        abilities: [AImplementation, BImplementation],
         clients: Layer.effect(
           Client,
           Effect.sync(() => ({ n: ++made })),
@@ -353,7 +356,9 @@ test("providers share clients internally, preserve them on rename, and isolate c
         expect(yield* call("a")).toEqual({ n: 1 });
         expect(yield* call("b")).toEqual({ n: 1 });
         expect(yield* call("out")).toEqual({ n: null });
-      }).pipe(Effect.provide(catalogueOf(...shared.abilities, OutLive)));
+      }).pipe(
+        Effect.provide(catalogueOf(...shared.abilities, OutImplementation)),
+      );
 
       const renamed: ReadonlyArray<unknown> = shared.abilities.map((x) =>
         x.withName(`u/${x.contract.name}`),
@@ -387,10 +392,14 @@ test("providers share clients internally, preserve them on rename, and isolate c
       }).pipe(
         Effect.provide(
           catalogueOf(
-            ...Provider("p1", { abilities: [ALive], clients: withNum(1) })
-              .abilities,
-            ...Provider("p2", { abilities: [BLive], clients: withNum(2) })
-              .abilities,
+            ...Provider("p1", {
+              abilities: [AImplementation],
+              clients: withNum(1),
+            }).abilities,
+            ...Provider("p2", {
+              abilities: [BImplementation],
+              clients: withNum(2),
+            }).abilities,
           ),
         ),
       );
@@ -406,7 +415,7 @@ test("an ability gets each field of its input, also of a later member of a union
     input: { at: Schema.Union([Point, Place]) },
     output: { fields: Schema.Array(Schema.String) },
   }) {}
-  const ShowLive = Show.live(
+  const ShowImplementation = Show.implement(
     Effect.succeed(({ at }) => Effect.succeed({ fields: Object.keys(at) })),
   );
   return Effect.gen(function* () {
@@ -419,7 +428,9 @@ test("an ability gets each field of its input, also of a later member of a union
     });
   }).pipe(
     Effect.provide(
-      Catalogue.layer([ShowLive]).pipe(Layer.provide(RunLog.layerNoop)),
+      Catalogue.layer([ShowImplementation]).pipe(
+        Layer.provide(RunLog.layerNoop),
+      ),
     ),
     Effect.runPromise,
   );
@@ -441,7 +452,7 @@ test("code that gives no effect ends only its own call, and an interrupt still r
       Effect.Effect<() => Effect.Effect<Record<string, never>>>
     >,
   );
-  const BrokenLive = Broken.live(
+  const BrokenImplementation = Broken.implement(
     Effect.succeed(({ waits }) =>
       waits
         ? Effect.never.pipe(
@@ -461,7 +472,7 @@ test("code that gives no effect ends only its own call, and an interrupt still r
     expect(Exit.isFailure(exit) && Cause.pretty(exit.cause)).toContain(
       "Not a valid effect: 5",
     );
-    const start = Broken.live(notABuild).layer.pipe(
+    const start = Broken.implement(notABuild).layer.pipe(
       Layer.provide(log),
       Layer.build,
       Effect.scoped,
@@ -473,7 +484,7 @@ test("code that gives no effect ends only its own call, and an interrupt still r
     yield* broken({ waits: true }).pipe(Effect.timeoutOption("10 millis"));
     expect(ended).toEqual(["Failure", "stopped", "Failure"]);
   }).pipe(
-    Effect.provide(BrokenLive.layer.pipe(Layer.provide(log))),
+    Effect.provide(BrokenImplementation.layer.pipe(Layer.provide(log))),
     Effect.runPromise,
   );
 });

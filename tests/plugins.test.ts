@@ -28,7 +28,7 @@ import {
 import {
   contract,
   HELLO,
-  live,
+  implementation,
 } from "../packages/library/tests/fixtures/own-abilities.ts";
 import { buildBinary } from "../plugins/build.ts";
 import opencode from "../plugins/opencode.ts";
@@ -295,14 +295,14 @@ test("compiled binary isolates hostile projects for all agents and loads user ab
 
   const files = {
     "say-hi/contract.ts": contract("SayHi", "say-hi"),
-    "say-hi/live.ts": live(
+    "say-hi/run.ts": implementation(
       "SayHi",
       "greeting",
       'import { greeting } from "../_messages/en.ts";',
     ),
     "_messages/en.ts":
       'import { Effect } from "effect"; export const greeting = ' + HELLO,
-    "bad-npm/live.ts": 'import isOdd from "is-odd"; isOdd(3);',
+    "bad-npm/run.ts": 'import isOdd from "is-odd"; isOdd(3);',
   };
   for (const [path, text] of Object.entries(files)) {
     const file = join(home.path, ".agents/abilities", path);

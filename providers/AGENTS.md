@@ -10,7 +10,7 @@ repository also apply.
   `providers/`.
 - **All other first-party abilities are in `abilities/<name>/`**, such as those for one system or
   one service. People add them with `suco add <name>`. If you are not sure, put a new ability there.
-- In `abilities/<name>/`, each ability has its folder with `contract.ts` and `live.ts`. The code
+- In `abilities/<name>/`, each ability has its folder with `contract.ts` and `run.ts`. The code
   that they share is in a folder that starts with `_`, such as `_proxmox`. They can import only what
   an ability of a user can import.
 - A new name also needs an entry in `packages/cli/src/to-add.ts`, a page in `docs/` that
@@ -20,9 +20,9 @@ repository also apply.
 
 ## A provider
 
-- **A provider** has an `index.ts` that exports each contract, each `Live`, `provider`, and
-  the client if it has one. With `clients`, only its own abilities get that client. The
-  client is in `client/` and reads its own settings.
+- **A provider** has an `index.ts` that exports each contract, each `Implementation`,
+  `provider`, and the client if it has one. With `clients`, only its own abilities get that
+  client. The client is in `client/` and reads its own settings.
 - **A new provider** also needs a name in `exports` of `package.json`, and an import and
   an entry in `packages` in `packages/cli/src/providers.ts`.
 
@@ -35,15 +35,15 @@ For an ability in `abilities/` or `.agents/abilities`, also read
 - **Compose first.** If two or more abilities do the job together, add a composite.
   `providers/hosts/src/check-hosts` is the example.
 - **Create last.** Scaffold with `create-ability` in the provider that it belongs to. Then
-  export its contract and its `Live` from the `index.ts` of the provider, and add the `Live`
-  to `provider` there. The catalogue works out the start order. A test fails if you do not
-  register it.
-- **One folder per ability.** `contract.ts` says what the ability does. `live.ts` holds its
+  export its contract and its `Implementation` from the `index.ts` of the provider, and add
+  the `Implementation` to `provider` there. The catalogue works out the start order. A test
+  fails if you do not register it.
+- **One folder per ability.** `contract.ts` says what the ability does. `run.ts` holds its
   behaviour. In the same provider, import other abilities only by `contract.ts`. A test
-  fails if you import another ability's `live.ts`.
+  fails if you import another ability's `run.ts`.
 - **Errors are part of the contract.** Declare each expected failure in `errors`. A
   composite also declares the sub-ability failures it passes on.
-- **`uses` must match the code.** The typecheck fails if `live.ts` calls an ability that
+- **`uses` must match the code.** The typecheck fails if `run.ts` calls an ability that
   `uses` does not list, or if `uses` lists one it does not need. At run time an ability can
   reach only the abilities in its `uses`.
 - **`effect` is a safety label.** Use `reads`, `writes` or `destroys`. A composite inherits
@@ -54,7 +54,7 @@ For an ability in `abilities/` or `.agents/abilities`, also read
   argument: `state.get` and `state.modify`. `watch-hosts` is the example. Do the slow work
   first and call `modify` last, because it locks the file. Do not store secrets, or a copy
   of what another system tracks. If you change the Schema of `state`, make sure that it
-  still decodes what is stored. For state of one process, use a `Ref` in `live.ts`.
+  still decodes what is stored. For state of one process, use a `Ref` in `run.ts`.
 - **Secrets.** Declare each key or password in `secrets` of the contract, with what it is,
   and add `SecretMissing` to `errors`. The handler gets it in its second argument. Do not
   read it in another way: Suco hides only declared secrets in results and errors. Do not

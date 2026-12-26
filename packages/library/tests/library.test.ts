@@ -5,7 +5,7 @@ import { Effect, Schema } from "effect";
 import {
   contract,
   HELLO,
-  live,
+  implementation,
   sayHello,
   scenario,
 } from "./fixtures/own-abilities.ts";
@@ -22,7 +22,7 @@ const good = {
     `import { PingHost, PingUnavailable } from "suco/hosts";
      import { SayHello } from "../say-hello/contract.ts";`,
   ),
-  "greet-host/live.ts": live(
+  "greet-host/run.ts": implementation(
     "GreetHost",
     `Effect.gen(function* () {
       const pingHost = yield* PingHost;
@@ -38,25 +38,25 @@ const good = {
 };
 
 const bad = {
-  "bad-syntax/live.ts": "export const = 1;",
-  "no-ability/live.ts": "export const answer = 42;",
-  "npm-package/live.ts": 'import isOdd from "is-odd"; isOdd(3);',
-  "not-ours/live.ts": `import { Effect, Layer } from "effect";
+  "bad-syntax/run.ts": "export const = 1;",
+  "no-ability/run.ts": "export const answer = 42;",
+  "npm-package/run.ts": 'import isOdd from "is-odd"; isOdd(3);',
+  "not-ours/run.ts": `import { Effect, Layer } from "effect";
     export const Fake = { contract: null, layer: Layer.empty, bound: Effect.void };`,
   "a-file": "Not a folder.",
   "other-name/contract.ts": contract("Other", "another-name"),
-  "other-name/live.ts": live("Other", HELLO),
+  "other-name/run.ts": implementation("Other", HELLO),
   "write-file/contract.ts": contract("Fake", "write-file"),
-  "write-file/live.ts": live("Fake", HELLO),
+  "write-file/run.ts": implementation("Fake", HELLO),
   "cannot-start/contract.ts": contract("Dies", "cannot-start"),
-  "cannot-start/live.ts": live("Dies", 'Effect.die("no luck")'),
+  "cannot-start/run.ts": implementation("Dies", 'Effect.die("no luck")'),
   "needs-it/contract.ts": contract(
     "Needs",
     "needs-it",
     "uses: [Dies],",
     'import { Dies } from "../cannot-start/contract.ts";',
   ),
-  "needs-it/live.ts": live(
+  "needs-it/run.ts": implementation(
     "Needs",
     "Dies.pipe(Effect.map((dies) => dies))",
     'import { Dies } from "../cannot-start/contract.ts";',
@@ -78,6 +78,24 @@ scenario(
       expect(suco("show", "greet-host").stdout).toContain('"ping-host"');
     }),
   good,
+);
+
+scenario(
+  "an ability with the names from before Suco 0.7.0 works, with a warning",
+  (suco) =>
+    Effect.gen(function* () {
+      const run = suco("run", "say-old", "--input", '{"subject":"you"}');
+      expect(run).toMatchObject({ exitCode: 0 });
+      expect(run.stdout).toContain('"Hello you"');
+      expect(run.stderr).toMatch(/say-old, rename live\.ts to run\.ts/u);
+    }),
+  {
+    "say-old/contract.ts": contract("SayOld", "say-old"),
+    "say-old/live.ts": implementation("SayOld", HELLO).replace(
+      ".implement(",
+      ".live(",
+    ),
+  },
 );
 
 scenario(
@@ -132,7 +150,7 @@ scenario(
         exitCode: 0,
       });
     }),
-  { ...good, "say-hello/live.ts": imports + good["say-hello/live.ts"] },
+  { ...good, "say-hello/run.ts": imports + good["say-hello/run.ts"] },
 );
 
 scenario(

@@ -36,7 +36,7 @@ class Send extends Ability("send", {
   secrets: { SEND_TOKEN: "a token of the text service" },
 }) {}
 
-const SendLive = Send.live(
+const SendImplementation = Send.implement(
   Effect.succeed(
     Effect.fnUntraced(function* ({ text, mode }, { secrets }) {
       if (mode === "optional") {
@@ -65,7 +65,7 @@ class Tell extends Ability("tell", {
   secrets: { TELL_LIST: "the address of the list" },
 }) {}
 
-const TellLive = Tell.live(
+const TellImplementation = Tell.implement(
   Effect.gen(function* () {
     const send = yield* Send;
     return ({ text }) =>
@@ -76,8 +76,8 @@ const TellLive = Tell.live(
 );
 
 const withEnv = (env: Readonly<Record<string, string>>) =>
-  TellLive.layer.pipe(
-    Layer.provideMerge(SendLive.layer),
+  TellImplementation.layer.pipe(
+    Layer.provideMerge(SendImplementation.layer),
     Layer.provideMerge(memoryStatesLayer),
     Layer.provide([
       RunLog.layerNoop,
@@ -92,7 +92,7 @@ test("secrets inherit through uses, missing/empty fail cleanly, and undeclared s
         SEND_TOKEN: "a token of the text service",
         TELL_LIST: "the address of the list",
       });
-      const bad = Send.live(
+      const bad = Send.implement(
         Effect.succeed((_, { secrets }) => {
           // @ts-expect-error -- undeclared secret
           const other: unknown = secrets.OTHER_TOKEN;
@@ -180,7 +180,7 @@ test("overlapping secrets, kept results, and pattern-checked fields redact safel
         errors: [SecretMissing, Refused],
         secrets: { USER: "user", KEY: "key" },
       }) {}
-      const InviteLive = Invite.live(
+      const InviteImplementation = Invite.implement(
         Effect.succeed(
           Effect.fnUntraced(function* ({ mode }, { secrets }) {
             if (mode === "clean") {
@@ -197,7 +197,7 @@ test("overlapping secrets, kept results, and pattern-checked fields redact safel
         ),
       );
       yield* Effect.gen(function* () {
-        const { invoke } = yield* InviteLive.bound;
+        const { invoke } = yield* InviteImplementation.bound;
         const email = "<redacted>@example.com";
         expect(yield* invoke({ mode: "ok" })).toEqual({ email });
         expect(yield* invoke({ mode: "pair" })).toEqual({ email });
@@ -209,7 +209,7 @@ test("overlapping secrets, kept results, and pattern-checked fields redact safel
         );
       }).pipe(
         Effect.provide(
-          InviteLive.layer.pipe(
+          InviteImplementation.layer.pipe(
             Layer.provide([
               RunLog.layerNoop,
               ConfigProvider.layer(
@@ -250,7 +250,7 @@ test("a hidden secret can break a rule of an ability above, and nothing else can
       errors: [SecretMissing, Unknown],
       uses: [Find],
     }) {}
-    const FindLive = Find.live(
+    const FindImplementation = Find.implement(
       Effect.succeed(
         Effect.fnUntraced(function* ({ text: how }, { secrets }) {
           const email = `${Redacted.value(yield* secrets.PERSON)}@shop.example`;
@@ -261,9 +261,11 @@ test("a hidden secret can break a rule of an ability above, and nothing else can
         }),
       ),
     );
-    const AskLive = Ask.live(Find.pipe(Effect.map((find) => find)));
-    const layer = AskLive.layer.pipe(
-      Layer.provide(FindLive.layer),
+    const AskImplementation = Ask.implement(
+      Find.pipe(Effect.map((find) => find)),
+    );
+    const layer = AskImplementation.layer.pipe(
+      Layer.provide(FindImplementation.layer),
       Layer.provide(memoryStatesLayer),
       Layer.provide(RunLog.layerNoop),
       Layer.provide(

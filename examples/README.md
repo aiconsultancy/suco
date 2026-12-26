@@ -13,7 +13,7 @@ command here and compares the result, so the examples work.
 | [`free-disk-space`](.agents/abilities/free-disk-space)       | Delete something, but only what the one above finds                   |
 | [`check-servers`](.agents/abilities/check-servers)           | A workflow in YAML: join others without code                          |
 
-All but the last have a `contract.ts`, which says what they take and give, and a `live.ts`, which
+All but the last have a `contract.ts`, which says what they take and give, and a `run.ts`, which
 does the work. To make one like these, call `create-ability`, or run
 `suco run create-ability --input '{"repository":".","name":"check-env","description":"…"}'`.
 

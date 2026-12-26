@@ -55,7 +55,7 @@ export class SendText extends Ability("send-text", {
   secrets: { TEXT_TOKEN: "a token of the text service, from its settings" },
 }) {}
 
-export const SendTextLive = SendText.live(
+export const SendTextImplementation = SendText.implement(
   Effect.succeed(
     Effect.fn(function* ({ text }, { secrets }) {
       const token = yield* secrets.TEXT_TOKEN;
@@ -93,7 +93,7 @@ export class ReadPassSecret extends SecretReader("read-pass-secret", {
   scheme: "pass",
 }) {}
 
-export const ReadPassSecretLive = ReadPassSecret.live(
+export const ReadPassSecretImplementation = ReadPassSecret.implement(
   Effect.map(makeExecute, (execute) =>
     Effect.fn(function* ({ address }) {
       const name = address.replace("pass://", "");

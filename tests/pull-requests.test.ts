@@ -8,7 +8,7 @@ import {
   stateOf,
 } from "../.agents/abilities/check-pull-request/state.ts";
 import { MergePullRequest } from "../.agents/abilities/merge-pull-request/contract.ts";
-import { MergePullRequestLive } from "../.agents/abilities/merge-pull-request/live.ts";
+import { MergePullRequestImplementation } from "../.agents/abilities/merge-pull-request/run.ts";
 
 type Pull = typeof PullRequest.Type;
 const HEAD = "a".repeat(40);
@@ -166,7 +166,7 @@ test.each([
 ])(
   "merge-pull-request, if the pull request is ready: %s",
   (ready, expected) => {
-    const checked = CheckPullRequest.live(
+    const checked = CheckPullRequest.implement(
       Effect.succeed(() =>
         Effect.succeed({
           title: "fix: a",
@@ -196,7 +196,7 @@ test.each([
         ).toMatchObject(expected);
       }).pipe(
         Effect.provide(
-          MergePullRequestLive.layer.pipe(
+          MergePullRequestImplementation.layer.pipe(
             Layer.provide([
               checked.layer.pipe(Layer.provide(RunLog.layerNoop)),
               Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),

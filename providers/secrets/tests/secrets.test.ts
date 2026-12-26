@@ -35,9 +35,9 @@ export class MeasureSecret extends Ability("measure-secret", {
   secrets: { TOKEN: "a token" },
 }) {}
 `,
-  "measure-secret/live.ts": `import { Effect, Redacted } from "effect";
+  "measure-secret/run.ts": `import { Effect, Redacted } from "effect";
 import { MeasureSecret } from "./contract.ts";
-export const MeasureSecretLive = MeasureSecret.live(
+export const MeasureSecretImplementation = MeasureSecret.implement(
   Effect.succeed(
     Effect.fn(function* (_, { secrets }) {
       const text = Redacted.value(yield* secrets.TOKEN);
@@ -53,9 +53,9 @@ export class ReadPassSecret extends SecretReader("read-pass-secret", {
   scheme: "pass",
 }) {}
 `,
-  "read-pass-secret/live.ts": `import { Effect } from "effect";
+  "read-pass-secret/run.ts": `import { Effect } from "effect";
 import { ReadPassSecret } from "./contract.ts";
-export const ReadPassSecretLive = ReadPassSecret.live(
+export const ReadPassSecretImplementation = ReadPassSecret.implement(
   Effect.succeed(({ address }) => Effect.succeed({ secret: address.toUpperCase() })),
 );
 `,

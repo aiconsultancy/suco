@@ -29,7 +29,7 @@ tool for that: do not search for one, and do not call `create-ability`.
      conditions, errors and joined texts. The user can read it without knowing code, and Suco
      checks it before it runs.
    - If a part needs code, such as to read a file or to calculate, write `contract.ts` and
-     `live.ts`, as in [an ability](#an-ability).
+     `run.ts`, as in [an ability](#an-ability).
    - Look in `.agents/abilities` for one that does a part, and list it in `uses`. Do not copy
      its code or call `suco` from it.
    - Give one ability one job. A bigger one can use it later.
@@ -90,7 +90,7 @@ export class FindUntagged extends Ability("find-untagged", {
 }) {}
 ```
 
-Its `live.ts`:
+Its `run.ts`:
 
 ```ts
 import { Effect, FileSystem, Schema } from "effect";
@@ -101,7 +101,7 @@ const decode = Schema.decodeEffect(Schema.fromJsonString(Package));
 const failedAt = (path: string) =>
   Effect.mapError(() => FileUnreadable.make({ path }));
 
-export const FindUntaggedLive = FindUntagged.live(
+export const FindUntaggedImplementation = FindUntagged.implement(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const run = yield* makeRun;
@@ -131,7 +131,7 @@ export const FindUntaggedLive = FindUntagged.live(
   `suco/commands`, `suco/<provider>` and files of `.agents/abilities`.
 - To use another ability, such as `ping-host`: `suco show ping-host` gives the `import` to
   copy, its input and its output. For one of this project, read `../<name>/contract.ts`. In
-  the contract, add `uses: [PingHost]`, and put its errors in `errors`. In `live.ts`, get it
+  the contract, add `uses: [PingHost]`, and put its errors in `errors`. In `run.ts`, get it
   with `const pingHost = yield* PingHost` where the example gets `run`, and call
   `const { reachable } = yield* pingHost({ host })`.
 - Only for an ability that needs `secrets`, `state` or `keepResults`, read about them in

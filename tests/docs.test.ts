@@ -6,7 +6,7 @@ import { Effect, Layer, Schema } from "effect";
 import { RunLog } from "suco/runs";
 import { AREAS } from "../.agents/abilities/_docs/areas.ts";
 import { CheckDocs } from "../.agents/abilities/check-docs/contract.ts";
-import { CheckDocsLive } from "../.agents/abilities/check-docs/live.ts";
+import { CheckDocsImplementation } from "../.agents/abilities/check-docs/run.ts";
 import { modulesOfProviders } from "../packages/cli/src/providers.ts";
 import {
   git,
@@ -20,7 +20,7 @@ const MAIN = join(ROOT, "packages/cli/src/main.ts");
 const checkDocs = CheckDocs.pipe(
   Effect.flatMap((check) => check({})),
   Effect.provide(
-    CheckDocsLive.layer.pipe(
+    CheckDocsImplementation.layer.pipe(
       Layer.provide([RunLog.layerNoop, BunServices.layer]),
     ),
   ),

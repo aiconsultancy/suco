@@ -92,7 +92,7 @@ export class Tally extends Ability("tally", {
 
 const TALLY_LIVE = `import { Effect } from "effect";
 import { Tally } from "./contract.ts";
-export const TallyLive = Tally.live(
+export const TallyImplementation = Tally.implement(
   Effect.succeed((_, { modify }) =>
     modify(({ total }) => {
       const next = { total: total + 1 };
@@ -115,7 +115,7 @@ class Machine {
     const tally = join(home, ".agents/abilities/tally");
     mkdirSync(tally, { recursive: true });
     writeFileSync(join(tally, "contract.ts"), TALLY_CONTRACT);
-    writeFileSync(join(tally, "live.ts"), TALLY_LIVE);
+    writeFileSync(join(tally, "run.ts"), TALLY_LIVE);
     this.#options = {
       cwd: directory,
       env: { HOME: home, XDG_STATE_HOME: join(home, ".local/state") },

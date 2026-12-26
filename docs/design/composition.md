@@ -17,7 +17,7 @@ of it is one trace.
 
 | Way to compose     | Form                                | Use it for                                    |
 | ------------------ | ----------------------------------- | --------------------------------------------- |
-| TypeScript ability | `contract.ts` and `live.ts`         | All that needs code. This exists.             |
+| TypeScript ability | `contract.ts` and `run.ts`          | All that needs code. This exists.             |
 | Declared workflow  | `workflow.yaml` or `workflow.jsonc` | Steps that repeat, and need no code           |
 | Ad hoc program     | JavaScript in the tool `code`       | A job for once, or one that needs calculation |
 
@@ -253,7 +253,7 @@ Suco builds nothing that Effect has:
 | Part                 | Effect                                                                  |
 | -------------------- | ----------------------------------------------------------------------- |
 | The file             | One `Schema`, which also gives the JSON Schema for editors              |
-| A workflow           | `Ability(...).live(...)`, as each other ability                         |
+| A workflow           | `Ability(...).implement(...)`, as each other ability                    |
 | `run` and `catch`    | The ability itself, and `Effect.catchTag`                               |
 | `each` and `atOnce`  | `Effect.forEach` with `concurrency`. What writes is `uninterruptible`   |
 | Session and trace    | `Context.Reference`, `Effect.annotateSpans` and `Effect.withParentSpan` |
@@ -263,7 +263,7 @@ Suco builds nothing that Effect has:
 
 ## Convert to TypeScript
 
-This is not built yet. A new command, `eject`, will write `contract.ts` and `live.ts` from a workflow, in the form of
+This is not built yet. A new command, `eject`, will write `contract.ts` and `run.ts` from a workflow, in the form of
 [`check-deploy`](../../examples/.agents/abilities/check-deploy). It goes one way only.
 
 ## Benchmark
