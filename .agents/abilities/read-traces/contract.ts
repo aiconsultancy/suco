@@ -19,7 +19,7 @@ export const Span = Schema.Struct({
 
 export class ReadTraces extends Ability("read-traces", {
   description:
-    "What did a program do, how long did each part take, and what failed? Gives the latest OpenTelemetry traces of a Aspire dashboard that runs on this computer, each as a tree.",
+    "What did a program do, how long did each part take, and what failed? Gives the latest OpenTelemetry traces of an Aspire dashboard that runs on this computer, each as a tree.",
   effect: "reads",
   input: {
     port: Schema.optionalKey(

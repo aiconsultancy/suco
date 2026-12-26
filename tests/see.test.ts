@@ -86,6 +86,7 @@ test("read-traces gives a tree, and its key to nobody else", async () => {
     "": () => Response.json(answerWith(SPANS)),
     "/none": () => new Response(null, { status: 404 }),
     "/moved": () => Response.redirect(other.url),
+    "/broken": () => Response.json({ title: "a bug" }, { status: 500 }),
     "/many": () =>
       Response.json(
         answerWith(
@@ -94,6 +95,7 @@ test("read-traces gives a tree, and its key to nobody else", async () => {
       ),
   };
   const nameOf: Readonly<Record<string, string>> = {
+    [`/${"3".repeat(32)}`]: "/broken",
     [`/${"0".repeat(32)}`]: "/none",
     [`/${"1".repeat(32)}`]: "/moved",
     [`/${"2".repeat(32)}`]: "/many",
@@ -165,11 +167,21 @@ test("read-traces gives a tree, and its key to nobody else", async () => {
   expect(
     await Effect.runPromise(read("right", { trace: "0".repeat(32) })),
   ).toEqual({ total: 0, traces: [] });
-  const moved = read("right", { trace: "1".repeat(32) });
-  expect(await moved.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
-    _tag: "TracesUnreadable",
-  });
+  for (const wrong of ["1", "3"]) {
+    const failing = read("right", { trace: wrong.repeat(32) });
+    expect(await failing.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
+      _tag: "TracesUnreadable",
+    });
+  }
   expect(stolen).toEqual([]);
+  await using shop = serve(() => new Response("Not here", { status: 404 }));
+  const noDashboard = ReadTraces.pipe(
+    Effect.flatMap((readTraces) => readTraces({ port: shop.port })),
+    Effect.provide(layerWith({})),
+  );
+  expect(await noDashboard.pipe(Effect.flip, Effect.runPromise)).toMatchObject({
+    reason: "There is no Aspire dashboard on this port",
+  });
   expect(
     await read("wrong").pipe(Effect.flip, Effect.runPromise),
   ).toMatchObject({
