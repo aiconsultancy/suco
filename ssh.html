@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Servers over SSH · Suco</title>
-    <meta name="description" content="Run a script on one or more hosts." />
+    <title>SSH · Suco</title>
+    <meta name="description" content="Run a script on one or more servers." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -73,12 +73,14 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
-<h2>Abilities for other systems</h2><ul><li><a href="servers.html" aria-current="page">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html" aria-current="page">SSH</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
-        <article><h1 id="servers-over-ssh">Servers over SSH</h1>
+        <article><h1 id="ssh">SSH</h1>
+<p>Suco does not have this ability built in. Add it first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add ssh
+</code></pre></div>
 <p><code>run-on-hosts</code> runs a shell script on one or more hosts over SSH, and returns the exit code and the output of
 each host. It works on 8 hosts at the same time, unless you set <code>atOnce</code>. A host that fails does not stop the others.</p>
 <div class="code"><pre><code><span class="word">suco</span> run run-on-hosts --input - &lt;&lt;<span class="text">'JSON'</span>
@@ -111,23 +113,15 @@ connect, so your script must not end with 255.</li>
 </ul>
 <h2 id="use-it-in-your-own-ability">Use it in your own ability<a class="anchor" href="#use-it-in-your-own-ability" aria-label="Link to this part">#</a></h2>
 <p>A script can do anything, so the effect of <code>run-on-hosts</code> is <code>destroys</code>. If your ability runs a script
-that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, and write <code>effect: &quot;reads&quot;</code> in its contract.</p>
-<h2 id="check-hosts-without-ssh">Check hosts without SSH<a class="anchor" href="#check-hosts-without-ssh" aria-label="Link to this part">#</a></h2>
-<div class="table"><table>
-<thead>
-<tr><th>Ability</th><th>What it does</th></tr>
-</thead>
-<tbody>
-<tr><td><code>ping-host</code></td><td>Says if one host answers a ping</td></tr>
-<tr><td><code>check-hosts</code></td><td>Pings the hosts in a config file, and writes a report</td></tr>
-<tr><td><code>watch-hosts</code></td><td>Pings hosts, and returns only <a href="state.html">what changed since the last call</a></td></tr>
-</tbody>
-</table></div>
+that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, which is built in, and write <code>effect: &quot;reads&quot;</code> in its contract.</p>
+<h2 id="without-ssh">Without SSH<a class="anchor" href="#without-ssh" aria-label="Link to this part">#</a></h2>
+<p><code>ping-host</code>, <code>check-hosts</code> and <code>watch-hosts</code> are built in. They only look if a host answers a ping, and need no
+access to it. See the <a href="catalogue.html">abilities catalogue</a>.</p>
 </article>
         <footer>
-          <nav aria-label="Next and previous page"><a rel="prev" href="github-pages.html"><span>Previous</span>GitHub Pages</a><a rel="next" href="proxmox.html"><span>Next</span>Proxmox</a></nav>
+          <nav aria-label="Next and previous page"><a rel="prev" href="proxmox.html"><span>Previous</span>Proxmox</a><a rel="next" href="commands.html"><span>Next</span>Commands</a></nav>
           <p>
-            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/servers.md">Change this page on GitHub</a>. These pages
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/ssh.md">Change this page on GitHub</a>. These pages
             describe the branch <code>main</code>, which can be newer than
             version 0.6.0.
           </p>
@@ -137,7 +131,7 @@ that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, an
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#how-it-connects">How it connects</a></li><li><a href="#how-to-read-the-result">How to read the result</a></li><li><a href="#use-it-in-your-own-ability">Use it in your own ability</a></li><li><a href="#check-hosts-without-ssh">Check hosts without SSH</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#how-it-connects">How it connects</a></li><li><a href="#how-to-read-the-result">How to read the result</a></li><li><a href="#use-it-in-your-own-ability">Use it in your own ability</a></li><li><a href="#without-ssh">Without SSH</a></li></ul></nav>
     </div>
   </body>
 </html>

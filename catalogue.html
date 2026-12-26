@@ -73,8 +73,7 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html" aria-current="page">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
-<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
@@ -120,71 +119,6 @@ import { CheckHosts, PingUnavailable } from &quot;suco/hosts&quot;;</code></pre>
 <p><b>Uses:</b> <a href="#write-file"><code>write-file</code></a></p>
 <p><b>In your own ability:</b></p><div class="code"><pre><code>import { FileExists, FileNotWritten } from &quot;suco/files&quot;;
 import { CreateAbility } from &quot;suco/workshop&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="writes">
-<summary><h3 id="create-linear-issue" data-ability>create-linear-issue <span class="effect writes">writes</span></h3>
-<span class="about">Create an issue in a Linear team. <code>team</code> is the key in its issue numbers, such as ENG. <code>description</code> is Markdown. After <code>LinearRequestFailed</code> the issue can exist, so do not repeat the call: use <code>ensure-linear-issue</code>.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>description</code></td><td>text (optional)</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>identifier</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>url</code></td><td>text</td></tr><tr><td><code>state</code></td><td>{ name, type }</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
-<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { CreateLinearIssue, LinearAccessDenied, LinearRequestFailed, LinearTeamNotFound } from &quot;suco/linear&quot;;
-import { SecretMissing } from &quot;suco&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="writes">
-<summary><h3 id="create-proxmox-snapshot" data-ability>create-proxmox-snapshot <span class="effect writes">writes</span></h3>
-<span class="about">Make a snapshot of a VM or container of a Proxmox VE cluster, for example before an upgrade. It is on the same disk as the guest, so it is no backup.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr><tr><td><code>description</code></td><td>text (optional)</td><td>What it is for</td></tr><tr><td><code>withMemory</code></td><td>yes or no (optional)</td><td>Only for a VM that runs: keep its memory too, so that it goes on from there</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshot</code></td><td>{ name, time, description, parent, withMemory }</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { CreateProxmoxSnapshot, GuestNotFound, ProxmoxFailed } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="destroys">
-<summary><h3 id="delete-proxmox-snapshot" data-ability>delete-proxmox-snapshot <span class="effect destroys">destroys</span></h3>
-<span class="about">Delete a snapshot of a VM or container of a Proxmox VE cluster. The guest itself stays as it is, but nobody can go back to that snapshot.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>deleted</code></td><td>{ name, time, description, parent, withMemory }</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code>, <code>SnapshotNotFound</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { DeleteProxmoxSnapshot, GuestNotFound, ProxmoxFailed, SnapshotNotFound } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="writes">
-<summary><h3 id="ensure-linear-issue" data-ability>ensure-linear-issue <span class="effect writes">writes</span></h3>
-<span class="about">Get the open issue with this title in a Linear team, or create it if there is none. Use it to report a problem that can occur again: a second report does not add a second issue.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>description</code></td><td>text (optional)</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>issue</code></td><td>{ identifier, title, url, state }</td></tr><tr><td><code>created</code></td><td>yes or no</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
-<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
-
-<p><b>Uses:</b> <a href="#find-linear-issues"><code>find-linear-issues</code></a>, <a href="#create-linear-issue"><code>create-linear-issue</code></a></p>
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { EnsureLinearIssue, LinearAccessDenied, LinearRequestFailed, LinearTeamNotFound } from &quot;suco/linear&quot;;
-import { SecretMissing } from &quot;suco&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="reads">
-<summary><h3 id="find-linear-issues" data-ability>find-linear-issues <span class="effect reads">reads</span></h3>
-<span class="about">List the issues of a Linear team, open and closed, newest first. <code>team</code> is the key in its issue numbers, such as ENG. Give <code>title</code> to get only the issues with that exact title, in upper or lower case. Set <code>openOnly</code> to leave out the completed, canceled and duplicate ones. A page has 50 issues: to get the next one, give <code>next</code> as <code>after</code>.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text (optional)</td></tr><tr><td><code>openOnly</code></td><td>yes or no (optional)</td></tr><tr><td><code>after</code></td><td>text (optional)</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>issues</code></td><td>list of { identifier, title, url, state }</td></tr><tr><td><code>next</code></td><td>text, or nothing</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
-<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { FindLinearIssues, LinearAccessDenied, LinearRequestFailed, LinearTeamNotFound } from &quot;suco/linear&quot;;
-import { SecretMissing } from &quot;suco&quot;;</code></pre></div>
 </details>
 <details class="ability" data-effect="reads">
 <summary><h3 id="find-repeated-work" data-ability>find-repeated-work <span class="effect reads">reads</span></h3>
@@ -235,32 +169,6 @@ import { SecretMissing } from &quot;suco&quot;;</code></pre></div>
 <p><b>In your own ability:</b></p><div class="code"><pre><code>import { PingHost, PingUnavailable } from &quot;suco/hosts&quot;;</code></pre></div>
 </details>
 <details class="ability" data-effect="reads">
-<summary><h3 id="read-proxmox-inventory" data-ability>read-proxmox-inventory <span class="effect reads">reads</span></h3>
-<span class="about">List the nodes, VMs, containers and storages of a Proxmox VE cluster, with their state, size and load. Asks one node over SSH, and changes nothing.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>addresses</code></td><td>yes or no (optional)</td><td>Also ask each guest that runs for its IP addresses. A VM needs the QEMU guest agent</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>cluster</code></td><td>{ name, quorate }, or nothing</td><td>Null for a node without a cluster</td></tr><tr><td><code>nodes</code></td><td>list of { name, online, address, cpus, cpuLoad, memory, disk }</td><td></td></tr><tr><td><code>guests</code></td><td>list of { id, node, kind, name, status, template, tags, cpus, cpuLoad, memory, diskBytes, addresses }</td><td></td></tr><tr><td><code>storages</code></td><td>list of { name, node, kind, shared, status, disk }</td><td></td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>ProxmoxFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { ProxmoxFailed, ReadProxmoxInventory } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="reads">
-<summary><h3 id="read-proxmox-snapshots" data-ability>read-proxmox-snapshots <span class="effect reads">reads</span></h3>
-<span class="about">List the snapshots of a VM or container of a Proxmox VE cluster, oldest first. It changes nothing.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshots</code></td><td>list of { name, time, description, parent, withMemory }</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { GuestNotFound, ProxmoxFailed, ReadProxmoxSnapshots } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="reads">
 <summary><h3 id="read-results" data-ability>read-results <span class="effect reads">reads</span></h3>
 <span class="about">Read what an ability returned before in this project, with the input and the time of each call, oldest first. Use it to compare with an earlier result, or to not do the same work again. Gives the last result, or the last ones if you set <code>limit</code>. Only an ability with <code>keepResults</code> in its contract keeps them.</span></summary>
 
@@ -284,58 +192,6 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 
 
 <p><b>In your own ability:</b></p><div class="code"><pre><code>import { FileNotWritten, ReplaceFile } from &quot;suco/files&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="destroys">
-<summary><h3 id="restore-proxmox-snapshot" data-ability>restore-proxmox-snapshot <span class="effect destroys">destroys</span></h3>
-<span class="about">Put a VM or container of a Proxmox VE cluster back to one of its snapshots. All that changed in it since then is lost. After that it is off, unless you set <code>start</code> or the snapshot has the memory of a VM.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr><tr><td><code>start</code></td><td>yes or no (optional)</td><td>Start it after that</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshot</code></td><td>{ name, time, description, parent, withMemory }</td></tr><tr><td><code>status</code></td><td>text</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code>, <code>SnapshotNotFound</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { GuestNotFound, ProxmoxFailed, RestoreProxmoxSnapshot, SnapshotNotFound } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="destroys">
-<summary><h3 id="run-on-hosts" data-ability>run-on-hosts <span class="effect destroys">destroys</span></h3>
-<span class="about">Run a shell script on one or more hosts over SSH, at the same time, and give the exit code and the output of each. The script is run with <code>sh</code>. A host that fails or does not answer does not stop the others.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>hosts</code></td><td>list of { name, address, user, port, identityFile, identityAgent, hostKeys, acceptNewHostKey }</td><td></td></tr><tr><td><code>script</code></td><td>text</td><td>The text of the script. It gets no stdin</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>Run it as root, with a sudo that needs no password</td></tr><tr><td><code>okExitCodes</code></td><td>list of number (optional)</td><td>The exit codes that are ok. Default: 0</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>The most time for each host. Default: 300</td></tr><tr><td><code>atOnce</code></td><td>number (optional)</td><td>How many hosts at the same time. Default: 8</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>results</code></td><td>list of { name, ok, exitCode, stdout, stderr, problem }</td><td></td></tr><tr><td><code>failed</code></td><td>list of text</td><td>The names of the hosts whose result is not ok</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { RunOnHosts } from &quot;suco/hosts&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="writes">
-<summary><h3 id="start-proxmox-guest" data-ability>start-proxmox-guest <span class="effect writes">writes</span></h3>
-<span class="about">Start a VM or container of a Proxmox VE cluster, and wait until it runs. Give its number or its exact name.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td></td></tr><tr><td><code>name</code></td><td>text</td><td></td></tr><tr><td><code>node</code></td><td>text</td><td></td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td><td></td></tr><tr><td><code>changed</code></td><td>yes or no</td><td>False if it was so already</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { GuestNotFound, ProxmoxFailed, StartProxmoxGuest } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
-</details>
-<details class="ability" data-effect="destroys">
-<summary><h3 id="stop-proxmox-guest" data-ability>stop-proxmox-guest <span class="effect destroys">destroys</span></h3>
-<span class="about">Shut down a VM or container of a Proxmox VE cluster, and wait until it is off. What it does for others is then not there. With <code>force</code>, a guest that does not stop by itself loses what it has not written.</span></summary>
-
-<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>force</code></td><td>yes or no (optional)</td><td>Turn it off if it has not stopped after 3 minutes. Proxmox always does that if HA manages the guest</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td></td></tr><tr><td><code>name</code></td><td>text</td><td></td></tr><tr><td><code>node</code></td><td>text</td><td></td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td><td></td></tr><tr><td><code>changed</code></td><td>yes or no</td><td>False if it was so already</td></tr></tbody></table></div>
-<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
-
-
-
-<p><b>In your own ability:</b></p><div class="code"><pre><code>import { GuestNotFound, ProxmoxFailed, StopProxmoxGuest } from &quot;suco/proxmox&quot;;
-import { CommandFailed } from &quot;suco/commands&quot;;</code></pre></div>
 </details>
 <details class="ability" data-effect="reads">
 <summary><h3 id="validate-config" data-ability>validate-config <span class="effect reads">reads</span></h3>
@@ -387,6 +243,141 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 
 
 </details></section>
+<section><h2 id="add-linear">Add <code>linear</code><a class="anchor" href="#add-linear" aria-label="Link to this part">#</a></h2>
+<details class="ability" data-effect="writes">
+<summary><h3 id="create-linear-issue" data-ability>create-linear-issue <span class="effect writes">writes</span></h3>
+<span class="about">Create an issue in a Linear team. <code>team</code> is the key in its issue numbers, such as ENG. <code>description</code> is Markdown. After <code>LinearRequestFailed</code> the issue can exist, so do not repeat the call: use <code>ensure-linear-issue</code>.</span></summary>
+<p><b>Get it:</b> <code>suco add linear</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>description</code></td><td>text (optional)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>identifier</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>url</code></td><td>text</td></tr><tr><td><code>state</code></td><td>{ name, type }</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
+<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
+
+
+
+</details>
+<details class="ability" data-effect="writes">
+<summary><h3 id="ensure-linear-issue" data-ability>ensure-linear-issue <span class="effect writes">writes</span></h3>
+<span class="about">Get the open issue with this title in a Linear team, or create it if there is none. Use it to report a problem that can occur again: a second report does not add a second issue.</span></summary>
+<p><b>Get it:</b> <code>suco add linear</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text</td></tr><tr><td><code>description</code></td><td>text (optional)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>issue</code></td><td>{ identifier, title, url, state }</td></tr><tr><td><code>created</code></td><td>yes or no</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
+<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
+
+<p><b>Uses:</b> <a href="#find-linear-issues"><code>find-linear-issues</code></a>, <a href="#create-linear-issue"><code>create-linear-issue</code></a></p>
+
+</details>
+<details class="ability" data-effect="reads">
+<summary><h3 id="find-linear-issues" data-ability>find-linear-issues <span class="effect reads">reads</span></h3>
+<span class="about">List the issues of a Linear team, open and closed, newest first. <code>team</code> is the key in its issue numbers, such as ENG. Give <code>title</code> to get only the issues with that exact title, in upper or lower case. Set <code>openOnly</code> to leave out the completed, canceled and duplicate ones. A page has 50 issues: to get the next one, give <code>next</code> as <code>after</code>.</span></summary>
+<p><b>Get it:</b> <code>suco add linear</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th></tr></thead><tbody><tr><td><code>team</code></td><td>text</td></tr><tr><td><code>title</code></td><td>text (optional)</td></tr><tr><td><code>openOnly</code></td><td>yes or no (optional)</td></tr><tr><td><code>after</code></td><td>text (optional)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>issues</code></td><td>list of { identifier, title, url, state }</td></tr><tr><td><code>next</code></td><td>text, or nothing</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>SecretMissing</code>, <code>LinearAccessDenied</code>, <code>LinearRequestFailed</code>, <code>LinearTeamNotFound</code></p>
+<p><b>Secrets:</b> <code>LINEAR_API_KEY</code>, a personal API key of Linear, from Settings &gt; Security &amp; access</p>
+
+
+
+</details></section>
+<section><h2 id="add-proxmox">Add <code>proxmox</code><a class="anchor" href="#add-proxmox" aria-label="Link to this part">#</a></h2>
+<details class="ability" data-effect="writes">
+<summary><h3 id="create-proxmox-snapshot" data-ability>create-proxmox-snapshot <span class="effect writes">writes</span></h3>
+<span class="about">Make a snapshot of a VM or container of a Proxmox VE cluster, for example before an upgrade. It is on the same disk as the guest, so it is no backup.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr><tr><td><code>description</code></td><td>text (optional)</td><td>What it is for</td></tr><tr><td><code>withMemory</code></td><td>yes or no (optional)</td><td>Only for a VM that runs: keep its memory too, so that it goes on from there</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshot</code></td><td>{ name, time, description, parent, withMemory }</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="destroys">
+<summary><h3 id="delete-proxmox-snapshot" data-ability>delete-proxmox-snapshot <span class="effect destroys">destroys</span></h3>
+<span class="about">Delete a snapshot of a VM or container of a Proxmox VE cluster. The guest itself stays as it is, but nobody can go back to that snapshot.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>deleted</code></td><td>{ name, time, description, parent, withMemory }</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code>, <code>SnapshotNotFound</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="reads">
+<summary><h3 id="read-proxmox-inventory" data-ability>read-proxmox-inventory <span class="effect reads">reads</span></h3>
+<span class="about">List the nodes, VMs, containers and storages of a Proxmox VE cluster, with their state, size and load. Asks one node over SSH, and changes nothing.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>addresses</code></td><td>yes or no (optional)</td><td>Also ask each guest that runs for its IP addresses. A VM needs the QEMU guest agent</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>cluster</code></td><td>{ name, quorate }, or nothing</td><td>Null for a node without a cluster</td></tr><tr><td><code>nodes</code></td><td>list of { name, online, address, cpus, cpuLoad, memory, disk }</td><td></td></tr><tr><td><code>guests</code></td><td>list of { id, node, kind, name, status, template, tags, cpus, cpuLoad, memory, diskBytes, addresses }</td><td></td></tr><tr><td><code>storages</code></td><td>list of { name, node, kind, shared, status, disk }</td><td></td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>ProxmoxFailed</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="reads">
+<summary><h3 id="read-proxmox-snapshots" data-ability>read-proxmox-snapshots <span class="effect reads">reads</span></h3>
+<span class="about">List the snapshots of a VM or container of a Proxmox VE cluster, oldest first. It changes nothing.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshots</code></td><td>list of { name, time, description, parent, withMemory }</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="destroys">
+<summary><h3 id="restore-proxmox-snapshot" data-ability>restore-proxmox-snapshot <span class="effect destroys">destroys</span></h3>
+<span class="about">Put a VM or container of a Proxmox VE cluster back to one of its snapshots. All that changed in it since then is lost. After that it is off, unless you set <code>start</code> or the snapshot has the memory of a VM.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>snapshot</code></td><td>text</td><td>Letters, digits, <code>_</code> and <code>-</code>, such as <code>before-upgrade</code></td></tr><tr><td><code>start</code></td><td>yes or no (optional)</td><td>Start it after that</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td></tr><tr><td><code>name</code></td><td>text</td></tr><tr><td><code>node</code></td><td>text</td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td></tr><tr><td><code>snapshot</code></td><td>{ name, time, description, parent, withMemory }</td></tr><tr><td><code>status</code></td><td>text</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code>, <code>SnapshotNotFound</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="writes">
+<summary><h3 id="start-proxmox-guest" data-ability>start-proxmox-guest <span class="effect writes">writes</span></h3>
+<span class="about">Start a VM or container of a Proxmox VE cluster, and wait until it runs. Give its number or its exact name.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td></td></tr><tr><td><code>name</code></td><td>text</td><td></td></tr><tr><td><code>node</code></td><td>text</td><td></td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td><td></td></tr><tr><td><code>changed</code></td><td>yes or no</td><td>False if it was so already</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="destroys">
+<summary><h3 id="stop-proxmox-guest" data-ability>stop-proxmox-guest <span class="effect destroys">destroys</span></h3>
+<span class="about">Shut down a VM or container of a Proxmox VE cluster, and wait until it is off. What it does for others is then not there. With <code>force</code>, a guest that does not stop by itself loses what it has not written.</span></summary>
+<p><b>Get it:</b> <code>suco add proxmox</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>address</code></td><td>text</td><td>Its name, IP address, or alias in ~/.ssh/config</td></tr><tr><td><code>user</code></td><td>text (optional)</td><td>The user to log in as</td></tr><tr><td><code>port</code></td><td>number (optional)</td><td>The port of SSH</td></tr><tr><td><code>identityFile</code></td><td>text (optional)</td><td>The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried</td></tr><tr><td><code>identityAgent</code></td><td>text (optional)</td><td>The socket of the SSH agent that has the key</td></tr><tr><td><code>hostKeys</code></td><td>list of text (optional)</td><td>The public keys that the host can have, such as <code>ssh-ed25519 AAAA…</code>. With any other key, the script does not run</td></tr><tr><td><code>acceptNewHostKey</code></td><td>yes or no (optional)</td><td>Trust the key of a host that this computer does not know yet</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>If the user is not root: ask as root, with a sudo that needs no password</td></tr><tr><td><code>guest</code></td><td>number, or text</td><td>The number of the VM or container, or its exact name if only one has it</td></tr><tr><td><code>force</code></td><td>yes or no (optional)</td><td>Turn it off if it has not stopped after 3 minutes. Proxmox always does that if HA manages the guest</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>id</code></td><td>number</td><td></td></tr><tr><td><code>name</code></td><td>text</td><td></td></tr><tr><td><code>node</code></td><td>text</td><td></td></tr><tr><td><code>kind</code></td><td>&quot;container&quot; or &quot;vm&quot;</td><td></td></tr><tr><td><code>changed</code></td><td>yes or no</td><td>False if it was so already</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code>, <code>GuestNotFound</code>, <code>ProxmoxFailed</code></p>
+
+
+
+
+</details></section>
+<section><h2 id="add-ssh">Add <code>ssh</code><a class="anchor" href="#add-ssh" aria-label="Link to this part">#</a></h2>
+<details class="ability" data-effect="destroys">
+<summary><h3 id="run-on-hosts" data-ability>run-on-hosts <span class="effect destroys">destroys</span></h3>
+<span class="about">Run a shell script on one or more hosts over SSH, at the same time, and give the exit code and the output of each. The script is run with <code>sh</code>. A host that fails or does not answer does not stop the others.</span></summary>
+<p><b>Get it:</b> <code>suco add ssh</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>hosts</code></td><td>list of { name, address, user, port, identityFile, identityAgent, hostKeys, acceptNewHostKey }</td><td></td></tr><tr><td><code>script</code></td><td>text</td><td>The text of the script. It gets no stdin</td></tr><tr><td><code>sudo</code></td><td>yes or no (optional)</td><td>Run it as root, with a sudo that needs no password</td></tr><tr><td><code>okExitCodes</code></td><td>list of number (optional)</td><td>The exit codes that are ok. Default: 0</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>The most time for each host. Default: 300</td></tr><tr><td><code>atOnce</code></td><td>number (optional)</td><td>How many hosts at the same time. Default: 8</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>results</code></td><td>list of { name, ok, exitCode, stdout, stderr, problem }</td><td></td></tr><tr><td><code>failed</code></td><td>list of text</td><td>The names of the hosts whose result is not ok</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>CommandFailed</code></p>
+
+
+
+
+</details></section>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="concepts.html"><span>Previous</span>Concepts</a><a rel="next" href="code.html"><span>Next</span>Combine abilities in code</a></nav>
@@ -401,7 +392,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#built-in">Built in</a></li><li><a class="deep" href="#check-hosts">check-hosts</a></li><li><a class="deep" href="#create-ability">create-ability</a></li><li><a class="deep" href="#create-linear-issue">create-linear-issue</a></li><li><a class="deep" href="#create-proxmox-snapshot">create-proxmox-snapshot</a></li><li><a class="deep" href="#delete-proxmox-snapshot">delete-proxmox-snapshot</a></li><li><a class="deep" href="#ensure-linear-issue">ensure-linear-issue</a></li><li><a class="deep" href="#find-linear-issues">find-linear-issues</a></li><li><a class="deep" href="#find-repeated-work">find-repeated-work</a></li><li><a class="deep" href="#find-shared-abilities">find-shared-abilities</a></li><li><a class="deep" href="#inspect-runs">inspect-runs</a></li><li><a class="deep" href="#ping-host">ping-host</a></li><li><a class="deep" href="#read-proxmox-inventory">read-proxmox-inventory</a></li><li><a class="deep" href="#read-proxmox-snapshots">read-proxmox-snapshots</a></li><li><a class="deep" href="#read-results">read-results</a></li><li><a class="deep" href="#replace-file">replace-file</a></li><li><a class="deep" href="#restore-proxmox-snapshot">restore-proxmox-snapshot</a></li><li><a class="deep" href="#run-on-hosts">run-on-hosts</a></li><li><a class="deep" href="#start-proxmox-guest">start-proxmox-guest</a></li><li><a class="deep" href="#stop-proxmox-guest">stop-proxmox-guest</a></li><li><a class="deep" href="#validate-config">validate-config</a></li><li><a class="deep" href="#watch-hosts">watch-hosts</a></li><li><a class="deep" href="#write-file">write-file</a></li><li><a href="#add-github-pages">Add github-pages</a></li><li><a class="deep" href="#publish-github-pages">publish-github-pages</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#built-in">Built in</a></li><li><a class="deep" href="#check-hosts">check-hosts</a></li><li><a class="deep" href="#create-ability">create-ability</a></li><li><a class="deep" href="#find-repeated-work">find-repeated-work</a></li><li><a class="deep" href="#find-shared-abilities">find-shared-abilities</a></li><li><a class="deep" href="#inspect-runs">inspect-runs</a></li><li><a class="deep" href="#ping-host">ping-host</a></li><li><a class="deep" href="#read-results">read-results</a></li><li><a class="deep" href="#replace-file">replace-file</a></li><li><a class="deep" href="#validate-config">validate-config</a></li><li><a class="deep" href="#watch-hosts">watch-hosts</a></li><li><a class="deep" href="#write-file">write-file</a></li><li><a href="#add-github-pages">Add github-pages</a></li><li><a class="deep" href="#publish-github-pages">publish-github-pages</a></li><li><a href="#add-linear">Add linear</a></li><li><a class="deep" href="#create-linear-issue">create-linear-issue</a></li><li><a class="deep" href="#ensure-linear-issue">ensure-linear-issue</a></li><li><a class="deep" href="#find-linear-issues">find-linear-issues</a></li><li><a href="#add-proxmox">Add proxmox</a></li><li><a class="deep" href="#create-proxmox-snapshot">create-proxmox-snapshot</a></li><li><a class="deep" href="#delete-proxmox-snapshot">delete-proxmox-snapshot</a></li><li><a class="deep" href="#read-proxmox-inventory">read-proxmox-inventory</a></li><li><a class="deep" href="#read-proxmox-snapshots">read-proxmox-snapshots</a></li><li><a class="deep" href="#restore-proxmox-snapshot">restore-proxmox-snapshot</a></li><li><a class="deep" href="#start-proxmox-guest">start-proxmox-guest</a></li><li><a class="deep" href="#stop-proxmox-guest">stop-proxmox-guest</a></li><li><a href="#add-ssh">Add ssh</a></li><li><a class="deep" href="#run-on-hosts">run-on-hosts</a></li></ul></nav>
     </div>
   </body>
 </html>

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Add abilities · Suco</title>
-    <meta name="description" content="Get more abilities of Suco, and those of other people." />
+    <meta name="description" content="Get first-party abilities, and those of other people." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -73,16 +73,16 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html" aria-current="page">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
-<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="add-abilities">Add abilities</h1>
 <p><code>suco add</code> copies abilities to <code>~/.agents/abilities</code>, so that you can use them in all your projects. An agent
 that is already connected sees them after it starts Suco again.</p>
-<h2 id="abilities-of-suco">Abilities of Suco<a class="anchor" href="#abilities-of-suco" aria-label="Link to this part">#</a></h2>
-<p>Some abilities are only for people who use a certain system, so they are not built in. Add them by a name:</p>
+<h2 id="first-party-abilities">First-party abilities<a class="anchor" href="#first-party-abilities" aria-label="Link to this part">#</a></h2>
+<p>These come from the makers of Suco. They are only for people who use a certain system, so they are not built
+in. Add them by a name:</p>
 <div class="code"><pre><code><span class="word">suco</span> add github-pages
 </code></pre></div>
 <p>They fit the version of Suco that you have. After an update of Suco, run the command again to update them too.</p>
@@ -92,6 +92,9 @@ that is already connected sees them after it starts Suco again.</p>
 </thead>
 <tbody>
 <tr><td><code>github-pages</code></td><td><a href="github-pages.html">Publish a static website</a></td></tr>
+<tr><td><code>linear</code></td><td><a href="linear.html">Find and create issues</a></td></tr>
+<tr><td><code>proxmox</code></td><td><a href="proxmox.html">List, start, stop and snapshot virtual machines and containers</a></td></tr>
+<tr><td><code>ssh</code></td><td><a href="ssh.html">Run a script on one or more servers</a></td></tr>
 </tbody>
 </table></div>
 <h2 id="abilities-of-other-people">Abilities of other people<a class="anchor" href="#abilities-of-other-people" aria-label="Link to this part">#</a></h2>
@@ -130,7 +133,7 @@ namespace.</li>
 <li>The <code>~</code> before a user of SourceHut is left out.</li>
 <li>If the owner has a character that is not a letter, a digit or a single hyphen, <code>add</code> stops. Clone the
 repository, and add its path instead.</li>
-<li>Your own abilities, those of Suco, those of a project, and those that you add from a path have no namespace.</li>
+<li>Your own abilities, first-party abilities, those of a project, and those that you add from a path have no namespace.</li>
 </ul>
 <p>An agent sees <code>laranja_say-hello</code>, because the name of an MCP tool cannot have a <code>/</code>.</p>
 <h2 id="update-or-remove-an-ability">Update or remove an ability<a class="anchor" href="#update-or-remove-an-ability" aria-label="Link to this part">#</a></h2>
@@ -159,7 +162,7 @@ you used the Subspace abilities that were in Suco before, read the <a href="subs
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#abilities-of-suco">Abilities of Suco</a></li><li><a href="#abilities-of-other-people">Abilities of other people</a></li><li><a href="#add-them-to-a-project">Add them to a project</a></li><li><a href="#find-abilities-to-add">Find abilities to add</a></li><li><a href="#namespaces">Namespaces</a></li><li><a href="#update-or-remove-an-ability">Update or remove an ability</a></li><li><a href="#collections">Collections</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#first-party-abilities">First-party abilities</a></li><li><a href="#abilities-of-other-people">Abilities of other people</a></li><li><a href="#add-them-to-a-project">Add them to a project</a></li><li><a href="#find-abilities-to-add">Find abilities to add</a></li><li><a href="#namespaces">Namespaces</a></li><li><a href="#update-or-remove-an-ability">Update or remove an ability</a></li><li><a href="#collections">Collections</a></li></ul></nav>
     </div>
   </body>
 </html>

@@ -73,14 +73,16 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>Abilities you can add</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li></ul>
-<h2>Abilities for other systems</h2><ul><li><a href="servers.html">Servers over SSH</a></li><li><a href="proxmox.html" aria-current="page">Proxmox</a></li><li><a href="linear.html">Linear</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html" aria-current="page">Proxmox</a></li><li><a href="ssh.html">SSH</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="proxmox">Proxmox</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add proxmox
+</code></pre></div>
 <p>These abilities work with a Proxmox VE cluster. They connect to one node with
-<a href="servers.html#how-it-connects">SSH</a> and call <code>pvesh</code> there, so they need no API token. That node passes a
+<a href="ssh.html#how-it-connects">SSH</a> and call <code>pvesh</code> there, so they need no API token. That node passes a
 request on to the other nodes.</p>
 <h2 id="list-what-is-there">List what is there<a class="anchor" href="#list-what-is-there" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run read-proxmox-inventory --input <span class="text">'{&quot;address&quot;:&quot;pve1&quot;,&quot;user&quot;:&quot;root&quot;}'</span>
@@ -117,7 +119,7 @@ you try again.</p>
 <p>A snapshot is on the same disk as the guest, so it is not a backup.</p>
 </article>
         <footer>
-          <nav aria-label="Next and previous page"><a rel="prev" href="servers.html"><span>Previous</span>Servers over SSH</a><a rel="next" href="linear.html"><span>Next</span>Linear</a></nav>
+          <nav aria-label="Next and previous page"><a rel="prev" href="linear.html"><span>Previous</span>Linear</a><a rel="next" href="ssh.html"><span>Next</span>SSH</a></nav>
           <p>
             <a href="https://github.com/aiconsultancy/suco/edit/main/docs/proxmox.md">Change this page on GitHub</a>. These pages
             describe the branch <code>main</code>, which can be newer than
