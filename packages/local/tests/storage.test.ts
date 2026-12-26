@@ -15,11 +15,14 @@ import {
 } from "effect";
 import { SecureRandom } from "effect/crypto";
 import {
+  CurrentCaller,
   RecordedAbility,
   RootRunId,
   RunId,
   RunLog,
-  type RunNode,
+  RunNode,
+  type RunQuery,
+  type StoredRun,
 } from "suco/runs";
 import { DatabaseFailed } from "../src/errors.ts";
 import { openDatabase } from "../src/internal/database.ts";
@@ -44,7 +47,7 @@ const inDir = <A, E>(
 const manyRuns = RunLog.pipe(
   Effect.flatMap((log) =>
     Effect.replicateEffect(log.record("work", Effect.void), 1_500).pipe(
-      Effect.andThen(log.recent("work")),
+      Effect.andThen(log.recent({ ability: "work" })),
     ),
   ),
 );
@@ -66,16 +69,16 @@ test(
         yield* Effect.gen(function* () {
           const log = yield* RunLog;
           yield* log.record("before", Effect.void);
-          expect(yield* log.recent("before")).toHaveLength(1);
+          expect(yield* log.recent({ ability: "before" })).toHaveLength(1);
           const db = new Database(file);
           db.exec("DROP TABLE runs");
           db.close();
           expect(yield* log.record("after", Effect.succeed("done"))).toBe(
             "done",
           );
-          expect((yield* Effect.flip(log.recent("before")))._tag).toBe(
-            "RunHistoryUnavailable",
-          );
+          expect(
+            (yield* Effect.flip(log.recent({ ability: "before" })))._tag,
+          ).toBe("RunHistoryUnavailable");
         }).pipe(
           Effect.provide(
             historyIn(dir).pipe(Layer.provide(Logger.layer([logger]))),
@@ -93,7 +96,7 @@ test(
         yield* Effect.gen(function* () {
           const log = yield* RunLog;
           yield* log.record("work", Effect.void);
-          expect(yield* log.recent("work")).toHaveLength(1);
+          expect(yield* log.recent({ ability: "work" })).toHaveLength(1);
           const lock = new Database(file2);
           lock.exec("BEGIN IMMEDIATE");
           const [time] = yield* log
@@ -103,14 +106,14 @@ test(
           yield* log
             .record("work", Effect.void)
             .pipe(Effect.replicateEffect(9));
-          expect((yield* Effect.flip(log.recent("work")))._tag).toBe(
-            "RunHistoryUnavailable",
-          );
+          expect(
+            (yield* Effect.flip(log.recent({ ability: "work" })))._tag,
+          ).toBe("RunHistoryUnavailable");
           lock.exec("ROLLBACK");
           lock.close();
           yield* log.record("later", Effect.void);
-          expect(yield* log.recent("later")).toHaveLength(1);
-          expect(yield* log.recent("work")).toHaveLength(5);
+          expect(yield* log.recent({ ability: "later" })).toHaveLength(1);
+          expect(yield* log.recent({ ability: "work" })).toHaveLength(5);
 
           const blocker = yield* Effect.acquireRelease(
             Effect.sync(() => new Database(file2)),
@@ -149,7 +152,7 @@ test(
         );
         yield* Effect.promise(() => other.stdout.getReader().read());
         const shown = log
-          .recent("endless")
+          .recent({ ability: "endless" })
           .pipe(
             Effect.repeat({ until: (runs) => runs.length > 0 }),
             Effect.timeout("2 seconds"),
@@ -175,20 +178,20 @@ test(
         const run = log.record("work", Effect.void);
         const sample = writtenFor(
           run.pipe(
-            Effect.andThen(log.recent("nothing")),
+            Effect.andThen(log.recent({ ability: "nothing" })),
             Effect.replicateEffect(20),
           ),
         );
         const afterMany = run.pipe(
           Effect.replicateEffect(3_000),
-          Effect.andThen(log.recent("nothing")),
+          Effect.andThen(log.recent({ ability: "nothing" })),
           Effect.andThen(sample),
         );
         yield* log.record("rare", Effect.void);
         const first = yield* sample;
         expect(first).toBeGreaterThan(0);
         expect(yield* afterMany).toBeLessThan(2 * first);
-        expect(yield* log.recent("rare")).toHaveLength(1);
+        expect(yield* log.recent({ ability: "rare" })).toHaveLength(1);
         expect(yield* log.record("wide", afterMany)).toBeLessThan(2 * first);
       }).pipe(Effect.scoped, Effect.provide(historyIn(dir))),
     ),
@@ -214,14 +217,14 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
           .record("work", log.record("step", Effect.void))
           .pipe(
             Effect.replicateEffect(1_000),
-            Effect.andThen(log.recent("work")),
+            Effect.andThen(log.recent({ ability: "work" })),
           );
         const db = new Database(`${dir}/history.sqlite`);
         const sizes = yield* Effect.forEach([1, 2, 3], () =>
           Effect.gen(function* () {
             const runs = yield* fill;
             expect(runs.map((r) => r.steps.length)).toEqual([2, 2, 2, 2, 2]);
-            expect(yield* log.recent("first")).toEqual([]);
+            expect(yield* log.recent({ ability: "first" })).toEqual([]);
             db.query("PRAGMA wal_checkpoint(TRUNCATE)").get();
             return Bun.file(`${dir}/history.sqlite`).size;
           }),
@@ -233,18 +236,18 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
           ),
         );
         expect(Math.max(...sizes)).toBeLessThan(2 * maxBytes);
-        expect(yield* log.recent("long")).toMatchObject([
+        expect(yield* log.recent({ ability: "long" })).toMatchObject([
           { steps: [{ status: "running" }] },
         ]);
         yield* Deferred.succeed(end, undefined);
         yield* Fiber.join(long);
-        expect(yield* log.recent("long")).toMatchObject([
+        expect(yield* log.recent({ ability: "long" })).toMatchObject([
           { steps: [{ status: "succeeded" }] },
         ]);
 
         const step = log.record("step", Effect.void);
         yield* log.record("wide", Effect.replicateEffect(step, 1_500));
-        const [wide] = yield* log.recent("wide");
+        const [wide] = yield* log.recent({ ability: "wide" });
         expect(wide?.steps).toHaveLength(1_501);
         expect(wide?.steps[0]).toMatchObject({ status: "succeeded" });
       }).pipe(Effect.provide(historyIn(dir, maxBytes)));
@@ -270,7 +273,9 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
           startedAt: DateTime.Utc,
         ) {
           const id = yield* random.uuidV7();
-          const run: RunNode = {
+          const run: StoredRun = {
+            session: null,
+            trace: null,
             runId: RunId.make(id),
             rootId: RootRunId.make(id),
             parentId: null,
@@ -287,12 +292,12 @@ test("compaction caps file size, leaves old history-1.sqlite alone, and evicts s
         expect(
           yield* manyRuns.pipe(Effect.provide(historyIn(staleDir, maxBytes))),
         ).toHaveLength(5);
-        expect(yield* store.latest("killed")).toEqual([]);
-        expect(yield* store.latest("new")).toHaveLength(1);
+        expect(yield* store.latest({ ability: "killed" })).toEqual([]);
+        expect(yield* store.latest({ ability: "new" })).toHaveLength(1);
 
         yield* start("endless", now).pipe(Effect.replicateEffect(2_000));
-        expect(yield* store.latest("endless")).toHaveLength(5);
-        expect(yield* store.latest("new")).toEqual([]);
+        expect(yield* store.latest({ ability: "endless" })).toHaveLength(5);
+        expect(yield* store.latest({ ability: "new" })).toEqual([]);
         expect(Bun.file(`${staleDir}/history.sqlite`).size).toBeLessThan(
           200_000,
         );
@@ -311,9 +316,9 @@ test("a history without space still shows the last run", () =>
       const log = yield* RunLog;
       for (const name of ["one", "two"]) {
         yield* log.record(name, Effect.void);
-        expect(yield* log.recent(name)).toHaveLength(1);
+        expect(yield* log.recent({ ability: name })).toHaveLength(1);
       }
-      expect(yield* log.recent("one")).toEqual([]);
+      expect(yield* log.recent({ ability: "one" })).toEqual([]);
     }).pipe(Effect.provide(historyIn(dir, 1))),
   ));
 
@@ -346,7 +351,7 @@ test("a non-lock store failure loses only the batch that failed", () =>
       const fail = yield* Deferred.make<void>();
       const store = Layer.succeed(RunStore, {
         apply: Effect.fnUntraced(function* (
-          take: () => ReadonlyArray<RunNode>,
+          take: () => ReadonlyArray<StoredRun>,
         ) {
           const changes = take();
           if (!(yield* Deferred.isDone(fail))) {
@@ -364,7 +369,7 @@ test("a non-lock store failure loses only the batch that failed", () =>
         yield* Deferred.await(taken);
         yield* log.record("kept", Effect.void);
         yield* Deferred.succeed(fail, undefined);
-        yield* log.recent("kept");
+        yield* log.recent({ ability: "kept" });
       }).pipe(
         Effect.provide(
           recorderLayer.pipe(
@@ -475,3 +480,102 @@ test(
     ),
   25_000,
 );
+
+/** The history of Suco 0.4, which did not know who called. */
+const OLD = `
+  CREATE TABLE runs (
+    rootId TEXT NOT NULL, runId TEXT NOT NULL, parentId TEXT,
+    ability TEXT NOT NULL, startedAt TEXT NOT NULL, status TEXT NOT NULL,
+    reason TEXT, PRIMARY KEY (rootId, runId)
+  ) WITHOUT ROWID;
+  INSERT INTO runs VALUES
+    ('0', '0', NULL, 'work', '2026-01-01T00:00:00.000Z', 'succeeded', NULL);
+`;
+
+test("a session and a name find their runs, also beside an old history", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const before = new Database(`${dir}/history.sqlite`);
+      before.exec(OLD);
+      before.close();
+      yield* Effect.gen(function* () {
+        const log = yield* RunLog;
+        const record = (
+          ability: string,
+          session: string | null,
+          trace: string | null,
+        ) =>
+          log
+            .record(ability, log.record("step", Effect.void))
+            .pipe(Effect.provideService(CurrentCaller, { session, trace }));
+        yield* record("work", "a", "release");
+        yield* record("work", "b", "release");
+        yield* record("check", "a", null);
+        yield* record("check", null, null);
+        const found = (query: RunQuery) =>
+          log
+            .recent(query)
+            .pipe(
+              Effect.map((runs) =>
+                runs.map(({ session, trace, steps }) => [
+                  steps.map(({ ability }) => ability).join(" "),
+                  session,
+                  trace,
+                ]),
+              ),
+            );
+        const old = ["work", null, null];
+        const first = ["work step", "a", "release"];
+        const second = ["work step", "b", "release"];
+        const check = ["check step", "a", null];
+        const last = ["check step", null, null];
+        expect(yield* found({})).toEqual([old, first, second, check, last]);
+        expect(yield* found({ limit: 2 })).toEqual([check, last]);
+        expect(yield* found({ ability: "work" })).toEqual([old, first, second]);
+        expect(yield* found({ session: "a" })).toEqual([first, check]);
+        expect(yield* found({ trace: "release" })).toEqual([first, second]);
+        expect(
+          yield* found({ ability: "step", session: "a", trace: "release" }),
+        ).toEqual([first]);
+        expect(yield* found({ session: "c" })).toEqual([]);
+        const [latest] = yield* log.recent({ session: "a", limit: 1 });
+        expect(Object.keys(latest?.steps[0] ?? {})).toEqual(
+          Object.keys(RunNode.fields),
+        );
+      }).pipe(Effect.provide(historyIn(dir)));
+
+      const countIn = (folder: string) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() => new Database(`${folder}/history.sqlite`)),
+          (db) =>
+            Effect.sync(() =>
+              db
+                .query<{ runs: number; callers: number }, []>(
+                  "SELECT (SELECT count(*) FROM runs) AS runs, (SELECT count(*) FROM callers) AS callers",
+                )
+                .get(),
+            ),
+          (db) =>
+            Effect.sync(() => {
+              db.close();
+            }),
+        );
+      expect(yield* countIn(dir)).toEqual({ runs: 9, callers: 3 });
+
+      // What Suco forgets, it forgets with who called, also what Suco 0.4 left.
+      const small = `${dir}/small`;
+      const history = historyIn(small, 100_000);
+      yield* RunLog.pipe(Effect.provide(history));
+      const other = new Database(`${small}/history.sqlite`);
+      other.exec("INSERT INTO callers VALUES ('0', 'left', NULL)");
+      other.close();
+      yield* manyRuns.pipe(
+        Effect.provideService(CurrentCaller, { session: "a", trace: null }),
+        Effect.provide(history),
+      );
+      const { runs = 0, callers } = (yield* countIn(small)) ?? {};
+      expect(runs).toBeGreaterThan(0);
+      expect(runs).toBeLessThan(1_500);
+      expect(callers).toBe(runs);
+    }),
+  ));

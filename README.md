@@ -147,11 +147,12 @@ This gives `{ "value": ["example.invalid"] }`. `suco code -` reads the program f
 
 ## Run history
 
-Suco keeps the name, start time and outcome of each run, but not its input or
-output, unless the ability [keeps its results](#kept-results). `inspect-runs` shows the last five runs of an ability with every step:
+Suco keeps the name, start time and outcome of each run, and the session and the name of
+its call, but not its input or output, unless the ability [keeps its results](#kept-results). `inspect-runs` shows the last five runs with every step, of an ability, of a session of an agent, or of a [name that joins calls](#traces-and-logs):
 
 ```sh
 suco run inspect-runs --input '{"ability":"check-hosts"}'
+suco run inspect-runs --input '{"trace":"release-2.4","limit":20}'
 ```
 
 `SUCO_DATA` sets where the history and the state of abilities are kept:

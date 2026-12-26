@@ -1,6 +1,12 @@
 import type { Database } from "bun:sqlite";
 import { DateTime, Effect, Layer, Schema } from "effect";
-import { HISTORY_LIMIT, rootRunsOf, RunNode } from "suco/runs";
+import {
+  filtersOf,
+  HISTORY_LIMIT,
+  rootRunsOf,
+  type RunQuery,
+  StoredRun,
+} from "suco/runs";
 import { type LocalDatabase, localDatabase, memoryDatabase } from "./files.ts";
 import { RunStore, type RunStoreContract } from "./store.ts";
 
@@ -21,6 +27,11 @@ const SCHEMA = `
     PRIMARY KEY (rootId, runId)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS runs_of_ability ON runs (ability, rootId);
+  CREATE TABLE IF NOT EXISTS callers (
+    rootId TEXT PRIMARY KEY,
+    session TEXT,
+    trace TEXT
+  ) WITHOUT ROWID;
 `;
 
 // A run starts once. It ends once, and not if its start was lost.
@@ -29,15 +40,23 @@ const START = `
     (rootId, runId, parentId, ability, startedAt, status, reason) VALUES
     ($rootId, $runId, $parentId, $ability, $startedAt, $status, $reason)
   ON CONFLICT DO NOTHING`;
+const START_CALLER = `
+  INSERT INTO callers (rootId, session, trace) VALUES ($rootId, $session, $trace)
+  ON CONFLICT DO NOTHING`;
 const END = `
   UPDATE runs SET status = $status, reason = $reason
   WHERE rootId = $rootId AND runId = $runId AND status = 'running'`;
 // IDs sort by the time that a run started.
-const LATEST = `
-  SELECT * FROM runs WHERE rootId IN (
-    SELECT DISTINCT rootId FROM runs WHERE ability = ?
-    ORDER BY rootId DESC LIMIT ${String(HISTORY_LIMIT)}
+const latestWith = (query: RunQuery) => {
+  const wanted = filtersOf(query).map(({ column }) => `${column} = $${column}`);
+  return `
+  SELECT runs.*, session, trace FROM runs LEFT JOIN callers USING (rootId)
+  WHERE rootId IN (
+    SELECT DISTINCT rootId FROM runs LEFT JOIN callers USING (rootId)
+    WHERE ${["TRUE", ...wanted].join(" AND ")}
+    ORDER BY rootId DESC LIMIT $limit
   ) ORDER BY rootId, runId`;
+};
 const USED = `
   SELECT (page_count - freelist_count) * page_size AS bytes
   FROM pragma_page_count, pragma_freelist_count, pragma_page_size`;
@@ -49,6 +68,9 @@ const NEXT_ROOT = `
   ) AS running
   FROM runs WHERE rootId > $after ORDER BY rootId LIMIT 1`;
 const FORGET = "DELETE FROM runs WHERE rootId = ?";
+// Suco 0.4 forgets a run in the same file, but not who called it.
+const FORGET_CALLERS = `
+  DELETE FROM callers WHERE rootId < (SELECT min(rootId) FROM runs)`;
 
 /**
  * Forget the oldest root runs, as many as there are changes, but none that has a
@@ -57,7 +79,7 @@ const FORGET = "DELETE FROM runs WHERE rootId = ?";
  */
 const forgetOldest = (
   db: Database,
-  changes: ReadonlyArray<RunNode>,
+  changes: ReadonlyArray<StoredRun>,
   since: string,
 ) => {
   const changed = new Set<string>(changes.map(({ rootId }) => rootId));
@@ -81,9 +103,10 @@ const forgetOldest = (
   for (const rootId of forgotten) {
     db.query(FORGET).run(rootId);
   }
+  db.query(FORGET_CALLERS).run();
 };
 
-const storedRuns = Schema.decodeUnknownEffect(Schema.Array(RunNode));
+const storedRuns = Schema.decodeUnknownEffect(Schema.Array(StoredRun));
 
 const runsIn =
   (maxBytes: number) =>
@@ -94,9 +117,13 @@ const runsIn =
         const changeAll = db.transaction(() => {
           const changes = take();
           for (const run of changes) {
-            const { rootId, runId, status, reason } = run;
+            const { session, trace, ...started } = run;
+            const { rootId, runId, status, reason } = started;
             if (status === "running") {
-              db.query(START).run(run);
+              db.query(START).run(started);
+              if ((session ?? trace) !== null) {
+                db.query(START_CALLER).run({ rootId, session, trace });
+              }
             } else {
               db.query(END).run({ rootId, runId, status, reason });
             }
@@ -111,8 +138,12 @@ const runsIn =
         changeAll.immediate();
       });
     }),
-    latest: (ability) =>
-      use((db) => db.query(LATEST).all(ability)).pipe(
+    latest: (query) =>
+      use((db) =>
+        db
+          .query(latestWith(query))
+          .all({ ...query, limit: query.limit ?? HISTORY_LIMIT }),
+      ).pipe(
         Effect.flatMap((rows) => storedRuns(rows).pipe(Effect.orDie)),
         Effect.map(rootRunsOf),
       ),

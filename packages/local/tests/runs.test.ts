@@ -6,7 +6,7 @@ import {
   RootRunId,
   RunId,
   RunLog,
-  type RunNode,
+  type StoredRun,
 } from "suco/runs";
 import { memoryHistoryLayer } from "../src/index.ts";
 import { memoryRunsLayer } from "../src/internal/runs.ts";
@@ -25,7 +25,7 @@ test("defects and interrupts are recorded with their reason while preserving cal
         .record("bug", Effect.die("boom"))
         .pipe(Effect.exit);
       expect(exit._tag).toBe("Failure");
-      expect((yield* log.recent("bug"))[0]?.steps).toMatchObject([
+      expect((yield* log.recent({ ability: "bug" }))[0]?.steps).toMatchObject([
         { status: "failed", reason: "defect" },
       ]);
 
@@ -36,7 +36,7 @@ test("defects and interrupts are recorded with their reason while preserving cal
         yield* Effect.replicateEffect(Effect.yieldNow, delay);
         yield* Fiber.interrupt(fiber);
       }
-      const runs = yield* log.recent("endless");
+      const runs = yield* log.recent({ ability: "endless" });
       expect(runs.length).toBeGreaterThan(0);
       for (const { steps } of runs) {
         expect(steps).toMatchObject([
@@ -55,9 +55,11 @@ test("runs sort by start ID, start once, and end once after starting", () =>
         ability: string,
         runId: string,
         rootId: string,
-        status: RunNode["status"],
+        status: StoredRun["status"],
         startedAt = "2026-01-01T00:00:00.000Z",
-      ): RunNode => ({
+      ): StoredRun => ({
+        session: null,
+        trace: null,
         runId: RunId.make(runId),
         rootId: RootRunId.make(rootId),
         ability: RecordedAbility.make(ability),
@@ -72,7 +74,7 @@ test("runs sort by start ID, start once, and end once after starting", () =>
         store.apply(() => [node("late", id, id, "running")]),
       );
       expect(
-        (yield* store.latest("late")).map((r) => String(r.rootId)),
+        (yield* store.latest({ ability: "late" })).map((r) => String(r.rootId)),
       ).toEqual(ids.slice(-5));
 
       const [first = "", second = "", third = ""] =
@@ -81,14 +83,16 @@ test("runs sort by start ID, start once, and end once after starting", () =>
         store.apply(() => [node("steps", id, first, "running")]),
       );
       expect(
-        (yield* store.latest("steps"))[0]?.steps.map((s) => String(s.runId)),
+        (yield* store.latest({ ability: "steps" }))[0]?.steps.map((s) =>
+          String(s.runId),
+        ),
       ).toEqual([first, second, third]);
 
       // An end without a start is ignored; duplicate starts/ends keep the first transition.
       const workId = yield* random.uuidV7();
       const lostId = yield* random.uuidV7();
       yield* store.apply(() => [node("work", lostId, lostId, "succeeded")]);
-      expect(yield* store.latest("work")).toEqual([]);
+      expect(yield* store.latest({ ability: "work" })).toEqual([]);
       yield* store.apply(() => [
         node("work", workId, workId, "running"),
         node("work", workId, workId, "running", "2026-02-02T00:00:00.000Z"),
@@ -98,7 +102,7 @@ test("runs sort by start ID, start once, and end once after starting", () =>
         node("work", workId, workId, "running"),
         node("work", workId, workId, "succeeded"),
       ]);
-      expect(yield* store.latest("work")).toMatchObject([
+      expect(yield* store.latest({ ability: "work" })).toMatchObject([
         {
           steps: [
             {

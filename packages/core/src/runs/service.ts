@@ -7,21 +7,24 @@ import {
   Layer,
   Option,
   Predicate,
+  Struct,
 } from "effect";
 import type { SecureRandom } from "effect/crypto";
 import { RunHistoryUnavailable } from "./errors.ts";
 import {
+  type Caller,
   RecordedAbility,
   type RootRun,
   RootRunId,
   RunId,
   type RunNode,
+  type StoredRun,
 } from "./schemas.ts";
 
 /** How long a read of the history can take before it is given up. */
 const PATIENCE = "3 seconds";
 
-/** How many root runs the history of an ability shows. */
+/** How many root runs the history shows, if a query does not say it. */
 export const HISTORY_LIMIT = 5;
 
 interface RunPosition {
@@ -35,15 +38,36 @@ const CurrentRun = Context.Reference<Option.Option<RunPosition>>(
   { defaultValue: Option.none },
 );
 
+/** Who called what runs now. What starts abilities sets it, and an ability does not need it. */
+export const CurrentCaller = Context.Reference<Caller>(
+  "suco/runs/CurrentCaller",
+  { defaultValue: () => ({ session: null, trace: null }) },
+);
+
+/** Root runs that have a run with all of this. */
+export interface RunQuery {
+  readonly ability?: string;
+  readonly session?: string;
+  readonly trace?: string;
+  readonly limit?: number;
+}
+
+/** The columns that `query` asks for. Only these names can be in an SQL statement. */
+export const filtersOf = (query: RunQuery) =>
+  (["ability", "session", "trace"] as const).flatMap((column) => {
+    const value = query[column];
+    return value === undefined ? [] : [{ column, value }];
+  });
+
 export interface RunLogContract {
   /** Record `run` as one run of `ability`, linked to the surrounding run. */
   readonly record: <A, E>(
     ability: string,
     run: Effect.Effect<A, E>,
   ) => Effect.Effect<A, E>;
-  /** The latest root runs that ran `ability`, oldest first. */
+  /** The latest root runs, oldest first. */
   readonly recent: (
-    ability: string,
+    query: RunQuery,
   ) => Effect.Effect<ReadonlyArray<RootRun>, RunHistoryUnavailable>;
 }
 
@@ -68,7 +92,7 @@ export const warnNotRecorded = (ability: string, reason: unknown) =>
 export const recordWith =
   (
     random: SecureRandom.SecureRandom["Service"],
-    save: (run: RunNode) => Effect.Effect<void>,
+    save: (run: StoredRun) => Effect.Effect<void>,
   ): RunLogContract["record"] =>
   <A, E>(ability: string, run: Effect.Effect<A, E>) =>
     Effect.gen(function* () {
@@ -79,7 +103,8 @@ export const recordWith =
         onNone: () => RootRunId.make(id),
         onSome: (position) => position.rootId,
       });
-      const started: RunNode = {
+      const started: StoredRun = {
+        ...(yield* CurrentCaller),
         runId,
         rootId,
         ability: RecordedAbility.make(ability),
@@ -91,7 +116,7 @@ export const recordWith =
         status: "running",
         reason: null,
       };
-      const ended = (exit: Exit.Exit<A, E>): RunNode =>
+      const ended = (exit: Exit.Exit<A, E>): StoredRun =>
         Exit.isSuccess(exit)
           ? { ...started, status: "succeeded" }
           : { ...started, status: "failed", reason: reasonOf(exit.cause) };
@@ -108,16 +133,17 @@ export const recordWith =
 
 /** Put runs, which are in the order of their IDs, below their root runs. */
 export const rootRunsOf = (
-  runs: ReadonlyArray<RunNode>,
+  runs: ReadonlyArray<RunNode & Partial<Caller>>,
 ): ReadonlyArray<RootRun> =>
   [...Map.groupBy(runs, ({ rootId }) => rootId)].map(([rootId, steps]) => ({
     rootId,
-    steps,
+    session: steps[0]?.session ?? null,
+    trace: steps[0]?.trace ?? null,
+    steps: steps.map(Struct.omit(["session", "trace"])),
   }));
 
-/** Read the history of `ability`. A caller cannot do anything about the cause. */
+/** Read the history. A caller cannot do anything about the cause. */
 export const readHistory = <E>(
-  ability: string,
   read: Effect.Effect<ReadonlyArray<RootRun>, E>,
 ) =>
   read.pipe(
@@ -126,10 +152,9 @@ export const readHistory = <E>(
     Effect.catchCauseIf(
       (cause) => !Cause.hasInterruptsOnly(cause),
       (cause) =>
-        Effect.logWarning(
-          `The history of ${ability} is unavailable`,
-          cause,
-        ).pipe(Effect.andThen(RunHistoryUnavailable.make({ ability }))),
+        Effect.logWarning("The history is unavailable", cause).pipe(
+          Effect.andThen(RunHistoryUnavailable.make()),
+        ),
     ),
     Effect.withSpan("RunLog.recent"),
   );
