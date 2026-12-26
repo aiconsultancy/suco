@@ -22,8 +22,8 @@ type Change<A, E> = (
 export interface StateSlot {
   readonly read: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
   /**
-   * Store what `change` returns, if nothing else changed the state meanwhile. A
-   * store without locks runs `change` again if something did.
+   * Store what `change` returns, if nothing else changed the state in the meantime. A store without
+   * locks runs `change` again if something did.
    */
   readonly modify: <A, E>(
     change: Change<A, E>,

@@ -3,7 +3,7 @@ import type { InputType, Workflow } from "../schemas.ts";
 import { codecOf, type JsonCodec, problemOfData, typed } from "./types.ts";
 import type { Report } from "./typing.ts";
 
-/** In JSON Schema, an object can have more fields, if nothing forbids it. */
+/** In JSON Schema, an object can have other fields too, unless the Schema forbids it. */
 const closed = ({
   items,
   properties,
@@ -21,7 +21,7 @@ const closed = ({
 
 const schemaOf = (type: InputType) =>
   Result.try({
-    // It throws for a pattern that is not correct.
+    // This throws if a pattern is not correct.
     try: () =>
       SchemaRepresentation.fromJsonSchemaDocument(
         { dialect: "draft-2020-12", schema: closed(type), definitions: {} },
@@ -31,9 +31,9 @@ const schemaOf = (type: InputType) =>
   });
 
 export const checkInput = (input: Workflow["input"], report: Report) => {
-  /** As a caller gives them. One with a default can be missing. */
+  /** The inputs as a caller gives them. One with a default can be missing. */
   const fields: Record<string, JsonCodec> = {};
-  /** As the steps see them. */
+  /** The inputs as the steps see them. */
   const known: Record<string, JsonCodec> = {};
   const defaults: Record<string, Schema.Json> = {};
   for (const [name, type] of Object.entries(input ?? {})) {

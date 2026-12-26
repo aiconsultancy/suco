@@ -121,7 +121,7 @@ export const shareAbilities = Effect.fnUntraced(function* (options: {
     (file) =>
       fs.stat(paths.join(directory, file)).pipe(
         Effect.map(({ type }) => type === "File"),
-        // It is a link to nothing.
+        // It is a link that leads nowhere.
         Effect.orElseSucceed(() => false),
       ),
   );

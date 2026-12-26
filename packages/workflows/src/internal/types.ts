@@ -6,7 +6,7 @@ export type JsonCodec = Schema.Codec<Schema.Json>;
 /** What a value can be, as JSON. */
 export interface Typed {
   readonly ast: AST;
-  /** If it can be missing. `unknown` is for a part of a value that can be anything. */
+  /** Whether the value can be missing. `unknown` is for a part of a value that can be anything. */
   readonly maybe: boolean | "unknown";
 }
 
@@ -16,7 +16,7 @@ export const typed = (ast: AST, maybe: Typed["maybe"] = false): Typed => ({
 });
 export const NEVER = typed(SchemaAST.never, true);
 
-/** For a field, one that can be missing. */
+/** The codec of a value. As a field, it can be missing if the value can. */
 export const codecOf = ({ ast, maybe }: Typed): JsonCodec => {
   const codec = Schema.make<JsonCodec>(ast);
   return maybe !== false && !SchemaAST.isOptional(ast)
@@ -24,7 +24,10 @@ export const codecOf = ({ ast, maybe }: Typed): JsonCodec => {
     : codec;
 };
 
-/** What is wrong with a value of the file, in one line. The place in it is not of the file. */
+/**
+ * What is wrong with a value of the file, in one line. A place in this text is a place in the
+ * value, and not in the file.
+ */
 export const problemOfData = (codec: JsonCodec, data: Schema.Json) => {
   const decoded = Schema.decodeResult(codec, { onExcessProperty: "error" })(
     data,
@@ -50,11 +53,14 @@ export const worstOf = (all: ReadonlyArray<Typed>) =>
   all.some(({ maybe }) => maybe === true) ||
   (all.some(({ maybe }) => maybe === "unknown") && "unknown");
 
-/** One of `all`, and Suco does not know which. */
+/** The type of a value that has one of these types, and Suco does not know which. */
 export const oneOf = (all: ReadonlyArray<Typed>) =>
   typed(unionOf(all.map(({ ast }) => ast)), worstOf(all));
 
-/** How JSON has numbers that it does not know. They count as numbers. */
+/**
+ * Effect writes these numbers as texts, because JSON does not have them. Here they count as
+ * numbers.
+ */
 const NO_NUMBERS: ReadonlyArray<unknown> = ["Infinity", "-Infinity", "NaN"];
 
 const flat = (ast: AST): ReadonlyArray<AST> => {
@@ -64,7 +70,7 @@ const flat = (ast: AST): ReadonlyArray<AST> => {
   return SchemaAST.isNever(ast) ? [] : [ast];
 };
 
-/** All that a value can be, each without a choice. */
+/** Each type that a value can have. None of them is a union. */
 export const choicesOf = (ast: AST): ReadonlyArray<AST> => {
   const all = flat(SchemaAST.isSuspend(ast) ? ast.thunk() : ast);
   return all.some(SchemaAST.isNumber)
@@ -93,7 +99,7 @@ const nameOfOne = (ast: AST) => {
   return KINDS.find(([is]) => is(ast))?.[1];
 };
 
-/** It can be anything, so Suco knows it only when it is there. */
+/** Whether the value can be anything. Then Suco knows its type only when the workflow runs. */
 export const isOpen = (ast: AST) => nameOfOne(ast) === undefined;
 
 export const nameOf = (ast: AST) =>
@@ -101,7 +107,7 @@ export const nameOf = (ast: AST) =>
     " or ",
   ) || "nothing";
 
-/** What a list has. */
+/** The type of the items of a list. */
 export const itemOf = ({ elements, rest }: SchemaAST.Arrays) =>
   unionOf([...elements, ...rest]);
 
@@ -111,7 +117,7 @@ export const fieldsOf = (ast: SchemaAST.Objects) =>
     ...typed(type, SchemaAST.isOptional(type)),
   }));
 
-/** The field of an object, or what each other field of it is. */
+/** The type of a field of an object, or of each field that the object does not name. */
 const fieldIn = (ast: SchemaAST.Objects, name: string): Typed | undefined => {
   const [others] = ast.indexSignatures;
   return (
@@ -122,7 +128,7 @@ const fieldIn = (ast: SchemaAST.Objects, name: string): Typed | undefined => {
   );
 };
 
-/** The field `name` of a value, if it can have one. */
+/** The type of the field `name` of a value, if the value can have it. */
 export const lookUp = (value: Typed, name: string): Typed | undefined => {
   const choices = choicesOf(value.ast);
   const found = choices.flatMap((one) => {
@@ -140,7 +146,10 @@ export const lookUp = (value: Typed, name: string): Typed | undefined => {
       );
 };
 
-/** The pairs that Suco has begun to compare, because a type can have itself in it. */
+/**
+ * The pairs that Suco already compares. A type can contain itself, and without this the comparison
+ * would not end.
+ */
 type Begun = Map<AST, Set<AST>>;
 
 const misfitOfFields = (
@@ -169,7 +178,7 @@ const misfitOfFields = (
   return others && wantedOthers && misfitOf(others, wantedOthers, begun);
 };
 
-/** A text for a literal text, and so on. */
+/** The type of a literal, such as a text for `open`. */
 const wide = ({ literal }: SchemaAST.Literal) => {
   if (typeof literal === "string") {
     return SchemaAST.string;
@@ -205,8 +214,8 @@ const misfitOfOne = (from: AST, to: AST, begun: Begun): string | undefined => {
 };
 
 /**
- * Why a value of the one type is not good for the other, if so. It looks at the shape, and
- * not at rules such as a pattern: the ability checks these when it runs.
+ * Why a value of one type does not fit the other. Undefined if it fits. This looks at the shape,
+ * and not at rules such as a pattern: the ability checks these when it runs.
  */
 export const misfitOf = (
   from: AST,

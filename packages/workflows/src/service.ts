@@ -8,7 +8,7 @@ import { makeRunBlock } from "./internal/run.ts";
 import { isFields } from "./internal/values.ts";
 import { type Block, type Step, Workflow } from "./schemas.ts";
 
-/** What a workflow is in, and how it is written there. */
+/** The names of the files that a workflow can have, and the format of each. */
 export const WORKFLOW_FILES = {
   "workflow.yaml": "yaml",
   "workflow.jsonc": "jsonc",
@@ -24,7 +24,7 @@ const decode = Schema.decodeUnknownEffect(Workflow, {
   errors: "all",
 });
 
-/** Read the text of a workflow. This says nothing yet about the abilities in it. */
+/** Read the text of a workflow. This does not check yet if its abilities exist. */
 export const readWorkflow = (text: string, format: keyof typeof PARSE) =>
   Effect.fromResult(PARSE[format](text)).pipe(
     Effect.mapError(({ message }) =>
@@ -87,7 +87,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
   const used = abilities.filter(({ contract }) => uses.has(contract));
   const Declared = Ability(name, {
     description: file.description,
-    // The abilities that it uses can make this stronger.
+    // The abilities that it uses can raise this.
     effect: "reads",
     input,
     output,
@@ -102,7 +102,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
       );
       return (given) =>
         runBlock(file, { input: { ...defaults, ...given } }, "").pipe(
-          // The check has refused an output that has no fields.
+          // The check refuses an output that has no fields.
           Effect.map(Option.filter(isFields)),
           Effect.map(Option.getOrElse(() => ({}))),
         );

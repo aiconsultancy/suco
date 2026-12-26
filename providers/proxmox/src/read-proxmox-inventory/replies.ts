@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { Flag, Int, NodeName, Num, optional } from "../../client/index.ts";
 
-/** The names of the API are from its documentation, https://pve.proxmox.com/pve-docs/api-viewer. */
+/** The API has these names in its documentation: https://pve.proxmox.com/pve-docs/api-viewer. */
 
 /** One of `/cluster/status`. */
 const Status = Schema.Struct({

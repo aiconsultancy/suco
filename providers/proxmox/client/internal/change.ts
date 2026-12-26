@@ -6,7 +6,7 @@ export interface Change {
   /** After the path of the guest, such as `/status/start`. */
   readonly place: string;
   readonly args?: string;
-  /** What the guest must be after that. */
+  /** The state that the guest must have after that. */
   readonly until?: "running" | "stopped";
 }
 

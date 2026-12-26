@@ -46,7 +46,7 @@ const memoryOf = ({ mem = 0, maxmem }: Resource) =>
 const diskOf = ({ disk = 0, maxdisk }: Resource) =>
   maxdisk === undefined ? {} : { disk: { used: disk, total: maxdisk } };
 
-/** Not those of the guest itself, and of its link. */
+/** Leave out the addresses that a guest uses only for itself or on its own link. */
 const isUseful = (address: string) => !/^(?:127\.|::1$|fe80:)/iu.test(address);
 
 const addressesIn = (found: (typeof Addresses.Type)[number]["found"]) => {

@@ -24,7 +24,7 @@ import {
 /** How long a read of the history can take before it is given up. */
 const PATIENCE = "3 seconds";
 
-/** How many root runs the history shows, if a query does not say it. */
+/** How many root runs the history shows if a query does not set a limit. */
 export const HISTORY_LIMIT = 5;
 
 interface RunPosition {
@@ -38,13 +38,15 @@ const CurrentRun = Context.Reference<Option.Option<RunPosition>>(
   { defaultValue: Option.none },
 );
 
-/** Who called what runs now. What starts abilities sets it, and an ability does not need it. */
+/**
+ * Who called what runs now. The code that starts abilities sets it. An ability does not need it.
+ */
 export const CurrentCaller = Context.Reference<Caller>(
   "suco/runs/CurrentCaller",
   { defaultValue: () => ({ session: null, trace: null }) },
 );
 
-/** Root runs that have a run with all of this. */
+/** Which root runs to show: those that have a run with all of these values. */
 export interface RunQuery {
   readonly ability?: string;
   readonly session?: string;
@@ -86,8 +88,8 @@ export const warnNotRecorded = (ability: string, reason: unknown) =>
   Effect.logWarning(`A run of ${ability} is not recorded`, Cause.fail(reason));
 
 /**
- * Give `save` a run when it starts, and again when it ends in any way. A run starts
- * once, and ends once after that: who keeps it must refuse each other change.
+ * Give `save` a run when it starts, and again when it ends in any way. A run starts once and ends
+ * once, so the store must refuse each other change.
  */
 export const recordWith =
   (

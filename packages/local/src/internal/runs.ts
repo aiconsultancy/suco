@@ -13,8 +13,8 @@ import { RunStore, type RunStoreContract } from "./store.ts";
 /** The process of a run that is `running` for longer was probably killed. */
 const LONGEST_RUN = { days: 1 };
 
-// A row is the state of one run. Two B-trees, so a write changes two pages: a
-// tree of runs is in one place, and the index finds the trees of an ability.
+// A row is the state of one run. There are two B-trees, so a write changes two pages: the table
+// keeps the runs of one root run together, and the index finds the root runs of an ability.
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
     rootId TEXT NOT NULL,
@@ -34,7 +34,7 @@ const SCHEMA = `
   ) WITHOUT ROWID;
 `;
 
-// A run starts once. It ends once, and not if its start was lost.
+// A run starts once and ends once. Suco ignores an end without a start.
 const START = `
   INSERT INTO runs
     (rootId, runId, parentId, ability, startedAt, status, reason) VALUES
@@ -68,14 +68,14 @@ const NEXT_ROOT = `
   ) AS running
   FROM runs WHERE rootId > $after ORDER BY rootId LIMIT 1`;
 const FORGET = "DELETE FROM runs WHERE rootId = ?";
-// Suco 0.4 forgets a run in the same file, but not who called it.
+// Suco 0.4 deletes a run in the same file, but not who called it.
 const FORGET_CALLERS = `
   DELETE FROM callers WHERE rootId < (SELECT min(rootId) FROM runs)`;
 
 /**
- * Forget the oldest root runs, as many as there are changes, but none that has a
- * change. One that still runs goes only if there is nothing else. This steps from
- * root to root, so the steps of a large run do not make it slow.
+ * Forget as many of the oldest root runs as there are changes, but none that has a change. A root
+ * run that has not ended goes only if there is nothing else. This goes from root run to root run,
+ * so one with many steps does not make it slow.
  */
 const forgetOldest = (
   db: Database,
@@ -128,7 +128,7 @@ const runsIn =
               db.query(END).run({ rootId, runId, status, reason });
             }
           }
-          // The space that this frees is used again, so the file stops growing.
+          // SQLite uses the free space again, so the file stops growing.
           const used = db.query<{ bytes: number }, []>(USED).get();
           if (used !== null && used.bytes > maxBytes) {
             const since = now.pipe(DateTime.subtract(LONGEST_RUN));

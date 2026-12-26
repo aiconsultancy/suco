@@ -3,7 +3,7 @@ import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { type DatabaseFailed, StorageUnavailable } from "../errors.ts";
 import { openDatabase } from "./database.ts";
 
-/** Do some work with SQLite, in one piece. It can run again, if it was locked. */
+/** Do some work with SQLite, without an interruption. It runs again if the file was locked. */
 export type LocalDatabase = <A>(
   work: (database: Database) => A,
 ) => Effect.Effect<A, DatabaseFailed>;
@@ -29,7 +29,7 @@ export const localDatabase = Effect.fnUntraced(
     const paths = yield* Path.Path;
     yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
     const file = paths.join(directory, `${name}.sqlite`);
-    // SQLite gives its other files the mode of this one.
+    // SQLite makes its other files with the mode of this one.
     yield* fs.writeFileString(file, "", PRIVATE);
     const database: LocalDatabase = yield* openDatabase(file, schema);
     return database;

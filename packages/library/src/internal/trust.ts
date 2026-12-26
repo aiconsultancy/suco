@@ -6,9 +6,9 @@ import { type AbilityFolder, offerOf } from "./offer.ts";
 import { digestOf, readOrigin } from "./origin.ts";
 
 /**
- * The abilities of a project are in the folder `source`, which everybody can
- * change who works on the project. Suco runs only its own copy of them, in
- * `directory`, which it makes when the user trusts them.
+ * The abilities of a project are in the folder `source`, which everybody who works on the project
+ * can change. Suco runs only its own copy in `directory`. It makes that copy when the user trusts
+ * them.
  */
 export interface ProjectAbilities {
   /** The same for all worktrees of a repository. */
@@ -20,8 +20,9 @@ export interface ProjectAbilities {
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
 /**
- * Trust the files that the abilities `names` have now, and those they use, after `check`. It does
- * not get what the user trusts already, as it is now. So an agent can use that in its own ability.
+ * Trust the current files of the abilities `names`, and of those that they use, after `check`.
+ * `check` does not get an ability that the user already trusts, if it did not change. So an agent
+ * can use such an ability in its own.
  */
 export const trustAbilities = Effect.fnUntraced(function* (
   { project, source, directory }: ProjectAbilities,
@@ -56,8 +57,8 @@ export const trustAbilities = Effect.fnUntraced(function* (
 });
 
 /**
- * The copies that are still the same as in the project. A warning names the others. If the
- * name of an ability `isTaken`, trust does not help.
+ * The copies that are still the same as the files in the project. A warning names all others. If
+ * `isTaken` is true for a name, another ability has it, and trust does not help.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
   { source, directory }: ProjectAbilities,

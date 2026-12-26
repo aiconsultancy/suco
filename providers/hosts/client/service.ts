@@ -5,19 +5,25 @@ import type { HostResult, ScriptOptions, SshHost } from "./schemas.ts";
 const TIMEOUT_SECONDS = 300;
 /** What `ssh` itself gives if it cannot connect. */
 const NOT_REACHED = 255;
-/** The name of a host in the file with its keys, so that its port does not matter there. */
+/**
+ * The name of the host in the file with its keys. It is always the same, so the port of the host
+ * does not matter there.
+ */
 const ALIAS = "suco-host";
 
 /**
- * The script goes to a file first. A program in it that reads its stdin would else read the rest
- * of the script. The shell of the user can be another one than `sh`, so there is no `'` and no
- * backslash in here: not all shells read them in the same way. The path of the file can have a
+ * The script goes to a file first. Otherwise, a program in it that reads its stdin would read the
+ * rest of the script. The shell of the user can be another one than `sh`, and not all shells read
+ * `'` and a backslash in the same way, so this text has neither. The path of the file can have a
  * space.
  */
 const commandFor = (sudo: boolean) =>
   `sh -c 'f=$(mktemp) && clean() { rm -f "$f"; } && trap clean EXIT && trap "exit 129" HUP INT TERM && cat >"$f" && ${sudo ? "sudo -n " : ""}sh "$f"'`;
 
-/** What the `~/.ssh/config` of the user must not change: `ssh` takes the first value that it gets. */
+/**
+ * Options that the `~/.ssh/config` of the user must not change. `ssh` uses the first value that it
+ * gets for an option, and these come first.
+ */
 const ALWAYS = [
   // Nobody is there to answer a question.
   "BatchMode=yes",
@@ -28,7 +34,7 @@ const ALWAYS = [
   "RemoteCommand=none",
 ];
 
-/** Only the keys in `file` count, and no connection that is open already. */
+/** Accept only the keys in `file`, and do not use a connection that is already open. */
 const onlyKeysOf = (file: string) => [
   "ControlMaster=no",
   "ControlPath=none",

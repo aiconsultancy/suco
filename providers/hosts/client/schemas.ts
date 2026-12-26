@@ -12,7 +12,7 @@ const about = <S extends Schema.Top>(schema: S, description: string) =>
 /** A path in an option of `ssh`, between quotes. */
 const Path = Schema.String.check(Schema.isPattern(/^[^"\\\r\n\0]+$/u));
 
-/** How to reach a host. What is not here comes from the `~/.ssh/config` of the user. */
+/** How to reach a host. All that is missing here comes from the `~/.ssh/config` of the user. */
 export const SshHost = Schema.Struct({
   name: Schema.NonEmptyString.annotate({
     description: "How the result names it",

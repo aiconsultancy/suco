@@ -5,8 +5,8 @@ import { makeExecute } from "suco/commands";
 const failed = (reason: string) => SecretNotRead.make({ reason });
 
 /**
- * Make a function that starts a program that the user has for their secrets, and gives what it
- * prints. The user has signed in to it, so Suco knows nothing of that.
+ * Make a function that runs the program in which the user keeps their secrets, and gives what it
+ * prints. The user has signed in to that program before.
  */
 export const makeReadFrom = Effect.map(
   makeExecute,

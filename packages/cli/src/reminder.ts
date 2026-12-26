@@ -15,7 +15,7 @@ const CLAUDE = [
 const CODE = /^ {0,3}(```|~~~)[\s\S]*?^ {0,3}\1/gmu;
 const IMPORT = /(?:^|\s)@([\w./-]*AGENTS\.md)\b/gmu;
 
-/** Each agent reads this in each session. So it is short, and names no ability. */
+/** Each agent reads this in each session, so it is short and names no ability. */
 const TEXT = [
   "Before a task of several steps that could come up again, such as a check, a report or a merge, look for a [Suco](https://github.com/aiconsultancy/suco) ability: in your `suco` tools, or with `suco list`.",
   "If none fits, make one with `create-ability`, so that the next agent finds it. Do not do this for a small edit or a question.",
@@ -28,22 +28,22 @@ export class ReminderNotWritten extends Schema.TaggedError<ReminderNotWritten>()
 ) {}
 
 interface Change {
-  /** Where it is in the text. */
+  /** The place of the change in the text. */
   readonly at: number;
   readonly remove: string;
   readonly add: string;
 }
 
-/** Where `marker` is a line of its own. In a sentence, it is only an example. */
+/** The places where `marker` is a line of its own. In a sentence, it is only an example. */
 const linesWith = (text: string, marker: string) =>
   [...text.matchAll(new RegExp(`^${marker}(?=[ \\t]*\\r?$)`, "gmu"))].map(
     ({ index }) => index,
   );
-/** If a code block is open where `text` ends. */
+/** Whether a code block is still open where `text` ends. */
 const isInCode = (text: string) =>
   [...text.matchAll(/^ {0,3}(?:```|~~~)/gmu)].length % 2 === 1;
 
-/** Where the block is, or why nobody can say. */
+/** Where the block is, or why that is not clear. */
 const blockIn = (text: string) => {
   const starts = linesWith(text, START);
   const ends = linesWith(text, END);
@@ -83,7 +83,7 @@ const removalOf = (
   return { at, remove: text.slice(at, after), add: "" };
 };
 
-/** What to change in `text`, so that it has the reminder or, with `remove`, has it no more. */
+/** The change that adds the reminder to `text` or, with `remove`, takes it out. */
 export const changeOf = Effect.fnUntraced(function* (
   text: string,
   remove: boolean,
@@ -138,7 +138,8 @@ export const remind = Effect.fnUntraced(function* (options: {
   if (isLink && !exists) {
     return yield* refuse("It is a link to a file that is not there");
   }
-  // Git and other projects do not show a change in a file that is somewhere else.
+  // If the file is a link to a file outside of the project, Git does not show the change, and it
+  // can change other projects too.
   const real = exists ? yield* fs.realPath(file) : file;
   if (!real.startsWith(`${yield* fs.realPath(root)}${paths.sep}`) && exists) {
     return yield* refuse("It is a link to a file outside of this project");
@@ -159,7 +160,7 @@ export const remind = Effect.fnUntraced(function* (options: {
       : fs.writeFileString(real, next);
   }
 
-  // It can exist only since the change.
+  // Before the change, the file may not have existed.
   const agents = yield* fs
     .realPath(file)
     .pipe(Effect.orElseSucceed(() => file));

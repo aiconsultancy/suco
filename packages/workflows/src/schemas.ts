@@ -1,14 +1,17 @@
 import { Schema } from "effect";
 import { AbilityReference } from "suco";
 
-/** `.` goes to a field, and `/` to a step of a step. */
+/**
+ * In a reference, `.` comes before a field, and in the place of a step, `/` comes before a step in
+ * it.
+ */
 const Id = Schema.String.check(
   Schema.isPattern(/^[A-Za-z][A-Za-z0-9_-]*$/u, {
     message: "Expected letters, digits, - or _",
   }),
 );
 
-/** The parts of JSON Schema that an input can have. A misspelt one is a mistake. */
+/** The parts of JSON Schema that an input can have. A misspelt part is a mistake. */
 export interface InputType {
   readonly type:
     | "array"
@@ -18,7 +21,7 @@ export interface InputType {
     | "object"
     | "string";
   readonly description?: string;
-  /** Who leaves out the input gives this. */
+  /** The value if the caller leaves out the input. */
   readonly default?: Schema.Json;
   readonly enum?: ReadonlyArray<Schema.Json>;
   readonly pattern?: string;
@@ -63,7 +66,7 @@ export const InputType = Schema.Struct({
   required: Schema.String.pipe(Schema.Array, optional),
 });
 
-/** Steps in their order, and then what they give. */
+/** Steps in their order, and then the output. */
 export interface Block {
   readonly steps?: ReadonlyArray<Step>;
   readonly output?: Schema.Json;

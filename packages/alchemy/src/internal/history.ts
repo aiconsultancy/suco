@@ -62,7 +62,7 @@ export const sqlHistory = (
       /** The runs of each root run that has not ended, by ID. */
       const trees = new Map<string, Map<string, StoredRun>>();
 
-      // A Worker has no database while it loads, so the first use does this.
+      // A Worker has no database while it loads, so this happens at the first use.
       const prepare = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis;
         if (now < (yield* Ref.get(checkAt))) {
@@ -125,7 +125,7 @@ export const sqlHistory = (
             return;
           }
           if (isRoot) {
-            // It goes last: if a write stops halfway, the root run has not ended.
+            // The root run goes last. If a write stops halfway, the stored root run has not ended.
             tree.delete(runId);
           }
           tree.set(runId, run);
@@ -145,7 +145,7 @@ export const sqlHistory = (
                 discard: true,
               }),
             ),
-            // Nothing else can stop the record of a run, but this limit can.
+            // Nothing else can interrupt the record of a run, but this limit can.
             Effect.interruptible,
             Effect.timeout(PATIENCE),
             Effect.orDie,

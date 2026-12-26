@@ -4,9 +4,9 @@ import { join, relative } from "node:path";
 /** Bump when the compile flags or binary layout change. */
 const FORMAT_VERSION = "suco-bin-v1";
 const FILES = ["bun.lock", "package.json", "tsconfig.json"] as const;
-/** All that can be in the binary. If a folder is not here, a change in it is not used. */
+/** All folders that can be in the binary. A change in another folder does not make a new binary. */
 const FOLDERS = ["packages", "providers"] as const;
-/** What a package has besides its sources. */
+/** The parts of a package that are not its sources. */
 const NOT_SOURCE = /[\\/](?:tests|node_modules)[\\/]/u;
 
 export const binaryDirectory = (root: string): string =>
@@ -59,6 +59,6 @@ export const execBinary = (binary: string, args: ReadonlyArray<string>) => {
   try {
     process.execve?.(binary, [binary, ...args]);
   } catch {
-    // The sources can always start, for example if the file is gone by now.
+    // Suco can always start from its sources, for example if the binary is gone by now.
   }
 };

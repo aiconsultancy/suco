@@ -87,7 +87,7 @@ export const trustProjectAbilities = Effect.fnUntraced(function* (
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const { root, ...abilities } = yield* projectAbilities;
-  // Git knows nothing of a file behind a link, only of the place where it is.
+  // Git knows a file only by its real place, and not by a link to it.
   const real = yield* fs
     .realPath(abilities.source)
     .pipe(Effect.orElseSucceed(() => abilities.source));

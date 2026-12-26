@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 export const LinearIssue = Schema.Struct({
-  /** Such as `ENG-12`. */
+  /** The key of the team and a number, as in ENG-12. */
   identifier: Schema.String,
   title: Schema.String,
   url: Schema.String,

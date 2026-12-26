@@ -34,9 +34,8 @@ const sqlite = <A>(work: () => A) =>
   );
 
 /**
- * Use a SQLite database until the scope closes. Work runs in one piece, so other
- * fibers do not see a transaction that it opens and ends. It runs again if
- * another process has the lock.
+ * Use a SQLite database until the scope closes. Nothing interrupts a piece of work, so other fibers
+ * never see an open transaction. The work runs again if another process has the lock.
  */
 export const openDatabase = (file: string, schema: string) =>
   Effect.acquireRelease(

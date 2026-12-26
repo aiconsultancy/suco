@@ -35,7 +35,7 @@ const decodeRead = Schema.decodeUnknownEffect(
 );
 const decodeNotRead = Schema.decodeUnknownOption(SecretNotRead);
 
-/** Read an address with `reader`. It can be code that the user added. */
+/** Read an address with `reader`. The user can have added its code. */
 const readWith = ({ contract, invoke }: BoundAbility) => {
   const notCorrect = SecretNotRead.make({
     reason: `${contract.name} is not a correct secret reader`,
@@ -49,7 +49,7 @@ const readWith = ({ contract, invoke }: BoundAbility) => {
           ? Option.getOrElse(decodeNotRead(error.error), () => notCorrect)
           : notCorrect,
       ),
-      // What a crash says can have the secret.
+      // The message of a crash can contain the secret.
       Effect.catchDefect(() => notCorrect),
     );
 };
@@ -98,7 +98,7 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
     implementations.map(({ contract }) => contract.name),
   );
   const keys = new Set<string>();
-  // The first of a name counts, also if it does not start.
+  // The first ability with a name counts, also if it does not start.
   const register = Effect.fnUntraced(function* (
     items: typeof implementations,
     required: boolean,
@@ -118,7 +118,7 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
         yield* reject(name, "Another ability has this name");
       } else {
         names.add(name);
-        // Abilities that use this contract would get the last one that has it.
+        // Abilities that use this contract would get the last implementation of it.
         if (!required && keys.has(key)) {
           yield* reject(name, "Another ability has this contract");
         } else {
@@ -155,8 +155,8 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
       }
     }
   });
-  // The other abilities need the secrets that these read. A reader is no ability to call, also not
-  // for another ability: a secret must not be a result.
+  // The readers start first, because the other abilities need the secrets that they read. Nobody
+  // can call a reader, and no other ability can: a secret must not be a result.
   yield* register(implementations.filter(isReader), true);
   yield* register(optional.filter(isReader), false);
   const readers = new Map<string, ReturnType<typeof readWith>>();

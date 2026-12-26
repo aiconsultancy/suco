@@ -1,7 +1,7 @@
 import { Option, Schema, SchemaGetter, Struct } from "effect";
 import { SshHost } from "suco/hosts";
 
-/** Perl gives null for what it does not know. Here, the field is then not there. */
+/** Perl gives null for a value that it does not know. Here, the field is then missing. */
 export const optional = <S extends Schema.Top>(schema: S) =>
   schema.pipe(
     Schema.NullOr,
@@ -25,12 +25,12 @@ export const Flag = Schema.Union([
 ]);
 export const isYes = (flag: typeof Flag.Type = false) => Number(flag) === 1;
 
-/** It goes into a script. */
+/** A script contains this name, so it has no other characters. */
 export const NodeName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9.-]*$/u),
 );
 
-/** A node of the cluster, over SSH. It can do all for the other nodes too. */
+/** A node of the cluster, over SSH. It passes requests on to the other nodes. */
 export const ProxmoxHost = Schema.Struct({
   ...Struct.omit(SshHost.fields, ["name"]),
   sudo: Schema.optionalKey(
@@ -59,7 +59,7 @@ export const GuestFields = {
   kind: Schema.Literals(["container", "vm"]),
 };
 
-/** Proxmox uses these names itself. */
+/** Proxmox reserves these names. */
 const RESERVED = ["current", "pending", "vzdump"];
 export const SnapshotName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z][A-Za-z0-9_-]{1,39}$/u, {

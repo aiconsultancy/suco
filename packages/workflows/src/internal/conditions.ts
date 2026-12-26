@@ -29,7 +29,7 @@ const compare =
       return (
         typeof value === "string" &&
         typeof wanted === "string" &&
-        // The order of the characters is the same on each computer.
+        // This order of the characters is the same on each computer.
         holds(Number(value > wanted) - Number(value < wanted))
       );
     });
@@ -44,7 +44,7 @@ const COMPARE: Readonly<
 };
 const OPERATORS = ["$in", "$not", "$exists", ...Object.keys(COMPARE)];
 
-/** Whether a condition has its value from an earlier step. */
+/** Whether a condition takes its value from an earlier step. */
 const isReference = (condition: Json) =>
   isFields(condition) &&
   (Object.hasOwn(condition, "$from") || Object.hasOwn(condition, "$text"));
@@ -83,7 +83,7 @@ export const holds = (found: Found, condition: Json, known: Known): boolean => {
   );
 };
 
-/** How to get the type of a value in a condition. It says itself what is wrong there. */
+/** Gets the type of a value in a condition, and reports itself what is wrong there. */
 type TypeOf = (value: Json) => Typed;
 
 const problemOfOperation = (
@@ -132,7 +132,10 @@ const canBe = ({ ast }: Typed, wanted: SchemaAST.AST) =>
     ? undefined
     : `${nameOf(ast)} is never ${nameOf(wanted)}`;
 
-/** Why a condition has no meaning for a value of this type, or can never be true, if so. */
+/**
+ * Why a condition makes no sense for a value of this type, or can never be true. Undefined if it is
+ * fine.
+ */
 export const problemOf = (
   it: Typed,
   condition: Json,

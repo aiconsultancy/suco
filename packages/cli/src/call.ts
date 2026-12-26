@@ -15,7 +15,7 @@ import { CurrentCaller } from "suco/runs";
 
 export const CallId = Schema.NonEmptyString.check(Schema.isMaxLength(200));
 
-/** Who calls. Each ability can get this, and its author does not declare it. */
+/** Who calls. Each ability accepts this, and its author does not declare it. */
 export const Call = Schema.Struct({
   session: Schema.optionalKey(CallId),
   /** The same name in separate calls joins them in one trace. */
@@ -66,7 +66,10 @@ export const callInMetadata = (
   return session === undefined ? {} : { session };
 };
 
-/** It is a help and not a duty, so a wrong variable is as none. */
+/**
+ * The first of these variables that has a usable value. A wrong value counts as not set, because
+ * nobody needs these variables.
+ */
 const firstOf = (names: ReadonlyArray<string>) =>
   Effect.firstSuccessOf(names.map((name) => Config.schema(CallId, name))).pipe(
     Effect.option,
@@ -93,7 +96,10 @@ const encodeText = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(Schema.String)),
 );
 
-/** Make what does work for a call: the spans have the session, and are in the trace. */
+/**
+ * Make the function that does work for a call. The spans of the work have the session, and are in
+ * the trace of the call.
+ */
 export const makeCalledBy = Effect.gen(function* () {
   const { digestHex } = yield* Digest.Digest;
   const project = yield* projectOf(".").pipe(
@@ -102,9 +108,9 @@ export const makeCalledBy = Effect.gen(function* () {
   );
 
   /**
-   * All processes that know the session and the name make the same span of them, and nobody has
-   * to start it. Without a session, the name is good for a day in one project. Who gives a name
-   * wants to see the trace, so a sampler that asks the parent keeps it.
+   * The parent span of all calls with this session and this name. Each process calculates the same
+   * span, so nobody has to start it. Without a session, a name counts for one day in one project.
+   * Whoever gives a name wants to see the trace, so a sampler that asks the parent keeps it.
    */
   const spanOf = Effect.fnUntraced(function* (
     session: string | undefined,

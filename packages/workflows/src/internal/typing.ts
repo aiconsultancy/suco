@@ -17,16 +17,16 @@ type Json = Schema.Json;
 /** The input and the steps so far, by name. */
 export type Scope = ReadonlyMap<string, Typed>;
 
-/** Say what is wrong at a place in the file, if something is. */
+/** Report what is wrong at a place in the file. Without a problem, this does nothing. */
 export type Report = (place: string, problem: string | undefined) => void;
 
 export const quoted = (names: Iterable<string>) =>
   [...names].join(", ") || "none";
 
-/** After a mistake, nothing else is wrong with the value. */
+/** The type of a value after a mistake, so that one mistake gives only one problem. */
 const ANYTHING = typed(Schema.Json.ast);
 
-/** What gives the type of a value in the file, and reports what is wrong in it. */
+/** Make the function that gets the type of a value in the file, and reports what is wrong in it. */
 export const makeTypeOf = (report: Report) => {
   const typeOfPath = (
     [first = "", ...others]: ReadonlyArray<string>,
@@ -53,7 +53,10 @@ export const makeTypeOf = (report: Report) => {
     return at;
   };
 
-  /** A text of a value that can be anything is not there if that has no text. */
+  /**
+   * The type of a part of a `$text`. A value that can be anything may not be a text. Then the part
+   * is missing.
+   */
   const typeOfPart = (part: Json, scope: Scope, place: string) => {
     const { ast, maybe } = typeOfPresent(part, scope, place);
     const choices = choicesOf(ast);
@@ -97,7 +100,7 @@ export const makeTypeOf = (report: Report) => {
       },
     });
 
-  /** For a place that needs a value. */
+  /** The type of a value in a place that must have one. */
   const typeOfPresent = (value: Json, scope: Scope, place: string) => {
     const type = typeOf(value, scope, place);
     report(place, type.maybe === true ? "it can be missing" : undefined);
