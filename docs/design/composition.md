@@ -1,7 +1,11 @@
 # Composition: workflows, programs and traces
 
-Status: agreed. Steps 1 to 4 are done, but for the Schema of a run that ended, which nothing needs
-yet. A prototype ran the examples below against `ping-host`, `ensure-linear-issue` and an emulated Linear.
+This page explains why workflows, programs and traces work as they do. To use them, read
+[Workflows](../workflows.md), [Combine abilities in code](../code.md) and [Traces and logs](../traces.md).
+
+**What is built:** steps 1 to 4 of the [steps](#steps) at the end. Three parts are agreed, but not built yet:
+the [conversion to TypeScript](#convert-to-typescript), [durability](#ready-for-durability), and the Schema of
+a run that ended.
 
 ## Goal
 
@@ -174,7 +178,8 @@ output is the success, each error is typed, and `Effect.catchTag` takes one. The
 trace are a `Context.Reference` with a safe default, as the present run is now. Suco sets it once,
 where a call comes in, so no ability has to pass it on.
 
-**Outside of Effect, a run that ended is one Schema**, made from the contract:
+**Outside of Effect, a run that ended is one Schema**, made from the contract. This is not built yet,
+because nothing needs it:
 
 ```ts
 const EndedRun = ({ contract }) =>
@@ -188,7 +193,7 @@ const EndedRun = ({ contract }) =>
 ```
 
 `Exit` is what Effect has for the end of a run, with success, error, bug and interrupt. `_meta`
-of MCP, `suco run --full` and later the stored steps use this one Schema. The history keeps only how
+of MCP, a flag of `suco run` and later the stored steps can use this one Schema. The history keeps only how
 a run ended, as today, and not its output. In a probe, a run
 went to JSON and back, and its error was a `FileExists` again, which `catchTag` takes. For a bug, it
 has no text, because that can hold anything, also a secret.
@@ -258,7 +263,7 @@ Suco builds nothing that Effect has:
 
 ## Convert to TypeScript
 
-`suco eject <name>` writes `contract.ts` and `live.ts` from a workflow, in the form of
+This is not built yet. A new command, `eject`, will write `contract.ts` and `live.ts` from a workflow, in the form of
 [`check-deploy`](../../examples/.agents/abilities/check-deploy). It goes one way only.
 
 ## Benchmark
@@ -286,7 +291,7 @@ Each is a pull request of its own, and useful without the next one.
 2. Workflow files: the check, the run, the derived contract
 3. The tool `workflow`: built, measured and left out
 4. The benchmark
-5. `suco eject`
+5. The conversion to TypeScript
 6. Resume after a crash
 
 ## Left out

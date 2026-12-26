@@ -1,0 +1,56 @@
+# Concepts
+
+An **ability** is a capability with a name, such as `ping-host`. Its **contract** says what it
+takes, what it returns and how it can fail. Suco checks each input and each output against the
+contract, so the caller of an ability gets the declared output or a declared error.
+
+An ability can use others. `check-hosts` calls `validate-config`, `ping-host` and `replace-file`,
+and lists them in its contract. An ability can call only the abilities that it lists.
+
+## Words
+
+| Word      | Meaning                                                                            |
+| --------- | ---------------------------------------------------------------------------------- |
+| Ability   | A capability with a name, a contract and a behaviour                               |
+| Contract  | The description, input, output, errors and effect of an ability, in `contract.ts`  |
+| Behaviour | The code that does the work, in `live.ts`                                          |
+| Effect    | What an ability does to the world: `reads`, `writes` or `destroys`                 |
+| Composite | An ability that calls other abilities. It lists them in `uses`                     |
+| Workflow  | An ability made of steps in a YAML or JSONC file, without code                     |
+| Program   | A short JavaScript text that calls abilities one time, with the tool `code`        |
+| Provider  | The abilities of one area in Suco, such as `suco/hosts`, and the client they share |
+| Catalogue | All the abilities that you and your agent can find with `suco list`                |
+| Run       | One call of an ability. Suco links it to the run that called it                    |
+| Namespace | The owner of an ability that you added, such as `laranja` in `laranja/say-hello`   |
+
+Suco is written with [Effect](https://effect.website). The effect of an ability is a label for
+safety, and is not the `Effect` type of that library.
+
+## The three effects
+
+| Effect     | Meaning                                                | Example        |
+| ---------- | ------------------------------------------------------ | -------------- |
+| `reads`    | It changes nothing that you would notice               | `ping-host`    |
+| `writes`   | It adds or changes something, and removes nothing      | `write-file`   |
+| `destroys` | It can delete or replace something, or run any command | `replace-file` |
+
+A composite has the strongest effect of the abilities that it uses. The effect does not stop
+anything by itself. It becomes a hint on the MCP tool, and your agent decides if it asks you.
+
+## Where abilities come from
+
+| Place                            | Who can use them    | Does Suco ask first?                      |
+| -------------------------------- | ------------------- | ----------------------------------------- |
+| Suco itself                      | You                 | No                                        |
+| `~/.agents/abilities`            | You, in all folders | No. [You wrote or added them](add.md)     |
+| `.agents/abilities` of a project | All who work on it  | Yes. [You trust each one first](trust.md) |
+
+An ability from one place cannot replace an ability from a place above it.
+
+## Skills and abilities
+
+A skill is a text that tells an agent how to do something. The agent reads the text, and does the
+steps itself each time. An ability is a program that does the steps, with a checked result.
+
+Use a skill for judgement, such as how to review a change. Use an ability for steps that must run
+the same way each time. A skill can tell the agent which abilities to call.

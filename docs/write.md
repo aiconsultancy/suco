@@ -1,0 +1,128 @@
+# Write an ability
+
+An ability is a folder with its name and two files. `contract.ts` says what the ability does, and
+`live.ts` does it. If an ability only joins other abilities, write a [workflow](workflows.md) instead.
+
+You can also ask your agent: "Make a Suco ability that …". The Suco skill tells it how.
+
+## Choose the place
+
+| Folder                           | Who can use it                                                       |
+| -------------------------------- | -------------------------------------------------------------------- |
+| `~/.agents/abilities`            | You, in all your projects. Suco runs these without a question        |
+| `.agents/abilities` of a project | All who work on the project. Each person [trusts](trust.md) it first |
+
+**Suco runs the code in `~/.agents/abilities` at each start, with your rights.** Put only abilities
+there that you trust.
+
+## Write the contract
+
+```ts
+// ~/.agents/abilities/say-hello/contract.ts
+import { Schema } from "effect";
+import { Ability } from "suco";
+
+export class SayHello extends Ability("say-hello", {
+  description: "Say hello to somebody.",
+  effect: "reads",
+  input: { name: Schema.String },
+  output: { text: Schema.String },
+}) {}
+```
+
+| Field                  | What it is                                                                              |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `description`          | What the ability does. An agent chooses the ability by this text                        |
+| `effect`               | `reads`, `writes` or `destroys`. See [the three effects](concepts.md#the-three-effects) |
+| `input`, `output`      | The fields, each with an Effect Schema                                                  |
+| `errors`               | The errors that the caller can get                                                      |
+| `uses`                 | The abilities that this ability calls                                                   |
+| `secrets`              | The [keys](secrets.md#declare-a-secret-in-your-ability) that it needs                   |
+| `state`, `keepResults` | What it [remembers](state.md) between calls                                             |
+
+Only the first four are required.
+
+## Write the behaviour
+
+```ts
+// ~/.agents/abilities/say-hello/live.ts
+import { Effect } from "effect";
+import { SayHello } from "./contract.ts";
+
+export const SayHelloLive = SayHello.live(
+  Effect.succeed(({ name }) => Effect.succeed({ text: `Hello ${name}` })),
+);
+```
+
+`live` takes an Effect that returns the function that does the work. Get what the function needs in that
+Effect, such as another ability or a function that runs programs.
+
+Now run it:
+
+```sh
+suco run say-hello --input '{"name":"you"}'
+```
+
+If an ability does not work, Suco leaves it out with a warning. The other abilities still work.
+
+## Call another ability
+
+This ability runs `ping-host` for two hosts at the same time:
+
+```ts
+// ~/.agents/abilities/compare-hosts/contract.ts
+import { Schema } from "effect";
+import { Ability } from "suco";
+import { PingHost, PingUnavailable } from "suco/hosts";
+
+export class CompareHosts extends Ability("compare-hosts", {
+  description: "Do these two hosts give the same answer to a ping?",
+  effect: "reads",
+  input: { one: Schema.String, other: Schema.String },
+  output: { same: Schema.Boolean },
+  errors: [PingUnavailable],
+  uses: [PingHost],
+}) {}
+```
+
+```ts
+// ~/.agents/abilities/compare-hosts/live.ts
+import { Effect } from "effect";
+import { PingHost } from "suco/hosts";
+import { CompareHosts } from "./contract.ts";
+
+export const CompareHostsLive = CompareHosts.live(
+  Effect.gen(function* () {
+    const pingHost = yield* PingHost;
+
+    return Effect.fn(function* ({ one, other }) {
+      const [first, second] = yield* Effect.all(
+        [pingHost({ host: one }), pingHost({ host: other })],
+        { concurrency: 2 },
+      );
+      return { same: first.reachable === second.reachable };
+    });
+  }),
+);
+```
+
+- **An ability of Suco:** copy the `import` that `suco show ping-host` prints. It has the ability and its
+  errors.
+- **An ability of yours:** import it from `../<name>/contract.ts`.
+- **An ability that you added:** import it with its [namespace](add.md#namespaces), as in
+  `../laranja/say-hello/contract.ts`.
+
+## What an ability can import
+
+- `effect`, `effect/encoding`, `effect/http` and `effect/process`
+- `suco`, and the areas of Suco, such as `suco/hosts` and `suco/files`
+- `suco/commands`, which runs programs. `makeRun` returns what the program prints. `makeExecute` can also
+  give it a stdin and a folder, and returns its exit code
+- the modules of Node and Bun, such as `node:fs`
+- files in the same folder, other abilities, and [shared helpers](share.md#share-code-between-abilities)
+
+An ability cannot use npm packages, and Suco does not download them.
+
+**An ability must not write to stdout**, for example with `console.log`. Suco sends its results there.
+
+An ability of yours cannot replace an ability of Suco that has the same name.
