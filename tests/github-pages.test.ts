@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +24,7 @@ const MAIN = fileURLToPath(
 
 /** A GitHub that keeps the settings of Pages in a file, and has built what is on the branch. */
 const GH = `#!${process.execPath}
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 const dir = process.env.FAKES;
 const args = process.argv.slice(2);
 appendFileSync(dir + "/log", args.join(" ") + "\\n");
@@ -41,8 +42,13 @@ if (path === "repos/laranja/shop/pages") {
   give(JSON.parse(readFileSync(file, "utf8")));
 }
 if (path === "repos/laranja/shop/pages/builds/latest") {
-  const commit = String(Bun.spawnSync(["git", "-C", dir + "/remote.git", "rev-parse", "gh-pages"]).stdout).trim();
-  give(existsSync(dir + "/broken") ? { commit, status: "errored", error: { message: "Page build failed." } } : { commit, status: "built", error: { message: null } });
+  const commit = String(Bun.spawnSync(["git", "--git-dir", dir + "/remote.git", "rev-parse", "gh-pages"]).stdout).trim();
+  give(existsSync(dir + "/broken") ? { url: "builds/1", commit, status: "errored", error: { message: "Page build failed." } } : { url: "builds/2", commit, status: "built", error: { message: null } });
+}
+if (path === "repos/laranja/shop/pages/builds") {
+  // The next try is good.
+  rmSync(dir + "/broken", { force: true });
+  give({ status: "queued" });
 }
 fail("gh: no " + args.join(" "));
 `;
@@ -72,7 +78,10 @@ const git = (...args: ReadonlyArray<string>) => {
 };
 const inRemote = (...args: ReadonlyArray<string>) =>
   git("--git-dir", join(folder, "remote.git"), ...args);
-const publish = (site = "dist") => {
+const publish = (
+  site = "dist",
+  more: Readonly<Record<string, string>> = {},
+) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(
     [
       process.execPath,
@@ -82,7 +91,7 @@ const publish = (site = "dist") => {
       "--input",
       JSON.stringify({ folder: site }),
     ],
-    { cwd: shop, env },
+    { cwd: shop, env: { ...env, ...more } },
   );
   const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
   return output;
@@ -96,6 +105,7 @@ beforeEach(() => {
   chmodSync(join(folder, "gh"), 0o755);
   // The user ignores these files everywhere.
   write(".config/git/ignore", "*.map\n");
+  write(".config/git/config", "[core]\nautocrlf = true\n");
   write("shop/.gitignore", "dist\n");
   write("shop/main.ts", "1");
   git("init", "-q", "-b", "main");
@@ -107,7 +117,7 @@ beforeEach(() => {
   git("remote", "add", "origin", join(folder, "remote.git"));
   write("shop/dist/index.html", "<h1>Shop</h1>");
   write("shop/dist/docs/_a.js", "1");
-  write("shop/dist/docs/a.js.map", "{}");
+  write("shop/dist/docs/a.js.map", "{\r\n}");
 });
 afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
@@ -127,6 +137,7 @@ test("a folder becomes a site, and the repository of the user stays as it is", (
     "docs/a.js.map",
     "index.html",
   ]);
+  expect(inRemote("show", "gh-pages:docs/a.js.map")).toBe("{\r\n}");
   expect(git("for-each-ref") + git("count-objects", "-v")).toBe(before);
   expect(git("status", "--porcelain")).toBe("");
   expect(inRemote("log", "-1", "--format=%an %ae %s", "gh-pages")).toBe(
@@ -159,6 +170,19 @@ test("a folder becomes a site, and the repository of the user stays as it is", (
   expect(inRemote("show", "gh-pages:CNAME")).toBe("new.example");
 }, 60_000);
 
+test("it also leaves the repository as it is in a hook of Git", () => {
+  const settings = readFileSync(join(shop, ".git/config"), "utf8");
+  const index = readFileSync(join(shop, ".git/index"));
+  const hook = {
+    GIT_DIR: join(shop, ".git"),
+    GIT_INDEX_FILE: join(shop, ".git/index"),
+  };
+  expect(publish("dist", hook)).toMatchObject({ changed: true });
+  expect(filesOf("gh-pages")).toContain("index.html");
+  expect(readFileSync(join(shop, ".git/config"), "utf8")).toBe(settings);
+  expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
+}, 60_000);
+
 test("nothing is published if it is not a site, or if GitHub has another one", () => {
   const refused = (reason: string) => ({
     error: {
@@ -169,12 +193,18 @@ test("nothing is published if it is not a site, or if GitHub has another one", (
   expect(publish("gone")).toMatchObject(refused("gone"));
   write("shop/empty/docs/index.html", "");
   expect(publish("empty")).toMatchObject(refused("no index.html"));
-  for (const name of [".env", "docs/.env.local", "docs/.git/config"]) {
+  for (const name of [".env", "docs/.Env.local", "docs/.git/config"]) {
     write(`shop/dist/${name}`, "KEY=1");
     expect(publish()).toMatchObject(refused("must not be public"));
     rmSync(join(shop, "dist", name));
   }
   rmSync(join(shop, "dist/docs/.git"), { recursive: true });
+  symlinkSync("../main.ts", join(shop, "dist/main.ts"));
+  expect(publish()).toMatchObject(refused("main.ts is a link"));
+  rmSync(join(shop, "dist/main.ts"));
+  git("config", "--unset", "user.email");
+  expect(publish()).toMatchObject(refused("no user.email"));
+  git("config", "user.email", "1+ana@users.noreply.github.com");
   const url = "https://laranja.github.io/shop/";
   for (const pages of [
     { build_type: "workflow", source: { branch: "gh-pages", path: "/" } },
@@ -193,12 +223,14 @@ test("it says so if GitHub does not build the site, or gives none", () => {
   write("plan", "");
   expect(publish()).toMatchObject({
     error: {
-      _tag: "CommandFailed",
+      _tag: "SiteNotLive",
+      commit: inRemote("rev-parse", "gh-pages"),
       reason: expect.stringContaining("does not support GitHub Pages"),
     },
   });
   rmSync(join(folder, "plan"));
   write("broken", "");
+  write("shop/dist/new.html", "");
   expect(publish()).toMatchObject({
     error: {
       _tag: "SiteNotLive",
@@ -207,14 +239,29 @@ test("it says so if GitHub does not build the site, or gives none", () => {
       reason: "Page build failed.",
     },
   });
+  // The files are the same, but that build was not good.
+  expect(publish()).toMatchObject({ changed: false });
 }, 60_000);
 
-const build = (commit: string | null, status: string | null): Build => ({
+const build = (
+  commit: string | null,
+  status: string | null,
+  url = commit,
+): Build => ({
+  url,
   commit,
   status,
   error: { message: null },
 });
-test.each<[string, ReadonlyArray<Build>, looks: number, requests: number]>([
+test.each<
+  [
+    string,
+    ReadonlyArray<Build>,
+    looks: number,
+    requests: number,
+    isNew?: boolean,
+  ]
+>([
   ["is there", [build("new", "built")], 1, 0],
   ["failed", [build("old", "built"), build("new", "errored")], 2, 0],
   // It works on it for longer than the first looks.
@@ -231,7 +278,19 @@ test.each<[string, ReadonlyArray<Build>, looks: number, requests: number]>([
     1,
   ],
   ["never comes", [build(null, null)], 128, 1],
-])("a build that %s", (_, answers, looks, requests) =>
+  [
+    "failed before, and is good now",
+    [
+      build("new", "errored", "1"),
+      build("new", "errored", "1"),
+      build("new", "building", "2"),
+      build("new", "built", "2"),
+    ],
+    4,
+    1,
+    false,
+  ],
+])("a build that %s", (_, answers, looks, requests, isNew = true) =>
   Effect.runPromise(
     Effect.gen(function* () {
       const looked = yield* Ref.make(0);
@@ -239,6 +298,7 @@ test.each<[string, ReadonlyArray<Build>, looks: number, requests: number]>([
       const fiber = yield* Effect.forkChild(
         waitForBuild({
           commit: "new",
+          isNew,
           latest: Ref.getAndUpdate(looked, (n) => n + 1).pipe(
             Effect.map((n) => answers[n] ?? answers.at(-1) ?? build("", "")),
           ),

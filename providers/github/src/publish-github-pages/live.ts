@@ -11,7 +11,7 @@ const BRANCH = "gh-pages";
 const REF = `refs/heads/${BRANCH}`;
 
 /** These are never a part of a site, and can have secrets. */
-const PRIVATE = /(?:^|[\\/])\.(?:git|env(?:\.[^\\/]*)?)(?:$|[\\/])/u;
+const PRIVATE = /(?:^|[\\/])\.(?:git|env(?:\.[^\\/]*)?)(?:$|[\\/])/iu;
 
 const Repository = Schema.Struct({ nameWithOwner: Schema.String });
 const Pages = Schema.Struct({
@@ -23,6 +23,13 @@ const Pages = Schema.Struct({
   ),
 });
 
+const NO_BUILD: Build = {
+  url: null,
+  commit: null,
+  status: null,
+  error: { message: null },
+};
+
 const refuse = (reason: string) => SiteNotPublished.make({ reason });
 
 export const PublishGithubPagesLive = PublishGithubPages.live(
@@ -33,6 +40,14 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
     const execute = yield* makeExecute;
     const git = (...args: ReadonlyArray<string>) =>
       run("git", ...args).pipe(Effect.map((text) => text.trim()));
+
+    /** Who the commit is from. Everybody can read it, so do not let Git guess it. */
+    const setting = (key: string) =>
+      git("config", key).pipe(
+        Effect.mapError(() =>
+          refuse(`Git has no ${key} here. Set it with git config ${key}`),
+        ),
+      );
 
     /** Ask GitHub. There is no answer if it does not have such a thing. */
     const find = <A>(
@@ -94,19 +109,28 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
         .pipe(
           Effect.catchTag("PlatformError", ({ message }) => refuse(message)),
         );
-      yield* git("init", "--quiet", temporary);
+      const directory = paths.join(temporary, ".git");
       const inSite = (...args: ReadonlyArray<string>) =>
-        git(
-          "-C",
+        execute("git", args, {
           folder,
-          "--git-dir",
-          paths.join(temporary, ".git"),
-          "--work-tree",
-          ".",
-          "-c",
-          "core.autocrlf=false",
-          ...args,
+          // In a Git hook, these have the paths of the repository of the user.
+          env: {
+            GIT_DIR: directory,
+            GIT_WORK_TREE: folder,
+            GIT_INDEX_FILE: paths.join(directory, "index"),
+          },
+        }).pipe(
+          Effect.flatMap(({ exitCode, stdout, stderr }) =>
+            exitCode === 0
+              ? Effect.succeed(stdout.trim())
+              : CommandFailed.make({
+                  command: ["git", ...args].join(" "),
+                  reason: stderr.trim(),
+                }),
+          ),
         );
+      yield* inSite("init", "--quiet");
+      yield* inSite("config", "core.autocrlf", "false");
       const include = (blob: string, name: string) =>
         inSite(
           "update-index",
@@ -123,6 +147,12 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
               Effect.andThen(inSite("rev-parse", "FETCH_HEAD")),
             );
       yield* inSite("add", "--all", "--force", ".");
+      const [, link] =
+        /^120000 .*\t(.*)$/mu.exec(yield* inSite("ls-files", "--stage")) ?? [];
+      if (link !== undefined) {
+        // Git keeps the path that it leads to, and GitHub does not follow it.
+        return yield* refuse(`${link} is a link. Put the file itself there`);
+      }
       // Without this, GitHub leaves out each file that starts with an underscore.
       yield* include(
         yield* inSite("hash-object", "-w", "--stdin"),
@@ -143,8 +173,8 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
         return { commit: before, changed: false };
       }
       const from = yield* git("rev-parse", "--short", "HEAD");
-      const name = yield* git("config", "user.name");
-      const email = yield* git("config", "user.email");
+      const name = yield* setting("user.name");
+      const email = yield* setting("user.email");
       const commit = yield* inSite(
         "-c",
         `user.name=${name}`,
@@ -187,6 +217,12 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
         }
       }
       const { commit, changed } = yield* push(folder, remote, hasDomain);
+      const notLive = (reason: string, url?: string) =>
+        SiteNotLive.make({
+          commit,
+          reason,
+          ...(url === undefined ? {} : { url }),
+        });
       const { html_url: url } = Option.isSome(pages)
         ? pages.value
         : yield* ask(
@@ -196,31 +232,27 @@ export const PublishGithubPagesLive = PublishGithubPages.live(
             "POST",
             place,
             "-f",
+            "build_type=legacy",
+            "-f",
             `source[branch]=${BRANCH}`,
             "-f",
             "source[path]=/",
-          );
+          ).pipe(Effect.mapError(({ reason }) => notLive(reason)));
       const { status, error } = yield* waitForBuild({
         commit,
+        isNew: changed,
         latest: find(Build, "api", `${place}/builds/latest`).pipe(
-          Effect.map(
-            // A new site has no build at first.
-            Option.getOrElse(() => ({
-              commit: null,
-              status: null,
-              error: { message: null },
-            })),
-          ),
+          // A new site has no build at first.
+          Effect.map(Option.getOrElse(() => NO_BUILD)),
         ),
         request: run("gh", "api", "--method", "POST", `${place}/builds`),
-      });
+      }).pipe(Effect.mapError(({ reason }) => notLive(reason, url)));
       return status === "built"
         ? { url, commit, changed }
-        : yield* SiteNotLive.make({
+        : yield* notLive(
+            error.message ?? "GitHub has not built it after 10 minutes",
             url,
-            commit,
-            reason: error.message ?? "GitHub has not built it after 10 minutes",
-          });
+          );
     });
   }),
 );

@@ -28,7 +28,7 @@ ability is `destroys`, and your agent can ask you first.
 
 ## What it does
 
-1. It refuses a folder that has a `.git` or a `.env` file, and a repository whose site comes from
+1. It refuses a folder that has a `.git`, a `.env` file or a symbolic link, and a repository whose site comes from
    another place than the branch `gh-pages`.
 2. It commits the files to the branch `gh-pages`, and pushes that branch. It works in a temporary
    repository, so your files and your branches stay as they are.
@@ -45,3 +45,15 @@ commit on that branch.
 
 The token of the workflow needs the permissions `contents: write` and `pages: write`. That token cannot
 turn on GitHub Pages, so publish once from your computer first.
+
+`git` has no name and no email address there, and no sign-in. This step needs both:
+
+```yaml
+- env:
+    GH_TOKEN: ${{ github.token }}
+  run: |
+    git config --global user.name "github-actions[bot]"
+    git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    gh auth setup-git
+    suco run publish-github-pages --input '{"folder":"dist"}'
+```

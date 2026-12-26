@@ -8,10 +8,15 @@ export class SiteNotPublished extends Schema.TaggedError<SiteNotPublished>()(
   { reason: Schema.String },
 ) {}
 
-/** The files are on the branch `gh-pages`, but visitors do not see them yet. */
+/** The files are on the branch `gh-pages`, but GitHub did not say that visitors see them. */
 export class SiteNotLive extends Schema.TaggedError<SiteNotLive>()(
   "SiteNotLive",
-  { url: Schema.String, commit: Schema.String, reason: Schema.String },
+  {
+    /** Not there if GitHub did not make a site. */
+    url: Schema.optionalKey(Schema.String),
+    commit: Schema.String,
+    reason: Schema.String,
+  },
 ) {}
 
 export class PublishGithubPages extends Ability("publish-github-pages", {

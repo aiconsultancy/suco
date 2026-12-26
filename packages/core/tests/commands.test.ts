@@ -36,18 +36,21 @@ test.each<[string, readonly [string, ...ReadonlyArray<string>], unknown]>([
   ),
 );
 
-test("makeExecute gives stdin and a folder to a program, and all that it did", () =>
+test("makeExecute gives stdin, a folder and variables to a program, and all that it did", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const execute = yield* makeExecute;
-      const script = "pwd; cat; echo bad >&2; exit 3";
+      const script =
+        "pwd; cat; echo $MORE ${PATH:+and the others}; echo bad >&2; exit 3";
       const ended = yield* execute("sh", ["-c", script], {
         stdin: "a é",
         folder: "/",
+        env: { MORE: "b" },
       });
       expect(ended).toEqual({
         exitCode: 3,
-        stdout: "/\na é",
+        // It still has the variables of this process.
+        stdout: "/\na éb and the others\n",
         stderr: "bad\n",
       });
       // It ends without a look at its stdin.
