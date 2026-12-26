@@ -56,7 +56,8 @@ abilities of one area. All of them have their own sources and tests, and one `pa
 | `packages/library`   | Abilities in folders: loads, adds, trusts and shares them                 | core, workflows       |
 | `packages/alchemy`   | Makes abilities a part of an Alchemy program                              | core                  |
 | `packages/cli`       | The `suco` command and its MCP server. Only it puts all others together   | All                   |
-| `providers/<name>`   | The abilities of one area, and the client that they share                 | core, other providers |
+| `providers/<name>`   | The built-in abilities of one area, and the client that they share        | core, other providers |
+| `abilities/<name>`   | First-party abilities that people add with `suco add <name>`              | As those of a user    |
 
 - **Public names.** Import another package only by its name, such as `suco`, `suco/runs` or
   `suco/files`, as an ability of a user does. The root `package.json` lists the names in
@@ -122,6 +123,17 @@ writing Effect code (and `CONTEXT.md` if present for ubiquitous domain terms).
   `mock.module` and zero production test flags (`allow*ForTest`). Keep
   `tests/architecture.test.ts` and `tests/effect-fence.test.ts` green.
 
+## Documentation
+
+- The documentation is `README.md`, the pages in `docs/` and `examples/README.md`. The website
+  comes from the same files. A new page goes in `docs/README.md`, which has the order of the pages.
+- **Change the documentation in the PR that changes the behaviour.** Each fact is on one page only.
+  Link to it from other pages.
+- Write simple English: short sentences, active voice, and one word for one thing. Say what
+  something does, and then why.
+- A comment says what the code cannot say: why it is so, or what a caller must know. Name
+  functions, files and abilities between backticks, so that a test can find those that are gone.
+
 ## Abilities of This Repository
 
 Work on Suco with its own abilities, in `.agents/abilities`. Read one, trust it with
@@ -131,6 +143,8 @@ the project.
 
 - `start-work` makes a branch in its own worktree, with the dependencies.
 - `run-checks` gives only what is wrong in the typecheck, the lint and the tests.
+- `check-docs` finds wrong links, commands and inputs in the Markdown files, and
+  `check-comments` finds comments that name something that is gone.
 - `check-pull-request` says what a PR waits for and what is missing.
 - `merge-pull-request` waits for the checks, and merges if nothing is missing. It leaves
   releases and changes of the rules to a maintainer.

@@ -14,3 +14,8 @@ code, so each rule here protects the user.
   which `suco trust` makes, also to read a contract. If the ability or a folder that it
   imports has changed in the project, Suco leaves it out until the user trusts it again.
   Only `suco share` runs the files in the project, for the person who shares them.
+  `suco add --project` copies abilities there. If they are from other people, only the user can
+  trust them, and not an agent. A file `.origin.json` says where they are from.
+- **Abilities of Suco to add.** They are in `abilities/` of this repository. `suco add <name>`
+  copies them from the folder beside the sources of Suco, or from the tag of its version if it has
+  no such folder, as the binary.

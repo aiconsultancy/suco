@@ -1,0 +1,71 @@
+name: Documentation
+
+# Publishes the documentation of `main` on GitHub Pages, with abilities of Suco. The site is on the
+# branch `gh-pages`, and each version of it is one commit there.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    # What the pages come from, and what the catalogue asks for the abilities.
+    paths:
+      - .github/workflows/docs.yml
+      - .agents/abilities/_docs/**
+      - .agents/abilities/build-docs/**
+      - .agents/abilities/check-site/**
+      - abilities/**
+      - bun.lock
+      - docs/**
+      - examples/README.md
+      - mise.toml
+      - package.json
+      - packages/cli/src/**
+      - packages/core/src/**
+      - packages/library/src/**
+      - providers/**
+      - README.md
+      - SUBSPACE.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish the documentation
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write # the branch gh-pages
+      pages: write # to ask for a build, because GitHub does not notice this push
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned Bun
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          cache: false
+          install_args: bun
+      - name: Install locked dependencies
+        run: mise exec bun -- bun install --frozen-lockfile
+      - name: Build and check the documentation
+        run: |
+          suco() { mise exec bun -- bun packages/cli/src/main.ts "$@"; }
+          suco trust build-docs check-site
+          suco run build-docs
+          suco run check-site --input '{"folder":"dist/docs"}'
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          suco() { mise exec bun -- bun packages/cli/src/main.ts "$@"; }
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          gh auth setup-git
+          suco add github-pages
+          suco run publish-github-pages --input '{"folder":"dist/docs"}'
