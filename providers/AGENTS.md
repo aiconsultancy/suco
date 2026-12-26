@@ -13,8 +13,9 @@ repository also apply.
 - In `abilities/<name>/`, each ability has its folder with `contract.ts` and `live.ts`. The code
   that they share is in a folder that starts with `_`, such as `_proxmox`. They can import only what
   an ability of a user can import.
-- A new name also needs an entry in `packages/cli/src/to-add.ts`, a page in `docs/`, and a row in
-  the table of `docs/add.md`. The catalogue on the website then has it by itself.
+- A new name also needs an entry in `packages/cli/src/to-add.ts`, a page in `docs/` that
+  `docs/README.md` lists, and a row in the table of `docs/add.md`. The catalogue on the website then
+  has it by itself.
 - Call them first-party abilities. Do not use words such as extension or plugin for them.
 
 ## A provider
@@ -27,9 +28,9 @@ repository also apply.
 
 ## An ability
 
-For an ability in `.agents/abilities`, also read `packages/library/AGENTS.md`.
-Import only packages that `modules` lists. Do not use `create-ability` or
-register the ability in a provider.
+For an ability in `abilities/` or `.agents/abilities`, also read
+`packages/library/AGENTS.md`. Import only packages that `modules` lists. Do not use
+`create-ability` or register the ability in a provider.
 
 - **Compose first.** If two or more abilities do the job together, add a composite.
   `providers/hosts/src/check-hosts` is the example.

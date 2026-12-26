@@ -6,16 +6,21 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # What the pages come from, and what the catalogue asks for the abilities.
     paths:
       - .github/workflows/docs.yml
       - .agents/abilities/_docs/**
       - .agents/abilities/build-docs/**
       - .agents/abilities/check-site/**
-      - abilities/github-pages/**
+      - abilities/**
+      - bun.lock
       - docs/**
       - examples/README.md
+      - mise.toml
       - package.json
+      - packages/cli/src/**
       - packages/core/src/**
+      - packages/library/src/**
       - providers/**
       - README.md
       - SUBSPACE.md
