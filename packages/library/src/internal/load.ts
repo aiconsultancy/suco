@@ -53,7 +53,7 @@ const loadCode = Effect.fnUntraced(function* ({ name, folder }: AbilityFolder) {
   }
   if (file === OLD_RUN_FILE) {
     yield* Effect.logWarning(
-      `In ${folder}, rename ${OLD_RUN_FILE} to ${RUN_FILE}, and \`.live(\` to \`.implement(\`. A later version of Suco does not read ${OLD_RUN_FILE}`,
+      `In ${name}, rename ${OLD_RUN_FILE} to ${RUN_FILE}, and \`.live(\` to \`.implement(\`. A later version of Suco does not read ${OLD_RUN_FILE}`,
     );
   }
   return ability.withName(name);
