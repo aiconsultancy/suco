@@ -323,7 +323,6 @@ test("a task that fails, or does nothing, is not a success", () => {
   for (const [problem, name, input, reason] of [
     ["full", "create-proxmox-snapshot", snapshot, "feature is not available"],
     ["full", "restore-proxmox-snapshot", first, "not most recent snapshot"],
-    ["paused", "stop-proxmox-guest", { guest: 103 }, "VM is paused"],
     ["lazy", "create-proxmox-snapshot", snapshot, "no snapshot new"],
     ["lazy", "delete-proxmox-snapshot", first, "still has the snapshot first"],
     ["lazy", "start-proxmox-guest", { guest: 201 }, "stopped, and not running"],
@@ -332,6 +331,11 @@ test("a task that fails, or does nothing, is not a success", () => {
     make({ problem });
     expect(run(name, input)).toMatchObject(failure(reason));
   }
+  // It was reached, also if `pvesh` ends as `ssh` does without a connection.
+  make({ problem: "paused" });
+  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+    error: { reason: "VM is paused - cannot shutdown" },
+  });
   make({ slow: 10_000 });
   expect(run("create-proxmox-snapshot", snapshot)).toMatchObject(
     failure("still at work"),
