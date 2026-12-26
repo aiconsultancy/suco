@@ -154,7 +154,7 @@ test("fnox reads only the file of the user, or the one that the address names", 
 
 test("a program that fails or is not there says why, and shows no part of a secret", () => {
   const failure = (reason: string) => ({
-    error: { _tag: "SecretMissing", secret: "TOKEN", reason },
+    error: { _tag: "SecretMissing", secret: "TOKEN", isSet: true, reason },
   });
   const { output } = measure("op://vault/missing/field");
   expect(output).toMatchObject(

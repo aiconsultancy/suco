@@ -5,6 +5,7 @@ import {
   Fiber,
   Layer,
   Logger,
+  Option,
   Redacted,
   Ref,
   Schema,
@@ -14,6 +15,7 @@ import {
   Ability,
   type AbilityImplementation,
   type AbilityKey,
+  ifSet,
   SecretMissing,
   SecretNotRead,
   SecretReader,
@@ -217,6 +219,39 @@ test.each([
     });
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise),
 );
+
+class Greet extends Ability("greet", {
+  description: "Greet, with a key if there is one.",
+  effect: "reads",
+  input: {},
+  output: { hasKey: Schema.Boolean },
+  errors: [SecretMissing],
+  secrets: { KEY: "a key that is needed only for some" },
+}) {}
+const GreetImplementation = Greet.implement(
+  Effect.succeed((_, { secrets }) =>
+    ifSet(secrets.KEY).pipe(
+      Effect.map((key) => ({ hasKey: Option.isSome(key) })),
+    ),
+  ),
+);
+
+test("an ability can work without a secret, but not with one that cannot be read", () =>
+  Effect.gen(function* () {
+    const asked = yield* Ref.make<ReadonlyArray<string>>([]);
+    const greet = (key: string) =>
+      invoke("greet").pipe(
+        Effect.provide(
+          catalogueOf(key, [GreetImplementation, safeWith(asked)]),
+        ),
+      );
+    expect(yield* greet("")).toEqual({ hasKey: false });
+    expect(yield* greet(SECRET)).toEqual({ hasKey: true });
+    expect(yield* greet("safe://key")).toEqual({ hasKey: true });
+    expect(yield* Effect.flip(greet("safe://locked"))).toMatchObject({
+      error: { _tag: "SecretMissing", isSet: true },
+    });
+  }).pipe(Effect.runPromise));
 
 test("a kind can say more after a plus, and another address is the secret itself", () =>
   Effect.gen(function* () {

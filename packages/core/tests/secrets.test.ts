@@ -105,6 +105,7 @@ test("secrets inherit through uses, missing/empty fail cleanly, and undeclared s
         expect(yield* Effect.flip((yield* Tell)({ text: "hi" }))).toEqual(
           SecretMissing.make({
             secret: "SEND_TOKEN",
+            isSet: false,
             reason: "SEND_TOKEN is not set. It is a token of the text service",
           }),
         );
