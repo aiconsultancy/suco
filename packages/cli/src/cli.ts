@@ -1,9 +1,11 @@
-import { Console, Effect, Option, Path, Runtime, Schema } from "effect";
+import { Console, Effect, Option, Path, Record, Runtime, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
+import { InvalidAbilityInput } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
 import { addOwnAbilities, shareProjectAbilities } from "./abilities.ts";
+import { type Call, CallId, makeCalledBy, takeCall } from "./call.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { appLayer } from "./layer.ts";
@@ -47,6 +49,22 @@ const ability = Argument.String("ability").pipe(
   Argument.withDescription("The ability's name"),
 );
 
+/** Who calls, for each command that runs abilities. */
+const caller = {
+  session: Flag.String("session").pipe(
+    Flag.withSchema(CallId),
+    Flag.withDescription("The session of the agent, for the traces"),
+    Flag.optional,
+  ),
+  trace: Flag.String("trace").pipe(
+    Flag.withSchema(CallId),
+    Flag.withDescription("Join all calls with this name in one trace"),
+    Flag.optional,
+  ),
+};
+const callOf = (flags: Record<keyof Call, Option.Option<string>>) =>
+  Record.getSomes(flags);
+
 const list = Command.make(
   "list",
   { query: Argument.String("query").pipe(Argument.variadic()) },
@@ -84,12 +102,18 @@ const run = Command.make(
       Flag.withSchema(Schema.fromJsonString(Schema.Json)),
       Flag.withDefault({}),
     ),
+    ...caller,
   },
-  ({ ability, input }) =>
-    get(ability).pipe(
-      Effect.flatMap((found) => found.invoke(input)),
-      respond,
-    ),
+  Effect.fn(function* ({ ability, input: given, ...flags }) {
+    const { invoke } = yield* get(ability);
+    const calledBy = yield* makeCalledBy;
+    const { call, input } = yield* takeCall(given).pipe(
+      Effect.mapError(({ message }) =>
+        InvalidAbilityInput.make({ ability, issue: message }),
+      ),
+    );
+    return yield* invoke(input).pipe(calledBy({ ...call, ...callOf(flags) }));
+  }, respond),
 ).pipe(
   Command.withDescription("Run an ability and print its output as JSON"),
   Command.provide(appLayer),
@@ -97,11 +121,14 @@ const run = Command.make(
 
 const code = Command.make(
   "code",
-  { program: Argument.String("program") },
-  Effect.fn(function* ({ program }) {
+  { program: Argument.String("program"), ...caller },
+  Effect.fn(function* ({ program, ...flags }) {
     const runCode = yield* makeCode;
+    const calledBy = yield* makeCalledBy;
     const stdin = Effect.promise(() => Bun.stdin.text());
-    return yield* runCode(program === "-" ? yield* stdin : program);
+    return yield* runCode(program === "-" ? yield* stdin : program).pipe(
+      calledBy(callOf(flags)),
+    );
   }, respond),
 ).pipe(
   Command.withDescription(

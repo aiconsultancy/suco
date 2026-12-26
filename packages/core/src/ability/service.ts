@@ -295,7 +295,8 @@ const strongest = (
  */
 export const Ability = <
   const Name extends string,
-  const I extends PureFields,
+  // Suco takes `_suco` for itself, beside the input of each ability.
+  const I extends PureFields & { readonly _suco?: never },
   const O extends PureFields,
   const E extends ReadonlyArray<TaggedError> = readonly [],
   const Uses extends ReadonlyArray<AnyAbility> = readonly [],

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Schema } from "effect";
 import { McpProtocol, McpTest } from "effect/ai";
-import { SecureRandom } from "effect/crypto";
+import { Digest, SecureRandom } from "effect/crypto";
 import { Ability, isImplementation, StateUnavailable } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { InspectRunsLive } from "suco/history";
@@ -149,6 +149,8 @@ test("withName renames abilities and namespaces isolate MCP tools, state, and hi
         Layer.provideMerge(memoryHistoryLayer(1_000_000)),
         Layer.provide(SecureRandom.layerWebCrypto),
         Layer.provide(memoryStatesLayer),
+        Layer.provideMerge(BunServices.layer),
+        Layer.provideMerge(Digest.layerWebCrypto),
       ),
     ),
     Effect.runPromise,
