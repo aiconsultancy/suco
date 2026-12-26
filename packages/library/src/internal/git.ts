@@ -2,7 +2,7 @@ import { Effect, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { AbilityName, Namespace } from "suco";
 import { AbilitiesNotAdded } from "../errors.ts";
-import { isHelper, isWorkflowFile, PLACES } from "./offer.ts";
+import { isHelper, isWorkflowFile } from "./offer.ts";
 
 const PATIENCE = "2 minutes";
 
@@ -10,6 +10,10 @@ const PATIENCE = "2 minutes";
 const SOURCE = /^([^#]+)(?:#([^:+-][^:]*))?$/u;
 
 const isNamespace = Schema.is(Namespace);
+
+/** Where the abilities are that people add by a name, such as `github-pages`. */
+export const OF_SUCO = "https://github.com/aiconsultancy/suco.git";
+const BY_NAME = /^[a-z][a-z0-9-]*$/u;
 
 const ON_GITHUB = /^[\w-][\w.-]*\/[\w.-]+$/u;
 
@@ -55,18 +59,34 @@ const NO_SETTINGS = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 
+interface Source {
+  readonly repository: string;
+  /** None if the user did not say it, for abilities of Suco. */
+  readonly ref: string | undefined;
+  readonly namespace?: string | undefined;
+  /** Of abilities of Suco, such as `github-pages`. */
+  readonly name?: string;
+}
+
 /**
- * Read `owner/repo`, a Git URL or a path, with an optional `#` and a branch, tag
- * or full commit after it.
+ * Read `owner/repo`, a Git URL, a path or the name of abilities of Suco, with an optional `#` and a
+ * branch, tag or full commit after it.
  */
-export const parseSource = Effect.fnUntraced(function* (source: string) {
+export const parseSource = Effect.fnUntraced(function* (
+  source: string,
+): Effect.fn.Return<Source, AbilitiesNotAdded, Path.Path> {
   const paths = yield* Path.Path;
-  const [, address, ref = "HEAD"] = SOURCE.exec(source) ?? [];
+  const [, address, given] = SOURCE.exec(source) ?? [];
+  const ref = given ?? "HEAD";
   if (address === undefined) {
     return yield* AbilitiesNotAdded.make({
       repository: "",
-      reason: "Use owner/repo, a Git URL or a path, or one with #<branch>",
+      reason:
+        "Use a name such as github-pages, owner/repo, a Git URL or a path, or one with #<branch>",
     });
+  }
+  if (BY_NAME.test(address)) {
+    return { repository: OF_SUCO, name: address, ref: given };
   }
   if (ON_GITHUB.test(address)) {
     const repository = `https://github.com/${address}.git`;
@@ -92,8 +112,11 @@ export const parseSource = Effect.fnUntraced(function* (source: string) {
 const isAbility = Schema.is(AbilityName);
 
 /** Match findOffer's precedence using only Git tree entries. */
-export const collectionPaths = (files: ReadonlySet<string>) => {
-  for (const place of PLACES) {
+export const collectionPaths = (
+  files: ReadonlySet<string>,
+  places: ReadonlyArray<string>,
+) => {
+  for (const place of places) {
     const prefix = place === "." ? "" : place + "/";
     const folders = new Set<string>();
     let offered = false;
@@ -125,9 +148,14 @@ export const collectionPaths = (files: ReadonlySet<string>) => {
   return { prefix: "", folders: new Set<string>() };
 };
 
-/** Put the files of one commit in `directory`, and get the hash of the commit. */
+/** Put the abilities of one commit, which are in `places`, in `directory`, and get its hash. */
 export const checkOut = Effect.fnUntraced(
-  function* (repository: string, ref: string, directory: string) {
+  function* (
+    repository: string,
+    ref: string,
+    directory: string,
+    places: ReadonlyArray<string>,
+  ) {
     const paths = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const gitDirectory = paths.join(directory, ".git");
@@ -194,7 +222,7 @@ export const checkOut = Effect.fnUntraced(
         blobs.set(match[2], match[1]);
       }
     }
-    const { prefix, folders } = collectionPaths(new Set(blobs.keys()));
+    const { prefix, folders } = collectionPaths(new Set(blobs.keys()), places);
     if (folders.size === 0) {
       return commit;
     }

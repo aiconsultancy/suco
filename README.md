@@ -77,7 +77,7 @@ so you notice a misspelt name.
 | Call several abilities in one short program | [Combine abilities in code](docs/code.md)                                |
 | Make an ability                             | [Write an ability](docs/write.md) and the [examples](examples/README.md) |
 | Join abilities without code                 | [Workflows](docs/workflows.md)                                           |
-| Use abilities that other people wrote       | [Add abilities from a Git repository](docs/add.md)                       |
+| Use abilities that other people wrote       | [Add abilities](docs/add.md)                                             |
 | Change Suco                                 | [Develop Suco](docs/develop.md)                                          |
 
 [All documentation](docs/README.md) lists every page.

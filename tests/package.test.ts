@@ -73,6 +73,7 @@ test("npm package ships clean files, no Subspace, working CLI/version, and plugi
   expect(readdirSync(suco).toSorted()).toEqual([
     "LICENSE",
     "README.md",
+    "abilities",
     "bunfig.toml",
     "examples",
     "lib",

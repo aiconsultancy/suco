@@ -51,7 +51,7 @@ suco run ping-host --input - <<'JSON'
 JSON
 suco run ping-host --input '{"host":"example.com"}' --trace a
 suco run laranja/say-hello --input '{"anything":1}'
-suco trust my-own gone-own && suco list gone   # suco then stops
+suco trust my-own to-add gone-own && suco list gone   # suco then stops
 suco code 'return tools["gone-tool"]({}), tools["ping-host"]({ host: "a" })'
 suco run PingHost; echo "suco gone"   # suco now stops
 suco code "return tools['_docs']({})"
@@ -96,6 +96,7 @@ test(
             '{ "exports": { ".": "", "./hosts": "", "./files": "", "./runs": "" } }',
           ".agents/abilities/my-own/contract.ts": "",
           "examples/.agents/abilities/other/contract.ts": "",
+          "abilities/hosts/to-add/contract.ts": "",
           "CHANGELOG.md": "[a](gone.md)",
         });
         for (const name of ["_docs", "check-docs"]) {

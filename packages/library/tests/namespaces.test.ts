@@ -10,6 +10,7 @@ import { memoryHistoryLayer } from "suco/local";
 import { memoryStatesLayer } from "suco/state";
 import { mcpTools } from "../../cli/src/mcp.ts";
 import { collectionPaths, parseSource } from "../src/internal/git.ts";
+import { PLACES } from "../src/internal/offer.ts";
 
 test("the namespace is the owner in the address of the repository", () =>
   Effect.gen(function* () {
@@ -162,18 +163,20 @@ test("partial checkout picks the first collection with an ability and includes i
     "abilities/read/contract.ts",
     "_other/file.ts",
   ]);
-  expect(collectionPaths(tree).folders.size).toBe(0);
+  expect(collectionPaths(tree, PLACES).folders.size).toBe(0);
   tree.add("hello/contract.ts");
   tree.add("hello/live.ts");
-  expect(collectionPaths(tree).folders).toEqual(new Set(["hello", "_other"]));
+  expect(collectionPaths(tree, PLACES).folders).toEqual(
+    new Set(["hello", "_other"]),
+  );
   tree.add(".agents/abilities/hello/contract.ts");
   tree.add(".agents/abilities/hello/live.ts");
-  expect(collectionPaths(tree).folders).toEqual(
+  expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set([".agents/abilities/hello"]),
   );
   tree.add("abilities/read/live.ts");
   tree.add("abilities/_text/more/en.ts");
-  expect(collectionPaths(tree).folders).toEqual(
+  expect(collectionPaths(tree, PLACES).folders).toEqual(
     new Set(["abilities/read", "abilities/_text"]),
   );
 });

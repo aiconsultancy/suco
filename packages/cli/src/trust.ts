@@ -5,7 +5,7 @@ import { TrustNotConfirmed } from "suco/library";
 import { trustProjectAbilities } from "./abilities.ts";
 
 const FOR_AGENTS =
-  "Somebody else committed this code, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.";
+  "This code is from somebody else, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.";
 
 /** Agents set one of these for the commands that they run. Some also give them a terminal. */
 const AGENTS = [
@@ -74,7 +74,7 @@ const committedByOthers = Effect.fnUntraced(function* (
 });
 
 /**
- * Trust abilities of this project. If somebody else committed the code, ask the person at the
+ * Trust abilities of this project. If the code is from somebody else, ask the person at the
  * terminal. A build server has nobody to ask, and runs the code of the project anyway.
  */
 export const trust = Effect.fnUntraced(function* (
@@ -87,12 +87,16 @@ export const trust = Effect.fnUntraced(function* (
   const isPerson = !isAgent && process.stdin.isTTY && process.stdout.isTTY;
 
   return yield* trustProjectAbilities(names, (repository, place) =>
-    Effect.fnUntraced(function* (all) {
+    Effect.fnUntraced(function* (all, added) {
+      const committed =
+        isBuild || repository === undefined
+          ? []
+          : yield* committedByOthers(run, repository, place, all).pipe(
+              Effect.orElseSucceed(() => all),
+            );
       const folders = isBuild
         ? []
-        : yield* committedByOthers(run, repository, place, all).pipe(
-            Effect.orElseSucceed(() => all),
-          );
+        : all.filter((one) => committed.includes(one) || added.includes(one));
       if (folders.length === 0) {
         return;
       }
@@ -100,7 +104,7 @@ export const trust = Effect.fnUntraced(function* (
         isPerson &&
         (yield* Prompt.run(
           Prompt.Confirm({
-            message: `Somebody else committed ${folders.join(", ")}. Did you read the code, and do you trust it?`,
+            message: `${folders.join(", ")}: this code is from somebody else. Did you read it, and do you trust it?`,
           }),
         ).pipe(
           Effect.provideContext(terminal),

@@ -1,6 +1,7 @@
 import { Cache, Effect, type FileSystem, Path, Schema } from "effect";
 import type { Digest } from "effect/crypto";
 import { type Check, copyAbilities } from "./add.ts";
+import { OF_SUCO } from "./git.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
 import { digestOf, readOrigin } from "./origin.ts";
@@ -17,6 +18,12 @@ export interface ProjectAbilities {
   readonly directory: string;
 }
 
+/** Can refuse to trust `folders`. Of these, `added` are from other people, by `suco add`. */
+export type CheckTrust = (
+  folders: ReadonlyArray<string>,
+  added: ReadonlyArray<string>,
+) => ReturnType<Check>;
+
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
 /**
@@ -28,7 +35,7 @@ export const trustAbilities = Effect.fnUntraced(function* (
   { project, source, directory }: ProjectAbilities,
   names: ReadonlyArray<string>,
   provided: Provided,
-  check: Check,
+  check: CheckTrust,
 ) {
   const paths = yield* Path.Path;
   const context = yield* Effect.context<
@@ -41,6 +48,12 @@ export const trustAbilities = Effect.fnUntraced(function* (
       // Suco does not load a copy without `imports`, which an old version made.
       ({ digest, imports }, now) => imports === undefined || digest !== now,
     ).pipe(Effect.orElseSucceed(() => true));
+  /** Whether `suco add` got it from other people. Without a file that says so, nobody added it. */
+  const isAdded = (name: string) =>
+    readOrigin(paths.join(source, name)).pipe(
+      Effect.map(({ repository }) => repository !== OF_SUCO),
+      Effect.orElseSucceed(() => false),
+    );
   return yield* copyAbilities({
     offer: yield* offerOf(source),
     names,
@@ -49,10 +62,10 @@ export const trustAbilities = Effect.fnUntraced(function* (
     origin: { repository: project },
     isSucos: true,
     check: (folders) =>
-      Effect.filter(folders, isNew).pipe(
-        Effect.provideContext(context),
-        Effect.flatMap(check),
-      ),
+      Effect.gen(function* () {
+        const changed = yield* Effect.filter(folders, isNew);
+        yield* check(changed, yield* Effect.filter(changed, isAdded));
+      }).pipe(Effect.provideContext(context)),
   });
 });
 

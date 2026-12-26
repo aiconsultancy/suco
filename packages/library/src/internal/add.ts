@@ -8,6 +8,8 @@ import {
   isHelper,
   importsOf,
   type Offer,
+  offerOf,
+  PLACES,
 } from "./offer.ts";
 import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
@@ -334,33 +336,69 @@ export const checkOffered = (offer: Offer, name: string, provided: Provided) =>
     AbilitiesNotAdded.make({ repository: offer.root, reason }),
   );
 
-/** Copy abilities of a Git repository to `directory`. */
+/** The abilities that Suco has, but not built in. People add them by a name, such as `github-pages`. */
+export interface OfSuco {
+  readonly names: ReadonlyArray<string>;
+  /** Where a folder for each name is. A compiled Suco has none, and gets them from GitHub. */
+  readonly directory: Option.Option<string>;
+  /** The tag of this version of Suco. */
+  readonly ref: string;
+}
+
+/** Copy abilities of Suco or of a Git repository to `directory`. */
 export const addAbilities = Effect.fnUntraced(function* (options: {
   readonly source: string;
   readonly names: ReadonlyArray<string>;
   readonly directory: string;
+  /** Whether `directory` has a folder for the abilities of each owner. */
+  readonly hasNamespaces: boolean;
   readonly provided: Provided;
+  readonly ofSuco: OfSuco;
 }) {
   const fs = yield* FileSystem.FileSystem;
-  const { repository, ref, namespace } = yield* parseSource(options.source);
+  const paths = yield* Path.Path;
+  const { repository, ref, namespace, name } = yield* parseSource(
+    options.source,
+  );
   const failed = (reason: string) =>
     AbilitiesNotAdded.make({ repository, reason });
-
-  return yield* Effect.gen(function* () {
-    const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "suco-" });
-    const commit = yield* checkOut(repository, ref, checkout);
-    const offer = yield* findOffer(checkout);
-    if (Option.isNone(offer)) {
-      return yield* failed("It has no abilities");
-    }
-    return yield* copyAbilities({
+  const copy = (offer: Offer, commit?: string) =>
+    copyAbilities({
       ...options,
-      namespace,
-      offer: offer.value,
-      origin: { repository, commit },
+      namespace: options.hasNamespaces ? namespace : undefined,
+      offer,
+      origin: { repository, ...(commit === undefined ? {} : { commit }) },
       isSucos: false,
       check: () => Effect.void,
     });
+
+  return yield* Effect.gen(function* () {
+    const { ofSuco } = options;
+    if (name !== undefined && ref === undefined) {
+      if (!ofSuco.names.includes(name)) {
+        return yield* failed(
+          `Suco has no abilities with the name ${name}. It has ${ofSuco.names.join(", ")}. For a folder on this computer, use ./${name}`,
+        );
+      }
+      const local = Option.map(ofSuco.directory, (directory) =>
+        paths.join(directory, name),
+      );
+      if (Option.isSome(local) && (yield* fs.exists(local.value))) {
+        return yield* copy(yield* offerOf(local.value));
+      }
+    }
+    const places = name === undefined ? PLACES : [`abilities/${name}`];
+    const checkout = yield* fs.makeTempDirectoryScoped({ prefix: "suco-" });
+    const commit = yield* checkOut(
+      repository,
+      ref ?? ofSuco.ref,
+      checkout,
+      places,
+    );
+    const offer = yield* findOffer(checkout, places);
+    return Option.isNone(offer)
+      ? yield* failed("It has no abilities")
+      : yield* copy(offer.value, commit);
   }).pipe(
     Effect.scoped,
     Effect.catchTag("PlatformError", ({ message }) => failed(message)),

@@ -7,7 +7,7 @@
 | `suco run <ability>`        | Runs an ability, and prints its output as JSON                                               |
 | `suco code <program>`       | Runs a [JavaScript program](code.md) that calls abilities                                    |
 | `suco state <ability>`      | Shows or clears what an ability [remembers](state.md) in this project                        |
-| `suco add <source> [names]` | [Adds or updates](add.md) abilities from a Git repository                                    |
+| `suco add <source> [names]` | [Adds or updates](add.md) abilities, of Suco or from a Git repository                        |
 | `suco trust <names>`        | [Lets Suco run](trust.md) abilities of this project, as their files are now                  |
 | `suco share`                | Checks the abilities of this repository, and [writes the index](share.md) for others         |
 | `suco remind`               | [Reminds agents](agents.md#remind-agents-that-do-not-have-the-plugin) of Suco in `AGENTS.md` |
@@ -21,6 +21,7 @@
 | `suco run`, `suco code` | `--trace <name>` | Joins all calls with this name in [one trace](traces.md#join-calls-in-one-trace) |
 | `suco run`, `suco code` | `--session <id>` | Sets the session of the agent for the trace                                      |
 | `suco state`            | `--clear`        | Forgets the state and the kept results                                           |
+| `suco add`              | `--project`      | Adds them to [this project](add.md#add-them-to-a-project), and not only for you  |
 | `suco remind`           | `--write`        | Changes the file. Without this, Suco only shows the change                       |
 | `suco remind`           | `--remove`       | Takes the reminder out again                                                     |
 

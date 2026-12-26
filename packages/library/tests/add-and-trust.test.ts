@@ -84,8 +84,8 @@ scenario("add refuses bad sources without exposing secrets", (suco, home) =>
       "https://me:hunter2@localhost/x.git": "has a secret. Use",
       "https://hunter2@localhost/x.git": "has a secret. Use",
       "https://localhost/x.git?token=hunter2": "has a secret. Use",
-      "./module#main:refs/heads/x": "Use owner/repo",
-      "": "Use owner/repo",
+      "./module#main:refs/heads/x": "Use a name such as",
+      "": "Use a name such as",
       "ext::touch% ran": "not allowed",
       "--upload-pack=touch ran;": "AbilitiesNotAdded",
     })) {
