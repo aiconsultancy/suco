@@ -445,7 +445,87 @@ blockquote {
   background: var(--bg-2);
 }
 
-/* The reference of the abilities */
+/* The catalogue of the abilities */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin: 28px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-2);
+}
+.filter[hidden] {
+  display: none;
+}
+.filter > label {
+  font-weight: 600;
+}
+#filter {
+  flex: 1 1 200px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+}
+.filter fieldset {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.filter fieldset label {
+  font-weight: 600;
+}
+.filter [type="checkbox"] {
+  accent-color: currentColor;
+}
+.filter p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--fg-2);
+  font-size: 0.875rem;
+}
+.ability {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.ability > :not(summary) {
+  margin-inline: 18px;
+}
+.ability summary {
+  padding: 14px 18px;
+  border-radius: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.ability summary::-webkit-details-marker {
+  display: none;
+}
+.ability summary:hover {
+  background: var(--bg-2);
+}
+.ability[open] summary {
+  border-bottom: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+}
+article .ability h3 {
+  margin: 0 0 4px;
+}
+.about {
+  color: var(--fg-2);
+}
 .effect {
   display: inline-block;
   margin-left: 0.5em;

@@ -70,6 +70,6 @@ suco run check-site --input '{"folder":"dist/docs"}'
 ```
 
 `docs/theme/` has the template, the styles and the search of the website. The page of the built-in
-[abilities](abilities.md) gets its list from the contracts.
+[abilities](catalogue.md) gets its list from the contracts.
 
 A test runs the same check. Another test runs each command of `examples/README.md`, and compares the result.

@@ -11,7 +11,7 @@ export interface Shape {
   readonly additionalProperties?: Shape | boolean;
 }
 const nested = Schema.suspend((): Schema.Codec<Shape> => Shape);
-const Shape = Schema.Struct({
+export const Shape = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
   type: Schema.optionalKey(Schema.String),
   properties: Schema.optionalKey(Schema.Record(Schema.String, nested)),
@@ -22,10 +22,6 @@ const Shape = Schema.Struct({
     Schema.Union([Schema.Boolean, nested]),
   ),
 });
-
-export const shapeOf = (schema: Schema.Top) =>
-  // oxlint-disable-next-line effecttsgo/schema-sync -- a contract of Suco that this cannot read is a mistake in the code
-  Schema.decodeSync(Shape)(Schema.toJsonSchemaDocument(schema).schema);
 
 const WORDS: Readonly<Record<string, string>> = {
   string: "text",

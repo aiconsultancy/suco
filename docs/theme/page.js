@@ -168,3 +168,44 @@ const here = pages.querySelector('[aria-current="page"]');
 if (here) {
   pages.scrollTop = here.offsetTop - pages.clientHeight / 2;
 }
+
+/* The catalogue: a filter by words and effect. A link to an ability opens it. */
+const filter = document.querySelector(".filter");
+if (filter) {
+  const words = filter.querySelector("#filter");
+  const effects = [...filter.querySelectorAll('[type="checkbox"]')];
+  const said = filter.querySelector('[role="status"]');
+  const abilities = [...document.querySelectorAll(".ability")];
+  const show = () => {
+    const wanted = words.value.toLowerCase().split(/\s+/u).filter(Boolean);
+    const chosen = effects
+      .filter(({ checked }) => checked)
+      .map(({ value }) => value);
+    let count = 0;
+    for (const ability of abilities) {
+      const text = ability.querySelector("summary").textContent.toLowerCase();
+      const isShown =
+        chosen.includes(ability.dataset.effect) &&
+        wanted.every((word) => text.includes(word));
+      ability.hidden = !isShown;
+      count += Number(isShown);
+    }
+    for (const section of document.querySelectorAll("article section")) {
+      section.hidden = !section.querySelector(".ability:not([hidden])");
+    }
+    said.textContent = `${count} of ${abilities.length} abilities`;
+  };
+  filter.addEventListener("input", show);
+  filter.hidden = false;
+  show();
+  const open = () => {
+    const ability = document
+      .getElementById(location.hash.slice(1))
+      ?.closest(".ability");
+    if (ability) {
+      ability.open = true;
+    }
+  };
+  addEventListener("hashchange", open);
+  open();
+}

@@ -19,7 +19,7 @@ and lists them in its contract. An ability can call only the abilities that it l
 | Workflow  | An ability made of steps in a YAML or JSONC file, without code                     |
 | Program   | A short JavaScript text that calls abilities one time, with the tool `code`        |
 | Provider  | The abilities of one area in Suco, such as `suco/hosts`, and the client they share |
-| Catalogue | All the abilities that you and your agent can find with `suco list`                |
+| Catalogue | The [list](catalogue.md) of all built-in and first-party abilities                 |
 | Run       | One call of an ability. Suco links it to the run that called it                    |
 | Namespace | The owner of an ability that you added, such as `laranja` in `laranja/say-hello`   |
 

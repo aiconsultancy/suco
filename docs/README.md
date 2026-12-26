@@ -11,6 +11,7 @@ install Suco first, and then read the concepts.
 
 ## Use abilities
 
+- [Abilities catalogue](catalogue.md): All built-in and first-party abilities, with a filter.
 - [Combine abilities in code](code.md): Call several abilities in one short program.
 - [Secrets](secrets.md): Give an ability a key, also from 1Password, a cloud or an encrypted file.
 - [Run history](history.md): See what an ability did, step by step.
@@ -48,7 +49,6 @@ You need these only if you use the system.
 
 ## Reference
 
-- [Abilities](abilities.md): Each ability of Suco, with its input, output and errors.
 - [Commands](commands.md): Each `suco` command and its flags.
 - [Settings and files](settings.md): Environment variables, and where Suco keeps its files.
 - [Use abilities in Alchemy](alchemy.md): Tools and durable steps for programs in the cloud.

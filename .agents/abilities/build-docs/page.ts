@@ -90,6 +90,10 @@ export const withHelp = (html: string) =>
     })
     .on("h2[id], h3[id]", {
       element: (heading) => {
+        // The name of an ability opens its part.
+        if (heading.hasAttribute("data-ability")) {
+          return;
+        }
         const id = heading.getAttribute("id") ?? "";
         heading.append(
           `<a class="anchor" href="#${id}" aria-label="Link to this part">#</a>`,
@@ -113,7 +117,7 @@ export interface Part {
 export const partsOf = (page: Page, html: string): ReadonlyArray<Part> =>
   html.split(/(?=<h[123] id=)/u).flatMap((part) => {
     const [all = "", level = "1", id = "", heading = ""] =
-      /^<h([123]) id="([^"]*)">(.*?)<\/h\1>/su.exec(part) ?? [];
+      /^<h([123]) id="([^"]*)"[^>]*>(.*?)<\/h\1>/su.exec(part) ?? [];
     const isStart = level === "1";
     const text = textOf(part.slice(all.length));
     return isStart && all === ""

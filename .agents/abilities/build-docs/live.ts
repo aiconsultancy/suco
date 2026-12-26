@@ -1,6 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { escape } from "../_docs/html.ts";
 import { CONTENTS, type Page, pagesOf } from "../_docs/pages.ts";
+import { catalogueOf, makeReadCatalogue } from "./catalogue.ts";
 import { BuildDocs, DocsNotBuilt } from "./contract.ts";
 import {
   addressOf,
@@ -11,12 +12,12 @@ import {
   partsOf,
   withHelp,
 } from "./page.ts";
-import { reference } from "./reference.ts";
 
 const THEME = "docs/theme";
 const TEMPLATE = "page.html";
 const TARGET = "dist/docs";
-const REFERENCE = "<!-- abilities -->";
+const LIST =
+  /<!-- The website has the list here\. -->.*<!-- The end of what the website replaces\. -->/su;
 const CHANGE = "https://github.com/aiconsultancy/suco/edit/main/";
 
 const Manifest = Schema.fromJsonString(
@@ -38,6 +39,7 @@ export const BuildDocsLive = BuildDocs.live(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
+    const readCatalogue = yield* makeReadCatalogue;
 
     const build = Effect.gen(function* () {
       const { version } = yield* fs
@@ -47,14 +49,15 @@ export const BuildDocsLive = BuildDocs.live(
       const listed = pagesOf(yield* fs.readFileString(CONTENTS));
       const pages = [HOME, ...listed];
       const files = new Set(pages.map(({ file }) => file));
+      const list = catalogueOf(yield* readCatalogue());
 
       const built = yield* Effect.forEach(
         pages,
         Effect.fnUntraced(function* (page: Page) {
           const markdown = yield* fs.readFileString(page.file);
           const content = contentOf(page.file, markdown, files).replace(
-            REFERENCE,
-            reference,
+            LIST,
+            () => list,
           );
           const parts = partsOf(page, content);
           const holes: Readonly<Record<string, string>> = {

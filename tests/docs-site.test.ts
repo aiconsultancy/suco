@@ -43,10 +43,15 @@ test(
           "docs",
           "examples/README.md",
           "package.json",
+          "abilities",
           ...ABILITIES.map((name) => `.agents/abilities/${name}`),
         ]) {
           cpSync(join(ROOT, path), join(project, path), { recursive: true });
         }
+        // The catalogue comes from the command itself.
+        yield* write(project, {
+          "packages/cli/src/main.ts": `await import("${ROOT}/packages/cli/src/main.ts");`,
+        });
         const suco = (...args: ReadonlyArray<string>) =>
           sucoIn(project, ...args);
         const read = (name: string) =>
@@ -64,14 +69,23 @@ test(
         const abilities = yield* Schema.decodeEffect(Listed)(
           suco("list").stdout,
         );
-        const reference = yield* read("abilities.html");
+        const catalogue = yield* read("catalogue.html");
         for (const { name } of abilities) {
-          expect(reference.includes(`id="${name}"`)).toBe(
+          expect(catalogue.includes(`id="${name}"`)).toBe(
             !ABILITIES.includes(name),
           );
         }
         // Agents do not see the readers of secrets, and neither do people here.
-        expect(reference).not.toContain("read-fnox-secret");
+        expect(catalogue).not.toContain("read-fnox-secret");
+        const [, builtIn = "", toAdd = ""] = catalogue.split("<section>");
+        expect(builtIn).toContain('<h2 id="built-in">');
+        expect(builtIn).toContain('id="ping-host"');
+        expect(builtIn).toContain("PingUnavailable");
+        expect(builtIn).not.toContain('id="publish-github-pages"');
+        expect(toAdd).toContain("suco add github-pages");
+        expect(toAdd).toContain("SiteNotLive");
+        // GitHub shows this in place of the list.
+        expect(catalogue).not.toContain("does not have the list");
         const write_ = yield* read("write.html");
         expect(write_).toContain('href="trust.html"');
         expect(write_).toContain('<a href="write.html" aria-current="page">');
