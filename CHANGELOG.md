@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.4.0](https://github.com/aiconsultancy/suco/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### ⚠ BREAKING CHANGES
+
+* **core:** Suco ignored an unknown input field before, and now refuses the call.
+* **cli:** if somebody else committed the code, `suco trust` fails for an agent and asks it to give the command to the user. This is guidance, and not a guarantee. On a build server, set `CI`.
+
+### Features
+
+* **cli:** add suco remind, which tells agents about Suco in AGENTS.md ([#37](https://github.com/aiconsultancy/suco/issues/37)) ([37fea43](https://github.com/aiconsultancy/suco/commit/37fea430f8018e6336468ae978372c7082bb5da7))
+* **cli:** ask a person before `suco trust` takes code that others committed ([a0c5f35](https://github.com/aiconsultancy/suco/commit/a0c5f350ed9ea7c536bb1a5c33fbd6ac51844d54))
+* **cli:** tell agents which abilities a project has ([#45](https://github.com/aiconsultancy/suco/issues/45)) ([ce2a659](https://github.com/aiconsultancy/suco/commit/ce2a65918b13bb7e9b97babab7a75d1ed21f855d))
+* let agents trust what they wrote in the same session ([#38](https://github.com/aiconsultancy/suco/issues/38)) ([0d9fd59](https://github.com/aiconsultancy/suco/commit/0d9fd591a83aabc41f6dbdfa5157f83c851a0f74))
+
+
+### Bug Fixes
+
+* **core:** refuse input fields that an ability does not have ([#44](https://github.com/aiconsultancy/suco/issues/44)) ([d3bf24b](https://github.com/aiconsultancy/suco/commit/d3bf24b1c0af0435b504d3ae63f1d33a8f849768))
+* **npm:** build the public @aiconsultancy/suco package ([#41](https://github.com/aiconsultancy/suco/issues/41)) ([5fdaf7c](https://github.com/aiconsultancy/suco/commit/5fdaf7c194c900f9749cf4f232fc868be589dd8d))
+
 ## [0.3.0](https://github.com/aiconsultancy/suco/compare/v0.2.0...v0.3.0) (2026-12-25)
 
 
