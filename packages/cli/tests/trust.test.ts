@@ -4,10 +4,13 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -79,25 +82,30 @@ const envOf = (state: string, more: Readonly<Record<string, string>>) => ({
 });
 const newState = () => mkdtempSync(join(home, "state-"));
 
+const filesIn = (folder: string) =>
+  existsSync(folder)
+    ? readdirSync(folder, { recursive: true }).map(String).toSorted()
+    : [];
+
 const trustIn = (
   folder: string,
   name: string,
   more: Readonly<Record<string, string>> = {},
   state = newState(),
 ) => {
-  const before = existsSync(join(state, "suco/trusted"));
+  const before = filesIn(join(state, "suco/trusted"));
   const { exitCode, stderr } = Bun.spawnSync([MAIN, "trust", name], {
     cwd: folder,
     env: envOf(state, more),
   });
   const error = String(stderr);
-  // It fails before it copies.
-  expect(existsSync(join(state, "suco/trusted"))).toBe(
-    before || exitCode === 0,
-  );
+  const after = filesIn(join(state, "suco/trusted"));
   if (exitCode === 0) {
+    expect(after).not.toEqual([]);
     return "trusted";
   }
+  // It fails before it copies.
+  expect(after).toEqual(before);
   const refusal: unknown = JSON.parse(error.slice(error.indexOf("{")));
   return refusal;
 };
@@ -200,6 +208,18 @@ test("an agent can use in its own ability what the user trusts already", async (
   expect(trust("of-kim")).toBe("trusted");
   // Nobody trusted this one.
   expect(trust("uses-helper")).toEqual(refused("_words"));
+
+  // Suco does not load a copy that an old version made, so this is no trust either.
+  const [origin = ""] = filesIn(state).filter((file) =>
+    file.endsWith("of-kim/.origin.json"),
+  );
+  const file = join(state, origin);
+  const now = readFileSync(file, "utf8");
+  writeFileSync(file, now.replace(/,"imports":\{[^}]*\}/u, ""));
+  expect(readFileSync(file, "utf8")).not.toBe(now);
+  expect(trust("uses-kims")).toEqual(refused("of-kim"));
+  writeFileSync(file, now);
+  expect(trust("uses-kims")).toBe("trusted");
 
   // It is another code now, also if the change is not committed.
   await Bun.write(join(shop, FOLDER, "of-kim/more.ts"), "export {};");

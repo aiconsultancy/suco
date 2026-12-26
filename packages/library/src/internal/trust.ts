@@ -37,7 +37,8 @@ export const trustAbilities = Effect.fnUntraced(function* (
     Effect.zipWith(
       readOrigin(paths.join(directory, name)),
       digestOf(paths.join(source, name)),
-      ({ digest }, now) => digest !== now,
+      // Suco does not load a copy without `imports`, which an old version made.
+      ({ digest, imports }, now) => imports === undefined || digest !== now,
     ).pipe(Effect.orElseSucceed(() => true));
   return yield* copyAbilities({
     offer: yield* offerOf(source),
