@@ -137,5 +137,8 @@ scenario(
       }
       expect(existsSync(`${home}/${FOLDER}/${NAME}`)).toBe(false);
       expect(suco("add", "github-pages").exitCode).toBe(0);
+      // Without the flag, it does not matter what the project is.
+      yield* write(home, { "broken/.git": "gitdir: /gone" });
+      expect(sucoIn(`${home}/broken`, "add", "github-pages").exitCode).toBe(0);
     }),
 );
