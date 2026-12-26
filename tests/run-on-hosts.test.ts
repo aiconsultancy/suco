@@ -2,7 +2,9 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
 } from "node:fs";
@@ -47,8 +49,9 @@ const runOnHosts = (input: Readonly<Record<string, unknown>>) => {
     {
       cwd: folder,
       env: {
-        PATH: process.env["PATH"],
+        PATH: `${folder}/bin:${process.env["PATH"] ?? ""}`,
         HOME: folder,
+        TMPDIR: folder,
         SUCO_DATA: "memory",
         SSH_ASKPASS: join(folder, "yes"),
         SSH_ASKPASS_REQUIRE: "force",
@@ -77,8 +80,33 @@ beforeAll(async () => {
   if (SSHD === null) {
     return;
   }
-  folder = mkdtempSync(join(tmpdir(), "suco-ssh-"));
-  keyIn("host");
+  // Each path here and there has a space.
+  folder = mkdtempSync(join(tmpdir(), "s ssh-"));
+  mkdirSync(join(folder, "far away"));
+  await Bun.write(join(folder, "far"), "keep");
+  const hostKey = keyIn("host");
+  await Bun.write(join(folder, "trusted"), `suco-host ${hostKey}\n`);
+  // The settings of a user, that try to get around what the ability asks for. `ssh` takes the
+  // home folder from the system and not from HOME, so without this the tests would use the real one.
+  await Bun.write(
+    join(folder, "client"),
+    [
+      `UserKnownHostsFile "${folder}/known"`,
+      "ControlMaster auto",
+      `ControlPath "${folder}/mux"`,
+      "ControlPersist 5",
+      "RequestTTY force",
+      "RemoteCommand echo another",
+      `KnownHostsCommand "/bin/cat" "${folder}/trusted"`,
+      "",
+    ].join("\n"),
+  );
+  const ssh = Bun.which("ssh") ?? "";
+  await Bun.write(
+    join(folder, "bin/ssh"),
+    `#!/bin/sh\nexec '${ssh}' -F '${folder}/client' "$@"\n`,
+  );
+  chmodSync(join(folder, "bin/ssh"), 0o700);
   // `ssh` would ask this program if it can trust a host.
   await Bun.write(join(folder, "yes"), "#!/bin/sh\necho yes\n");
   chmodSync(join(folder, "yes"), 0o700);
@@ -89,8 +117,9 @@ beforeAll(async () => {
     [
       `Port ${String(PORT)}`,
       "ListenAddress 127.0.0.1",
-      `HostKey ${folder}/host`,
-      `AuthorizedKeysFile ${folder}/allowed`,
+      `HostKey "${folder}/host"`,
+      `AuthorizedKeysFile "${folder}/allowed"`,
+      `SetEnv "TMPDIR=${folder}/far away"`,
       "PidFile none",
       "UsePAM no",
       "StrictModes no",
@@ -124,6 +153,31 @@ afterAll(() => {
 });
 
 test.skipIf(SSHD === null)(
+  "run-on-hosts asks before it trusts a new host, stops when the time is up, and leaves no file",
+  () => {
+    const run = (host: ReturnType<typeof here>, more: object) => {
+      const { results } = decode(runOnHosts({ hosts: [host], ...more }));
+      return results[0];
+    };
+    const script = `echo "$0"; exit 4`;
+    expect(run(here("new"), { script })).toMatchObject({
+      ok: false,
+      problem: "not reached",
+    });
+    const known = run(here("new", { acceptNewHostKey: true }), { script });
+    expect(known).toMatchObject({ ok: false, exitCode: 4 });
+    const file = known?.stdout.trim() ?? "";
+    expect(file).toStartWith(`${folder}/far away/`);
+    expect(existsSync(file)).toBe(false);
+    // It knows the host now.
+    expect(
+      run(here("new"), { script: "sleep 20", timeoutSeconds: 1 }),
+    ).toMatchObject({ ok: false, exitCode: null, problem: "time is up" });
+  },
+  60_000,
+);
+
+test.skipIf(SSHD === null)(
   "run-on-hosts gives what the script did on each host, and one that fails stops no other",
   () => {
     const trusted = {
@@ -141,7 +195,10 @@ test.skipIf(SSHD === null)(
       runOnHosts({
         hosts: [
           here("one", trusted),
-          here("other key", { hostKeys: [keyIn("other")] }),
+          here("other key", {
+            hostKeys: [keyIn("other")],
+            acceptNewHostKey: true,
+          }),
           here("nobody there", { ...trusted, port: 1 }),
         ],
         script,
@@ -169,31 +226,9 @@ test.skipIf(SSHD === null)(
       ],
       failed: ["other key", "nobody there"],
     });
+    // Its own file is gone, and no other one.
+    expect(readdirSync(join(folder, "far away"))).toHaveLength(1);
+    expect(readFileSync(join(folder, "far"), "utf8")).toBe("keep");
   },
   30_000,
-);
-
-test.skipIf(SSHD === null)(
-  "run-on-hosts asks before it trusts a new host, stops when the time is up, and leaves no file",
-  () => {
-    const run = (host: ReturnType<typeof here>, more: object) => {
-      const { results } = decode(runOnHosts({ hosts: [host], ...more }));
-      return results[0];
-    };
-    const script = "echo $0; exit 4";
-    expect(run(here("new"), { script })).toMatchObject({
-      ok: false,
-      problem: "not reached",
-    });
-    const known = run(here("new", { acceptNewHostKey: true }), { script });
-    expect(known).toMatchObject({ ok: false, exitCode: 4 });
-    const file = known?.stdout.trim() ?? "";
-    expect(file).toStartWith("/");
-    expect(existsSync(file)).toBe(false);
-    // It knows the host now.
-    expect(
-      run(here("new"), { script: "sleep 20", timeoutSeconds: 1 }),
-    ).toMatchObject({ ok: false, exitCode: null, problem: "time is up" });
-  },
-  60_000,
 );

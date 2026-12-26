@@ -614,6 +614,8 @@ JSON
 - **`sudo: true` runs the script as root**, with a `sudo` that needs no password.
 - `failed` in the output has the names of the hosts that did not end with 0, or with one of
   `okExitCodes`. A workflow can go on only with `matches: { failed: [] }`.
+- A host with `not reached` as its `problem` has an exit code of 255, which is what `ssh` gives if it
+  cannot connect. So a script must not end with 255.
 - After `timeoutSeconds`, 300 if you say nothing, Suco stops waiting. The script can then still run
   on the host.
 

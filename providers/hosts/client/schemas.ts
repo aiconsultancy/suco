@@ -9,6 +9,9 @@ export const Host = Schema.String.check(
 const about = <S extends Schema.Top>(schema: S, description: string) =>
   Schema.optionalKey(schema.annotate({ description }));
 
+/** A path in an option of `ssh`, between quotes. */
+const Path = Schema.String.check(Schema.isPattern(/^[^"\\\r\n\0]+$/u));
+
 /** How to reach a host. What is not here comes from the `~/.ssh/config` of the user. */
 export const SshHost = Schema.Struct({
   name: Schema.NonEmptyString.annotate({
@@ -26,13 +29,10 @@ export const SshHost = Schema.Struct({
     "The port of SSH",
   ),
   identityFile: about(
-    Schema.NonEmptyString,
+    Path,
     "The file with the private key, such as ~/.ssh/id_ed25519. No other key is tried",
   ),
-  identityAgent: about(
-    Schema.NonEmptyString,
-    "The socket of the SSH agent that has the key",
-  ),
+  identityAgent: about(Path, "The socket of the SSH agent that has the key"),
   hostKeys: about(
     Schema.NonEmptyArray(
       Schema.String.check(Schema.isPattern(/^[a-z0-9@.-]+ [A-Za-z0-9+/]+=*$/u)),
@@ -75,6 +75,6 @@ export const HostResult = Schema.Struct({
   stderr: Schema.String,
   problem: about(
     Schema.Literals(["not reached", "time is up"]),
-    "Why the script did not end. After the time is up, it can still run on the host",
+    "Why the script did not end. After the time is up, it can still run on the host. A script that itself ends with 255 also looks like `not reached`, because `ssh` ends so then",
   ),
 });
