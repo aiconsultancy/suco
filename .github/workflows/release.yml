@@ -4,6 +4,8 @@ name: Release
 # maintainer merges it, this workflow makes the release on GitHub and sends the package to
 # npm. Nobody can install it before a maintainer approves it there, with a second factor.
 on:
+  # Recover missing binaries for the latest release without staging npm again.
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -16,7 +18,8 @@ concurrency:
 
 jobs:
   release:
-    name: Update the pull request or make the release
+    name: Select or create the release
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -24,13 +27,32 @@ jobs:
       issues: write
       pull-requests: write
     outputs:
-      created: ${{ steps.release.outputs.release_created }}
-      sha: ${{ steps.release.outputs.sha }}
-      version: ${{ steps.release.outputs.version }}
+      created: ${{ steps.release.outputs.release_created || steps.recover.outputs.created }}
+      sha: ${{ steps.release.outputs.sha || steps.recover.outputs.sha }}
+      version: ${{ steps.release.outputs.version || steps.recover.outputs.version }}
     steps:
       - name: Run release-please
+        if: github.event_name == 'push'
         id: release
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+
+      - name: Find the latest release with no assets
+        if: github.event_name == 'workflow_dispatch'
+        id: recover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          release=$(gh api "$repo/releases/latest")
+          tag=$(jq -er 'select(.assets == []) | .tag_name' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          sha=$(gh api "$repo/commits/$tag" --jq .sha)
+          test "$(gh api "$repo/compare/$sha...$GITHUB_SHA" --jq .merge_base_commit.sha)" = "$sha"
+          {
+            echo "sha=$sha"
+            echo "version=${tag#v}"
+            echo "created=true"
+          } >> "$GITHUB_OUTPUT"
 
   package:
     name: Build and test the package
@@ -72,6 +94,7 @@ jobs:
   # dependencies.
   stage:
     name: Send the package to npm for approval
+    if: github.event_name == 'push'
     needs: [release, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -130,4 +153,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: v${{ needs.release.outputs.version }}
-        run: gh release upload "$TAG" --clobber binaries/*
+        run: gh release upload "$TAG" binaries/*

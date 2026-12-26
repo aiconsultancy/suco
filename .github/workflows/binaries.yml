@@ -12,6 +12,7 @@ on:
     paths:
       - .github/workflows/binaries.yml
       - packages/core/src/commands/**
+      - providers/files/src/write-file/**
       - .agents/abilities/build-binary/**
       - plugins/build.ts
       - plugins/flags.ts
@@ -62,7 +63,7 @@ jobs:
           cd "$home"
           suco() { env -i HOME="$home" PATH=/usr/bin:/bin:/sbin "$home/suco" "$@"; }
           test "$(suco --version)" = "suco v$version"
-          suco run write-file --input '{"path":"a.txt","contents":"hello","overwrite":false}'
+          suco run write-file --input '{"path":"a.txt","contents":"hello"}'
           test "$(cat a.txt)" = hello
           suco run ping-host --input '{"host":"127.0.0.1"}' | tee ping.json
           jq -e .reachable ping.json
