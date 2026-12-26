@@ -111,7 +111,8 @@ effect of all its abilities. It refuses, with the place in the file:
 - a reference to nothing, or to a later step
 - an input that is missing, unknown or of the wrong type, and one that can be missing because its
   step can be left out
-- an ability or an error that does not exist
+- an ability or an error that does not exist, and two different errors with one name that nobody
+  caught
 - a case that can never fit
 - a key that Suco does not know, and in YAML one that is there two times
 - a workflow that calls itself, also through another one. So each workflow ends

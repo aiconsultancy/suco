@@ -15,7 +15,7 @@ import {
   nameOf,
   NEVER,
   oneOf,
-  shortly,
+  problemOfData,
   type Typed,
   typed,
   unionOf,
@@ -24,6 +24,7 @@ import { makeTypeOf, quoted, type Report, type Scope } from "./typing.ts";
 import { isData, valueOf } from "./values.ts";
 
 type Json = Schema.Json;
+type Failure = AbilityContract["errors"][number];
 
 /** What the file says, as an ability declares it. */
 export interface Checked {
@@ -32,7 +33,7 @@ export interface Checked {
   /** The value of each input that the caller can leave out. */
   readonly defaults: Readonly<Record<string, Json>>;
   readonly uses: ReadonlySet<AbilityContract>;
-  readonly errors: ReadonlySet<AbilityContract["errors"][number]>;
+  readonly errors: ReadonlyArray<Failure>;
 }
 
 /**
@@ -45,7 +46,7 @@ export const checkWorkflow = (
   report: Report,
 ): Checked => {
   const uses = new Set<AbilityContract>();
-  const errors = new Set<AbilityContract["errors"][number]>();
+  const errors = new Map<string, Failure>();
   const { typeOf, typeOfPresent } = makeTypeOf(report);
 
   const add = (scope: Scope, name: string, type: Typed, place: string) => {
@@ -56,6 +57,18 @@ export const checkWorkflow = (
         : undefined,
     );
     return new Map(scope).set(name, type);
+  };
+
+  /** Who calls the workflow knows an error only by its name. */
+  const addError = (error: Failure, place: string) => {
+    const other = errors.get(error.identifier) ?? error;
+    report(
+      place,
+      other === error
+        ? undefined
+        : `an earlier step has another error with the name ${error.identifier}, so catch one of them`,
+    );
+    errors.set(error.identifier, error);
   };
 
   /** The steps see each other in their order, and nothing outside sees them. */
@@ -92,7 +105,7 @@ export const checkWorkflow = (
         // All of it is in the file, so this can also check rules such as a pattern.
         const codec = codecOf(typed(field.ast));
         const data = Option.getOrNull(valueOf(value, {}));
-        report(here, shortly(Schema.decodeResult(codec)(data)));
+        report(here, problemOfData(codec, data));
       } else {
         const type = (field.maybe === true ? typeOf : typeOfPresent)(
           value,
@@ -118,7 +131,7 @@ export const checkWorkflow = (
     checkGiven(contract, given, scope, `${place}.with`);
     for (const error of contract.errors) {
       if (!Object.hasOwn(caught, error.identifier)) {
-        errors.add(error);
+        addError(error, place);
       }
     }
     const instead = Object.entries(caught).map(([name, block]) => {
@@ -197,6 +210,6 @@ export const checkWorkflow = (
     ),
     defaults,
     uses,
-    errors,
+    errors: [...errors.values()],
   };
 };

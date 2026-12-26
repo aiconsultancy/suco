@@ -1,6 +1,6 @@
 import { type JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
 import type { InputType, Workflow } from "../schemas.ts";
-import { codecOf, type JsonCodec, shortly, typed } from "./types.ts";
+import { codecOf, type JsonCodec, problemOfData, typed } from "./types.ts";
 import type { Report } from "./typing.ts";
 
 /** In JSON Schema, an object can have more fields, if nothing forbids it. */
@@ -47,8 +47,7 @@ export const checkInput = (input: Workflow["input"], report: Report) => {
     fields[name] = codecOf(typed(ast, type.default !== undefined));
     if (type.default !== undefined) {
       defaults[name] = type.default;
-      const decoded = Schema.decodeResult(known[name])(type.default);
-      report(`input.${name}.default`, shortly(decoded));
+      report(`input.${name}.default`, problemOfData(known[name], type.default));
     }
   }
   return { fields, defaults, type: typed(Schema.Struct(known).ast) };

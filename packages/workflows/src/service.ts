@@ -60,9 +60,6 @@ export const workflowAbility = Effect.fnUntraced(function* <Err, R>(
     errors: [...errors, StepRefused],
     uses: used,
   });
-  const restore = Schema.decodeUnknownEffect(
-    Schema.toCodecJson(Declared.contract.error),
-  );
   return Declared.live(
     Effect.gen(function* () {
       const bound = yield* Effect.forEach(used, (one) => one.bound);
@@ -74,10 +71,6 @@ export const workflowAbility = Effect.fnUntraced(function* <Err, R>(
           // The check has refused an output that has no fields.
           Effect.map(Option.filter(isFields)),
           Effect.map(Option.getOrElse(() => ({}))),
-          // The caller gets the same error as from the ability itself.
-          Effect.catchTag("AbilityFailed", ({ error }) =>
-            restore(error).pipe(Effect.orDie, Effect.flatMap(Effect.fail)),
-          ),
         );
     }),
   );

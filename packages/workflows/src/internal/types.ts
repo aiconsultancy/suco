@@ -24,13 +24,15 @@ export const codecOf = ({ ast, maybe }: Typed): JsonCodec => {
     : codec;
 };
 
-/** What is wrong, in one line. The place in it is not the one in the file. */
-export const shortly = (
-  decoded: Result.Result<unknown, { readonly message: string }>,
-) =>
-  Result.isFailure(decoded)
+/** What is wrong with a value of the file, in one line. The place in it is not of the file. */
+export const problemOfData = (codec: JsonCodec, data: Schema.Json) => {
+  const decoded = Schema.decodeResult(codec, { onExcessProperty: "error" })(
+    data,
+  );
+  return Result.isFailure(decoded)
     ? decoded.failure.message.split("\n")[0]
     : undefined;
+};
 
 /** The JSON that a Schema gives and takes. */
 export const jsonOf = (schema: Schema.Top) =>
@@ -146,21 +148,25 @@ const misfitOfFields = (
   to: SchemaAST.Objects,
   begun: Begun,
 ): string | undefined => {
-  for (const { name, ast } of fieldsOf(from)) {
+  const names = [from, to].flatMap(fieldsOf).map(({ name }) => name);
+  for (const name of new Set(names)) {
+    const found = fieldIn(from, name) ?? NEVER;
     const wanted = fieldIn(to, name);
     if (wanted === undefined) {
       return `there is no field "${name}"`;
     }
-    const reason = misfitOf(ast, wanted.ast, begun);
+    if (found.maybe === true && wanted.maybe === false) {
+      return `"${name}" is or can be missing`;
+    }
+    const reason = misfitOf(found.ast, wanted.ast, begun);
     if (reason !== undefined) {
       return `"${name}": ${reason}`;
     }
   }
-  const missing = fieldsOf(to).find(
-    ({ name, maybe }) =>
-      !maybe && (fieldIn(from, name) ?? NEVER).maybe === true,
+  const [others, wantedOthers] = [from, to].map(
+    ({ indexSignatures: [rest] }) => rest?.type,
   );
-  return missing && `"${missing.name}" is or can be missing`;
+  return others && wantedOthers && misfitOf(others, wantedOthers, begun);
 };
 
 /** A text for a literal text, and so on. */
