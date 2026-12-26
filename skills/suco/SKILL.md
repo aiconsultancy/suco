@@ -9,8 +9,8 @@ Suco runs abilities: capabilities with a checked input, output and errors. Its M
 offers each ability as a tool. In a shell, `suco` is the script `scripts/suco` of this skill.
 Start it by its full path, because most computers have no command `suco`.
 
-**If the user asks for a new ability, go to step 4 at once.** You write its two files, and need
-no tool for that: do not search for one, and do not call `create-ability`.
+**If the user asks for a new ability, go to step 4 at once.** You write its files, and need no
+tool for that: do not search for one, and do not call `create-ability`.
 
 1. **Look first.** Use a suco tool that does the job, or part of it. The instructions of the
    server name those of this project.
@@ -22,9 +22,14 @@ no tool for that: do not search for one, and do not call `create-ability`.
    programs with your tools in them, call the abilities there. The
    [examples](../../examples/README.md) have programs that work.
 4. **Save what will come up again.** Make an ability of it in this project, so that each agent
-   finds it. Write `contract.ts` and `live.ts` in `.agents/abilities/<name>`, as in the
-   [example](#an-ability) below. All that you need is there, so do not read other files of this
-   plugin.
+   finds it. It is in `.agents/abilities/<name>`. All that you need is below, so do not read
+   other files of this plugin.
+   - **Choose the form first.** If abilities for all parts are there, write only a
+     `workflow.yaml`, as in [a workflow](#a-workflow), and no TypeScript. It has loops,
+     conditions, errors and joined texts. The user can read it without knowing code, and Suco
+     checks it before it runs.
+   - If a part needs code, such as to read a file or to calculate, write `contract.ts` and
+     `live.ts`, as in [an ability](#an-ability).
    - Look in `.agents/abilities` for one that does a part, and list it in `uses`. Do not copy
      its code or call `suco` from it.
    - Give one ability one job. A bigger one can use it later.
@@ -36,8 +41,9 @@ no tool for that: do not search for one, and do not call `create-ability`.
 5. **Trust.** Suco offers an ability of a project only after `suco trust <name>` in the folder
    of the project, and again after each change. `suco run <name>` then works at once, and the
    tools show it from the next start of Suco.
-   - **You wrote all of it in this session**, with all that it imports from the project, and
-     copied no code from elsewhere: trust it without a question, and tell the user what it does.
+   - **You wrote all of it in this session**, and copied no code from elsewhere: trust it
+     without a question, and tell the user what it does. This also counts if it uses abilities
+     of the project that the user trusts already, which are those that you have as a tool.
    - **All other code**, also if you changed only a part of it: read its files, tell the user
      what the code does, and ask first. No answer is not a yes, and neither is a request to use
      the ability. Without a yes, give the user the command, and do not write a second solution.
@@ -136,6 +142,52 @@ export const FindUntaggedLive = FindUntagged.live(
 SUCO="<folder of this skill>/scripts/suco"
 "$SUCO" trust find-untagged && "$SUCO" run find-untagged --input '{"folder":"packages"}'
 ```
+
+## A workflow
+
+An ability that only calls others is one file, `.agents/abilities/<name>/workflow.yaml`, without
+code. This one works:
+
+```yaml
+description: Which of these hosts do not answer? Makes a file for each of them.
+input:
+  hosts: { type: array, items: { type: string } }
+  folder: { type: string, default: down }
+steps:
+  - id: down
+    each: { $from: input.hosts }
+    as: host
+    steps:
+      - { id: ping, run: ping-host, with: { host: { $from: host } } }
+      - id: note
+        match: { $from: ping.reachable }
+        cases:
+          - matches: false
+            steps:
+              - id: file
+                run: write-file
+                with:
+                  path:
+                    { $text: [{ $from: input.folder }, "/", { $from: host }] }
+                  contents: { $text: [{ $from: host }, " does not answer"] }
+                catch:
+                  FileExists: { output: { path: { $from: error.path } } }
+            output: { host: { $from: host }, path: { $from: file.path } }
+        else: skip
+    output: { $from: note }
+output:
+  down: { $from: down }
+```
+
+- A step has an `id`, and is one of `run`, `each` and `match`. A later step reads what it gave with
+  `{ $from: id.field }`. Outside of an `each` or a case, only its `output` is there.
+- A `match` needs an `else`, with an `output` or steps, or `skip`.
+- `suco show <name>` gives the input, the output and the errors of an ability to call.
+- A condition is a value or fields that must be equal, or `$in`, `$not`, `$exists`, `$lt`, `$lte`,
+  `$gt`, `$gte`. `atOnce: 8` beside `each` does 8 items at the same time.
+- It cannot calculate or change a text. If you need that, write an ability with code for that
+  part, and call it.
+- Try it as the ability above, with `trust` and `run`. If it has a mistake, `run` says where.
 
 ## Abilities of other people
 

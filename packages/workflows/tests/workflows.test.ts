@@ -738,6 +738,17 @@ test.each<readonly [string, ReadonlyArray<string>]>([
     ["steps[0].id: Expected letters, digits, - or _"],
   ],
   ["[{ id: a, run: 5 }]", ["steps[0].run: Expected string"]],
+  // Suco cannot know which of the two is meant.
+  [
+    "[{ id: a, run: ping, each: [1], as: x, steps: [{ id: b }] }]",
+    [
+      "steps[0].each: Suco does not know this here",
+      "steps[0].as: Suco does not know this here",
+      "steps[0].steps: Suco does not know this here",
+      "steps[0].run: Suco does not know this here",
+      "steps[0].steps[0]: a step has one of run, each, match",
+    ],
+  ],
   ["[]", ["steps[0]: this is missing"]],
 ])("Suco says only what is wrong in %s", (steps, expected) =>
   Effect.gen(function* () {
