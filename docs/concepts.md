@@ -34,8 +34,11 @@ safety, and is not the `Effect` type of that library.
 | `writes`   | It adds or changes something, and removes nothing      | `write-file`   |
 | `destroys` | It can delete or replace something, or run any command | `replace-file` |
 
-A composite has the strongest effect of the abilities that it uses. The effect does not stop
-anything by itself. It becomes a hint on the MCP tool, and your agent decides if it asks you.
+A composite has the strongest effect of itself and the abilities that it uses. An ability that remembers
+something has at least the effect `writes`.
+
+Suco does not ask you before an ability writes or destroys. The effect becomes a hint on the MCP tool, and your
+agent decides if it asks you. There is one limit: a [program](code.md) cannot call an ability that destroys.
 
 ## Where abilities come from
 

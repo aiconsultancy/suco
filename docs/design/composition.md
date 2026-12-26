@@ -216,9 +216,9 @@ skill: return the ID, and what the next step needs.
   of the trace from the session and the name. Without a session, it takes the project and the day, so
   that `release` of today is not that of last week. In Jaeger, two runs were in one tree. Jaeger marks
   such a trace as "Incomplete", because no span is the parent of all.
-- **Names that other tools know:** `execute_tool ping-host` and `invoke_workflow
-  report-down-hosts`, with `gen_ai.tool.name`, `session.id`, `error.type`, and `suco.step` for the
-  step. The `gen_ai` names can still change, so they are in one file.
+- **Names that other tools know:** `execute_tool ping-host`, also for a workflow, with
+  `gen_ai.tool.name`, `session.id`, `error.type`, and `suco.step` for the step. The `gen_ai` names can
+  still change.
 - **No inputs and outputs**, no texts of errors and no paths, if the user does not turn them on.
   Suco hides declared secrets in them also then.
 - **A slow collector does not hold up a command** for more than half a second.

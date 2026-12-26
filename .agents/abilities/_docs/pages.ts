@@ -33,21 +33,29 @@ export const pagesOf = (contents: string): ReadonlyArray<Page> =>
 export interface Heading {
   readonly level: number;
   readonly id: string;
-  readonly text: string;
 }
 
-/** The headings of a page, with the ID that GitHub gives them. */
+/**
+ * The headings of a page, with the ID that GitHub gives them. The one of `Bun.markdown` is another
+ * one if the heading has a character such as `&`.
+ */
 export const headingsOf = (markdown: string): ReadonlyArray<Heading> => {
+  const seen = new Map<string, number>();
   const headings: Array<Heading> = [];
-  Bun.markdown.render(
-    markdown,
-    {
-      heading: (text, { level, id = "" }) => {
-        headings.push({ level, id, text });
-        return null;
-      },
+  Bun.markdown.render(markdown, {
+    heading: (text, { level }) => {
+      const name = text
+        .toLowerCase()
+        .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+        .replaceAll(" ", "-");
+      const before = seen.get(name) ?? 0;
+      seen.set(name, before + 1);
+      headings.push({
+        level,
+        id: before === 0 ? name : `${name}-${String(before)}`,
+      });
+      return null;
     },
-    { headings: { ids: true } },
-  );
+  });
   return headings;
 };

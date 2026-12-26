@@ -3,7 +3,7 @@
 `suco add` copies abilities of other people to `~/.agents/abilities`, so that you can use them in all your
 projects.
 
-**Read the code first.** `add` does not run it, but the next start of Suco does, with your rights.
+**Read the code first.** `add` does not run it, but the next start of Suco does, with your permissions.
 
 ```sh
 suco add owner/repo                # all its abilities

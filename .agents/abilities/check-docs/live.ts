@@ -1,82 +1,37 @@
-import { Effect, FileSystem } from "effect";
+import { Effect, FileSystem, Schema } from "effect";
 import { makeRun } from "suco/commands";
 import { CONTENTS, headingsOf, pagesOf, targetOf } from "../_docs/pages.ts";
+import { codeIn, withoutCode } from "./code.ts";
 import { CheckDocs, DocsUnreadable } from "./contract.ts";
 import { checkCommands, checkImports, type Found } from "./examples.ts";
 
 /** Texts that others wrote, and what happened before. */
 const NOT_OURS = /^(?:CHANGELOG\.md$|\.agents\/skills\/)/u;
 const REPOSITORY = "https://github.com/aiconsultancy/suco/";
-/** The abilities that the documentation and the examples can name, beside those of Suco. */
+/** The abilities that the documentation can name, beside those of Suco. */
 const FOLDERS = [".agents/abilities", "examples/.agents/abilities"];
+const AT_ONCE = { concurrency: 16 };
+
+const Manifest = Schema.fromJsonString(
+  Schema.Struct({ exports: Schema.Record(Schema.String, Schema.String) }),
+);
 
 const lineOf = (text: string, index: number) =>
   text.slice(0, index).split("\n").length;
 
-/** Each block of code, and each `code` in a line. */
-const CODE = /^( *)```.*?^\1```$|`[^`\n]+`/gmsu;
-const blank = (text: string) => text.replaceAll(/\S/gu, " ");
-/** The same text, with spaces in place of the code. */
-const withoutCode = (text: string) => text.replaceAll(CODE, blank);
-/** The same text, with spaces in place of all but the code. */
-const onlyCode = (text: string) => {
-  let end = 0;
-  const parts = [...text.matchAll(CODE)].flatMap(({ index, 0: code }) => {
-    const before = blank(text.slice(end, index));
-    end = index + code.length;
-    return [before, code];
-  });
-  return parts.join("");
-};
-
-/** The folders of the examples in the text, such as `~/.agents/abilities/say-hello/live.ts`. */
+/** The abilities whose files an example shows, as in `// ~/.agents/abilities/a/live.ts`. */
 const shownIn = (text: string) =>
-  [...text.matchAll(/\.agents\/abilities\/([a-z][a-z0-9-]*)/gu)].map(
-    ([, name = ""]) => name,
-  );
+  codeIn(text).flatMap(({ text: code }) => {
+    const [, name] =
+      /^(?:\/\/|#) ~\/\.agents\/abilities\/([a-z][a-z0-9-]*)\//u.exec(code) ??
+      [];
+    return name === undefined ? [] : [name];
+  });
 
 export const CheckDocsLive = CheckDocs.live(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const run = yield* makeRun;
-
-    const checkLinks = Effect.fnUntraced(function* (
-      file: string,
-      text: string,
-      texts: ReadonlyMap<string, string>,
-    ) {
-      const links = withoutCode(text).matchAll(
-        /\]\((?<link>[^)\s]+)(?: "[^"]*")?\)/gu,
-      );
-      const problems = yield* Effect.forEach(
-        links,
-        Effect.fnUntraced(function* ({ index, groups }) {
-          const address = groups?.["link"] ?? "";
-          const link = address.replace(
-            new RegExp(`^${REPOSITORY}(?:blob|tree)/main/`, "u"),
-            "/",
-          );
-          if (/^[a-z]+:/u.test(link)) {
-            return [];
-          }
-          const target = link.startsWith("#") ? file : targetOf(file, link);
-          const [, id] = link.split("#");
-          const nowhere = [
-            { index, problem: `The link ${address} leads nowhere` },
-          ];
-          if (!(yield* fs.exists(target))) {
-            return nowhere;
-          }
-          const markdown = texts.get(target);
-          return id === undefined ||
-            markdown === undefined ||
-            headingsOf(markdown).some((heading) => heading.id === id)
-            ? []
-            : nowhere;
-        }),
-      );
-      return problems.flat();
-    });
 
     const check = Effect.gen(function* () {
       const listed = yield* run(
@@ -91,49 +46,90 @@ export const CheckDocsLive = CheckDocs.live(
         .split("\n")
         .filter((file) => file !== "" && !NOT_OURS.test(file));
       const texts = new Map(
-        yield* Effect.forEach(files, (file) =>
-          fs
-            .readFileString(file)
-            .pipe(Effect.map((text) => [file, text] as const)),
+        yield* Effect.forEach(
+          files,
+          (file) =>
+            fs
+              .readFileString(file)
+              .pipe(Effect.map((text) => [file, text] as const)),
+          AT_ONCE,
         ),
+      );
+      const headings = new Map(
+        [...texts].map(([file, text]) => [file, headingsOf(text)]),
+      );
+      const { exports } = yield* fs
+        .readFileString("package.json")
+        .pipe(Effect.flatMap(Schema.decodeEffect(Manifest)));
+      const modules = new Set(
+        Object.keys(exports).map((name) => name.replace(/^\./u, "suco")),
       );
       const folders = yield* Effect.forEach(FOLDERS, (folder) =>
         fs.readDirectory(folder),
       );
       const own = new Set([
-        ...folders.flat(),
+        // A folder such as `_docs` has the code that abilities share.
+        ...folders.flat().filter((name) => !name.startsWith("_")),
         ...[...texts.values()].flatMap(shownIn),
       ]);
       const pages = new Set(
         pagesOf(texts.get(CONTENTS) ?? "").map(({ file }) => file),
       );
 
+      const isThere = Effect.fnUntraced(function* (file: string, link: string) {
+        const target = link.startsWith("#") ? file : targetOf(file, link);
+        const [, id] = link.split("#");
+        const known = headings.get(target);
+        return id === undefined || known === undefined
+          ? yield* fs.exists(target)
+          : known.some((heading) => heading.id === id);
+      });
+      const checkLinks = (file: string, text: string) =>
+        Effect.forEach(
+          withoutCode(text).matchAll(/\]\((?<link>[^)\s]+)(?: "[^"]*")?\)/gu),
+          Effect.fnUntraced(function* ({ index, groups }) {
+            const address = groups?.["link"] ?? "";
+            const link = address.replace(
+              new RegExp(`^${REPOSITORY}(?:blob|tree)/main/`, "u"),
+              "/",
+            );
+            return /^[a-z]+:/u.test(link) || (yield* isThere(file, link))
+              ? []
+              : [{ index, problem: `The link ${address} leads nowhere` }];
+          }),
+        ).pipe(Effect.map((problems) => problems.flat()));
+
       const problems = yield* Effect.forEach(
         texts,
         Effect.fnUntraced(function* ([file, text]) {
           const isLost =
             file.startsWith("docs/") && file !== CONTENTS && !pages.has(file);
-          const titles = headingsOf(text).filter(({ level }) => level === 1);
+          const titles = headings.get(file)?.filter(({ level }) => level === 1);
+          const inCode = codeIn(text).flatMap((code) =>
+            [...checkCommands(code, own), ...checkImports(code, modules)].map(
+              ({ index, problem }) => ({ index: code.index + index, problem }),
+            ),
+          );
           const found: ReadonlyArray<Found> = [
             ...(isLost
               ? [{ index: 0, problem: `It is not in ${CONTENTS}` }]
               : []),
-            ...(pages.has(file) && titles.length !== 1
+            ...(pages.has(file) && titles?.length !== 1
               ? [{ index: 0, problem: "It does not have one title" }]
               : []),
-            ...(yield* checkLinks(file, text, texts)),
-            ...checkCommands(onlyCode(text), own),
-            ...checkImports(text),
+            ...(yield* checkLinks(file, text)),
+            ...inCode,
           ];
           return found.map(({ index, problem }) => ({
             at: `${file}:${String(lineOf(text, index))}`,
             problem,
           }));
         }),
+        AT_ONCE,
       );
       return { files: files.length, problems: problems.flat() };
     }).pipe(
-      Effect.catchTag("PlatformError", ({ message }) =>
+      Effect.catchTag(["PlatformError", "SchemaError"], ({ message }) =>
         DocsUnreadable.make({ reason: message }),
       ),
     );

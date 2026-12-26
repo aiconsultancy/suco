@@ -30,7 +30,7 @@ The history is in the file `history.sqlite`. Several processes can use the same 
 
 The file keeps about 20 MB, which is about 70,000 runs if you count each step. Then Suco forgets the
 oldest runs, but not a run that has not ended. If a process was killed, its run stays `running`. After
-a day, Suco can forget that run too.
+a day, Suco can forget that run too. With `memory`, the limit is the same.
 
 ## What happens if the history fails
 

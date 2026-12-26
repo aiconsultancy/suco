@@ -76,8 +76,8 @@ const abilities = Layer.mergeAll(
 );
 ```
 
-`sqlHistory` and `sqlState` work with each `SqlClient` of Effect for SQLite. They make the tables `suco_runs` and
-`suco_state` when you use them first.
+`sqlHistory` and `sqlState` work with each `SqlClient` of Effect for SQLite. They make the tables `suco_runs`,
+`suco_callers` and `suco_state` the first time that you use them.
 
 ### The history
 

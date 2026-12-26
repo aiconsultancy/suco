@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Schema } from "effect";
 import { RunLog } from "suco/runs";
+import { AREAS } from "../.agents/abilities/_docs/areas.ts";
 import { CheckDocs } from "../.agents/abilities/check-docs/contract.ts";
 import { CheckDocsLive } from "../.agents/abilities/check-docs/live.ts";
+import { modulesOfProviders } from "../packages/cli/src/providers.ts";
 import {
   git,
   withAbilities,
@@ -32,25 +34,31 @@ test("the documentation has no wrong link, command, input or import", async () =
 
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-const PAGE = `# A
+const PAGE = `# A & B
 
 [a](gone.md) [b](b.md#gone) [c](#gone) [d](https://github.com/aiconsultancy/suco/blob/main/gone.ts)
-[e](b.md#my-part) [f](#a) [g](https://example.com/gone) \`[h](gone.md)\` [i](../lib)
-Say suco nothing.
+[e](b.md#my-part) [f](#a--b) [g](https://example.com/gone) \`[h](gone.md)\` [i](../lib) [j](#a-b)
+Say suco nothing, and use \`suco\` with \`suco/files\`, \`suco show <name>\` or \`suco wrong\`.
 
 \`\`\`sh
 suco gone
 suco run gone-ability
 suco run ping-host --input '{"hots":"a"}'
-suco run ping-host --input \\
+suco run ping-host --trace a --input \\
   '{"host":"a b"}'
 suco run ping-host --input - <<'JSON'
 { "host": 1 }
 JSON
 suco run ping-host --input '{"host":"example.com"}' --trace a
 suco run laranja/say-hello --input '{"anything":1}'
-suco trust my-own && suco list gone
+suco trust my-own gone-own && suco list gone   # suco then stops
 suco code 'return tools["gone-tool"]({}), tools["ping-host"]({ host: "a" })'
+suco run PingHost; echo "suco gone"   # suco now stops
+suco code "return tools['_docs']({})"
+\`\`\`
+
+\`\`\`text
+Install suco for me.
 \`\`\`
 
 \`\`\`ts
@@ -58,7 +66,16 @@ import { Ability, Gone } from "suco";
 import { PingHost } from "@aiconsultancy/suco/hosts";
 import { type Lost } from "suco/files";
 import { All } from "suco/gone";
+import { RunLog } from "suco/runs";
 \`\`\`
+
+1. In a list:
+
+   \`\`\`sh
+   suco run ping-host --input - <<'END'
+   { "host": 2 }
+   END
+   \`\`\`
 
 # Another title
 `;
@@ -75,6 +92,8 @@ test(
           "docs/a.md": PAGE,
           "docs/b.md": "# B\n\n## My part\n\n# Two\n",
           "lib/a.ts": "",
+          "package.json":
+            '{ "exports": { ".": "", "./hosts": "", "./files": "", "./runs": "" } }',
           ".agents/abilities/my-own/contract.ts": "",
           "examples/.agents/abilities/other/contract.ts": "",
           "CHANGELOG.md": "[a](gone.md)",
@@ -101,14 +120,20 @@ test(
                 3,
                 "The link https://github.com/aiconsultancy/suco/blob/main/gone.ts leads nowhere",
               ],
+              [4, "The link #a-b leads nowhere"],
+              [5, "There is no command suco wrong"],
               [8, "There is no command suco gone"],
               [9, "There is no ability gone-ability"],
               [10, expect.stringMatching(/^ping-host refuses this: .*hots/su)],
               [11, expect.stringMatching(/^ping-host refuses this: /u)],
               [13, expect.stringMatching(/^ping-host refuses this: /u)],
+              [18, "There is no ability gone-own"],
+              [20, "There is no ability PingHost"],
               [19, "There is no ability gone-tool"],
-              [23, "suco does not export Gone"],
-              [26, "There is no suco/gone"],
+              [21, "There is no ability _docs"],
+              [29, "suco does not export Gone"],
+              [32, "There is no suco/gone"],
+              [39, expect.stringMatching(/^ping-host refuses this: /u)],
             ].map(([line, problem]) => ({
               at: `docs/a.md:${String(line)}`,
               problem,
@@ -175,13 +200,54 @@ test(
   60_000,
 );
 
-test("the page of the commands has each command, and no other", async () => {
-  const { stdout } = Bun.spawnSync([process.execPath, MAIN, "--help"]);
-  const [, list = ""] = String(stdout).split("SUBCOMMANDS\n");
-  const commands = [...list.matchAll(/^ {2}([a-z]+) /gmu)].map(([, a]) => a);
+test("check-docs knows each area of Suco", () => {
+  expect(Object.keys(AREAS).toSorted()).toEqual(
+    Object.keys(modulesOfProviders).toSorted(),
+  );
+});
+
+test("the page of the commands has each command and flag, and no other", async () => {
+  const help = (...args: ReadonlyArray<string>) => {
+    const { stdout } = Bun.spawnSync(
+      [process.execPath, MAIN, ...args, "--help"],
+      { env: { PATH: process.env["PATH"], SUCO_DATA: "memory" } },
+    );
+    return String(stdout);
+  };
+  /** The flags in a part of the help, such as `FLAGS`. */
+  const flagsIn = (text: string, part: string) => {
+    const [, flags = ""] = text.split(`\n${part}\n`);
+    const [list = ""] = flags.split("\n\n");
+    return [...list.matchAll(/^ {2}--([a-z-]+)/gmu)].map(
+      ([, flag = ""]) => flag,
+    );
+  };
   const page = await Bun.file(join(ROOT, "docs/commands.md")).text();
-  const [table = ""] = page.split("## Flags");
-  expect(
-    [...table.matchAll(/^\| `suco ([a-z]+)/gmu)].map(([, a]) => a),
-  ).toEqual(commands);
-}, 30_000);
+  const [commands = "", ofOne = "", ofAll = ""] = page.split(/^## Flags.*$/mu);
+
+  const start = help();
+  const [, list = ""] = start.split("SUBCOMMANDS\n");
+  const names = [...list.matchAll(/^ {2}([a-z]+) /gmu)].map(([, a = ""]) => a);
+  const inTable = commands.matchAll(/^\| `suco ([a-z]+)/gmu);
+  expect([...inTable].map(([, name]) => name)).toEqual(names);
+
+  const rows = ofOne.split("\n").flatMap((row) => {
+    const [, flag] = /`--([a-z-]+)/u.exec(row) ?? [];
+    return flag === undefined
+      ? []
+      : [...row.matchAll(/`suco ([a-z]+)`/gu)].map(
+          ([, name = ""]) => `${name} ${flag}`,
+        );
+  });
+  expect(rows.toSorted()).toEqual(
+    names
+      .flatMap((name) =>
+        flagsIn(help(name), "FLAGS").map((flag) => `${name} ${flag}`),
+      )
+      .toSorted(),
+  );
+  const global = [...ofAll.matchAll(/^\| `--([a-z-]+)/gmu)];
+  expect(global.map(([, flag = ""]) => flag).toSorted()).toEqual(
+    flagsIn(start, "GLOBAL FLAGS").toSorted(),
+  );
+}, 60_000);

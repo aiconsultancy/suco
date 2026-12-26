@@ -38,20 +38,20 @@ suco run find-down-hosts --input '{"hosts":["127.0.0.1"]}'
 
 ## The parts of the file
 
-| Part          | What it is                                                                                           |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| `description` | What the workflow does. An agent chooses it by this text                                             |
-| `input`       | The type of each input, as in JSON Schema. A caller can leave out only an input that has a `default` |
-| `steps`       | What to do, in this order. Each step has an `id`, which names its result                             |
-| `output`      | The fields that the workflow returns. A field whose value is missing is left out                     |
+| Part          | What it is                                                                                 |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| `description` | What the workflow does. An agent chooses it by this text                                   |
+| `input`       | The type of each input, as in JSON Schema. An input is optional only if it has a `default` |
+| `steps`       | What to do, in this order. Each step has an `id`, which names its result                   |
+| `output`      | The fields that the workflow returns. A field whose value is missing is left out           |
 
 There are three kinds of step:
 
-| Step    | Its keys                | What it does                                                                                    |
-| ------- | ----------------------- | ----------------------------------------------------------------------------------------------- |
-| `run`   | `with`, `catch`         | Calls an ability                                                                                |
-| `each`  | `as`, `atOnce`, `steps` | Does its steps for each item of a list, one after the other, or up to `atOnce` at the same time |
-| `match` | `cases`, `else`         | Takes the first case that fits. `else` is required. It has steps and an output, or it is `skip` |
+| Step    | Its keys                          | What it does                                                                                                                        |
+| ------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `run`   | `with`, `catch`                   | Calls an ability                                                                                                                    |
+| `each`  | `as`, `atOnce`, `steps`, `output` | Does its steps for each item of a list, one after the other. With `atOnce`, from 1 to 100, it does up to that many at the same time |
+| `match` | `cases`, `else`                   | Takes the first case that fits. `else` is required: it has `steps`, an `output` or both, or it is `skip`                            |
 
 And two ways to use a value:
 
@@ -72,9 +72,9 @@ cases:
 
 ## Errors
 
-An error ends the workflow, and the caller gets it. To go on instead, name the error in the `catch` of
-the step. The steps and the output there can read the fields of the error, as in
-`$from: error.reason`.
+An error ends the workflow, and the caller gets it. To handle the error instead, name it in the `catch` of the
+step. Inside `catch`, `steps` and `output` can read the fields of the error, such as
+`{ $from: error.reason }`.
 
 ## Which abilities it can call
 

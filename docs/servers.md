@@ -1,7 +1,7 @@
 # Servers over SSH
 
-`run-on-hosts` runs a shell script on one or more hosts over SSH, on all of them at the same time. It
-returns the exit code and the output of each host. A host that fails does not stop the others.
+`run-on-hosts` runs a shell script on one or more hosts over SSH, and returns the exit code and the output of
+each host. It works on 8 hosts at the same time, unless you set `atOnce`. A host that fails does not stop the others.
 
 ```sh
 suco run run-on-hosts --input - <<'JSON'

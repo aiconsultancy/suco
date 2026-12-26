@@ -12,7 +12,7 @@ You can also ask your agent: "Make a Suco ability that …". The Suco skill tell
 | `~/.agents/abilities`            | You, in all your projects. Suco runs these without a question        |
 | `.agents/abilities` of a project | All who work on the project. Each person [trusts](trust.md) it first |
 
-**Suco runs the code in `~/.agents/abilities` at each start, with your rights.** Put only abilities
+**Suco runs the code in `~/.agents/abilities` at each start, with your permissions.** Put only abilities
 there that you trust.
 
 ## Write the contract
@@ -40,7 +40,7 @@ export class SayHello extends Ability("say-hello", {
 | `secrets`              | The [keys](secrets.md#declare-a-secret-in-your-ability) that it needs                   |
 | `state`, `keepResults` | What it [remembers](state.md) between calls                                             |
 
-Only the first four are required.
+Only `description`, `effect`, `input` and `output` are required.
 
 ## Write the behaviour
 

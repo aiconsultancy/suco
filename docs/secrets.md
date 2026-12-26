@@ -35,7 +35,7 @@ In both places, the value can be the address of a secret instead of the secret i
 
 Install the tool and sign in to it first. Suco only calls it.
 
-- Suco reads the secret when an ability uses it first, and keeps it in memory for five minutes.
+- Suco reads the secret the first time that an ability uses it, and keeps it in memory for five minutes.
 - If the tool asks you something, you have one minute to answer.
 - `fnox://<name>` is a name in your own configuration of fnox. Suco does not use the configuration
   of a project, because that can run code. For another file, write
@@ -75,7 +75,7 @@ ability that declares it. This has limits:
 - The value must have eight characters or more.
 - Suco cannot find a value that the ability has changed, for example to Base64 or to a number.
 - Suco does not look in logs, or in the message of a crash.
-- An ability has all your rights. It can also read a secret that it does not declare. The list of
+- An ability has all your permissions. It can also read a secret that it does not declare. The list of
   secrets tells you what the ability needs, and does not protect you from its code.
 
 ## Write a secret reader

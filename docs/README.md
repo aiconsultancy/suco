@@ -16,9 +16,6 @@ install Suco first, and then read the concepts.
 - [Run history](history.md): See what an ability did, step by step.
 - [Traces and logs](traces.md): Send what Suco does to an OpenTelemetry tool.
 - [Run at set times](schedule.md): Start an ability with a systemd timer.
-- [Servers over SSH](servers.md): Run a script on one or more hosts.
-- [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
-- [Linear](linear.md): Find and create issues.
 
 ## Write abilities
 
@@ -34,6 +31,14 @@ install Suco first, and then read the concepts.
 - [Add abilities from a Git repository](add.md): Install the abilities of other people.
 - [Share your abilities](share.md): Publish your abilities, so that others can find them.
 - [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
+
+## Abilities for other systems
+
+You need these only if you use the system.
+
+- [Servers over SSH](servers.md): Run a script on one or more hosts.
+- [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
+- [Linear](linear.md): Find and create issues.
 
 ## Reference
 

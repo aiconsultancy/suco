@@ -35,17 +35,19 @@ JSON
 
 ## Flags of each command
 
-| Flag                    | What it does                                                         |
-| ----------------------- | -------------------------------------------------------------------- |
-| `--help`                | Shows help for the command                                           |
-| `--version`             | Shows the version of Suco                                            |
-| `--log-level <level>`   | Sets the lowest level that Suco logs, such as `debug`                |
-| `--completions <shell>` | Prints a completion script for `bash`, `zsh`, `fish` or `powershell` |
-| `--wizard`              | Asks you for each argument and flag                                  |
+| Flag                    | What it does                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--help`                | Shows help for the command                                                                                                                                      |
+| `--version`             | Shows the version of Suco                                                                                                                                       |
+| `--log-level <level>`   | Sets the lowest level that the command logs, such as `debug`. For the start of Suco and for [telemetry](traces.md), set the variable [`LOG_LEVEL`](settings.md) |
+| `--completions <shell>` | Prints a completion script for `bash`, `zsh`, `fish`, `powershell`, `sh` or `pwsh`                                                                              |
+| `--wizard`              | Asks you for each argument and flag                                                                                                                             |
 
 ## Output
 
 - Suco prints the output as JSON on stdout, and the exit code is 0.
-- If an ability or a command fails, Suco prints the error as JSON on stderr, and the exit code is 1. The field
-  `_tag` names the error.
+- If a command fails, Suco prints the error as JSON on stderr, and the exit code is 1. `_tag` names the error.
+- If an ability fails with one of its own errors, `_tag` is `AbilityFailed`, and `error._tag` names the error of
+  the ability.
+- A wrong flag, or a wrong setting at the start, gives a text on stderr and not JSON. The exit code is 1 too.
 - Logs go to stderr.

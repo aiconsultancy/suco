@@ -37,18 +37,19 @@ rules, and `providers/hosts/src/check-hosts` is an example of a composite.
 The scripts of this repository are abilities, in `.agents/abilities`. Read one, and [trust](trust.md) it before
 you run it:
 
-| Ability               | What it does                                                            |
-| --------------------- | ----------------------------------------------------------------------- |
-| `start-work`          | Makes a branch in its own worktree, with the dependencies               |
-| `run-checks`          | Runs the checks, and returns only what is wrong                         |
-| `check-docs`          | Finds wrong links, commands and inputs in the documentation             |
-| `check-pull-request`  | Says what a pull request waits for, and what is missing                 |
-| `merge-pull-request`  | Waits for the checks, and merges the pull request if nothing is missing |
-| `build-package`       | Makes the npm package, in `dist/npm`. It does not publish it            |
-| `build-binary`        | Makes the binary for this computer                                      |
-| `fetch-effect-source` | Gets the source of the Effect version that Suco uses                    |
-| `read-traces`         | Reads the traces that a dashboard of Aspire has                         |
-| `capture-page`        | Saves a picture of a web page                                           |
+| Ability                    | What it does                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `start-work`               | Makes a branch in its own worktree, with the dependencies                                                                             |
+| `run-checks`               | Runs the checks, and returns only what is wrong                                                                                       |
+| `check-docs`               | Finds wrong links, commands and inputs in the documentation                                                                           |
+| `build-site`, `check-site` | Build and check the old landing page in `site/`. The page has a label for each ability, so build it again after you change a contract |
+| `check-pull-request`       | Says what a pull request waits for, and what is missing                                                                               |
+| `merge-pull-request`       | Waits for the checks, and merges the pull request if nothing is missing                                                               |
+| `build-package`            | Makes the npm package, in `dist/npm`. It does not publish it                                                                          |
+| `build-binary`             | Makes the binary for this computer                                                                                                    |
+| `fetch-effect-source`      | Gets the source of the Effect version that Suco uses                                                                                  |
+| `read-traces`              | Reads the traces that a dashboard of Aspire has                                                                                       |
+| `capture-page`             | Saves a picture of a web page                                                                                                         |
 
 ## Change the documentation
 

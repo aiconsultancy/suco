@@ -36,11 +36,12 @@ This writes a contract and a behaviour that work, but only as an example, and pr
 **Trust is guidance, and not a guarantee.** It helps you and your agent to look at code before it runs, and
 Suco does its best to notice when you should. It is not a sandbox:
 
-- A trusted ability has your rights. It can start other programs and files, also files of the project that
+- A trusted ability has your permissions. It can start other programs and files, also files of the project that
   can change later. Look for that when you read it.
-- An agent has your rights too, so it can go around all of this.
+- An agent has your permissions too, so it can go around all of this.
 
-If you want more than guidance, set your agent to ask you before it runs `suco trust`.
+If you want more than guidance, set your agent to ask you before it runs `suco trust`, or
+`main.ts trust` of the plugin.
 
 ## When Suco asks you
 
@@ -50,8 +51,8 @@ If you want more than guidance, set your agent to ask you before it runs `suco t
 | Only you committed it, or nobody did yet    | It does not ask. Suco tells your agent to ask you first, unless the agent wrote all of the code in the same session        |
 | You trust it already, and it did not change | It does not ask again. So an agent can write an ability that uses it                                                       |
 
-"Somebody else" also counts for code that the ability imports, and for a file that you or your agent changed
-after them.
+"Somebody else" also applies to files that the ability imports, and to files that you or your agent changed after
+somebody else committed them.
 
 Suco compares the email addresses in the commits with `git config user.email`. This can be wrong: everybody
 can write any address in a commit, and a copy of their code in a new folder has no commit.

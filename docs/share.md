@@ -37,7 +37,7 @@ import { greeting } from "../_messages/en.ts";
 
 - The name after the underscore has the same rules as the name of an ability. Choose one that no other of your
   repositories uses, because they share your namespace.
-- A helper can use other helpers. It can import what an ability can import, and has the same rights.
+- A helper can use other helpers. It can import what an ability can import, and has the same permissions.
 - Helpers are not tools, and are not in the index.
 - `suco add` finds the helpers that an ability imports, and copies each of these folders in full.
 - `suco trust` also copies the helpers of an ability. If one of them changes, Suco asks you to trust the ability

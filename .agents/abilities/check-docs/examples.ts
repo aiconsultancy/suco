@@ -2,23 +2,10 @@ import { Result, Schema } from "effect";
 import * as suco from "suco";
 import type { AbilityContract } from "suco";
 import * as commands from "suco/commands";
-import * as files from "suco/files";
-import * as history from "suco/history";
-import * as hosts from "suco/hosts";
-import * as linear from "suco/linear";
-import * as proxmox from "suco/proxmox";
-import * as secrets from "suco/secrets";
-import * as workshop from "suco/workshop";
+import { AREAS } from "../_docs/areas.ts";
+import { type Code, commandsIn } from "./code.ts";
 
-const AREAS = {
-  "suco/files": files,
-  "suco/history": history,
-  "suco/hosts": hosts,
-  "suco/linear": linear,
-  "suco/proxmox": proxmox,
-  "suco/secrets": secrets,
-  "suco/workshop": workshop,
-};
+/** What an example can import. Suco also has names for programs that are not abilities. */
 const EXPORTS: Readonly<Record<string, object>> = {
   suco,
   "suco/commands": commands,
@@ -31,18 +18,18 @@ const CONTRACTS: Readonly<Record<string, AbilityContract>> = Object.fromEntries(
   ),
 );
 
-/** The commands of Suco, and whether what follows is the name of an ability. */
-const COMMANDS: Readonly<Record<string, boolean>> = {
-  run: true,
-  show: true,
-  state: true,
-  trust: true,
-  list: false,
-  code: false,
-  add: false,
-  share: false,
-  remind: false,
-  mcp: false,
+/** The commands of Suco, and how many names of abilities can come after each. */
+const COMMANDS: Readonly<Record<string, number>> = {
+  run: 1,
+  show: 1,
+  state: 1,
+  trust: Infinity,
+  list: 0,
+  code: 0,
+  add: 0,
+  share: 0,
+  remind: 0,
+  mcp: 0,
 };
 
 /** Something that is wrong, and where it is in the text. */
@@ -51,13 +38,11 @@ export interface Found {
   readonly problem: string;
 }
 
-const none: ReadonlyArray<Found> = [];
-
 /** What Suco says about an input, if it refuses it. */
-const checkInput = (name: string, json: string, index: number) => {
+const problemOfInput = (name: string, json: string) => {
   const contract = CONTRACTS[name];
   if (contract === undefined) {
-    return none;
+    return [];
   }
   const input = Schema.make<Schema.Codec<unknown, Schema.Json>>(
     Schema.toCodecJson(contract.input).ast,
@@ -66,61 +51,61 @@ const checkInput = (name: string, json: string, index: number) => {
     onExcessProperty: "error",
   })(json);
   return Result.isFailure(decoded)
-    ? [{ index, problem: `${name} refuses this: ${decoded.failure.message}` }]
-    : none;
+    ? [`${name} refuses this: ${decoded.failure.message}`]
+    : [];
 };
-
-/** A command of Suco in a shell. It has an input in quotes, or in the lines that follow. */
-const COMMAND =
-  /(?<=^|[\s`(])suco +(?<command>[a-z]+)(?: +(?<name>[a-z][a-z0-9/-]*))?(?:(?: \\\n)? *--input(?: \\\n)? *(?:'(?<quoted>[^']*)'|- <<'JSON'\n(?<lines>.*?)\nJSON$))?/gmsu;
 
 /** Check each command of Suco, and each ability that a program calls. `own` are not in Suco. */
 export const checkCommands = (
-  text: string,
+  { text, language }: Code,
   own: ReadonlySet<string>,
 ): ReadonlyArray<Found> => {
-  const unknown = (name: string, index: number) =>
-    name in CONTRACTS || own.has(name) || name.includes("/")
-      ? none
-      : [{ index, problem: `There is no ability ${name}` }];
+  const unknown = (name: string) =>
+    name in CONTRACTS ||
+    own.has(name) ||
+    // One that a person added, or a place for a name, as in `suco show <name>`.
+    /[/<…]/u.test(name)
+      ? []
+      : [`There is no ability ${name}`];
 
-  const inShell = [...text.matchAll(COMMAND)].flatMap(
-    ({ index, groups = {} }) => {
-      const { command = "", name, quoted, lines } = groups;
-      const takesName = COMMANDS[command];
-      if (takesName === undefined) {
-        return [{ index, problem: `There is no command suco ${command}` }];
-      }
-      const input = quoted ?? lines;
-      return !takesName || name === undefined
-        ? none
-        : [
-            ...unknown(name, index),
-            ...(input === undefined ? none : checkInput(name, input, index)),
-          ];
-    },
-  );
-  const inPrograms = [...text.matchAll(/tools\["([^"]+)"\]/gu)].flatMap(
-    ({ index, 1: name = "" }) => unknown(name, index),
-  );
-  return [...inShell, ...inPrograms];
+  const inShell = ["sh", "inline"].includes(language) ? commandsIn(text) : [];
+  return [
+    ...inShell.flatMap(({ index, name, args, input }) => {
+      const most = COMMANDS[name];
+      const problems =
+        most === undefined
+          ? [`There is no command suco ${name}`]
+          : args.slice(0, most).flatMap(unknown);
+      const [ability = ""] = args;
+      return [
+        ...problems,
+        ...(input === undefined ? [] : problemOfInput(ability, input)),
+      ].map((problem) => ({ index, problem }));
+    }),
+    ...[...text.matchAll(/\btools\[(["'])(?<name>[^"']+)\1\]/gu)].flatMap(
+      ({ index, groups }) =>
+        unknown(groups?.["name"] ?? "").map((problem) => ({ index, problem })),
+    ),
+  ];
 };
 
-/** Check that Suco exports each name that an example imports from it. */
-export const checkImports = (text: string): ReadonlyArray<Found> =>
-  [
-    ...text.matchAll(
-      /^ *import (?<type>type )?\{(?<names>[^}]*)\} from "(?:@aiconsultancy\/)?(?<module>suco[a-z/]*)";/gmu,
-    ),
-  ].flatMap(({ index, groups = {} }) => {
+const IMPORT =
+  /^ *import (?<type>type )?\{(?<names>[^}]*)\} from "(?:@aiconsultancy\/)?(?<module>suco[a-z/]*)";/gmu;
+
+/** Check that Suco exports each name that an example imports. `modules` are all of its names. */
+export const checkImports = (
+  { text }: Code,
+  modules: ReadonlySet<string>,
+): ReadonlyArray<Found> =>
+  [...text.matchAll(IMPORT)].flatMap(({ index, groups = {} }) => {
     const { names = "", module = "", type } = groups;
-    // A program in the cloud imports this one, and an ability cannot.
-    if (module === "suco/alchemy" || type !== undefined) {
-      return none;
+    if (!modules.has(module)) {
+      return [{ index, problem: `There is no ${module}` }];
     }
     const exports = EXPORTS[module];
-    if (exports === undefined) {
-      return [{ index, problem: `There is no ${module}` }];
+    // A type is not there when the program runs, and an ability cannot import all modules.
+    if (exports === undefined || type !== undefined) {
+      return [];
     }
     return names
       .split(",")

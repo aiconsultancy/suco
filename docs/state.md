@@ -18,7 +18,7 @@ suco state watch-hosts --clear   # forget it
 Each project has its own state. A project is a Git repository with all its worktrees, or a folder that is
 not in a repository. If you move a project, its abilities start without state.
 
-An ability can also share its state between all your projects. `suco state` then shows
+An ability can also share its state between all your projects. `suco show` and `suco state` then have
 `"scope": "user"`.
 
 ## Give your ability a state
