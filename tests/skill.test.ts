@@ -15,8 +15,9 @@ const skill = readFileSync(join(ROOT, "skills/suco/SKILL.md"), "utf8");
 const [contract = "", live = "", commands = ""] = [
   ...skill.matchAll(/^```(?:ts|sh)\n(.*?)^```$/gmsu),
 ].map(([, code]) => code);
+const [, workflow = ""] = /^```yaml\n(.*?)^```$/msu.exec(skill) ?? [];
 
-test("the example of the skill is that of create-ability, has no type error, and works", async () => {
+test("the examples of the skill work, and the first is that of create-ability without a type error", async () => {
   const home = mkdtempSync(join(tmpdir(), "suco-"));
   const project = join(home, "project");
   const run = (...command: Array<string>) => {
@@ -85,6 +86,23 @@ test("the example of the skill is that of create-ability, has no type error, and
     expect(JSON.parse(printed.slice(printed.lastIndexOf("\n{")))).toEqual({
       untagged: [{ name: "b", version: "2.0.0" }],
     });
+
+    const flow = join(project, ".agents/abilities/note-down-hosts");
+    await Bun.write(join(flow, "workflow.yaml"), workflow);
+    run(suco, "trust", "note-down-hosts");
+    const hosts = ["127.0.0.1", "down.invalid"];
+    const given = JSON.stringify({ hosts });
+    // The second time, the file is there.
+    for (const _ of [1, 2]) {
+      expect(
+        JSON.parse(run(suco, "run", "note-down-hosts", "--input", given)),
+      ).toEqual({
+        down: [{ host: "down.invalid", path: "down/down.invalid" }],
+      });
+    }
+    expect(readFileSync(join(project, "down/down.invalid"), "utf8")).toBe(
+      "down.invalid does not answer",
+    );
 
     // As in Suco itself, whose package has the name `suco`.
     const types = join(home, "types");
