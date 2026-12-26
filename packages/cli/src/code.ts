@@ -100,5 +100,14 @@ const execute = Effect.fnUntraced(function* (
 export const makeCode = Effect.gen(function* () {
   const log = yield* RunLog;
   const catalogue = yield* Catalogue;
-  return (program: string) => log.record("code", execute(catalogue, program));
+  return (program: string) =>
+    log.record("code", execute(catalogue, program)).pipe(
+      // Its abilities are below this, so a program is one trace.
+      Effect.withSpan("execute_tool code", {
+        attributes: {
+          "gen_ai.operation.name": "execute_tool",
+          "gen_ai.tool.name": "code",
+        },
+      }),
+    );
 });

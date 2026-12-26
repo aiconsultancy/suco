@@ -83,7 +83,13 @@ test(
               "release",
             ),
           ]),
-        ).toEqual([same, same, same, same]);
+        ).toEqual([
+          same,
+          same,
+          same,
+          // The span of the program is between.
+          { ...same, parent: expect.any(String) },
+        ]);
 
         const others = yield* Effect.all([
           callerOf({ SUCO_SESSION: "b" }, ...PING, "--trace", "release"),
