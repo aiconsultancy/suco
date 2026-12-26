@@ -104,8 +104,8 @@ export const sqlHistory = (
           { discard: true },
         );
 
-      const writeCaller = ({ rootId, session, trace, status }: StoredRun) =>
-        status !== "running" || (session ?? trace) === null
+      const writeCaller = ({ rootId, session, trace }: StoredRun) =>
+        (session ?? trace) === null
           ? Effect.void
           : sql`INSERT INTO ${callers} ${sql.insert({ rootId, session, trace })}
               ON CONFLICT (${sql("rootId")}) DO NOTHING`;
@@ -138,8 +138,13 @@ export const sqlHistory = (
             trees.delete(rootId);
           }
           yield* prepare.pipe(
-            Effect.andThen(write([...tree.values()])),
-            Effect.andThen(writeCaller(run)),
+            Effect.andThen(
+              // The end writes the caller again, because the first write can fail.
+              Effect.all([write([...tree.values()]), writeCaller(run)], {
+                concurrency: "unbounded",
+                discard: true,
+              }),
+            ),
             // Nothing else can stop the record of a run, but this limit can.
             Effect.interruptible,
             Effect.timeout(PATIENCE),
@@ -163,7 +168,7 @@ export const sqlHistory = (
                   ({ column, value }) => sql`${sql(column)} = ${value}`,
                 ),
               )}
-              ORDER BY ${sql("rootId")} DESC LIMIT ${sql.literal(String(query.limit ?? HISTORY_LIMIT))}
+              ORDER BY ${sql("rootId")} DESC LIMIT ${query.limit ?? HISTORY_LIMIT}
             ) ORDER BY ${sql("rootId")}, ${sql("runId")}`,
           ),
           Effect.flatMap(decodeRuns),

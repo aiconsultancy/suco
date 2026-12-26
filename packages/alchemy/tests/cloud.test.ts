@@ -6,6 +6,7 @@ import {
   Effect,
   Fiber,
   Layer,
+  Logger,
   Option,
   Ref,
   Schema,
@@ -114,8 +115,12 @@ test("sqlHistory records trees, running/interrupted runs, and returns last five 
     }).pipe(Effect.provide(withHistory())),
   ));
 
-test("sqlHistory finds the runs of a session and of a name", () =>
-  Effect.gen(function* () {
+test("sqlHistory finds the runs of a session and of a name", () => {
+  const warnings: Array<unknown> = [];
+  const logger = Logger.make(({ message }) => {
+    warnings.push(message);
+  });
+  return Effect.gen(function* () {
     const log = yield* RunLog;
     const callers = [
       { session: "a", trace: "release" },
@@ -137,13 +142,31 @@ test("sqlHistory finds the runs of a session and of a name", () =>
     expect(yield* log.recent(both)).toMatchObject([a, b]);
     expect(yield* log.recent({ ...both, session: "c" })).toEqual([]);
     expect(yield* countRows("suco_callers")).toBe(2);
+    expect(warnings).toEqual([]);
+
+    // The first write of this one fails, and the last one has all of it.
+    const sql = yield* SqlClient;
+    yield* sql`CREATE TRIGGER no_start BEFORE INSERT ON suco_runs
+      WHEN NEW.status = 'running' BEGIN SELECT RAISE(ABORT, 'no'); END`;
+    const late = { session: "d", trace: null };
+    yield* log
+      .record("late", Effect.void)
+      .pipe(Effect.provideService(CurrentCaller, late));
+    expect(yield* log.recent({ session: "d" })).toMatchObject([
+      { ...late, steps: [{ ability: "late", status: "succeeded" }] },
+    ]);
     yield* TestClock.adjust("2 hours");
     expect(yield* log.recent({})).toEqual([]);
     expect(yield* countRows("suco_callers")).toBe(0);
   }).pipe(
-    Effect.provide([withHistory("1 hour"), TestClock.layer()]),
+    Effect.provide([
+      withHistory("1 hour"),
+      TestClock.layer(),
+      Logger.layer([logger]),
+    ]),
     Effect.runPromise,
-  ));
+  );
+});
 
 test.each<readonly [string, Duration.Input, Duration.Input, Duration.Input]>([
   ["days", "1 day", "23 hours", "2 hours"],

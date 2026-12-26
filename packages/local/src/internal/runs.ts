@@ -67,9 +67,10 @@ const NEXT_ROOT = `
       AND root.status = 'running' AND root.startedAt > $since
   ) AS running
   FROM runs WHERE rootId > $after ORDER BY rootId LIMIT 1`;
-const FORGET = ["runs", "callers"].map(
-  (table) => `DELETE FROM ${table} WHERE rootId = ?`,
-);
+const FORGET = "DELETE FROM runs WHERE rootId = ?";
+// Suco 0.4 forgets a run in the same file, but not who called it.
+const FORGET_CALLERS = `
+  DELETE FROM callers WHERE rootId < (SELECT min(rootId) FROM runs)`;
 
 /**
  * Forget the oldest root runs, as many as there are changes, but none that has a
@@ -100,10 +101,9 @@ const forgetOldest = (
   }
   const forgotten = ended.length > 0 ? ended : running.slice(0, changes.length);
   for (const rootId of forgotten) {
-    for (const forget of FORGET) {
-      db.query(forget).run(rootId);
-    }
+    db.query(FORGET).run(rootId);
   }
+  db.query(FORGET_CALLERS).run();
 };
 
 const storedRuns = Schema.decodeUnknownEffect(Schema.Array(StoredRun));
@@ -140,7 +140,9 @@ const runsIn =
     }),
     latest: (query) =>
       use((db) =>
-        db.query(latestWith(query)).all({ limit: HISTORY_LIMIT, ...query }),
+        db
+          .query(latestWith(query))
+          .all({ ...query, limit: query.limit ?? HISTORY_LIMIT }),
       ).pipe(
         Effect.flatMap((rows) => storedRuns(rows).pipe(Effect.orDie)),
         Effect.map(rootRunsOf),

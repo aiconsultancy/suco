@@ -20,6 +20,7 @@ import {
   RootRunId,
   RunId,
   RunLog,
+  RunNode,
   type RunQuery,
   type StoredRun,
 } from "suco/runs";
@@ -537,21 +538,43 @@ test("a session and a name find their runs, also beside an old history", () =>
           yield* found({ ability: "step", session: "a", trace: "release" }),
         ).toEqual([first]);
         expect(yield* found({ session: "c" })).toEqual([]);
+        const [latest] = yield* log.recent({ session: "a", limit: 1 });
+        expect(Object.keys(latest?.steps[0] ?? {})).toEqual(
+          Object.keys(RunNode.fields),
+        );
       }).pipe(Effect.provide(historyIn(dir)));
 
-      // What Suco forgets, it forgets with who called.
+      const countIn = (folder: string) =>
+        Effect.acquireUseRelease(
+          Effect.sync(() => new Database(`${folder}/history.sqlite`)),
+          (db) =>
+            Effect.sync(() =>
+              db
+                .query<{ runs: number; callers: number }, []>(
+                  "SELECT (SELECT count(*) FROM runs) AS runs, (SELECT count(*) FROM callers) AS callers",
+                )
+                .get(),
+            ),
+          (db) =>
+            Effect.sync(() => {
+              db.close();
+            }),
+        );
+      expect(yield* countIn(dir)).toEqual({ runs: 9, callers: 3 });
+
+      // What Suco forgets, it forgets with who called, also what Suco 0.4 left.
       const small = `${dir}/small`;
+      const history = historyIn(small, 100_000);
+      yield* RunLog.pipe(Effect.provide(history));
+      const other = new Database(`${small}/history.sqlite`);
+      other.exec("INSERT INTO callers VALUES ('0', 'left', NULL)");
+      other.close();
       yield* manyRuns.pipe(
         Effect.provideService(CurrentCaller, { session: "a", trace: null }),
-        Effect.provide(historyIn(small, 100_000)),
+        Effect.provide(history),
       );
-      const db = new Database(`${small}/history.sqlite`, { readonly: true });
-      const { runs, callers } = db
-        .query<{ runs: number; callers: number }, []>(
-          "SELECT (SELECT count(*) FROM runs) AS runs, (SELECT count(*) FROM callers) AS callers",
-        )
-        .get() ?? { runs: 0, callers: 0 };
-      db.close();
+      const { runs = 0, callers } = (yield* countIn(small)) ?? {};
+      expect(runs).toBeGreaterThan(0);
       expect(runs).toBeLessThan(1_500);
       expect(callers).toBe(runs);
     }),

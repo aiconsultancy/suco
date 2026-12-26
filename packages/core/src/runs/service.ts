@@ -7,6 +7,7 @@ import {
   Layer,
   Option,
   Predicate,
+  Struct,
 } from "effect";
 import type { SecureRandom } from "effect/crypto";
 import { RunHistoryUnavailable } from "./errors.ts";
@@ -16,6 +17,7 @@ import {
   type RootRun,
   RootRunId,
   RunId,
+  type RunNode,
   type StoredRun,
 } from "./schemas.ts";
 
@@ -131,13 +133,13 @@ export const recordWith =
 
 /** Put runs, which are in the order of their IDs, below their root runs. */
 export const rootRunsOf = (
-  runs: ReadonlyArray<StoredRun>,
+  runs: ReadonlyArray<RunNode & Partial<Caller>>,
 ): ReadonlyArray<RootRun> =>
   [...Map.groupBy(runs, ({ rootId }) => rootId)].map(([rootId, steps]) => ({
     rootId,
     session: steps[0]?.session ?? null,
     trace: steps[0]?.trace ?? null,
-    steps,
+    steps: steps.map(Struct.omit(["session", "trace"])),
   }));
 
 /** Read the history. A caller cannot do anything about the cause. */
