@@ -412,6 +412,30 @@ worktrees, or a directory that is not in a repository. If you move a project, it
 abilities start without state. `show` gives `"scope": "user"` for an ability that
 shares its state between all your projects.
 
+The contract says what an ability remembers, and the handler gets it as its second argument:
+
+```ts
+import { Effect, Schema } from "effect";
+import { Ability, StateUnavailable } from "suco";
+
+export class CountCalls extends Ability("count-calls", {
+  description: "How often was this called?",
+  effect: "reads",
+  input: {},
+  output: { calls: Schema.Int },
+  errors: [StateUnavailable],
+  // With `scope: "user"`, all your projects share it.
+  state: { fields: { calls: Schema.Int }, initial: { calls: 0 } },
+}) {}
+
+export const CountCallsLive = CountCalls.live(
+  Effect.succeed((_, state) =>
+    // It gives the output, and then the new state. `state.get` only reads.
+    state.modify(({ calls }) => [{ calls: calls + 1 }, { calls: calls + 1 }]),
+  ),
+);
+```
+
 State is in `state.sqlite`, in the directory that `SUCO_DATA` sets. It is plain text,
 and only your user can read it. If Suco cannot read or write it, the ability fails
 with `StateUnavailable`. With `memory`, the state is lost when the process exits.
@@ -421,6 +445,9 @@ with `StateUnavailable`. With `memory`, the state is lost when the process exits
 An ability that needs a key says so in its contract, and `show <name>` lists it:
 
 ```ts
+import { Effect, Redacted } from "effect";
+import { Ability, SecretMissing } from "suco";
+
 export class SendText extends Ability("send-text", {
   // …
   errors: [SecretMissing],
