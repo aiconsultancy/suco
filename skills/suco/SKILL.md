@@ -6,10 +6,14 @@ description: Use before you write a script or a shell command of several steps f
 # Suco
 
 Suco runs abilities: capabilities with a checked input, output and errors. Its MCP server
-offers each ability as a tool. If the command `suco` is not on the `PATH`, use
-`../../packages/cli/src/main.ts`, a path from the folder of this file.
+offers each ability as a tool. In a shell, `suco` is the script `scripts/suco` of this skill.
+Start it by its full path, because most computers have no command `suco`.
 
-1. **Look first.** Search the suco tools for one that does the job, or part of it.
+**If the user asks for a new ability, go to step 4 at once.** You write its two files, and need
+no tool for that: do not search for one, and do not call `create-ability`.
+
+1. **Look first.** Use a suco tool that does the job, or part of it. The instructions of the
+   server name those of this project.
 2. **Use it.** If it fails, its error has a `_tag` that names the cause. `inspect-runs` shows
    what recent runs of an ability did, step by step, and `read-results` gives earlier results
    of an ability that keeps them.
@@ -18,14 +22,17 @@ offers each ability as a tool. If the command `suco` is not on the `PATH`, use
    programs with your tools in them, call the abilities there. The
    [examples](../../examples/README.md) have programs that work.
 4. **Save what will come up again.** Make an ability of it in this project, so that each agent
-   finds it: call `create-ability` with the top folder of the project as `repository`, and
-   follow the steps that it returns. Read the abilities in the
-   [examples](../../examples/.agents/abilities) first.
+   finds it. Write `contract.ts` and `live.ts` in `.agents/abilities/<name>`, as in the
+   [example](#an-ability) below. All that you need is there, so do not read other files of this
+   plugin.
    - Look in `.agents/abilities` for one that does a part, and list it in `uses`. Do not copy
      its code or call `suco` from it.
    - Give one ability one job. A bigger one can use it later.
    - Give what the caller needs to decide, not a text to read. A result that is not good, such
      as a wrong version, is an output. An error is for work that could not be done.
+   - Give it an input only for what changes from call to call, and `input: {}` if nothing does.
+   - An agent sees only the texts in `description` and `annotate`, and no comment. Start the
+     description with the question that the ability answers.
 5. **Trust.** Suco offers an ability of a project only after `suco trust <name>` in the folder
    of the project, and again after each change. `suco run <name>` then works at once, and the
    tools show it from the next start of Suco.
@@ -44,6 +51,91 @@ before you run one that destroys. A program in `code` cannot call it.
 If an ability fails with `SecretMissing`, tell the user what it needs and where to set it, as
 the error says. Do not ask for the value in the conversation, and do not write it to a file
 yourself.
+
+## An ability
+
+This is all of an ability with the name `find-untagged`, and it works. Its `contract.ts`:
+
+```ts
+import { Schema } from "effect";
+import { Ability } from "suco";
+import { CommandFailed } from "suco/commands";
+
+export class FileUnreadable extends Schema.TaggedError<FileUnreadable>()(
+  "FileUnreadable",
+  { path: Schema.String },
+) {}
+
+export const Package = Schema.Struct({
+  name: Schema.String,
+  version: Schema.String,
+});
+
+export class FindUntagged extends Ability("find-untagged", {
+  description: "Which packages have a version without a Git tag?",
+  effect: "reads",
+  input: {
+    folder: Schema.String.annotate({
+      description: "It has a folder for each package",
+    }),
+  },
+  output: { untagged: Schema.Array(Package) },
+  errors: [FileUnreadable, CommandFailed],
+}) {}
+```
+
+Its `live.ts`:
+
+```ts
+import { Effect, FileSystem, Schema } from "effect";
+import { makeRun } from "suco/commands";
+import { FileUnreadable, FindUntagged, Package } from "./contract.ts";
+
+const decode = Schema.decodeEffect(Schema.fromJsonString(Package));
+const failedAt = (path: string) =>
+  Effect.mapError(() => FileUnreadable.make({ path }));
+
+export const FindUntaggedLive = FindUntagged.live(
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const run = yield* makeRun;
+
+    return Effect.fn(function* ({ folder }) {
+      const names = yield* fs.readDirectory(folder).pipe(failedAt(folder));
+      const packages = yield* Effect.forEach(names, (name) => {
+        const path = `${folder}/${name}/package.json`;
+        return fs
+          .readFileString(path)
+          .pipe(Effect.flatMap(decode), failedAt(path));
+      });
+      const tags = (yield* run("git", "tag")).split("\n");
+      return {
+        untagged: packages.filter(
+          ({ name, version }) => !tags.includes(`${name}@${version}`),
+        ),
+      };
+    });
+  }),
+);
+```
+
+- The effect is `reads`, `writes` or `destroys`. A path is from the folder of the project.
+- `fs.readDirectory(path, { recursive: true })` also gives what is in the folders below.
+- They can import only `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`,
+  `suco/commands`, `suco/<provider>` and files of `.agents/abilities`.
+- To use another ability, such as `ping-host`: `suco show ping-host` gives the `import` to
+  copy, its input and its output. For one of this project, read `../<name>/contract.ts`. In
+  the contract, add `uses: [PingHost]`, and put its errors in `errors`. In `live.ts`, get it
+  with `const pingHost = yield* PingHost` where the example gets `run`, and call
+  `const { reachable } = yield* pingHost({ host })`.
+- Only for an ability that needs `secrets`, `state` or `keepResults`, read about them in
+  [the README](../../README.md).
+- To try it, in the folder of the project:
+
+```sh
+SUCO="<folder of this skill>/scripts/suco"
+"$SUCO" trust find-untagged && "$SUCO" run find-untagged --input '{"folder":"packages"}'
+```
 
 ## Abilities of other people
 

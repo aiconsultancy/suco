@@ -235,9 +235,9 @@ export const SayHelloLive = SayHello.live(
 ```
 
 An ability can import `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`
-and `suco/commands`, which runs a program and gives what it prints. To use an ability of Suco, import its contract from the `import` that
-`suco show ping-host` gives, which is `suco/hosts`. To use one of yours, import it from
-`../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
+and `suco/commands`, which runs a program and gives what it prints. To use an ability
+of Suco, copy the `import` that `suco show ping-host` gives, which has the ability and its
+errors. To use one of yours, import it from `../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
 them. It must not write to stdout, for example with `console.log`, because Suco sends
 its results there.
 
@@ -357,7 +357,8 @@ suco run create-ability --input \
   '{"repository":".","name":"check-release","description":"Say if this project is ready for a release."}'
 ```
 
-It writes the contract and the behaviour, and prints the next steps. The
+It writes a contract and a behaviour that work, but only as an example, and prints the next
+steps. The
 [examples](https://github.com/aiconsultancy/suco/blob/main/examples/README.md) show abilities that read files, run a program and use others.
 
 Everybody who can change the project can change them, so **Suco does not run one
@@ -411,6 +412,30 @@ worktrees, or a directory that is not in a repository. If you move a project, it
 abilities start without state. `show` gives `"scope": "user"` for an ability that
 shares its state between all your projects.
 
+The contract says what an ability remembers, and the handler gets it as its second argument:
+
+```ts
+import { Effect, Schema } from "effect";
+import { Ability, StateUnavailable } from "suco";
+
+export class CountCalls extends Ability("count-calls", {
+  description: "How often was this called?",
+  effect: "reads",
+  input: {},
+  output: { calls: Schema.Int },
+  errors: [StateUnavailable],
+  // With `scope: "user"`, all your projects share it.
+  state: { fields: { calls: Schema.Int }, initial: { calls: 0 } },
+}) {}
+
+export const CountCallsLive = CountCalls.live(
+  Effect.succeed((_, state) =>
+    // It gives the output, and then the new state. `state.get` only reads.
+    state.modify(({ calls }) => [{ calls: calls + 1 }, { calls: calls + 1 }]),
+  ),
+);
+```
+
 State is in `state.sqlite`, in the directory that `SUCO_DATA` sets. It is plain text,
 and only your user can read it. If Suco cannot read or write it, the ability fails
 with `StateUnavailable`. With `memory`, the state is lost when the process exits.
@@ -420,6 +445,9 @@ with `StateUnavailable`. With `memory`, the state is lost when the process exits
 An ability that needs a key says so in its contract, and `show <name>` lists it:
 
 ```ts
+import { Effect, Redacted } from "effect";
+import { Ability, SecretMissing } from "suco";
+
 export class SendText extends Ability("send-text", {
   // …
   errors: [SecretMissing],

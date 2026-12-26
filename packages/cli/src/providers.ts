@@ -1,4 +1,3 @@
-import { Effect } from "effect";
 import * as files from "suco/files";
 import * as history from "suco/history";
 import * as hosts from "suco/hosts";
@@ -11,9 +10,7 @@ const packages = [files, history, hosts, linear, workshop];
 export const providers = packages.map(({ provider }) => provider);
 
 /** What each of them exports, by the name that people import it by. */
-export const exportsOfProviders = Object.fromEntries(
-  packages.map((exports) => [
-    `suco/${exports.provider.name}`,
-    Effect.succeed(exports),
-  ]),
-);
+export const modulesOfProviders: Readonly<Record<string, object>> =
+  Object.fromEntries(
+    packages.map((exports) => [`suco/${exports.provider.name}`, exports]),
+  );

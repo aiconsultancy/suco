@@ -1,6 +1,7 @@
-import { Option, Schema } from "effect";
+import { Option, Predicate, Schema } from "effect";
+import * as suco from "suco";
 import { type AbilityContract, toolNameOf } from "suco";
-import { providers } from "./providers.ts";
+import { modulesOfProviders, providers } from "./providers.ts";
 
 export interface AbilityGraph {
   readonly ability: string;
@@ -153,25 +154,36 @@ export const introductionOf = (contract: AbilityContract) => {
     : call;
 };
 
-const isFrom =
-  ({ key }: AbilityContract) =>
-  ({ abilities }: (typeof providers)[number]) =>
-    abilities.some(({ contract }) => contract.key === key);
-
 /** Whether it comes with Suco. */
-export const isOfSuco = (contract: AbilityContract) =>
-  providers.some(isFrom(contract));
+export const isOfSuco = ({ key }: AbilityContract) =>
+  providers.some(({ abilities }) =>
+    abilities.some(({ contract }) => contract.key === key),
+  );
 
-/** What to import an ability of Suco from. */
-const importOf = (contract: AbilityContract) =>
-  providers
-    .filter(isFrom(contract))
-    .map(({ name }) => ({ import: `suco/${name}` }))[0];
+/** The code that imports an ability of Suco, and each error that it can fail with. */
+const importOf = ({ key, errors }: AbilityContract) => {
+  const isPart = (value: unknown) =>
+    typeof value === "function" &&
+    (errors.some((error) => error === value) ||
+      (Predicate.hasProperty(value, "contract") &&
+        Predicate.hasProperty(value.contract, "key") &&
+        value.contract.key === key));
+  return Object.entries({ ...modulesOfProviders, suco })
+    .map(([path, exports]): [string, ReadonlyArray<string>] => [
+      path,
+      Object.entries(exports)
+        .filter(([, value]) => isPart(value))
+        .map(([name]) => name),
+    ])
+    .filter(([, names]) => names.length > 0)
+    .map(([path, names]) => `import { ${names.join(", ")} } from "${path}";`)
+    .join("\n");
+};
 
 /** An ability's published contract, with its Schemas as JSON Schema. */
 export const contractOf = (contract: AbilityContract) => ({
   ...summaryOf(contract),
-  ...importOf(contract),
+  ...(isOfSuco(contract) ? { import: importOf(contract) } : {}),
   uses: contract.uses.map(graphOf),
   input: jsonSchemaOf(contract.input, "error"),
   output: jsonSchemaOf(contract.output),

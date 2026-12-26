@@ -2,6 +2,7 @@ import { Provider } from "suco";
 import { InspectRunsLive } from "./src/inspect-runs/live.ts";
 import { ReadResultsLive } from "./src/read-results/live.ts";
 
+export { RunHistoryUnavailable } from "suco/runs";
 export * from "./src/inspect-runs/contract.ts";
 export * from "./src/read-results/contract.ts";
 export { InspectRunsLive, ReadResultsLive };

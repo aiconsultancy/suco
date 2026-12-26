@@ -2,13 +2,14 @@ import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { Effect, Schema } from "effect";
 import { Ability } from "suco";
-import { PingHost } from "suco/hosts";
+import { PingHost, WatchHosts } from "suco/hosts";
 import {
   sayHello,
   withAbilities,
 } from "../../library/tests/fixtures/own-abilities.ts";
-import { shortSchemaOf } from "../src/describe.ts";
+import { contractOf, shortSchemaOf } from "../src/describe.ts";
 import { instructionsFor } from "../src/mcp.ts";
+import { providers } from "../src/providers.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const READY = "These abilities are ready in this project";
@@ -171,3 +172,28 @@ test(
     ),
   30_000,
 );
+
+test("show gives the code that imports an ability of Suco with all its errors", async () => {
+  const contracts = providers.flatMap(({ abilities }) =>
+    abilities.map(({ contract }) => contract),
+  );
+  for (const contract of contracts) {
+    const code = contractOf(contract).import ?? "";
+    const parts: Array<unknown> = [];
+    for (const [, names = "", path = ""] of code.matchAll(
+      /^import \{ (.*) \} from "(.*)";$/gmu,
+    )) {
+      const exports: Readonly<Record<string, unknown>> = await import(path);
+      parts.push(...names.split(", ").map((name) => exports[name]));
+    }
+    const classes = parts.filter((part) => typeof part === "function");
+    expect([contract.name, classes.length]).toEqual([
+      contract.name,
+      1 + contract.errors.length,
+    ]);
+  }
+  expect(contractOf(WatchHosts.contract).import).toBe(
+    'import { PingUnavailable, WatchHosts } from "suco/hosts";\nimport { StateUnavailable } from "suco";',
+  );
+  expect(contractOf(contractWith("mine", {}))).not.toHaveProperty("import");
+});

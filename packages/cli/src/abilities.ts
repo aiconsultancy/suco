@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Layer, Path } from "effect";
+import { Effect, FileSystem, Layer, Path, Record } from "effect";
 import { Digest } from "effect/crypto";
 import { UserDirectories } from "effect/persistence";
 import { Provider } from "suco";
@@ -15,7 +15,7 @@ import {
   trustedFolders,
 } from "suco/library";
 import { projectOf } from "suco/local";
-import { exportsOfProviders, providers } from "./providers.ts";
+import { modulesOfProviders, providers } from "./providers.ts";
 
 // Combine the requirements of every provider before building the catalogue.
 const { abilities: ownAbilities } = Provider("builtins", {
@@ -35,7 +35,7 @@ const provided: Provided = {
     "effect/process": Effect.promise(() => import("effect/process")),
     suco: Effect.promise(() => import("suco")),
     "suco/commands": Effect.promise(() => import("suco/commands")),
-    ...exportsOfProviders,
+    ...Record.map(modulesOfProviders, (exports) => Effect.succeed(exports)),
   },
 };
 
