@@ -148,10 +148,13 @@ const fieldsOf = ({
 /** What it does and what it takes, so that an agent can call it at once. */
 export const introductionOf = (contract: AbilityContract) => {
   const input = contract.input.pipe(jsonSchemaOf, fieldsOf);
-  const used = contract.uses.map(({ name }) => toolNameOf(name)).join(", ");
-  // Without this, a small model did the steps itself in 7 of 12 runs, and with it in 1 of 12.
+  const used = new Set(contract.uses.map(({ name }) => toolNameOf(name)));
+  // Without this, a small model often does the steps itself. Before something destroys, a step
+  // such as a look at what will go can be right.
   const all =
-    used === "" ? "" : ` It does the work of ${used}, so call only this one.`;
+    used.size === 0 || contract.effect === "destroys"
+      ? ""
+      : ` For this, it uses ${[...used].join(", ")}, so call only this one.`;
   const call = `- ${quoted(contract.description)}${all} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
   return /\bunknown\b/u.test(input)
     ? `${call}\n  Its input has more, so search for this one first.`
