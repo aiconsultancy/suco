@@ -180,6 +180,33 @@ does not read or delete these files. You can delete them when no older Suco runs
 Suco keeps the state of each run as one row. A run starts once, and ends once after that: the
 statements that keep it refuse each other change.
 
+## Traces and logs
+
+Suco can send what it does to a tool for [OpenTelemetry](https://opentelemetry.io), such as Jaeger
+or the dashboard of [Aspire](https://aspire.dev). Set the standard variables:
+
+```sh
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_TRACES_EXPORTER=otlp
+suco run check-hosts --input '{"configPath":"hosts.json","reportPath":"report.json"}'
+```
+
+An ability, with all that it calls, is one trace. Each call has its time, its effect, and the name
+of the error if it failed. **There are no inputs, outputs, addresses, paths or messages in a
+trace.** All names in it come from code: of Suco, or of the author of an ability. With
+`OTEL_LOGS_EXPORTER=otlp`, Suco also sends its log, which does have texts.
+
+To see them on your computer, start the dashboard of Aspire, and open http://localhost:18888:
+
+```sh
+docker run --rm -p 127.0.0.1:18888:18888 -p 127.0.0.1:4318:18890 \
+  -e ASPIRE_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS=true mcr.microsoft.com/aspire/dashboard
+```
+
+A problem with the telemetry never stops an ability. If the collector does not answer, a command
+waits for half a second, or as long as `OTEL_EXPORTER_OTLP_TIMEOUT` says. `LOG_LEVEL=Debug` shows
+why nothing arrives. Suco sends by HTTP. If the variables ask for gRPC, it sends nothing.
+
 ## Kept results
 
 An ability can keep what it returned, so that a later session or another ability can use it:

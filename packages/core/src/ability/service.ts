@@ -493,7 +493,16 @@ export const Ability = <
                 Effect.tap((result) => keepResult(value, result)),
               ),
             )
-            .pipe(Effect.withSpan(`ability ${name}`)),
+            .pipe(
+              // The names that OpenTelemetry has for the tools of an agent.
+              Effect.withSpan(`execute_tool ${name}`, {
+                attributes: {
+                  "gen_ai.operation.name": "execute_tool",
+                  "gen_ai.tool.name": name,
+                  "suco.ability.effect": contract.effect,
+                },
+              }),
+            ),
         );
       });
       const named = (known: string) => ({
