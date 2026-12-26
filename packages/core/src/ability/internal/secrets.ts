@@ -59,9 +59,9 @@ export const unlessHidden = <A, Encoded, E>(
 const SHORTEST_HIDDEN = 8;
 
 /**
- * Read a secret now. If it is not set, fail only when the ability uses it. Read a secret at an
- * address, such as `op://vault/item/field`, only when the ability uses it first, because the user
- * may have to confirm that.
+ * Read a secret now. If it is not set, fail when the ability uses it. A secret at an address, such
+ * as `op://vault/item/field`, is not read now, but when the ability uses it, because the user may
+ * have to confirm that.
  */
 const readSecret = Effect.fnUntraced(function* (
   secret: string,

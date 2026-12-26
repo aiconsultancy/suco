@@ -9,7 +9,7 @@ import {
 /**
  * Do `parse`, but keep each field that the Schema knows. For a union, Effect takes the first member
  * that fits, and drops the fields that only a later member has. So this first asks for a member
- * that has all the fields. If no member has them all, the caller gets the usual result of Effect.
+ * that knows all fields of the value. If there is none, it does what Effect does.
  */
 export const keepFields =
   <A, B, E, R>(

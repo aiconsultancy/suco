@@ -155,8 +155,8 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
       }
     }
   });
-  // The readers start first, because the other abilities need the secrets that they read. Nobody
-  // can call a reader, and no other ability can: a secret must not be a result.
+  // The readers start first, because the other abilities need the secrets that they read. Agents
+  // and other abilities cannot call a reader, because a secret must not be a result.
   yield* register(implementations.filter(isReader), true);
   yield* register(optional.filter(isReader), false);
   const readers = new Map<string, ReturnType<typeof readWith>>();

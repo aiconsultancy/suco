@@ -178,7 +178,7 @@ const misfitOfFields = (
   return others && wantedOthers && misfitOf(others, wantedOthers, begun);
 };
 
-/** The type of a literal, such as a text for `open`. */
+/** The type of a literal: a text for `"open"`, for example. */
 const wide = ({ literal }: SchemaAST.Literal) => {
   if (typeof literal === "string") {
     return SchemaAST.string;

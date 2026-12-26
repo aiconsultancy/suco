@@ -492,7 +492,8 @@ export const Ability = <
               name,
               checkInput(value).pipe(
                 Effect.catch(violation("input")),
-                // The checked copy does not have a field that only a later member of a union has.
+                // Pass on `value` and not the checked copy, which does not have a field that only a
+                // later member of a union has.
                 Effect.andThen(
                   Effect.suspend(() => handler(value, own)).pipe(
                     showOnly([]),

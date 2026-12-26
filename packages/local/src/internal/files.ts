@@ -3,7 +3,7 @@ import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { type DatabaseFailed, StorageUnavailable } from "../errors.ts";
 import { openDatabase } from "./database.ts";
 
-/** Do some work with SQLite, without an interruption. It runs again if the file was locked. */
+/** Do some work with SQLite in one go. It runs again if the file was locked. */
 export type LocalDatabase = <A>(
   work: (database: Database) => A,
 ) => Effect.Effect<A, DatabaseFailed>;

@@ -19,7 +19,7 @@ export const isHelper = (name: string) =>
   name.startsWith("_") && isAbilityName(name.slice(1));
 
 const CODE = /\.[cm]?[jt]s$/u;
-/** A workflow has one of these files, and no other file. */
+/** One of these files is all that a workflow needs. */
 export const isWorkflowFile = (file: string) =>
   Object.hasOwn(WORKFLOW_FILES, file);
 
@@ -155,7 +155,7 @@ export const findOffer = Effect.fnUntraced(function* (checkout: string) {
   return Option.none();
 });
 
-/** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is not `y.ts`. */
+/** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is x.ts, and not y.ts. */
 const PATH = /^\.\.?\/[^?#%\\]*$/u;
 
 /**

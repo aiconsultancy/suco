@@ -44,7 +44,7 @@ const COMPARE: Readonly<
 };
 const OPERATORS = ["$in", "$not", "$exists", ...Object.keys(COMPARE)];
 
-/** Whether a condition takes its value from an earlier step. */
+/** Whether a condition is a value to compare with, from a `$from` or a `$text`. */
 const isReference = (condition: Json) =>
   isFields(condition) &&
   (Object.hasOwn(condition, "$from") || Object.hasOwn(condition, "$text"));

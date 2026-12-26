@@ -42,7 +42,7 @@ const ROOM_FOR_NAMES = 400;
  * reason. So they name each ability of the user and the project, with its input if it fits.
  */
 export const instructionsFor = (contracts: ReadonlyArray<AbilityContract>) => {
-  // The abilities of the project are the last in `contracts`, and matter most.
+  // The abilities of the project come after those of the user in `contracts`, and matter more.
   const own = contracts.filter((one) => !isOfSuco(one)).toReversed();
   if (own.length === 0) {
     return INSTRUCTIONS;

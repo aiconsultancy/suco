@@ -6,8 +6,8 @@ const TIMEOUT_SECONDS = 300;
 /** What `ssh` itself gives if it cannot connect. */
 const NOT_REACHED = 255;
 /**
- * The name of the host in the file with its keys. It is always the same, so the port of the host
- * does not matter there.
+ * The name that `ssh` looks for in the file with the keys, instead of the address of the host. So
+ * the port does not matter there.
  */
 const ALIAS = "suco-host";
 

@@ -54,8 +54,8 @@ export const makeTypeOf = (report: Report) => {
   };
 
   /**
-   * The type of a part of a `$text`. A value that can be anything may not be a text. Then the part
-   * is missing.
+   * The type of a part of a `$text`. A value that can be anything can be a list or an object when
+   * the workflow runs, and neither is a text. Then the whole text is missing.
    */
   const typeOfPart = (part: Json, scope: Scope, place: string) => {
     const { ast, maybe } = typeOfPresent(part, scope, place);

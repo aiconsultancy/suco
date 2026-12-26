@@ -36,7 +36,7 @@ const WITH_SUBCOMMANDS = wordsOf(
   podman poetry pulumi rails rustup suco supabase systemctl terraform tofu uv uvx
   vercel wrangler yarn`,
 );
-/** Subcommands that only look, such as `git status`, are not in this list. */
+/** Most subcommands that only look, such as `git status`, are not in this list. */
 const SUBCOMMANDS = wordsOf(
   `add api apply audit auth backup bench benchmark build bundle cache check checkout
   checks cherry ci clean client clippy clone cloud codegen commit compose container

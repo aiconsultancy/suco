@@ -31,13 +31,18 @@ test("no comment names something that is gone", () =>
     Effect.runPromise,
   ));
 
-const CODE = `import { here } from "./b.ts";
+const CODE = `import { here, hereToo } from "./b.ts";
 /** Use \`here\`, \`gone\` and \`alsoGone()\`, as in \`git push\` or \`op://a/b\`. */
-const url = "https://example.com"; // At the end of a line, \`lost\` does not count.
+const url = "https://example.com/\`text\`"; // At the end, \`last\` and \`last\` count once.
   // The first line,
-  // and \`gone.ts\` in the second, beside \`b.ts\` and \`check-comments\`.
+  // and \`gone.ts\`.
+const template = \`
+// This is \${here ? \`a\` : 1} text, and not a \`comment\`.
+\`;
+const quote = /["'\`]/u.test(url); // \`here\`
 /*
- * \`setting\` is in the settings, and \`onlyInDocs\` is not.
+ * \`setting\` and \`Makefile\` are there, and \`onlyInDocs\` is not. Neither are \`her\`, \`$from\` and
+ * \`.gone\`, but \`target\` and \`b.ts\` are.
  */
 `;
 
@@ -52,20 +57,31 @@ test(
           "b.ts": "export const here = 1;",
           "c.json": '{ "setting": 1 }',
           "README.md": "`onlyInDocs`",
+          Makefile: "target:",
         });
         cpSync(join(import.meta.dir, "..", FOLDER), join(project, FOLDER), {
           recursive: true,
         });
         git(project, "init", "-q");
-        git(project, "add", "a.ts", "b.ts", "c.json", "README.md", FOLDER);
+        git(
+          project,
+          "add",
+          "a.ts",
+          "b.ts",
+          "c.json",
+          "README.md",
+          "Makefile",
+          FOLDER,
+        );
         expect(sucoIn(project, "trust", "check-comments").exitCode).toBe(0);
         const { stdout } = sucoIn(project, "run", "check-comments");
         expect(yield* decodeJson(stdout)).toEqual({
           comments: expect.any(Number),
           problems: [
             { at: "a.ts:2", names: ["gone", "alsoGone"] },
-            { at: "a.ts:4", names: ["gone.ts"] },
-            { at: "a.ts:6", names: ["onlyInDocs"] },
+            { at: "a.ts:3", names: ["last"] },
+            { at: "a.ts:5", names: ["gone.ts"] },
+            { at: "a.ts:10", names: ["onlyInDocs", "her", "$from", ".gone"] },
           ],
         });
       }),

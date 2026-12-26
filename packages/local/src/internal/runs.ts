@@ -73,9 +73,9 @@ const FORGET_CALLERS = `
   DELETE FROM callers WHERE rootId < (SELECT min(rootId) FROM runs)`;
 
 /**
- * Forget as many of the oldest root runs as there are changes, but none that has a change. A root
- * run that has not ended goes only if there is nothing else. This goes from root run to root run,
- * so one with many steps does not make it slow.
+ * Delete as many of the oldest root runs as there are `changes`, but none that is in `changes`.
+ * Delete one that still runs only if there is no other. This goes from root run to root run, so one
+ * with many steps does not make it slow.
  */
 const forgetOldest = (
   db: Database,

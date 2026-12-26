@@ -138,7 +138,10 @@ const loaded = Effect.gen(function* () {
   );
 });
 
-/** The abilities that come with Suco, and those that the user added. */
+/**
+ * The abilities that come with Suco, those of the user, and those of this project that the user
+ * trusts.
+ */
 export const catalogueLayer = Layer.unwrap(
   loaded.pipe(Effect.map((others) => Catalogue.layer(ownAbilities, others))),
 );

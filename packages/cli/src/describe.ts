@@ -127,7 +127,10 @@ const typeOf = (schema: unknown): string => {
   return typeof type === "string" && type !== "object" ? type : "unknown";
 };
 
-/** A text of the author between quotes, so that an agent cannot take it for anything else. */
+/**
+ * Put a text of the author in one line, and break the end of a comment in it, so that it cannot end
+ * the comment that it is in.
+ */
 const quoted = (text: string) =>
   text.replaceAll(/\s+/gu, " ").replaceAll("*/", "* /").trim();
 

@@ -20,9 +20,9 @@ export interface ProjectAbilities {
 const quote = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
 /**
- * Trust the current files of the abilities `names`, and of those that they use, after `check`.
- * `check` does not get an ability that the user already trusts, if it did not change. So an agent
- * can use such an ability in its own.
+ * Trust the current files of the abilities `names`, and of all folders that they use, after
+ * `check`. `check` gets only the folders that the user does not trust yet as they are now. So an
+ * agent can use a trusted ability in its own.
  */
 export const trustAbilities = Effect.fnUntraced(function* (
   { project, source, directory }: ProjectAbilities,

@@ -313,7 +313,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     yield* install(changes, area);
     return {
       ...origin,
-      // The user must see everything that they trust.
+      // If the user trusts these, show the helpers too, because the user also trusts them.
       abilities: names
         .filter((name) => options.isSucos || !isHelper(name))
         .map((name) =>

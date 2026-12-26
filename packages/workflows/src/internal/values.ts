@@ -87,7 +87,7 @@ export const valueOf = (value: Json, known: Known): Option.Option<Json> =>
       Option.all(
         parts.map((part) =>
           valueOf(part, known).pipe(
-            // Only now can Suco know that this is not a text.
+            // Only now can Suco know that this is a list or an object, and not a text.
             Option.filter((value) => !Predicate.isObjectOrArray(value)),
           ),
         ),

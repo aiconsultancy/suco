@@ -138,8 +138,8 @@ export const remind = Effect.fnUntraced(function* (options: {
   if (isLink && !exists) {
     return yield* refuse("It is a link to a file that is not there");
   }
-  // If the file is a link to a file outside of the project, Git does not show the change, and it
-  // can change other projects too.
+  // If the file is a link that leads out of the project, Git does not show a change of it, and the
+  // change could affect another project.
   const real = exists ? yield* fs.realPath(file) : file;
   if (!real.startsWith(`${yield* fs.realPath(root)}${paths.sep}`) && exists) {
     return yield* refuse("It is a link to a file outside of this project");
@@ -160,7 +160,7 @@ export const remind = Effect.fnUntraced(function* (options: {
       : fs.writeFileString(real, next);
   }
 
-  // Before the change, the file may not have existed.
+  // Find the real path again, because the change can have made or removed the file.
   const agents = yield* fs
     .realPath(file)
     .pipe(Effect.orElseSucceed(() => file));

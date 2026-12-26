@@ -49,8 +49,8 @@ export const recorderLayer = Layer.effect(
       );
 
     /**
-     * Changes stay in the queue while another process has the lock, because this takes them only
-     * after that. After any other failure, they are lost.
+     * `store.apply` calls `take` only when it has the lock. So while another process has the lock,
+     * the changes stay in the queue. After any other failure, the batch is lost.
      */
     const writeBatch = Effect.suspend(() => {
       const batch: Array<StoredRun> = [];
@@ -103,7 +103,8 @@ export const recorderLayer = Layer.effect(
         ),
       ),
     );
-    // At exit, this stops first. So a command waits for a lock only once.
+    // At exit, this fiber stops before the last write begins, so that the two do not both wait for
+    // a lock.
     yield* Queue.peek(waiting).pipe(
       Effect.andThen(writeAll),
       Effect.ignore,

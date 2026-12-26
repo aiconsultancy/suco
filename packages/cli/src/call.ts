@@ -15,7 +15,7 @@ import { CurrentCaller } from "suco/runs";
 
 export const CallId = Schema.NonEmptyString.check(Schema.isMaxLength(200));
 
-/** Who calls. Each ability accepts this, and its author does not declare it. */
+/** Who calls. An agent gives this beside the input of an ability, and the ability never sees it. */
 export const Call = Schema.Struct({
   session: Schema.optionalKey(CallId),
   /** The same name in separate calls joins them in one trace. */
@@ -67,8 +67,8 @@ export const callInMetadata = (
 };
 
 /**
- * The first of these variables that has a usable value. A wrong value counts as not set, because
- * nobody needs these variables.
+ * The first of these variables with a value that Suco can use. A wrong value counts as not set,
+ * because these variables are optional.
  */
 const firstOf = (names: ReadonlyArray<string>) =>
   Effect.firstSuccessOf(names.map((name) => Config.schema(CallId, name))).pipe(

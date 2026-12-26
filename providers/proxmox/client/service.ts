@@ -43,7 +43,7 @@ export const makeAskProxmox = Effect.map(
       return runOnHost(
         { ...given, name: given.address },
         {
-          // An empty first line says that the change has begun.
+          // An empty first line says that the script has started on the node.
           script: `${ASK}${changes ? "echo\n" : ""}${script}`,
           sudo,
           timeoutSeconds: changes ? 3600 : 120,
