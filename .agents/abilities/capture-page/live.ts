@@ -52,15 +52,19 @@ export const CapturePageLive = CapturePage.live(
         const title = yield* ask(() => view.evaluate<string>("document.title"));
         const png = yield* ask(() => view.screenshot({ encoding: "buffer" }));
         const folder = paths.dirname(path);
-        yield* fs.makeDirectory(folder, { recursive: true }).pipe(
-          // It does not replace a file.
-          Effect.andThen(fs.writeFile(path, png, { flag: "wx" })),
-          Effect.mapError(({ reason, message }) =>
-            reason._tag === "AlreadyExists"
-              ? FileExists.make({ path })
-              : failed(message),
-          ),
-        );
+        yield* fs
+          .makeDirectory(folder, { recursive: true })
+          .pipe(Effect.mapError(({ message }) => failed(message)));
+        // It does not replace a file.
+        yield* fs
+          .writeFile(path, png, { flag: "wx" })
+          .pipe(
+            Effect.mapError(({ reason, message }) =>
+              reason._tag === "AlreadyExists"
+                ? FileExists.make({ path })
+                : failed(message),
+            ),
+          );
         return { path, title };
       },
       Effect.scoped,
