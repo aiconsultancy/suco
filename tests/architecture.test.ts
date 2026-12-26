@@ -125,8 +125,7 @@ const problemWith = (file: string, specifier: string): string | undefined => {
   }
   const isPublic =
     /^(?!.*\/internal\/).*\/(?:index|service|contract)\.ts$/u.test(target) ||
-    (/^providers\/[^/]+\/index\.ts$/u.test(file) &&
-      target.endsWith("/live.ts"));
+    (/^providers\/[^/]+\/index\.ts$/u.test(file) && target.endsWith("/run.ts"));
   return isPath && homeOf(file) !== homeOf(target) && !isPublic
     ? "private"
     : undefined;
@@ -187,7 +186,7 @@ const f = require("f");`;
   expect(importsIn(text)).toEqual(["a", "b", "c", "d", "e", "f"]);
 });
 
-const RUNS_OF = "providers/history/src/inspect-runs/live.ts";
+const RUNS_OF = "providers/history/src/inspect-runs/run.ts";
 const CLIENT = "providers/hosts/client/service.ts";
 const START = "packages/cli/src/main.ts";
 test.each([
@@ -196,10 +195,10 @@ test.each([
   ["not allowed", RUNS_OF, "suco/package.json"],
   ["not allowed", "packages/new/src/index.ts", "suco"],
   ["private", `${ABILITY}/service.ts`, "../runs/schemas.ts"],
-  ["private", RUNS_OF, "../read-results/live.ts"],
+  ["private", RUNS_OF, "../read-results/run.ts"],
   [
     "private",
-    "providers/hosts/src/ping-host/live.ts",
+    "providers/hosts/src/ping-host/run.ts",
     "../../client/schemas.ts",
   ],
   ["private", "providers/hosts/index.ts", "./client/schemas.ts"],

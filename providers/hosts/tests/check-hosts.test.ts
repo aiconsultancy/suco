@@ -1,20 +1,23 @@
 import { expect, test } from "bun:test";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer, Ref, Schema } from "effect";
-import { ReplaceFileLive, ValidateConfigLive } from "suco/files";
+import {
+  ReplaceFileImplementation,
+  ValidateConfigImplementation,
+} from "suco/files";
 import { RunLog } from "suco/runs";
 import { memoryStatesLayer } from "suco/state";
 import { CheckHosts, HostReport } from "../src/check-hosts/contract.ts";
-import { CheckHostsLive } from "../src/check-hosts/live.ts";
+import { CheckHostsImplementation } from "../src/check-hosts/run.ts";
 import { PingHost, PingUnavailable } from "../src/ping-host/contract.ts";
 import { WatchHosts } from "../src/watch-hosts/contract.ts";
-import { WatchHostsLive } from "../src/watch-hosts/live.ts";
+import { WatchHostsImplementation } from "../src/watch-hosts/run.ts";
 
 test("check-hosts writes report / propagates errors and watch-hosts reports only changes", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const down = yield* Ref.make("down");
-      const ping = PingHost.live(
+      const ping = PingHost.implement(
         Effect.succeed(({ host }) =>
           host === "broken"
             ? PingUnavailable.make({ reason: "NotFound" })
@@ -24,13 +27,13 @@ test("check-hosts writes report / propagates errors and watch-hosts reports only
         ),
       );
       const layer = Layer.mergeAll(
-        CheckHostsLive.layer,
-        WatchHostsLive.layer,
+        CheckHostsImplementation.layer,
+        WatchHostsImplementation.layer,
       ).pipe(
         Layer.provide(
           Layer.mergeAll(
-            ValidateConfigLive.layer,
-            ReplaceFileLive.layer,
+            ValidateConfigImplementation.layer,
+            ReplaceFileImplementation.layer,
             ping.layer,
           ),
         ),

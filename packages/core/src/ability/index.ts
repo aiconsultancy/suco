@@ -32,5 +32,5 @@ export {
   type BoundAbility,
   type DeclaredAbility,
   isImplementation,
-  type LiveAbility,
+  type NamedImplementation,
 } from "./service.ts";

@@ -3,15 +3,15 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem, Layer } from "effect";
-import { FileExists, WriteFile, WriteFileLive } from "suco/files";
+import { FileExists, WriteFile, WriteFileImplementation } from "suco/files";
 import { RunLog } from "suco/runs";
 import { CreateAbility } from "../src/create-ability/contract.ts";
-import { CreateAbilityLive } from "../src/create-ability/live.ts";
+import { CreateAbilityImplementation } from "../src/create-ability/run.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const freshLayer = () =>
-  CreateAbilityLive.layer.pipe(
-    Layer.provide(WriteFileLive.layer),
+  CreateAbilityImplementation.layer.pipe(
+    Layer.provide(WriteFileImplementation.layer),
     Layer.provide(RunLog.layerNoop),
     Layer.provideMerge(BunServices.layer),
   );
@@ -67,7 +67,7 @@ test("create-ability scaffolds typechecking code, cleans collisions, and preserv
 
         const blocked = `${repository}/providers/hosts/src/blocked`;
         yield* fs.makeDirectory(blocked, { recursive: true });
-        yield* fs.writeFileString(`${blocked}/live.ts`, "mine");
+        yield* fs.writeFileString(`${blocked}/run.ts`, "mine");
         expect(
           (yield* Effect.flip(
             createAbility({
@@ -78,8 +78,8 @@ test("create-ability scaffolds typechecking code, cleans collisions, and preserv
             }),
           ))._tag,
         ).toBe("FileExists");
-        expect(yield* fs.readDirectory(blocked)).toEqual(["live.ts"]);
-        expect(yield* fs.readFileString(`${blocked}/live.ts`)).toBe("mine");
+        expect(yield* fs.readDirectory(blocked)).toEqual(["run.ts"]);
+        expect(yield* fs.readFileString(`${blocked}/run.ts`)).toBe("mine");
         expect(
           yield* fs.exists(
             `${repository}/providers/hosts/tests/blocked.test.ts`,
@@ -90,7 +90,7 @@ test("create-ability scaffolds typechecking code, cleans collisions, and preserv
       // Raced file differing by BOM belongs to another writer and must not be deleted on rollback.
       const racedRepo = yield* fs.makeTempDirectoryScoped();
       const testFile = `${racedRepo}/providers/hosts/tests/read-dns.test.ts`;
-      const racedWrite = WriteFile.live(
+      const racedWrite = WriteFile.implement(
         Effect.succeed(({ path, contents }) =>
           path === testFile
             ? fs
@@ -114,7 +114,7 @@ test("create-ability scaffolds typechecking code, cleans collisions, and preserv
         ),
         Effect.flip,
         Effect.provide(
-          CreateAbilityLive.layer.pipe(
+          CreateAbilityImplementation.layer.pipe(
             Layer.provide(racedWrite.layer),
             Layer.provide(Layer.merge(RunLog.layerNoop, BunServices.layer)),
           ),

@@ -203,7 +203,7 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
         input: {},
         output: { answer: Schema.Int },
       }) {}
-      const AnswerLive = Answer.live(
+      const AnswerImplementation = Answer.implement(
         Effect.succeed(() => Effect.succeed({ answer: 42 })),
       );
       yield* Effect.gen(function* () {
@@ -222,7 +222,9 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
         }
       }).pipe(
         Effect.provide(
-          Catalogue.layer([AnswerLive]).pipe(Layer.provide(RunLog.layerNoop)),
+          Catalogue.layer([AnswerImplementation]).pipe(
+            Layer.provide(RunLog.layerNoop),
+          ),
         ),
       );
     }).pipe(Effect.scoped, Effect.provide(testApp)),

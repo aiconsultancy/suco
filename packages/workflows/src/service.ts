@@ -94,7 +94,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
     errors: [...errors, StepRefused],
     uses: used,
   });
-  return Declared.live(
+  return Declared.implement(
     Effect.gen(function* () {
       const bound = yield* Effect.forEach(used, (one) => one.bound);
       const runBlock = makeRunBlock(

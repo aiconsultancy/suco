@@ -22,7 +22,7 @@ globalThis.setTimeout = refuse("setTimeout");
 const ENTRY = `
 import { Effect, Schema } from "effect";
 import { Ability } from "suco";
-import { InspectRunsLive } from "suco/history";
+import { InspectRunsImplementation } from "suco/history";
 import { asTool, runStep, sqlHistory, sqlState } from "suco/alchemy";
 class Hello extends Ability("hello", {
   description: "Say hello.",
@@ -30,9 +30,9 @@ class Hello extends Ability("hello", {
   input: { name: Schema.String },
   output: { text: Schema.String },
 }) {}
-Hello.live(Effect.succeed(({ name }) => Effect.succeed({ text: name })));
+Hello.implement(Effect.succeed(({ name }) => Effect.succeed({ text: name })));
 console.log(asTool(Hello).toolName, typeof runStep);
-console.log(InspectRunsLive.contract.name, typeof sqlHistory(), typeof sqlState);
+console.log(InspectRunsImplementation.contract.name, typeof sqlHistory(), typeof sqlState);
 `;
 
 test("a Worker can load abilities and the Alchemy bridge", async () => {

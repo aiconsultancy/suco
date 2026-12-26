@@ -5,9 +5,9 @@ import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { RunLog } from "suco/runs";
 import { CapturePage } from "../.agents/abilities/capture-page/contract.ts";
-import { CapturePageLive } from "../.agents/abilities/capture-page/live.ts";
+import { CapturePageImplementation } from "../.agents/abilities/capture-page/run.ts";
 import { ReadTraces } from "../.agents/abilities/read-traces/contract.ts";
-import { ReadTracesLive } from "../.agents/abilities/read-traces/live.ts";
+import { ReadTracesImplementation } from "../.agents/abilities/read-traces/run.ts";
 
 /** Serve `answer` on a free port until the scope closes. */
 const serve = (answer: (request: Request) => Response) =>
@@ -23,7 +23,7 @@ const serve = (answer: (request: Request) => Response) =>
 const readTracesWith = (key: string) =>
   Effect.provide(
     ReadTraces,
-    ReadTracesLive.layer.pipe(
+    ReadTracesImplementation.layer.pipe(
       Layer.provide(RunLog.layerNoop),
       Layer.provide(FetchHttpClient.layer),
       Layer.provide(
@@ -227,7 +227,7 @@ test.skipIf(!hasBrowser)(
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          CapturePageLive.layer.pipe(
+          CapturePageImplementation.layer.pipe(
             Layer.provide(RunLog.layerNoop),
             Layer.provideMerge(BunServices.layer),
           ),

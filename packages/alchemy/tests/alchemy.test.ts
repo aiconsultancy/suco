@@ -64,7 +64,7 @@ class GreetAll extends Ability("greet-all", {
 }) {}
 
 const AT = "2026-12-24T07:00:00.000Z";
-const greetLive = Greet.live(
+const greetImplementation = Greet.implement(
   Effect.succeed(({ name }) =>
     name === name.toUpperCase()
       ? TooLoud.make({ limit: 1 })
@@ -74,12 +74,12 @@ const greetLive = Greet.live(
         ),
   ),
 );
-const nextDayLive = NextDay.live(
+const nextDayImplementation = NextDay.implement(
   Effect.succeed(({ day }) =>
     Effect.succeed({ day: new Date(day.getTime() + 86_400_000) }),
   ),
 );
-const tallyLive = Tally.live(
+const tallyImplementation = Tally.implement(
   Effect.gen(function* () {
     const total = yield* Ref.make(0);
     return ({ by }) =>
@@ -88,7 +88,7 @@ const tallyLive = Tally.live(
       );
   }),
 );
-const greetAllLive = GreetAll.live(
+const greetAllImplementation = GreetAll.implement(
   Effect.gen(function* () {
     const greet = yield* Greet;
     const tally = yield* Tally;
@@ -100,9 +100,13 @@ const greetAllLive = GreetAll.live(
 );
 
 const freshAbilities = () =>
-  greetAllLive.layer.pipe(
+  greetAllImplementation.layer.pipe(
     Layer.provideMerge(
-      Layer.mergeAll(greetLive.layer, tallyLive.layer, nextDayLive.layer),
+      Layer.mergeAll(
+        greetImplementation.layer,
+        tallyImplementation.layer,
+        nextDayImplementation.layer,
+      ),
     ),
     Layer.provide(withoutHistory),
   );
@@ -246,7 +250,7 @@ test("runStep stores a hidden secret in a field that has a pattern rule", () => 
     errors: [SecretMissing, NotInvited],
     secrets: { INVITE_USER: "the name of a user" },
   }) {}
-  const inviteLive = Invite.live(
+  const inviteImplementation = Invite.implement(
     Effect.succeed(
       Effect.fnUntraced(function* ({ fail }, { secrets }) {
         const email = `${Redacted.value(yield* secrets.INVITE_USER)}@example.com`;
@@ -279,7 +283,7 @@ test("runStep stores a hidden secret in a field that has a pattern rule", () => 
           }, Effect.orDie),
         ).pipe(
           Layer.provideMerge(WorkflowEngine.layerMemory),
-          Layer.provideMerge(inviteLive.layer),
+          Layer.provideMerge(inviteImplementation.layer),
           Layer.provide([
             withoutHistory,
             ConfigProvider.layer(

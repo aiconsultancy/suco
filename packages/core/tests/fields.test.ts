@@ -31,7 +31,7 @@ const passing = (value: Schema.Codec<unknown, unknown>) => {
     secrets: { KEY: "a key" },
     keepResults: 1,
   }) {}
-  return Pass.live(
+  return Pass.implement(
     Effect.succeed((given, { modify, get }) =>
       modify(() => [undefined, { last: given.value }]).pipe(
         Effect.andThen(get),
@@ -61,7 +61,7 @@ test.each<
   ["an object in an object", Nested, (b) => ({ in: { b } })],
 ])("nobody who reads %s of a union loses a field", (_, schema, valueWith) =>
   Effect.gen(function* () {
-    const live = passing(schema);
+    const ability = passing(schema);
     // To hide a secret, Suco reads and writes the value once more.
     for (const env of [{}, { KEY: "not-a-real-one" }]) {
       const value = valueWith("with not-a-real-one");
@@ -77,7 +77,7 @@ test.each<
         expect(yield* stored).toEqual(Option.some({ last: value }));
       }).pipe(
         Effect.provide(
-          Catalogue.layer([live]).pipe(
+          Catalogue.layer([ability]).pipe(
             Layer.provide([
               RunLog.layerNoop,
               memoryStatesLayer,
@@ -97,7 +97,7 @@ test("a field that is not in the contract does not come out", () => {
     input: { a: Schema.String },
     output: { value: Schema.Struct({ a: Plain }) },
   }) {}
-  const ExtraLive = Extra.live(
+  const ExtraImplementation = Extra.implement(
     Effect.succeed(({ a }) => {
       const value = { a, b: "not said" };
       return Effect.succeed({ value });
@@ -111,7 +111,9 @@ test("a field that is not in the contract does not come out", () => {
     }
   }).pipe(
     Effect.provide(
-      Catalogue.layer([ExtraLive]).pipe(Layer.provide(RunLog.layerNoop)),
+      Catalogue.layer([ExtraImplementation]).pipe(
+        Layer.provide(RunLog.layerNoop),
+      ),
     ),
     Effect.runPromise,
   );

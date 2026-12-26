@@ -82,7 +82,7 @@ token on the fleet. Native tools remain available for other work.
 ## Package, Alchemy and Worker consumers
 
 A CLI install does not provide the `suco/subspace` package export or the
-Worker layer. If you import the provider, its live implementations or
+Worker layer. If you import the provider, its implementations or
 `Subspace.layerWithToken`, pin the last version you tested before upgrading.
 This revision supports the package export and the token-only Worker layer.
 

@@ -8,7 +8,13 @@ import {
 import { abilitiesIn, type Workflow, workflowAbility } from "suco/workflows";
 import { AbilityNotLoaded } from "../errors.ts";
 import { importFile, type Provided, provideModules } from "./modules.ts";
-import { type AbilityFolder, workflowIn } from "./offer.ts";
+import {
+  type AbilityFolder,
+  OLD_RUN_FILE,
+  RUN_FILE,
+  runFileIn,
+  workflowIn,
+} from "./offer.ts";
 
 const PATIENCE = "5 seconds";
 
@@ -17,29 +23,37 @@ interface WorkflowFolder extends AbilityFolder {
   readonly workflow: Workflow;
 }
 
-/** Get the ability that `folder` has in `live.ts`, with the name of the user. */
+/** Get the ability that `folder` has in its code, with the name of the user. */
 const loadCode = Effect.fnUntraced(function* ({ name, folder }: AbilityFolder) {
   const paths = yield* Path.Path;
   const failed = (reason: string) => AbilityNotLoaded.make({ folder, reason });
+  const file = yield* runFileIn(folder).pipe(
+    Effect.map(Option.getOrElse(() => RUN_FILE)),
+    Effect.mapError(({ message }) => failed(message)),
+  );
 
-  const exported = yield* importFile(
-    paths.join(folder, "live.ts"),
-    failed,
-  ).pipe(
+  const exported = yield* importFile(paths.join(folder, file), failed).pipe(
     Effect.timeoutOrElse({
       duration: PATIENCE,
-      orElse: () => failed(`live.ts did not load in ${PATIENCE}`),
+      orElse: () => failed(`${file} did not load in ${PATIENCE}`),
     }),
   );
   const [ability, ...others] = Predicate.isObject(exported)
     ? Object.values(exported).filter(isImplementation)
     : [];
   if (ability === undefined || others.length > 0) {
-    return yield* failed("live.ts must export one ability, made with `live`");
+    return yield* failed(
+      `${file} must export one ability, made with \`implement\``,
+    );
   }
   if (ability.contract.name !== paths.basename(folder)) {
     return yield* failed(
       `Its folder must have the name of the ability, ${ability.contract.name}`,
+    );
+  }
+  if (file === OLD_RUN_FILE) {
+    yield* Effect.logWarning(
+      `In ${folder}, rename ${OLD_RUN_FILE} to ${RUN_FILE}, and \`.live(\` to \`.implement(\`. A later version of Suco does not read ${OLD_RUN_FILE}`,
     );
   }
   return ability.withName(name);

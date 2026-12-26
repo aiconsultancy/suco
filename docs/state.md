@@ -39,7 +39,7 @@ export class CountCalls extends Ability("count-calls", {
   state: { fields: { calls: Schema.Int }, initial: { calls: 0 } },
 }) {}
 
-export const CountCallsLive = CountCalls.live(
+export const CountCallsImplementation = CountCalls.implement(
   Effect.succeed((_, state) =>
     // It returns the output, and then the new state. `state.get` only reads.
     state.modify(({ calls }) => [{ calls: calls + 1 }, { calls: calls + 1 }]),

@@ -1,7 +1,7 @@
 import { Provider } from "suco";
-import { CheckHostsLive } from "./src/check-hosts/live.ts";
-import { PingHostLive } from "./src/ping-host/live.ts";
-import { WatchHostsLive } from "./src/watch-hosts/live.ts";
+import { CheckHostsImplementation } from "./src/check-hosts/run.ts";
+import { PingHostImplementation } from "./src/ping-host/run.ts";
+import { WatchHostsImplementation } from "./src/watch-hosts/run.ts";
 
 export {
   Host,
@@ -13,9 +13,17 @@ export {
 export * from "./src/check-hosts/contract.ts";
 export * from "./src/ping-host/contract.ts";
 export * from "./src/watch-hosts/contract.ts";
-export { CheckHostsLive, PingHostLive, WatchHostsLive };
+export {
+  CheckHostsImplementation,
+  PingHostImplementation,
+  WatchHostsImplementation,
+};
 
 /** Abilities that check if hosts answer. `makeRunOnHost` is for abilities that work over SSH. */
 export const provider = Provider("hosts", {
-  abilities: [PingHostLive, CheckHostsLive, WatchHostsLive],
+  abilities: [
+    PingHostImplementation,
+    CheckHostsImplementation,
+    WatchHostsImplementation,
+  ],
 });

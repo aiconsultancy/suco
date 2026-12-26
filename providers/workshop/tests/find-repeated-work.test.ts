@@ -8,7 +8,7 @@ import { ConfigProvider, Effect, Layer } from "effect";
 import { TestClock } from "effect/testing";
 import { RunLog } from "suco/runs";
 import { FindRepeatedWork } from "../src/find-repeated-work/contract.ts";
-import { FindRepeatedWorkLive } from "../src/find-repeated-work/live.ts";
+import { FindRepeatedWorkImplementation } from "../src/find-repeated-work/run.ts";
 import { stepsIn } from "../src/find-repeated-work/steps.ts";
 
 const NOW = Date.parse("2026-03-31T12:00:00.000Z");
@@ -39,7 +39,7 @@ const find = (home: string, input: { days?: number; minTimes?: number } = {}) =>
       return yield* (yield* FindRepeatedWork)(input);
     }).pipe(
       Effect.provide(
-        FindRepeatedWorkLive.layer.pipe(
+        FindRepeatedWorkImplementation.layer.pipe(
           Layer.provide([
             RunLog.layerNoop,
             BunServices.layer,

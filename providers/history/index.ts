@@ -1,13 +1,13 @@
 import { Provider } from "suco";
-import { InspectRunsLive } from "./src/inspect-runs/live.ts";
-import { ReadResultsLive } from "./src/read-results/live.ts";
+import { InspectRunsImplementation } from "./src/inspect-runs/run.ts";
+import { ReadResultsImplementation } from "./src/read-results/run.ts";
 
 export { RunHistoryUnavailable } from "suco/runs";
 export * from "./src/inspect-runs/contract.ts";
 export * from "./src/read-results/contract.ts";
-export { InspectRunsLive, ReadResultsLive };
+export { InspectRunsImplementation, ReadResultsImplementation };
 
 /** Abilities that show what abilities did before: their runs and their kept results. */
 export const provider = Provider("history", {
-  abilities: [InspectRunsLive, ReadResultsLive],
+  abilities: [InspectRunsImplementation, ReadResultsImplementation],
 });

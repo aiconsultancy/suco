@@ -30,7 +30,7 @@ class ReadSafe extends SecretReader("read-safe", {
 
 /** It counts what it reads. */
 const safeWith = (asked: Ref.Ref<ReadonlyArray<string>>) =>
-  ReadSafe.live(
+  ReadSafe.implement(
     Effect.succeed(
       Effect.fnUntraced(function* ({ address }) {
         yield* Ref.update(asked, (all) => [...all, address]);
@@ -61,7 +61,7 @@ class Tell extends Ability("tell", {
   errors: [SecretMissing],
   secrets: { KEY: "a key" },
 }) {}
-const TellLive = Tell.live(
+const TellImplementation = Tell.implement(
   Effect.succeed(
     Effect.fnUntraced(function* ({ text }, { secrets }) {
       if (text === "nothing") {
@@ -83,7 +83,7 @@ class Ask extends Ability("ask", {
   errors: [SecretMissing],
   uses: [Tell],
 }) {}
-const AskLive = Ask.live(
+const AskImplementation = Ask.implement(
   Effect.gen(function* () {
     const tell = yield* Tell;
     return Effect.fnUntraced(function* () {
@@ -147,7 +147,11 @@ test("a secret at an address is read when it is used first, once, and is hidden 
       expect(yield* Ref.get(asked)).toEqual(["safe://key", "safe://key"]);
     }).pipe(
       Effect.provide(
-        catalogueOf("safe://key", [AskLive, TellLive, safeWith(asked)]),
+        catalogueOf("safe://key", [
+          AskImplementation,
+          TellImplementation,
+          safeWith(asked),
+        ]),
       ),
     );
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
@@ -166,7 +170,7 @@ test("a secret that changes is hidden in the results of calls that began before"
       expect(yield* Fiber.join(slow)).toEqual({ told: "slowly <redacted>" });
     }).pipe(
       Effect.provide(
-        catalogueOf("safe://changes", [TellLive, safeWith(asked)]),
+        catalogueOf("safe://changes", [TellImplementation, safeWith(asked)]),
       ),
     );
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
@@ -179,7 +183,9 @@ test("a secret that was not read is asked for again", () =>
       yield* Effect.flip(invoke("tell", { text: "it is" }));
       expect(yield* Ref.get(asked)).toHaveLength(2);
     }).pipe(
-      Effect.provide(catalogueOf("safe://locked", [TellLive, safeWith(asked)])),
+      Effect.provide(
+        catalogueOf("safe://locked", [TellImplementation, safeWith(asked)]),
+      ),
     );
   }).pipe(Effect.runPromise));
 
@@ -199,7 +205,9 @@ test.each([
     const asked = yield* Ref.make<ReadonlyArray<string>>([]);
     const tell = (text: string) =>
       invoke("tell", { text }).pipe(
-        Effect.provide(catalogueOf(address, [TellLive, safeWith(asked)])),
+        Effect.provide(
+          catalogueOf(address, [TellImplementation, safeWith(asked)]),
+        ),
       );
     expect(yield* tell("nothing")).toEqual({ told: "nothing" });
     const failing = yield* tell("it is").pipe(Effect.flip, Effect.forkChild);
@@ -221,7 +229,9 @@ test("a kind can say more after a plus, and another address is the secret itself
       const asked = yield* Ref.make<ReadonlyArray<string>>([]);
       expect(
         yield* invoke("tell", { text: "it is" }).pipe(
-          Effect.provide(catalogueOf(value, [TellLive, safeWith(asked)])),
+          Effect.provide(
+            catalogueOf(value, [TellImplementation, safeWith(asked)]),
+          ),
         ),
       ).toEqual({ told: "it is <redacted>" });
       expect(yield* Ref.get(asked)).toHaveLength(reads);
@@ -238,7 +248,7 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
       errors: [SecretNotRead],
       uses: [ReadSafe],
     }) {}
-    const StealLive = Steal.live(
+    const StealImplementation = Steal.implement(
       Effect.map(ReadSafe, (read) => () => read({ address: "safe://key" })),
     );
     // The scheme of a reader, but not its input.
@@ -249,7 +259,7 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
       output: {},
       scheme: "wrong",
     }) {}
-    const ReadWrongLive = ReadWrong.live(
+    const ReadWrongImplementation = ReadWrong.implement(
       Effect.succeed(() => Effect.succeed({})),
     );
     // Another one for the same addresses, of the user.
@@ -257,7 +267,7 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
       description: "Read them too.",
       scheme: "safe",
     }) {}
-    const ReadSafeTooLive = ReadSafeToo.live(
+    const ReadSafeTooImplementation = ReadSafeToo.implement(
       Effect.succeed(() => Effect.succeed({ secret: "another-secret" })),
     );
     const asked = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -272,13 +282,13 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
     }) {}
     const give = Effect.succeed(() => Effect.succeed({ secret: "x" }));
     const added = [
-      StealLive,
-      ReadWrongLive,
-      ReadSafeTooLive,
-      ReadTell.live(give),
-      ReadCapitals.live(give),
+      StealImplementation,
+      ReadWrongImplementation,
+      ReadSafeTooImplementation,
+      ReadTell.implement(give),
+      ReadCapitals.implement(give),
     ];
-    const own = [TellLive, safeWith(asked)];
+    const own = [TellImplementation, safeWith(asked)];
     const said: Array<string> = [];
     const logger = Logger.make(({ message }) => {
       said.push([message].flat().join(": "));

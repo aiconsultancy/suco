@@ -13,7 +13,7 @@ and lists them in its contract. An ability can call only the abilities that it l
 | --------- | ---------------------------------------------------------------------------------- |
 | Ability   | A capability with a name, a contract and a behaviour                               |
 | Contract  | The description, input, output, errors and effect of an ability, in `contract.ts`  |
-| Behaviour | The code that does the work, in `live.ts`                                          |
+| Behaviour | The code that does the work, in `run.ts`                                           |
 | Effect    | What an ability does to the world: `reads`, `writes` or `destroys`                 |
 | Composite | An ability that calls other abilities. It lists them in `uses`                     |
 | Workflow  | An ability made of steps in a YAML or JSONC file, without code                     |

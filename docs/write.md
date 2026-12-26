@@ -1,7 +1,7 @@
 # Write an ability
 
 An ability is a folder with its name and two files. `contract.ts` says what the ability does, and
-`live.ts` does it. If an ability only joins other abilities, write a [workflow](workflows.md) instead.
+`run.ts` does it. If an ability only joins other abilities, write a [workflow](workflows.md) instead.
 
 You can also ask your agent: "Make a Suco ability that …". The Suco skill tells it how.
 
@@ -45,16 +45,16 @@ Only `description`, `effect`, `input` and `output` are required.
 ## Write the behaviour
 
 ```ts
-// ~/.agents/abilities/say-hello/live.ts
+// ~/.agents/abilities/say-hello/run.ts
 import { Effect } from "effect";
 import { SayHello } from "./contract.ts";
 
-export const SayHelloLive = SayHello.live(
+export const SayHelloImplementation = SayHello.implement(
   Effect.succeed(({ name }) => Effect.succeed({ text: `Hello ${name}` })),
 );
 ```
 
-`live` takes an Effect that returns the function that does the work. Get what the function needs in that
+`implement` takes an Effect that returns the function that does the work. Get what the function needs in that
 Effect, such as another ability or a function that runs programs.
 
 Now run it:
@@ -64,6 +64,9 @@ suco run say-hello --input '{"name":"you"}'
 ```
 
 If an ability does not work, Suco leaves it out with a warning. The other abilities still work.
+
+Before Suco 0.7.0, `run.ts` had the name `live.ts`, and `implement` the name `live`. The old names still
+work, with a warning.
 
 ## Call another ability
 
@@ -86,12 +89,12 @@ export class CompareHosts extends Ability("compare-hosts", {
 ```
 
 ```ts
-// ~/.agents/abilities/compare-hosts/live.ts
+// ~/.agents/abilities/compare-hosts/run.ts
 import { Effect } from "effect";
 import { PingHost } from "suco/hosts";
 import { CompareHosts } from "./contract.ts";
 
-export const CompareHostsLive = CompareHosts.live(
+export const CompareHostsImplementation = CompareHosts.implement(
   Effect.gen(function* () {
     const pingHost = yield* PingHost;
 

@@ -18,6 +18,11 @@ const isAbilityName = Schema.is(AbilityName);
 export const isHelper = (name: string) =>
   name.startsWith("_") && isAbilityName(name.slice(1));
 
+/** The file with the code of an ability, and its name before Suco 0.7.0. */
+export const [RUN_FILE, OLD_RUN_FILE] = ["run.ts", "live.ts"] as const;
+export const isRunFile = (file: string) =>
+  file === RUN_FILE || file === OLD_RUN_FILE;
+
 const CODE = /\.[cm]?[jt]s$/u;
 /** One of these files is all that a workflow needs. */
 export const isWorkflowFile = (file: string) =>
@@ -52,11 +57,20 @@ export const hasCode = Effect.fnUntraced(function* (folder: string) {
   );
 });
 
+/** The file in `folder` with the code of its ability. */
+export const runFileIn = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  return yield* Effect.findFirst([RUN_FILE, OLD_RUN_FILE], (file) =>
+    fs.exists(paths.join(folder, file)),
+  );
+});
+
 /** The workflow in `folder`, if it has one, and no code. */
 export const workflowIn = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  if (yield* fs.exists(paths.join(folder, "live.ts"))) {
+  if (Option.isSome(yield* runFileIn(folder))) {
     return Option.none();
   }
   const [first, ...others] = yield* Effect.filter(
@@ -131,7 +145,7 @@ export const offerOf = Effect.fnUntraced(function* (root: string) {
       Effect.map(
         (files) =>
           files.some(isWorkflowFile) ||
-          ["contract.ts", "live.ts"].every((file) => files.includes(file)),
+          (files.includes("contract.ts") && files.some(isRunFile)),
       ),
       // A request for an unreadable ability must get the real error.
       Effect.orElseSucceed(() => true),

@@ -6,7 +6,7 @@ import {
   contract,
   git,
   greet,
-  live,
+  implementation,
   sayHello,
   scenario,
   write,
@@ -44,7 +44,7 @@ scenario(
           `Suco has no abilities with the name ${name}. It has ${SETS.join(", ")}. For a folder on this computer, use ./${name}`,
         );
       }
-      yield* write(`${home}/${FOLDER}/${NAME}`, { "live.ts": "" });
+      yield* write(`${home}/${FOLDER}/${NAME}`, { "run.ts": "" });
       expect(suco("add", "github-pages").stderr).toContain("You changed");
     }),
 );
@@ -60,11 +60,11 @@ scenario(
       const hash = yield* commit(hub, {
         "abilities/hello/say-hello/contract.ts":
           sayHello["say-hello/contract.ts"],
-        "abilities/hello/say-hello/live.ts": sayHello["say-hello/live.ts"],
+        "abilities/hello/say-hello/run.ts": sayHello["say-hello/run.ts"],
         "abilities/other/bye/contract.ts": contract("Bye", "bye"),
-        "abilities/other/bye/live.ts": live("Bye", ""),
+        "abilities/other/bye/run.ts": implementation("Bye", ""),
         ".agents/abilities/build/contract.ts": contract("Build", "build"),
-        ".agents/abilities/build/live.ts": live("Build", ""),
+        ".agents/abilities/build/run.ts": implementation("Build", ""),
       });
       git(hub, "tag", "v9.0.0");
       expect(yield* decodeJson(suco("add", "hello#v9.0.0").stdout)).toEqual({
@@ -112,7 +112,7 @@ scenario("a project can have its own copy", (suco, home, _start, sucoIn) =>
     expect(inProject("add", "laranja/tools", "--project").stdout).toContain(
       "suco trust <name>",
     );
-    expect(existsSync(`${project}/${FOLDER}/say-hello/live.ts`)).toBe(true);
+    expect(existsSync(`${project}/${FOLDER}/say-hello/run.ts`)).toBe(true);
     // Nobody has committed the code of other people yet, and only the user can trust it.
     const refused = inProject("trust", "greet");
     expect(refused.stderr).toContain("only the user can trust it");

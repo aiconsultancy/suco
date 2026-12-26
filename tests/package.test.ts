@@ -167,7 +167,7 @@ withNode("Node can import the compiled files", async () => {
 const LIBRARY = `
 import { Effect, Schema } from "effect";
 import { Ability, Provider } from "@aiconsultancy/suco";
-import { PingHost, PingHostLive } from "@aiconsultancy/suco/hosts";
+import { PingHost, PingHostImplementation } from "@aiconsultancy/suco/hosts";
 export class CheckHome extends Ability("check-home", {
   description: "Check if the computer at home answers.",
   effect: "reads",
@@ -175,14 +175,14 @@ export class CheckHome extends Ability("check-home", {
   output: { up: Schema.Boolean },
   uses: [PingHost],
 }) {}
-export const CheckHomeLive = CheckHome.live(
+export const CheckHomeImplementation = CheckHome.implement(
   Effect.gen(function* () {
     const ping = yield* PingHost;
     return ({ host }) =>
       ping({ host }).pipe(Effect.orDie, Effect.map(({ reachable }) => ({ up: reachable })));
   }),
 );
-export const provider = Provider("home", { abilities: [CheckHomeLive, PingHostLive] });
+export const provider = Provider("home", { abilities: [CheckHomeImplementation, PingHostImplementation] });
 export const wrong: number = PingHost.contract.name;
 `;
 

@@ -34,7 +34,7 @@ class Ping extends Ability("ping", {
   output: { host: Host, up: Schema.Boolean, delay: Schema.Number },
   errors: [Unavailable],
 }) {}
-const PingLive = Ping.live(
+const PingImplementation = Ping.implement(
   Effect.succeed(({ host }) =>
     host.startsWith("broken")
       ? Unavailable.make({ reason: `no route to ${host}` })
@@ -48,7 +48,7 @@ class Report extends Ability("report", {
   output: { issue: Schema.Struct({ id: Schema.String, title: Schema.String }) },
   errors: [Denied, Unavailable],
 }) {}
-const ReportLive = Report.live(
+const ReportImplementation = Report.implement(
   Effect.succeed(({ team, title }) =>
     title.includes("secret")
       ? Denied.make({ team })
@@ -61,7 +61,7 @@ class ReadAny extends Ability("read-any", {
   input: { json: Schema.Json },
   output: { value: Schema.Json, note: Schema.optionalKey(Schema.String) },
 }) {}
-const ReadAnyLive = ReadAny.live(
+const ReadAnyImplementation = ReadAny.implement(
   Effect.succeed(({ json }) => Effect.succeed({ value: json })),
 );
 interface Tree {
@@ -94,7 +94,7 @@ class Grow extends Ability("grow", {
     counts: Schema.Record(Schema.String, Schema.Number),
   },
 }) {}
-const GrowLive = Grow.live(
+const GrowImplementation = Grow.implement(
   Effect.succeed(({ tree }) =>
     Effect.succeed({
       tree: { name: "top", under: tree ? [tree] : [] },
@@ -104,20 +104,29 @@ const GrowLive = Grow.live(
     }),
   ),
 );
-const LIVE = [PingLive, ReportLive, ReadAnyLive, GrowLive];
+const ABILITIES = [
+  PingImplementation,
+  ReportImplementation,
+  ReadAnyImplementation,
+  GrowImplementation,
+];
 
 /** Some can be workflows, which have any name. */
 type Abilities = ReadonlyArray<
   AbilityImplementation<never, AbilityKey<string> | RunLog>
 >;
 
-const made = (text: string, abilities: Abilities = LIVE) =>
+const made = (text: string, abilities: Abilities = ABILITIES) =>
   readWorkflow(text, "yaml").pipe(
     Effect.flatMap((file) => workflowAbility("flow", file, abilities)),
   );
 
 /** Run a workflow as an agent does, and get its output or its error as JSON. */
-const run = (text: string, input: unknown = {}, abilities: Abilities = LIVE) =>
+const run = (
+  text: string,
+  input: unknown = {},
+  abilities: Abilities = ABILITIES,
+) =>
   Effect.gen(function* () {
     const flow = yield* made(text, abilities);
     return yield* Catalogue.use(({ get }) => get("flow")).pipe(
@@ -482,7 +491,7 @@ test("what writes comes to its end if a step beside it fails", () =>
         output: {},
         errors: [Denied],
       }) {}
-      return Slow.live(
+      return Slow.implement(
         Effect.succeed(({ id }) =>
           id === 0
             ? Effect.sleep("20 millis").pipe(
@@ -521,7 +530,7 @@ output: {}
 test("a workflow uses a workflow, and the text of the file must be right", () =>
   Effect.gen(function* () {
     const inner = yield* readWorkflow(DOWN_HOSTS, "yaml").pipe(
-      Effect.flatMap((file) => workflowAbility("down-hosts", file, LIVE)),
+      Effect.flatMap((file) => workflowAbility("down-hosts", file, ABILITIES)),
     );
     const outer = `{
   // Comments and a last comma are good.
@@ -531,11 +540,11 @@ test("a workflow uses a workflow, and the text of the file must be right", () =>
   "output": { "$from": "down" },
 }`;
     const file = yield* readWorkflow(outer, "jsonc");
-    const flow = yield* workflowAbility("flow", file, [...LIVE, inner]);
+    const flow = yield* workflowAbility("flow", file, [...ABILITIES, inner]);
     expect(flow.contract).toMatchObject({ effect: "writes" });
     const { invoke } = yield* Catalogue.use(({ get }) => get("flow")).pipe(
       Effect.provide(
-        Catalogue.layer([...LIVE, inner, flow]).pipe(
+        Catalogue.layer([...ABILITIES, inner, flow]).pipe(
           Layer.provide(RunLog.layerNoop),
         ),
       ),
@@ -582,8 +591,8 @@ test("two errors of one name need a catch", () =>
       errors: [Other],
     }) {}
     const abilities = [
-      Refuse.live(Effect.succeed(() => Other.make({ code: 42 }))),
-      ReportLive,
+      Refuse.implement(Effect.succeed(() => Other.make({ code: 42 }))),
+      ReportImplementation,
     ];
     const text = (caught: string) => `
 description: Test.
@@ -611,9 +620,11 @@ test("a step that hangs can be stopped, and each step has its place in the trace
       input: {},
       output: {},
     }) {}
-    const HangLive = Hang.live(Effect.succeed(() => Effect.never));
+    const HangImplementation = Hang.implement(
+      Effect.succeed(() => Effect.never),
+    );
     const stopped = yield* run(flowOf("[{ id: a, run: hang }]"), given, [
-      HangLive,
+      HangImplementation,
     ]).pipe(Effect.timeoutOption("50 millis"));
     expect(Option.isNone(stopped)).toBe(true);
 
@@ -657,7 +668,7 @@ test("a hidden secret breaks no rule in a workflow", () =>
       errors: [SecretMissing, NotInvited],
       secrets: { INVITE_NAME: "the name of a person" },
     }) {}
-    const InviteLive = Invite.live(
+    const InviteImplementation = Invite.implement(
       Effect.succeed(
         Effect.fnUntraced(function* ({ fail }, { secrets }) {
           const name = yield* secrets.INVITE_NAME;
@@ -675,7 +686,7 @@ output: { $from: a }
     const email = "<redacted>@shop";
     const env = { INVITE_NAME: "somebody" };
     const invite = (fail: boolean) =>
-      run(text, { fail }, [InviteLive]).pipe(
+      run(text, { fail }, [InviteImplementation]).pipe(
         Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
       );
     expect(yield* invite(false)).toEqual({ email });
@@ -815,7 +826,7 @@ test("no field of an output is lost, also if another case has other fields", () 
     const inner = yield* workflowAbility(
       "inner",
       yield* readWorkflow(EITHER, "yaml"),
-      LIVE,
+      ABILITIES,
     );
     const outer = `
 description: Test.
@@ -823,7 +834,7 @@ input: { hosts: { type: array, items: { type: string } } }
 steps: [{ id: a, run: inner, with: { hosts: { $from: input.hosts } } }]
 output: { $from: a }
 `;
-    expect(yield* run(outer, input, [...LIVE, inner])).toEqual(expected);
+    expect(yield* run(outer, input, [...ABILITIES, inner])).toEqual(expected);
   }).pipe(Effect.runPromise));
 
 test("what an ability says about a choice stays as it is in another workflow", () =>
@@ -853,8 +864,8 @@ test("what an ability says about a choice stays as it is in another workflow", (
       errors: [Refused],
     }) {}
     const given = [
-      Give.live(Effect.succeed(() => Effect.succeed({ problem: denied }))),
-      Refuse.live(
+      Give.implement(Effect.succeed(() => Effect.succeed({ problem: denied }))),
+      Refuse.implement(
         Effect.succeed(({ problem }) =>
           // Without this, Effect loses the field when it makes the error.
           Effect.fail(

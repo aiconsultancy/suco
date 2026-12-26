@@ -21,19 +21,19 @@ export class ${id} extends Ability("${name}", {
 }) {}
 `;
 
-/** The text of a `live.ts`. */
-export const live = (id: string, build: string, imports = "") => `
+/** The text of a `run.ts`. */
+export const implementation = (id: string, build: string, imports = "") => `
 import { Effect } from "effect";
 import { ${id} } from "./contract.ts";
 ${imports}
-export const ${id}Live = ${id}.live(${build});
+export const ${id}Implementation = ${id}.implement(${build});
 `;
 export const HELLO =
   "Effect.succeed(({ subject }) => Effect.succeed({ result: `Hello ${subject}` }))";
 
 export const sayHello = {
   "say-hello/contract.ts": contract("SayHello", "say-hello"),
-  "say-hello/live.ts": live("SayHello", HELLO),
+  "say-hello/run.ts": implementation("SayHello", HELLO),
 };
 const FROM_SAY_HELLO = 'import { SayHello } from "../say-hello/contract.ts";';
 /** It uses `sayHello`. */
@@ -44,7 +44,7 @@ export const greet = {
     "uses: [SayHello],",
     FROM_SAY_HELLO,
   ),
-  "greet/live.ts": live(
+  "greet/run.ts": implementation(
     "Greet",
     "SayHello.pipe(Effect.map((sayHello) => sayHello))",
     FROM_SAY_HELLO,

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import {
   contract,
   HELLO,
-  live,
+  implementation,
 } from "../../library/tests/fixtures/own-abilities.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
@@ -42,7 +42,7 @@ const commitAs = (email: string, folder = project) => {
 const ability = async (name: string, imports = "", root = project) => {
   const folder = join(root, FOLDER, name);
   await Bun.write(`${folder}/contract.ts`, contract("Made", name));
-  await Bun.write(`${folder}/live.ts`, live("Made", HELLO, imports));
+  await Bun.write(`${folder}/run.ts`, implementation("Made", HELLO, imports));
 };
 
 beforeAll(async () => {

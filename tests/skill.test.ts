@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const skill = readFileSync(join(ROOT, "skills/suco/SKILL.md"), "utf8");
-const [contract = "", live = "", commands = ""] = [
+const [contract = "", implementation = "", commands = ""] = [
   ...skill.matchAll(/^```(?:ts|sh)\n(.*?)^```$/gmsu),
 ].map(([, code]) => code);
 const [, workflow = ""] = /^```yaml\n(.*?)^```$/msu.exec(skill) ?? [];
@@ -38,7 +38,7 @@ test("the examples of the skill work, and the first is that of create-ability wi
     });
     return String(stdout);
   };
-  const files = { "contract.ts": contract, "live.ts": live };
+  const files = { "contract.ts": contract, "run.ts": implementation };
   try {
     for (const [name, version] of [
       ["a", "1.0.0"],
@@ -110,7 +110,7 @@ test("the examples of the skill work, and the first is that of create-ability wi
     for (const name of ["package.json", "node_modules", "packages"]) {
       symlinkSync(join(ROOT, name), join(types, name));
     }
-    const config = { extends: join(ROOT, "tsconfig.json"), files: ["live.ts"] };
+    const config = { extends: join(ROOT, "tsconfig.json"), files: ["run.ts"] };
     await Bun.write(join(types, "tsconfig.json"), JSON.stringify(config));
     const tsc = join(ROOT, "node_modules/typescript/bin/tsc");
     expect(run("bun", tsc, "--noEmit", "-p", types)).toBe("");

@@ -55,7 +55,7 @@ In a schedule or a webhook, call an ability as in any other code: `yield* PingHo
 
 The program must provide the `layer` of each ability, and what that layer needs:
 
-- `InspectRunsLive.layer` and the other abilities are in the areas of Suco, such as
+- `InspectRunsImplementation.layer` and the other abilities are in the areas of Suco, such as
   `@aiconsultancy/suco/history`.
 - `sqlHistory` keeps the run history, and `sqlState` keeps the state, in the SQL database of your program.
 
@@ -67,8 +67,8 @@ import * as SQL from "@alchemy.run/cloudflare/D1/SQL";
 
 const d1 = yield * Cloudflare.D1.QueryDatabase(Database);
 const abilities = Layer.mergeAll(
-  CountVisitsLive.layer,
-  InspectRunsLive.layer,
+  CountVisitsImplementation.layer,
+  InspectRunsImplementation.layer,
 ).pipe(
   Layer.provide([sqlHistory({ keepFor: "7 days" }), sqlState]),
   Layer.provide(SQL.D1Layer(d1)),

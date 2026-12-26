@@ -5,7 +5,7 @@ import { BunServices } from "@effect/platform-bun";
 import { Effect, Layer, Schema } from "effect";
 import { RunLog } from "suco/runs";
 import { CheckComments } from "../.agents/abilities/check-comments/contract.ts";
-import { CheckCommentsLive } from "../.agents/abilities/check-comments/live.ts";
+import { CheckCommentsImplementation } from "../.agents/abilities/check-comments/run.ts";
 import {
   git,
   withAbilities,
@@ -24,7 +24,7 @@ test("no comment names something that is gone", () =>
       return Effect.void;
     }),
     Effect.provide(
-      CheckCommentsLive.layer.pipe(
+      CheckCommentsImplementation.layer.pipe(
         Layer.provide([RunLog.layerNoop, BunServices.layer]),
       ),
     ),

@@ -11,7 +11,7 @@ test("a failed final rename restores earlier helpers and abilities", () =>
     const area = yield* stagingArea(home, "example");
     yield* write(home, {
       "_text/main.ts": "old",
-      "hello/live.ts": "before",
+      "hello/run.ts": "before",
       [area.path.slice(home.length + 1) + "/_text/main.ts"]: "new",
     });
     const changes = ["_text", "hello"].map((name) => ({
@@ -24,7 +24,7 @@ test("a failed final rename restores earlier helpers and abilities", () =>
     expect(error._tag).toBe("PlatformError");
     expect(area.retain).toBe(false);
     expect(yield* fs.readFileString(home + "/_text/main.ts")).toBe("old");
-    expect(yield* fs.readFileString(home + "/hello/live.ts")).toBe("before");
+    expect(yield* fs.readFileString(home + "/hello/run.ts")).toBe("before");
   }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise));
 
 test.each(["all blocked", "one free"])(

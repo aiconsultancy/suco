@@ -5,17 +5,20 @@ import { TestClock } from "effect/testing";
 import { RunLog } from "suco/runs";
 import { LinearTeamNotFound } from "../abilities/linear/_linear/index.ts";
 import { CreateLinearIssue } from "../abilities/linear/create-linear-issue/contract.ts";
-import { CreateLinearIssueLive } from "../abilities/linear/create-linear-issue/live.ts";
+import { CreateLinearIssueImplementation } from "../abilities/linear/create-linear-issue/run.ts";
 import { EnsureLinearIssue } from "../abilities/linear/ensure-linear-issue/contract.ts";
-import { EnsureLinearIssueLive } from "../abilities/linear/ensure-linear-issue/live.ts";
+import { EnsureLinearIssueImplementation } from "../abilities/linear/ensure-linear-issue/run.ts";
 import { FindLinearIssues } from "../abilities/linear/find-linear-issues/contract.ts";
-import { FindLinearIssuesLive } from "../abilities/linear/find-linear-issues/live.ts";
+import { FindLinearIssuesImplementation } from "../abilities/linear/find-linear-issues/run.ts";
 import { API_KEY, linearWorkspace, refusal, serve } from "./fixtures/linear.ts";
 
 const abilitiesAt = (url: string, key: { LINEAR_API_KEY?: string } = {}) =>
-  EnsureLinearIssueLive.layer.pipe(
+  EnsureLinearIssueImplementation.layer.pipe(
     Layer.provideMerge(
-      Layer.mergeAll(FindLinearIssuesLive.layer, CreateLinearIssueLive.layer),
+      Layer.mergeAll(
+        FindLinearIssuesImplementation.layer,
+        CreateLinearIssueImplementation.layer,
+      ),
     ),
     Layer.provide(RunLog.layerNoop),
     // oxlint-disable-next-line effecttsgo/unstable-api-usage -- the app uses the same client

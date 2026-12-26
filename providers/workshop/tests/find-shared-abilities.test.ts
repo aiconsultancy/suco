@@ -4,7 +4,7 @@ import { ConfigProvider, Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { RunLog } from "suco/runs";
 import { FindSharedAbilities } from "../src/find-shared-abilities/contract.ts";
-import { FindSharedAbilitiesLive } from "../src/find-shared-abilities/live.ts";
+import { FindSharedAbilitiesImplementation } from "../src/find-shared-abilities/run.ts";
 
 const TOKEN = "not-a-real-one";
 const ability = (name: string, description: string) => ({
@@ -51,7 +51,7 @@ const find = (
   FindSharedAbilities.pipe(
     Effect.flatMap((search) => search({ query })),
     Effect.provide(
-      FindSharedAbilitiesLive.layer.pipe(
+      FindSharedAbilitiesImplementation.layer.pipe(
         Layer.provide([
           layer,
           RunLog.layerNoop,
