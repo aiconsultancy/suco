@@ -24,13 +24,21 @@ interface World {
   readonly guests: ReadonlyArray<object>;
   readonly status: Record<string, string>;
   readonly snapshots: Record<string, ReadonlyArray<Snapshot>>;
-  /** How often a guest says that a task has it. */
-  readonly locked: number;
-  /** A guest that does not hear that it should stop, a full disk, or a task that does nothing. */
-  readonly problem: "" | "deaf" | "full" | "lazy";
+  /** How often a task says that it still runs. */
+  readonly slow: number;
+  /** HA manages all guests, and does something only after this many looks at them. */
+  readonly ha?: number;
+  /**
+   * A guest that does not hear that it should stop, a full disk, or a task that does nothing. Or
+   * `paused`, which Proxmox refuses before it makes a task.
+   */
+  readonly problem: "" | "deaf" | "full" | "lazy" | "paused";
 }
 
-/** A cluster of two nodes that keeps its state in a file, and answers as `pvesh` does. */
+/**
+ * A cluster of two nodes that keeps its state in a file, and answers as `pvesh` does. If a task
+ * fails, `pvesh` says so on stderr, and **ends with 0**.
+ */
 const PVESH = `#!${process.execPath}
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 const dir = process.env.FAKES;
@@ -39,37 +47,62 @@ const [method, path, ...args] = process.argv.slice(2);
 appendFileSync(dir + "/log", [method, path, ...args].join(" ") + "\\n");
 const flag = (name) => { const i = args.indexOf("--" + name); return i < 0 ? undefined : args[i + 1]; };
 // Like Perl, it ends with 255.
-const fail = (text) => { console.error(text); process.exit(255); };
+const refuse = (text) => { console.error(text); process.exit(255); };
 const give = (value) => console.log(JSON.stringify(value));
 if (path === "/cluster/resources") { give(world.guests); process.exit(); }
 const [, node, type, id, ...rest] = path.split("/").slice(1);
 const place = rest.join("/");
-const lazy = world.problem === "lazy";
+const save = () => writeFileSync(dir + "/world", JSON.stringify(world));
+if (type === "tasks") {
+  if (id !== world.task.upid) refuse("no such task");
+  give(world.slow-- > 0 ? { upid: id, status: "running" } : { upid: id, status: "stopped", exitstatus: world.task.end });
+  save();
+  process.exit();
+}
 if (method === "get" && place === "status/current") {
-  const lock = world.locked > 0 ? { lock: "snapshot" } : {};
-  world.locked--;
-  give({ vmid: Number(id), qmpstatus: "running", ...lock, status: world.status[id] });
-} else if (method === "get" && place === "snapshot") {
+  if (world.next && world.ha-- <= 0) { world.status[id] = world.next; delete world.next; }
+  give({ vmid: Number(id), qmpstatus: "running", ha: world.ha === undefined ? { managed: 0 } : { managed: 1, state: "started" }, status: world.status[id] });
+  save();
+  process.exit();
+}
+if (method === "get" && place === "snapshot") {
   give([...world.snapshots[id], { name: "current", description: "You are here!", running: 1 }]);
-} else if (place === "status/start") {
-  if (!lazy) world.status[id] = "running";
-  console.log("UPID:" + node + ":0001:start");
-} else if (place === "status/shutdown") {
-  if (world.problem === "deaf" && !flag("forceStop")) fail("VM quit/powerdown failed - got timeout");
-  if (!lazy) world.status[id] = "stopped";
+  process.exit();
+}
+if (world.problem === "paused") refuse("VM is paused - cannot shutdown");
+let end = "OK";
+const become = (status) => { if (world.ha === undefined) world.status[id] = status; else world.next = status; };
+if (world.problem === "lazy") end = "WARNINGS: 1";
+else if (place === "status/start") become("running");
+else if (place === "status/shutdown") {
+  if (world.problem === "deaf" && !flag("forceStop")) end = "VM quit/powerdown failed - got timeout";
+  else become("stopped");
 } else if (method === "create" && place === "snapshot") {
-  if (world.problem === "full") fail("snapshot feature is not available");
-  if (!lazy) world.snapshots[id].push({ name: flag("snapname"), description: (flag("description") ?? "") + "\\n", snaptime: 1798300000, ...(flag("vmstate") ? { vmstate: 1 } : {}) });
+  if (type === "lxc" && flag("vmstate")) refuse("400 unable to parse option");
+  if (world.problem === "full") end = "snapshot feature is not available";
+  else if (world.snapshots[id].some(({ name }) => name === flag("snapname"))) end = "snapshot name '" + flag("snapname") + "' already used";
+  else world.snapshots[id].push({ name: flag("snapname"), description: (flag("description") ?? "") + "\\n", snaptime: 1798300000, ...(flag("vmstate") ? { vmstate: 1 } : {}) });
 } else if (method === "create" && place.endsWith("/rollback")) {
-  world.status[id] = flag("start") === "1" ? "running" : "stopped";
+  if (world.problem === "full") end = "can't rollback, 'first' is not most recent snapshot";
+  else become(flag("start") === "1" ? "running" : "stopped");
 } else if (method === "delete") {
-  if (!lazy) world.snapshots[id] = world.snapshots[id].filter(({ name }) => name !== rest[1]);
-} else fail("no " + method + " " + path);
-writeFileSync(dir + "/world", JSON.stringify(world));
+  world.snapshots[id] = world.snapshots[id].filter(({ name }) => name !== rest[1]);
+} else refuse("no " + method + " " + path);
+const upid = "UPID:" + node + ":0001:02:03:task:" + id + ":root@pam:";
+world.task = { upid, end };
+save();
+console.log("some progress");
+if (end !== "OK") console.error("TASK ERROR: " + end);
+console.log(upid);
 `;
 const SSH = `#!/bin/sh
 while [ "$1" != -- ]; do shift; done
 shift 2
+# The connection breaks off in the middle of a change, which goes on.
+if [ -e "$FAKES/cut" ]; then
+  sh -c "$*" >"$FAKES/out"; [ "$(head -c 1 "$FAKES/out" | wc -l)" = 1 ] && { echo >&2 "Connection reset by peer"; echo; exit 255; }
+  cat "$FAKES/out"; exit
+fi
 exec sh -c "$*"
 `;
 
@@ -99,10 +132,11 @@ const WORLD: World = {
     ],
     201: [],
   },
-  locked: 0,
+  slow: 0,
   problem: "",
 };
 const make = (change: Partial<World> = {}) => {
+  // Without `ha`, HA manages no guest.
   write("world", JSON.stringify({ ...WORLD, ...change }));
 };
 const world = () => {
@@ -122,6 +156,7 @@ beforeEach(() => {
   write("sleep", "#!/bin/sh\n");
   write("seq", "#!/bin/sh\necho 1 2 3 4 5\n");
   write("log", "");
+  rmSync(join(folder, "cut"), { force: true });
   make();
 });
 afterAll(() => {
@@ -231,7 +266,7 @@ test("a snapshot can be made, listed, restored and deleted", () => {
   });
 
   // Proxmox is at work for some time.
-  make({ locked: 3 });
+  make({ slow: 3 });
   const description = `it's $(id) "before"`;
   const made = {
     name: "before-upgrade",
@@ -269,34 +304,76 @@ test("nothing is lost for a snapshot that is not there", () => {
     expect(run(name, { guest: 103, snapshot: "third" })).toMatchObject({
       error: { _tag: "SnapshotNotFound", snapshots: ["first", "second"] },
     });
-    for (const snapshot of ["current", "a b", "x; reboot", "-x"]) {
-      expect(run(name, { guest: 103, snapshot })).not.toHaveProperty("id");
-    }
+  }
+  // The name goes into a script, and Proxmox uses some names itself.
+  for (const snapshot of ["a b", "x; reboot", "-x", "current", "Pending"]) {
+    expect(
+      run("create-proxmox-snapshot", { guest: 103, snapshot }),
+    ).toMatchObject({ _tag: "InvalidAbilityInput" });
   }
   expect(changes()).toEqual([]);
 }, 60_000);
 
 test("a task that fails, or does nothing, is not a success", () => {
   const snapshot = { guest: 103, snapshot: "new" };
-  make({ problem: "full" });
-  expect(run("create-proxmox-snapshot", snapshot)).toMatchObject(
-    failure("snapshot feature is not available"),
+  const first = { guest: 103, snapshot: "first" };
+  expect(run("create-proxmox-snapshot", first)).toMatchObject(
+    failure("snapshot name 'first' already used"),
   );
-  make({ problem: "lazy" });
-  for (const [name, input, reason] of [
-    ["create-proxmox-snapshot", snapshot, "no snapshot new"],
-    [
-      "delete-proxmox-snapshot",
-      { guest: 103, snapshot: "first" },
-      "still has the snapshot first",
-    ],
-    ["start-proxmox-guest", { guest: 201 }, "is stopped after its start"],
-    ["stop-proxmox-guest", { guest: 103 }, "is running after its shutdown"],
+  for (const [problem, name, input, reason] of [
+    ["full", "create-proxmox-snapshot", snapshot, "feature is not available"],
+    ["full", "restore-proxmox-snapshot", first, "not most recent snapshot"],
+    ["paused", "stop-proxmox-guest", { guest: 103 }, "VM is paused"],
+    ["lazy", "create-proxmox-snapshot", snapshot, "no snapshot new"],
+    ["lazy", "delete-proxmox-snapshot", first, "still has the snapshot first"],
+    ["lazy", "start-proxmox-guest", { guest: 201 }, "stopped, and not running"],
+    ["lazy", "stop-proxmox-guest", { guest: 103 }, "running, and not stopped"],
   ] as const) {
+    make({ problem });
     expect(run(name, input)).toMatchObject(failure(reason));
   }
-  make({ locked: 10_000 });
+  make({ slow: 10_000 });
   expect(run("create-proxmox-snapshot", snapshot)).toMatchObject(
     failure("still at work"),
   );
-}, 120_000);
+}, 60_000);
+
+test("a guest that HA manages is waited for", () => {
+  make({ ha: 3 });
+  expect(run("start-proxmox-guest", { guest: 201 })).toMatchObject({
+    changed: true,
+  });
+  make({ ha: 3 });
+  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+    changed: true,
+  });
+}, 60_000);
+
+test("a container keeps no memory, and a template does not change", () => {
+  expect(
+    run("create-proxmox-snapshot", {
+      guest: 103,
+      snapshot: "new",
+      withMemory: true,
+    }),
+  ).toMatchObject(failure("homebridge is a container"));
+  make({
+    guests: [{ ...guest("qemu", 201, "base"), template: 1 }],
+  });
+  expect(run("start-proxmox-guest", { guest: "base" })).toMatchObject(
+    failure("base is a template"),
+  );
+  expect(changes()).toEqual([]);
+}, 60_000);
+
+test("it says so if Proxmox can still be at work without the connection", () => {
+  write("cut", "");
+  expect(
+    run("restore-proxmox-snapshot", { guest: 103, snapshot: "first" }),
+  ).toMatchObject(failure("Proxmox can still be at work"));
+  rmSync(join(folder, "cut"));
+  write("ssh", "#!/bin/sh\necho 'No route to host' >&2\nexit 255\n");
+  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+    error: { reason: "not reached: No route to host" },
+  });
+}, 60_000);

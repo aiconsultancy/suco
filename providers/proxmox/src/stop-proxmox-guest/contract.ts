@@ -16,7 +16,8 @@ export class StopProxmoxGuest extends Ability("stop-proxmox-guest", {
     ...OneGuest,
     force: Schema.optionalKey(
       Schema.Boolean.annotate({
-        description: "Turn it off if it has not stopped after 3 minutes",
+        description:
+          "Turn it off if it has not stopped after 3 minutes. Proxmox always does that if HA manages the guest",
       }),
     ),
   },

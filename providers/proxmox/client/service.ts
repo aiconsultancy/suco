@@ -2,6 +2,12 @@ import { DateTime, Effect, Option, Schema } from "effect";
 import { makeRunOnHost } from "suco/hosts";
 import { GuestNotFound, ProxmoxFailed, SnapshotNotFound } from "./errors.ts";
 import {
+  type Change,
+  Changed,
+  changeScript,
+  outcomeOf,
+} from "./internal/change.ts";
+import {
   Flag,
   Int,
   isYes,
@@ -30,13 +36,18 @@ export const makeAskProxmox = Effect.map(
     <A>(
       script: string,
       reply: Schema.Codec<A, string>,
-      timeoutSeconds = 120,
+      { changes = false } = {},
     ) => {
       const failed = (reason: string) =>
         ProxmoxFailed.make({ address: given.address, reason });
       return runOnHost(
         { ...given, name: given.address },
-        { script: `${ASK}${script}`, sudo, timeoutSeconds },
+        {
+          // The first line says that a change has begun.
+          script: `${ASK}${changes ? "echo\n" : ""}${script}`,
+          sudo,
+          timeoutSeconds: changes ? 3600 : 120,
+        },
       ).pipe(
         Effect.flatMap(({ ok, stdout, stderr, problem }) =>
           ok
@@ -44,8 +55,17 @@ export const makeAskProxmox = Effect.map(
                 Effect.mapError(({ message }) => failed(message)),
               )
             : failed(
-                [problem, stderr.trim()].filter(Boolean).join(": ") ||
-                  "pvesh failed",
+                [
+                  problem,
+                  stderr.trim(),
+                  // Proxmox goes on without the connection.
+                  changes &&
+                    (problem === "time is up" ||
+                      (problem !== undefined && stdout !== "")) &&
+                    "Proxmox can still be at work, so look at the guest before you try again",
+                ]
+                  .filter(Boolean)
+                  .join(": ") || "pvesh failed",
               ),
         ),
       );
@@ -57,6 +77,7 @@ const Guests = Schema.Struct({
   type: Schema.Literals(["qemu", "lxc"]),
   node: NodeName,
   name: optional(Schema.String),
+  template: optional(Flag),
 }).pipe(Schema.Array, Schema.fromJsonString);
 
 const Status = Schema.Struct({
@@ -85,9 +106,6 @@ export const findSnapshot = (
       }),
   );
 
-/** Longer than the time that Proxmox gives a guest to stop. */
-const MOST_SECONDS = 1800;
-
 /** Make a function that finds one guest of the cluster, and gives what one can do with it. */
 export const makeFindGuest = Effect.map(makeAskProxmox, (askProxmox) =>
   Effect.fnUntraced(function* ({
@@ -108,31 +126,30 @@ export const makeFindGuest = Effect.map(makeAskProxmox, (askProxmox) =>
         guests: guests.map(({ vmid, name = "" }) => `${vmid} ${name}`.trim()),
       });
     }
-    const { vmid: id, name = String(id), node, type } = found;
+    const { vmid: id, name = String(id), node, type, template } = found;
     const path = `/nodes/${node}/${type}/${id}`;
     const kind = type === "lxc" ? ("container" as const) : ("vm" as const);
-    const readStatus = `ask get ${path}/status/current --output-format json`;
 
     return {
       guest: { id, name, node, kind },
-      status: ask(readStatus, Status).pipe(Effect.map(({ status }) => status)),
-      /**
-       * Do something to its path, such as `create /status/start`. `pvesh` waits for the end of a
-       * task, but not for one of another node in each version. So wait until nothing locks it.
-       */
-      change: (method: "create" | "delete", place: string, args = "") =>
-        ask(
-          `ask ${method} ${path}${place} ${args} >/dev/null
-for _ in $(seq 600); do
-  now=$(${readStatus})
-  case "$now" in *'"lock":'*) sleep 2 ;; *) printf '%s' "$now"; exit ;; esac
-done
-echo "Proxmox is still at work on it" >&2
-exit 1
-`,
-          Status,
-          MOST_SECONDS,
-        ).pipe(Effect.map(({ status }) => status)),
+      status: ask(
+        `ask get ${path}/status/current --output-format json`,
+        Status,
+      ).pipe(Effect.map(({ status }) => status)),
+      /** Do something to it, wait until Proxmox is done, and give its state. */
+      change: Effect.fnUntraced(function* (change: Change) {
+        const failed = (reason: string) =>
+          ProxmoxFailed.make({ address: host.address, reason });
+        if (isYes(template)) {
+          return yield* failed(`${name} is a template`);
+        }
+        const done = yield* ask(changeScript({ node, path }, change), Changed, {
+          changes: true,
+        });
+        return yield* outcomeOf(done, name, change).pipe(
+          Effect.mapError(failed),
+        );
+      }),
       /** Oldest first. */
       snapshots: ask(
         `ask get ${path}/snapshot --output-format json`,
@@ -145,7 +162,7 @@ exit 1
             .toSorted((a, b) => (a.snaptime ?? 0) - (b.snaptime ?? 0))
             .map(({ snaptime, vmstate, description, ...one }) => ({
               ...one,
-              ...(snaptime === undefined
+              ...(!snaptime
                 ? {}
                 : {
                     time: DateTime.formatIso(

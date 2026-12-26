@@ -59,9 +59,14 @@ export const GuestFields = {
   kind: Schema.Literals(["container", "vm"]),
 };
 
+/** Proxmox uses these names itself. */
+const RESERVED = ["current", "pending", "vzdump"];
 export const SnapshotName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z][A-Za-z0-9_-]{1,39}$/u, {
     description: "Letters, digits, `_` and `-`, such as `before-upgrade`",
+  }),
+  Schema.makeFilter((name) => !RESERVED.includes(name.toLowerCase()), {
+    message: "Proxmox uses this name itself",
   }),
 );
 

@@ -15,7 +15,7 @@ export class RestoreProxmoxSnapshot extends Ability(
   "restore-proxmox-snapshot",
   {
     description:
-      "Put a VM or container of a Proxmox VE cluster back to one of its snapshots. All that changed in it since then is lost, and it is off after that unless you set `start`.",
+      "Put a VM or container of a Proxmox VE cluster back to one of its snapshots. All that changed in it since then is lost. After that it is off, unless you set `start` or the snapshot has the memory of a VM.",
     effect: "destroys",
     input: {
       ...OneGuest,

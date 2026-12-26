@@ -9,11 +9,11 @@ export const RestoreProxmoxSnapshotLive = RestoreProxmoxSnapshot.live(
     return Effect.fn(function* ({ snapshot, start = false, ...input }) {
       const { guest, change, snapshots } = yield* findGuest(input);
       const found = yield* findSnapshot(yield* snapshots, snapshot);
-      const status = yield* change(
-        "create",
-        `/snapshot/${snapshot}/rollback`,
-        start ? "--start 1" : "",
-      );
+      const status = yield* change({
+        method: "create",
+        place: `/snapshot/${snapshot}/rollback`,
+        ...(start ? { args: "--start 1", until: "running" as const } : {}),
+      });
       return { ...guest, snapshot: found, status };
     });
   }),

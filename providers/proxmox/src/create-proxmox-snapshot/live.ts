@@ -13,6 +13,12 @@ export const CreateProxmoxSnapshotLive = CreateProxmoxSnapshot.live(
       ...input
     }) {
       const { guest, change, snapshots } = yield* findGuest(input);
+      if (withMemory && guest.kind === "container") {
+        return yield* ProxmoxFailed.make({
+          address: input.address,
+          reason: `${guest.name} is a container, and only a snapshot of a VM can have its memory`,
+        });
+      }
       const args = [
         `--snapname ${snapshot}`,
         ...(description === undefined
@@ -20,7 +26,11 @@ export const CreateProxmoxSnapshotLive = CreateProxmoxSnapshot.live(
           : [`--description ${quote(description)}`]),
         ...(withMemory ? ["--vmstate 1"] : []),
       ];
-      yield* change("create", "/snapshot", args.join(" "));
+      yield* change({
+        method: "create",
+        place: "/snapshot",
+        args: args.join(" "),
+      });
       const made = (yield* snapshots).find(({ name }) => name === snapshot);
       return made === undefined
         ? yield* ProxmoxFailed.make({

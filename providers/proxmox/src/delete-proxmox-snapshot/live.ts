@@ -13,7 +13,7 @@ export const DeleteProxmoxSnapshotLive = DeleteProxmoxSnapshot.live(
     return Effect.fn(function* ({ snapshot, ...input }) {
       const { guest, change, snapshots } = yield* findGuest(input);
       const deleted = yield* findSnapshot(yield* snapshots, snapshot);
-      yield* change("delete", `/snapshot/${snapshot}`);
+      yield* change({ method: "delete", place: `/snapshot/${snapshot}` });
       const isLeft = (yield* snapshots).some(({ name }) => name === snapshot);
       return isLeft
         ? yield* ProxmoxFailed.make({
