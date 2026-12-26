@@ -16,6 +16,7 @@ export const CapturePageLive = CapturePage.live(
       function* ({ url, path, waitFor = "", width = 1280, height = 800 }) {
         const failed = (reason: string) =>
           PageNotCaptured.make({ url, reason });
+        // oxlint-disable-next-line typescript/no-restricted-types -- Bun.WebView gives promises
         const ask = <A>(work: () => PromiseLike<A>) =>
           Effect.tryPromise({ try: work, catch: (e) => failed(String(e)) });
         // Bun keeps the browser for the next page, and stops it when Suco stops.

@@ -71,8 +71,8 @@ const reviewProblems = ({
     : [];
 };
 
-export const stateOf = (pull: typeof PullRequest.Type) => {
-  const waiting: Array<string> = [];
+/** What needs a person: a review, or the yes of a maintainer. */
+const personProblems = (pull: typeof PullRequest.Type) => {
   // The merge of this one makes a release.
   const missing = pull.headRefName.startsWith("release-please--")
     ? ["A maintainer, because only they merge a release"]
@@ -84,6 +84,12 @@ export const stateOf = (pull: typeof PullRequest.Type) => {
   if (pull.files.length < pull.changedFiles) {
     missing.push("A maintainer, because GitHub does not list all its files");
   }
+  return missing;
+};
+
+export const stateOf = (pull: typeof PullRequest.Type) => {
+  const waiting: Array<string> = [];
+  const missing = personProblems(pull);
   if (pull.baseRefName !== "main") {
     missing.push(`Its base is ${pull.baseRefName}, and not main`);
   }

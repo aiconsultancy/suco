@@ -41,6 +41,8 @@ const RUN = [
 const SOURCES = [
   "packages/*/src/**/*.ts",
   "providers/*/{index.ts,{src,client}/**/*.ts}",
+  ".agents/abilities/**/*.ts",
+  "examples/.agents/abilities/**/*.ts",
 ];
 const effectNativeErrors = Object.fromEntries(
   Object.keys(effectNative.rules)
