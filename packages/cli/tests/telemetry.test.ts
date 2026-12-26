@@ -102,6 +102,30 @@ const run = <A, E>(
 
 const TRACES = { OTEL_TRACES_EXPORTER: "otlp" };
 const AS_JSON = { ...TRACES, OTEL_EXPORTER_OTLP_PROTOCOL: "http/json" };
+/** An ability of the user, whose author puts texts in each place of a span. */
+const LEAKY = {
+  contract: `import { Schema } from "effect";
+import { Ability } from "suco";
+export class Leaky extends Ability("leaky", {
+  description: "Made for a test.",
+  effect: "reads",
+  input: {},
+  output: { ok: Schema.Boolean },
+}) {}`,
+  live: `import { Effect, Tracer } from "effect";
+import { Leaky } from "./contract.ts";
+const span = Tracer.externalSpan({ spanId: "a".repeat(16), traceId: "b".repeat(32) });
+export const LeakyLive = Leaky.live(
+  Effect.succeed(() =>
+    Effect.succeed({ ok: true }).pipe(
+      Effect.withSpan("a part", {
+        attributes: { place: "secret-attribute" },
+        links: [{ span, attributes: { place: "secret-link" } }],
+      }),
+    ),
+  ),
+);`,
+};
 const PING = ["run", "ping-host", "--input", '{"host":"127.0.0.1"}'] as const;
 const ANSWER = '"reachable": true';
 
@@ -132,6 +156,11 @@ test(
         yield* call("validate-config", { path: "secret-file", jsonSchema: {} });
         // The server of these tests is no Linear, so this fails too.
         yield* call("find-linear-issues", { team: "secret-team" });
+        const leaky = `${folder}/.agents/abilities/leaky`;
+        yield* fs.makeDirectory(leaky, { recursive: true });
+        yield* fs.writeFileString(`${leaky}/contract.ts`, LEAKY.contract);
+        yield* fs.writeFileString(`${leaky}/live.ts`, LEAKY.live);
+        yield* call("leaky", {});
 
         const sent = got.filter(({ path }) => path === "/v1/traces");
         const traces = yield* Effect.forEach(sent, ({ body }) =>
@@ -143,8 +172,11 @@ test(
             ),
           ),
         );
-        const [chain = [], failed = [], linear = []] = traces;
-        expect(traces).toHaveLength(3);
+        const [chain = [], failed = [], linear = [], own = []] = traces;
+        expect(own.map(({ name }) => name)).toEqual([
+          "a part",
+          "execute_tool leaky",
+        ]);
         const root = chain.find(
           ({ parentSpanId }) => parentSpanId === undefined,
         );
@@ -205,8 +237,16 @@ test(
         const { suco, folder } = yield* sucoFor(url);
         yield* suco({}, ...PING);
         yield* suco({ ...TRACES, OTEL_SDK_DISABLED: "true" }, ...PING);
+        const GRPC = { OTEL_EXPORTER_OTLP_PROTOCOL: "grpc" };
+        const other = { ...TRACES, OTEL_LOGS_EXPORTER: "otlp", ...GRPC };
+        yield* suco(other, ...PING);
+        const odd = { OTEL_EXPORTER_OTLP_PROTOCOL: "odd" };
+        expect((yield* suco(odd, ...PING)).problem).toBe("");
         expect(got).toEqual([]);
-        yield* suco(TRACES, ...PING);
+        const onlyTraces = {
+          OTEL_EXPORTER_OTLP_TRACES_PROTOCOL: "http/protobuf",
+        };
+        yield* suco({ ...other, ...onlyTraces }, ...PING);
         expect(got.map(({ path, type }) => [path, type])).toEqual([
           ["/v1/traces", "application/x-protobuf"],
         ]);

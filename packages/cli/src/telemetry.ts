@@ -31,6 +31,7 @@ const withoutTexts = (span: OtlpTracer.OtlpSpan): OtlpTracer.OtlpSpan => {
         ? shown
         : [...shown, { key: "error.type", value: error.value }],
     events: [],
+    links: span.links.map((link) => ({ ...link, attributes: [] })),
     status: { code: span.status.code },
   };
 };
@@ -73,33 +74,50 @@ const PATIENCE = ConfigProvider.fromUnknown({
 
 const RESOURCE = { serviceName: "suco", serviceVersion: version };
 
+/** The variables can be there for another program, which sends by gRPC. */
+const protocolOf = (signal: "LOGS" | "TRACES") =>
+  Config.String(`OTEL_EXPORTER_OTLP_${signal}_PROTOCOL`).pipe(
+    Config.orElse(() => Config.String("OTEL_EXPORTER_OTLP_PROTOCOL")),
+    Config.withDefault("http/protobuf"),
+  );
+
+const sender = <A, E, R>(
+  signal: "LOGS" | "TRACES",
+  exporter: Layer.Layer<A, E, R>,
+) =>
+  protocolOf(signal).pipe(
+    Effect.map((protocol) =>
+      protocol === "grpc"
+        ? Layer.effectDiscard(
+            Effect.logDebug(`Suco cannot send ${signal} by gRPC`),
+          )
+        : exporter.pipe(
+            Layer.provide(withPrivacy),
+            Layer.provide(
+              protocol === "http/json"
+                ? OtlpSerialization.layerJson
+                : OtlpSerialization.layerProtobuf,
+            ),
+          ),
+    ),
+    Layer.unwrap,
+  );
+
 /**
  * Send traces and logs, if the standard variables of OpenTelemetry say so. Suco works without
  * them, so what is wrong with them is a warning.
  */
-export const telemetryLayer = Config.String("OTEL_EXPORTER_OTLP_PROTOCOL").pipe(
-  Config.withDefault("http/protobuf"),
-  Effect.map((protocol) =>
-    Layer.mergeAll(
-      OtlpTracer.layerFromConfig({ resource: RESOURCE }),
-      OtlpLogger.layerFromConfig({ resource: RESOURCE }),
-    ).pipe(
-      Layer.provide(withPrivacy),
-      Layer.provide(
-        protocol === "http/json"
-          ? OtlpSerialization.layerJson
-          : OtlpSerialization.layerProtobuf,
-      ),
-      Layer.provide(clientLayer),
-      Layer.provide(ConfigProvider.layerAdd(PATIENCE)),
-    ),
-  ),
-  Layer.unwrap,
+export const telemetryLayer = Layer.mergeAll(
+  sender("TRACES", OtlpTracer.layerFromConfig({ resource: RESOURCE })),
+  sender("LOGS", OtlpLogger.layerFromConfig({ resource: RESOURCE })),
+).pipe(
+  Layer.provide(clientLayer),
+  Layer.provide(ConfigProvider.layerAdd(PATIENCE)),
   Layer.catchCause((cause) =>
-    Layer.effectDiscard(
-      Cause.hasInterruptsOnly(cause)
-        ? Effect.interrupt
-        : Effect.logWarning("Suco sends no telemetry", cause),
-    ),
+    Cause.hasInterruptsOnly(cause)
+      ? cause.pipe(Effect.failCause, Layer.effectDiscard)
+      : Layer.effectDiscard(
+          Effect.logWarning("Suco sends no telemetry", cause),
+        ),
   ),
 );

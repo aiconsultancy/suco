@@ -193,7 +193,8 @@ suco run check-hosts --input '{"configPath":"hosts.json","reportPath":"report.js
 
 An ability, with all that it calls, is one trace. Each call has its time, its effect, and the name
 of the error if it failed. **There are no inputs, outputs, addresses, paths or messages in a
-trace.** With `OTEL_LOGS_EXPORTER=otlp`, Suco also sends its log, which does have texts.
+trace.** All names in it come from code: of Suco, or of the author of an ability. With
+`OTEL_LOGS_EXPORTER=otlp`, Suco also sends its log, which does have texts.
 
 To see them on your computer, start the dashboard of Aspire, and open http://localhost:18888:
 
@@ -204,7 +205,7 @@ docker run --rm -p 127.0.0.1:18888:18888 -p 127.0.0.1:4318:18890 \
 
 A problem with the telemetry never stops an ability. If the collector does not answer, a command
 waits for half a second, or as long as `OTEL_EXPORTER_OTLP_TIMEOUT` says. `LOG_LEVEL=Debug` shows
-why nothing arrives. Suco sends by HTTP, and not by gRPC.
+why nothing arrives. Suco sends by HTTP. If the variables ask for gRPC, it sends nothing.
 
 ## Kept results
 
