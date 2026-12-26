@@ -35,6 +35,8 @@ const Contract = Schema.Struct({
   errors: Schema.Array(Failure),
   uses: Schema.Array(Schema.Struct({ ability: Schema.String })),
   secrets: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+  state: Schema.optionalKey(Schema.Struct({ scope: Schema.String })),
+  keepResults: Schema.optionalKey(Schema.Int),
 });
 const Added = Schema.fromJsonString(
   Schema.Struct({ abilities: Schema.Array(Schema.String) }),
@@ -69,6 +71,9 @@ export const makeReadCatalogue = Effect.gen(function* () {
           folder: home,
           env: {
             HOME: home,
+            USERPROFILE: home,
+            APPDATA: undefined,
+            LOCALAPPDATA: undefined,
             XDG_CONFIG_HOME: undefined,
             XDG_STATE_HOME: undefined,
             SUCO_DATA: "memory",
@@ -98,6 +103,16 @@ export const makeReadCatalogue = Effect.gen(function* () {
     const { value } = yield* suco("code", ALL).pipe(
       Effect.flatMap(Schema.decodeEffect(Listed)),
     );
+    // Suco leaves out an ability that does not load, with only a warning.
+    const missing = Object.keys(addedBy).filter(
+      (name) => !value.some((contract) => contract.name === name),
+    );
+    if (missing.length > 0) {
+      return yield* CommandFailed.make({
+        command: "suco code",
+        reason: `These abilities do not load: ${missing.join(", ")}`,
+      });
+    }
     return value
       .map((contract): Entry => ({ contract, addedBy: addedBy[contract.name] }))
       .toSorted((a, b) => (a.contract.name < b.contract.name ? -1 : 1));
@@ -135,10 +150,12 @@ const tagOf = ({ $ref, $defs }: typeof Failure.Type) => {
 const entryOf = ({ contract, addedBy }: Entry) => {
   const { name, description, effect, input, output, errors, uses } = contract;
   const code = (text: string) => `<code>${escape(text)}</code>`;
-  return `<details class="ability" data-effect="${effect}">
-<summary><h3 id="${name}" data-ability>${name} <span class="effect ${effect}">${effect}</span></h3>
+  const id = escape(name);
+  const does = escape(effect);
+  return `<details class="ability" data-effect="${does}">
+<summary><h3 id="${id}" data-ability>${id} <span class="effect ${does}">${does}</span></h3>
 <span class="about">${prose(description)}</span></summary>
-${addedBy === undefined ? "" : `<p><b>Get it:</b> <code>suco add ${addedBy}</code></p>`}
+${addedBy === undefined ? "" : `<p><b>Get it:</b> ${code(`suco add ${addedBy}`)}</p>`}
 ${table("Input", input)}
 ${table("Output", output)}
 ${line("Errors", errors.map(tagOf).map(code))}
@@ -148,9 +165,19 @@ ${line(
     ([secret, about]) => `${code(secret)}, ${prose(about)}`,
   ),
 )}
+${line("Remembers", [
+  ...(contract.state === undefined
+    ? []
+    : [`something for each ${escape(contract.state.scope)}`]),
+  ...(contract.keepResults === undefined
+    ? []
+    : [`its last ${String(contract.keepResults)} results`]),
+])}
 ${line(
   "Uses",
-  uses.map(({ ability }) => `<a href="#${ability}">${code(ability)}</a>`),
+  uses.map(
+    ({ ability }) => `<a href="#${escape(ability)}">${code(ability)}</a>`,
+  ),
 )}
 ${contract.import === undefined ? "" : `<p><b>In your own ability:</b></p><div class="code"><pre><code>${escape(contract.import)}</code></pre></div>`}
 </details>`;
@@ -179,7 +206,7 @@ export const catalogueOf = (entries: ReadonlyArray<Entry>) => {
       const title =
         name === undefined
           ? '<h2 id="built-in">Built in</h2>'
-          : `<h2 id="add-${name}">Add <code>${name}</code></h2>`;
+          : `<h2 id="add-${escape(name)}">Add <code>${escape(name)}</code></h2>`;
       return `<section>${title}\n${own.map(entryOf).join("\n")}</section>`;
     }),
   ].join("\n");

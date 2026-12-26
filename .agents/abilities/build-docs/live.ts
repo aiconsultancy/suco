@@ -16,6 +16,7 @@ import {
 const THEME = "docs/theme";
 const TEMPLATE = "page.html";
 const TARGET = "dist/docs";
+const AT_ONCE = { concurrency: 16 };
 const LIST =
   /<!-- The website has the list here\. -->.*<!-- The end of what the website replaces\. -->/su;
 const CHANGE = "https://github.com/aiconsultancy/suco/edit/main/";
@@ -49,6 +50,11 @@ export const BuildDocsLive = BuildDocs.live(
       const listed = pagesOf(yield* fs.readFileString(CONTENTS));
       const pages = [HOME, ...listed];
       const files = new Set(pages.map(({ file }) => file));
+      const names = pages.map(({ file }) => addressOf(file));
+      const twice = names.find((name, index) => names.indexOf(name) !== index);
+      if (twice !== undefined) {
+        return yield* DocsNotBuilt.make({ reason: `Two pages are ${twice}` });
+      }
       const list = catalogueOf(yield* readCatalogue());
 
       const built = yield* Effect.forEach(
@@ -67,8 +73,8 @@ export const BuildDocsLive = BuildDocs.live(
             content: withHelp(content),
             parts: listOfParts(parts),
             beside: beside(pages, page),
-            source: CHANGE + page.file,
-            version,
+            source: escape(CHANGE + page.file),
+            version: escape(version),
           };
           const html = template.replaceAll(
             /\{\{(\w+)\}\}/gu,
@@ -76,23 +82,40 @@ export const BuildDocsLive = BuildDocs.live(
           );
           return { name: addressOf(page.file), html, parts };
         }),
+        AT_ONCE,
       );
 
-      yield* fs.remove(TARGET, { recursive: true, force: true });
-      yield* fs.copy(THEME, TARGET);
-      yield* fs.remove(paths.join(TARGET, TEMPLATE));
-      yield* Effect.forEach(built, ({ name, html }) =>
-        fs.writeFileString(paths.join(TARGET, name), html),
+      // Another folder first, so that a failure leaves the last website as it is.
+      const parent = paths.dirname(TARGET);
+      yield* fs.makeDirectory(parent, { recursive: true });
+      const next = yield* fs.makeTempDirectoryScoped({
+        directory: parent,
+        prefix: ".docs-",
+      });
+      const folder = paths.join(next, "docs");
+      yield* fs.copy(THEME, folder);
+      yield* fs.remove(paths.join(folder, TEMPLATE));
+      yield* Effect.forEach(
+        built,
+        ({ name, html }) => fs.writeFileString(paths.join(folder, name), html),
+        AT_ONCE,
       );
       const index = built.flatMap(({ parts }) =>
         parts.map(({ level: _, ...part }) => part),
       );
       yield* fs.writeFileString(
-        paths.join(TARGET, "search.json"),
+        paths.join(folder, "search.json"),
         yield* toJson(index),
       );
+      yield* fs
+        .remove(TARGET, { recursive: true, force: true })
+        .pipe(
+          Effect.andThen(fs.rename(folder, TARGET)),
+          Effect.uninterruptible,
+        );
       return { folder: TARGET, pages: built.length };
     }).pipe(
+      Effect.scoped,
       Effect.catchTag(["PlatformError", "SchemaError"], ({ message }) =>
         DocsNotBuilt.make({ reason: message }),
       ),

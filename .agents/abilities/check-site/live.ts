@@ -1,4 +1,4 @@
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Option, Path } from "effect";
 import { CheckSite, SiteBroken } from "./contract.ts";
 
 const START = "index.html";
@@ -12,10 +12,31 @@ const imports = new Bun.Transpiler({ loader: "js" });
 const repeated = (values: ReadonlyArray<string>) =>
   values.filter((value, index) => values.indexOf(value) !== index);
 
-const isWeb = (address: string) => /^(?:https?:)?\/\//iu.test(address);
+/** A place for the site. It is not at the root of its server, as on GitHub Pages. */
+const SERVER = "site.invalid";
+const SITE = `https://${SERVER}/site/`;
+const AT_ONCE = { concurrency: 16 };
 
-/** The file of an address in the page. */
-const fileOf = (address: string) => address.replace(/[?#].*$/u, "");
+const decode = (text: string) =>
+  Option.getOrElse(Option.liftThrowable(decodeURIComponent)(text), () => text);
+
+/** Where an address in a file leads, by the rules of a browser. */
+const placeOf = (from: string) => (address: string) => {
+  const url = URL.parse(address, SITE + from);
+  return {
+    address,
+    /** Another server, or no server, such as `mailto:`. */
+    isElsewhere: url !== null && url.host !== SERVER,
+    /** Only if it is in the folder of the site. */
+    file: url?.href.startsWith(SITE)
+      ? decode(url.pathname.slice("/site/".length)).replace(
+          /(?<=^|\/)$/u,
+          START,
+        )
+      : undefined,
+    id: decode(url?.hash.slice(1) ?? ""),
+  };
+};
 
 /** Each attribute in the page with the name of its element, and the policies. */
 const read = (html: string) => {
@@ -47,26 +68,26 @@ const loadedByCss = (css: string) =>
   ].map(({ groups }) => groups?.["file"] ?? groups?.["sheet"] ?? "");
 
 /** What one page has, and what it needs. */
-const pageOf = (html: string) => {
+const pageOf = (name: string, html: string) => {
   const { attributes, policies } = read(html);
   const valuesOf = (attribute: string) =>
     attributes
-      .filter(({ name }) => name === attribute)
+      .filter((one) => one.name === attribute)
       .map(({ value }) => value);
   const addressesOf = (isLink: boolean) =>
     attributes
-      .filter(({ tag, name }) => name === "href" && (tag === "a") === isLink)
+      .filter((one) => one.name === "href" && (one.tag === "a") === isLink)
       .map(({ value }) => value);
   return {
     ids: valuesOf("id"),
-    links: addressesOf(true),
+    links: addressesOf(true).map(placeOf(name)),
     loaded: [
       ...addressesOf(false),
       ...valuesOf("src"),
       ...valuesOf("srcset").flatMap((sources) =>
         sources.split(",").map((source) => source.trim().split(/\s/u)[0] ?? ""),
       ),
-    ],
+    ].map(placeOf(name)),
     problems: [
       ...repeated(valuesOf("id")).map(
         (id) => `The id ${id} is there more than once`,
@@ -88,92 +109,98 @@ export const CheckSiteLive = CheckSite.live(
 
     const check = Effect.fnUntraced(
       function* (folder: string) {
-        const names = yield* fs.readDirectory(folder);
-        const read = (name: string) =>
-          fs.readFileString(paths.join(folder, name));
+        const names = yield* fs.readDirectory(folder, { recursive: true });
+        const sizes = new Map(
+          yield* Effect.forEach(
+            names,
+            (name) =>
+              fs
+                .stat(paths.join(folder, name))
+                .pipe(Effect.map(({ size }) => [name, Number(size)] as const)),
+            AT_ONCE,
+          ),
+        );
         const textsOf = (kind: string) =>
           Effect.forEach(
             names.filter((name) => name.endsWith(kind)),
-            read,
+            (name) =>
+              fs
+                .readFileString(paths.join(folder, name))
+                .pipe(Effect.map((text) => ({ name, text }))),
+            AT_ONCE,
           );
-        const modules = yield* Effect.forEach(yield* textsOf(".js"), (code) =>
-          Effect.try({
-            try: () => imports.scanImports(code).map(({ path }) => path),
-            catch: () =>
-              SiteBroken.make({
-                problems: [`This is not JavaScript: ${code.slice(0, 80)}`],
-              }),
-          }),
+        const modules = yield* Effect.forEach(
+          yield* textsOf(".js"),
+          ({ name, text }) =>
+            Effect.try({
+              try: () =>
+                imports
+                  .scanImports(text)
+                  .map(({ path }) => path)
+                  .map(placeOf(name)),
+              catch: () =>
+                SiteBroken.make({ problems: [`${name}: This is no script`] }),
+            }),
         );
         // Each page can use each style and script.
         const shared = [
-          ...(yield* textsOf(".css")).flatMap(loadedByCss),
+          ...(yield* textsOf(".css")).flatMap(({ name, text }) =>
+            loadedByCss(text).map(placeOf(name)),
+          ),
           ...modules.flat(),
         ];
-        const start = yield* read(START);
-        const pages = new Map([
-          [START, pageOf(start)],
-          ...(yield* Effect.forEach(
-            names.filter((name) => name.endsWith(".html") && name !== START),
-            (name) =>
-              read(name).pipe(
-                Effect.map((html) => [name, pageOf(html)] as const),
-              ),
-          )),
-        ]);
-
-        const checked = yield* Effect.forEach(
-          pages,
-          Effect.fnUntraced(function* ([name, page]) {
-            const loaded = [...page.loaded, ...shared];
-            // An address such as `#leaf` is a part of the file that it is in.
-            const local = new Set(
-              loaded
-                .filter((address) => !isWeb(address) && fileOf(address) !== "")
-                .map((address) => paths.normalize(fileOf(address))),
-            );
-            const missing = yield* Effect.filter(local, (file) =>
-              fs
-                .exists(paths.join(folder, file))
-                .pipe(Effect.map((there) => !there)),
-            );
-            const nowhere = yield* Effect.filter(
-              page.links.filter((link) => !/^[a-z][a-z\d+.-]*:/iu.test(link)),
-              Effect.fnUntraced(function* (link) {
-                const file = fileOf(link) === "" ? name : fileOf(link);
-                const [, id = ""] = link.split("#");
-                const target = pages.get(file);
-                return target === undefined
-                  ? !(yield* fs.exists(paths.join(folder, file)))
-                  : id !== "" && !target.ids.includes(id);
-              }),
-            );
-            const sizes = yield* Effect.forEach(
-              [name, ...[...local].filter((file) => !missing.includes(file))],
-              (file) =>
-                fs
-                  .stat(paths.join(folder, file))
-                  .pipe(Effect.map(({ size }) => Number(size))),
-            );
-            const bytes = sizes.reduce((total, size) => total + size, 0);
-            return {
-              bytes,
-              problems: [
-                ...nowhere.map((link) => `The link ${link} leads nowhere`),
-                ...missing.map((file) => `The file ${file} is not there`),
-                ...loaded
-                  .filter(isWeb)
-                  .map((address) => `${address} loads from another server`),
-                ...page.problems,
-                ...(bytes > MOST_BYTES
-                  ? [
-                      `The page has ${bytes} bytes, and ${MOST_BYTES} is the limit`,
-                    ]
-                  : []),
-              ].map((problem) => `${name}: ${problem}`),
-            };
-          }),
+        const pages = new Map(
+          (yield* textsOf(".html")).map(
+            ({ name, text }) => [name, pageOf(name, text)] as const,
+          ),
         );
+        if (!pages.has(START)) {
+          return yield* SiteBroken.make({
+            problems: [`The file ${START} is not there`],
+          });
+        }
+
+        const checked = [...pages].map(([name, page]) => {
+          const loaded = [...page.loaded, ...shared];
+          const nowhere = page.links.filter(
+            ({ isElsewhere, file = "", id }) => {
+              const target = pages.get(file);
+              return (
+                !isElsewhere &&
+                (target === undefined
+                  ? !sizes.has(file)
+                  : id !== "" && !target.ids.includes(id))
+              );
+            },
+          );
+          const files = new Set([name, ...loaded.map(({ file = "" }) => file)]);
+          const bytes = [...files].reduce(
+            (total, file) => total + (sizes.get(file) ?? 0),
+            0,
+          );
+          const problems = [
+            ...nowhere.map(
+              ({ address }) => `The link ${address} leads nowhere`,
+            ),
+            ...loaded
+              .filter(({ isElsewhere }) => isElsewhere)
+              .map(({ address }) => `${address} loads from another server`),
+            ...loaded
+              .filter(
+                ({ isElsewhere, file = "" }) =>
+                  !isElsewhere && !sizes.has(file),
+              )
+              .map(({ address }) => `The file ${address} is not there`),
+            ...page.problems,
+            ...(bytes > MOST_BYTES
+              ? [`The page has ${bytes} bytes, and ${MOST_BYTES} is the limit`]
+              : []),
+          ];
+          return {
+            bytes,
+            problems: problems.map((problem) => `${name}: ${problem}`),
+          };
+        });
 
         const problems = checked.flatMap((page) => page.problems);
         return problems.length === 0

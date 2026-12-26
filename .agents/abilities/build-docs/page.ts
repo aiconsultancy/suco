@@ -58,7 +58,7 @@ export const contentOf = (
     return id === undefined ? address : `${address}#${id}`;
   };
   const html = Bun.markdown
-    .html(markdown, { autolinks: { url: true } })
+    .html(markdown, { autolinks: { url: true }, tagFilter: true })
     .replaceAll(
       /<pre><code(?: class="language-(\w+)")?>(.*?)<\/code><\/pre>/gsu,
       (_, language: string | undefined, code: string) =>
@@ -96,7 +96,7 @@ export const withHelp = (html: string) =>
         }
         const id = heading.getAttribute("id") ?? "";
         heading.append(
-          `<a class="anchor" href="#${id}" aria-label="Link to this part">#</a>`,
+          `<a class="anchor" href="#${escape(id)}" aria-label="Link to this part">#</a>`,
           { html: true },
         );
       },
@@ -141,7 +141,7 @@ export const listOfParts = (parts: ReadonlyArray<Part>) => {
     .filter(({ id }) => id !== "")
     .map(
       ({ id, heading, level }) =>
-        `<li><a${level === 3 ? ' class="deep"' : ""} href="#${id}">${escape(heading)}</a></li>`,
+        `<li><a${level === 3 ? ' class="deep"' : ""} href="#${escape(id)}">${escape(heading)}</a></li>`,
     );
   return rows.length === 0
     ? ""

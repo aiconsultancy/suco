@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
+import { inWords, Shape } from "../.agents/abilities/_docs/shape.ts";
 import { highlight } from "../.agents/abilities/build-docs/code.ts";
 import {
   addressOf,
@@ -84,6 +85,9 @@ test(
         expect(builtIn).not.toContain('id="publish-github-pages"');
         expect(toAdd).toContain("suco add github-pages");
         expect(toAdd).toContain("SiteNotLive");
+        expect(builtIn).toContain(
+          "<b>Remembers:</b> something for each project, its last 20 results",
+        );
         // GitHub shows this in place of the list.
         expect(catalogue).not.toContain("does not have the list");
         const write_ = yield* read("write.html");
@@ -119,6 +123,11 @@ test(
           "b.css":
             "b { background: url('favicon.svg?v=1'); mask: URL(style.css#a); clip-path: url(#a) }",
           "a.js": 'import "./gone.js"; import("https://example.com/y.js");',
+          "sub/a.html": `<a href="b.html">x</a><a href="../../../package.json">x</a>
+<a href="/index.html">x</a><a href="../index.html#search">x</a><a href="..">x</a>
+<a href="//example.com/z">x</a><a href="%">x</a>`,
+          "sub/a.css": `b { background: url(../favicon.svg), url(c.png) }`,
+          "sub/a.js": 'import "//example.com/z.js"; import "../page.js";',
         });
         const broken = check();
         expect(broken.exitCode).toBe(1);
@@ -131,15 +140,41 @@ test(
           "The file gone.png is not there",
           "The file gone.css is not there",
           "The file gone.webp is not there",
-          "The file gone.js is not there",
+          "The file ./gone.js is not there",
           "The page does not have the policy",
           "{{gone}} is not filled",
+          "The file c.png is not there",
+          "//example.com/z.js loads from another server",
         ]) {
           expect(broken.stderr).toContain(`index.html: ${problem}`);
         }
-        for (const fine of ["favicon.svg", "style.css", "tel:", "#a "]) {
+        for (const gone of ["b.html", "../../../package.json", "/index.html"]) {
+          expect(broken.stderr).toContain(`sub/a.html: The link ${gone} leads`);
+        }
+        for (const fine of [
+          "favicon.svg",
+          "style.css",
+          "page.js",
+          "tel:",
+          "#a ",
+          "../index.html#search",
+          "The link .. ",
+          "The link //",
+        ]) {
           expect(broken.stderr).not.toContain(fine);
         }
+
+        // An ability that does not load is not left out in silence.
+        yield* write(project, {
+          "packages/cli/src/main.ts": `if (process.argv[2] === "add") {
+  console.log('{"abilities":["gone"]}');
+} else {
+  await import("${ROOT}/packages/cli/src/main.ts");
+}`,
+        });
+        expect(suco("run", "build-docs").stderr).toContain(
+          "These abilities do not load: gone",
+        );
 
         // It leaves another project as it is.
         yield* write(project, {
@@ -200,6 +235,9 @@ test.each([
   ["sh", "suco run a # b", "word:suco,remark:# b"],
   ["sh", "echo a#b 'c # d'", "text:'c # d'"],
   ["ts", "const a = `x`; /* y\nz */", "word:const,text:`x`,remark:/* y\nz */"],
+  ["ts", "// a\nconst b;", "remark:// a,word:const"],
+  ["ts", String.raw`"a \" // b"`, String.raw`text:"a \" // b"`],
+  ["sh", "suco\n", "word:suco"],
   ["yaml", "- id: a # b", "word:id,remark:# b"],
   ["json", '{ "a": "b" }', 'word:"a",text:"b"'],
   ["text", "const <a>", ""],
@@ -213,3 +251,17 @@ test.each([
   expect(unescape(html.replaceAll(/<\/?span[^>]*>/gu, ""))).toBe(code);
   expect(html).not.toContain("<a>");
 });
+
+test.each([
+  [Schema.Number, "number"],
+  [Schema.Literals(["vm", "container"]), '"vm" or "container"'],
+  [Schema.Literals([1, 2]), "1 or 2"],
+  [Schema.Array(Schema.String), "list of text"],
+  [Schema.NullOr(Schema.Boolean), "yes or no, or nothing"],
+  [Schema.Record(Schema.String, Schema.Int), "number, by name"],
+])("the type of a value in words", (schema, words) =>
+  Schema.decodeEffect(Shape)(Schema.toJsonSchemaDocument(schema).schema).pipe(
+    Effect.map((shape) => expect(inWords(shape)).toBe(words)),
+    Effect.runPromise,
+  ),
+);

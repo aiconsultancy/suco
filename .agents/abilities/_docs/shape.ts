@@ -1,9 +1,12 @@
 import { Schema } from "effect";
 
+const Choice = Schema.Union([Schema.String, Schema.Finite, Schema.Boolean]);
+
 /** The parts of JSON Schema that the reference shows. */
 export interface Shape {
   readonly description?: string;
   readonly type?: string;
+  readonly enum?: ReadonlyArray<typeof Choice.Type>;
   readonly properties?: Readonly<Record<string, Shape>>;
   readonly required?: ReadonlyArray<string>;
   readonly items?: Shape;
@@ -14,6 +17,7 @@ const nested = Schema.suspend((): Schema.Codec<Shape> => Shape);
 export const Shape = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
   type: Schema.optionalKey(Schema.String),
+  enum: Choice.pipe(Schema.Array, Schema.optionalKey),
   properties: Schema.optionalKey(Schema.Record(Schema.String, nested)),
   required: Schema.String.pipe(Schema.Array, Schema.optionalKey),
   items: Schema.optionalKey(nested),
@@ -31,10 +35,29 @@ const WORDS: Readonly<Record<string, string>> = {
   null: "nothing",
 };
 
+/** Effect writes these numbers as texts, because JSON does not have them. */
+const NO_NUMBERS: ReadonlyArray<typeof Choice.Type> = [
+  "Infinity",
+  "-Infinity",
+  "NaN",
+];
+const isNoNumber = ({ enum: values = [] }: Shape) =>
+  values.length > 0 && values.every((value) => NO_NUMBERS.includes(value));
+
 /** The type of a value, for people. */
 export const inWords = (shape: Shape): string => {
   if (shape.anyOf) {
-    return shape.anyOf.map(inWords).join(", or ");
+    return shape.anyOf
+      .filter((one) => !isNoNumber(one))
+      .map(inWords)
+      .join(", or ");
+  }
+  if (shape.enum) {
+    return shape.enum
+      .map((value) =>
+        typeof value === "string" ? `"${value}"` : String(value),
+      )
+      .join(" or ");
   }
   if (shape.items) {
     return `list of ${inWords(shape.items)}`;

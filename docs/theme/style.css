@@ -149,6 +149,9 @@ header nav a:hover,
 .menu {
   display: none;
 }
+html:not(.js) :is(search, .theme) {
+  display: none;
+}
 
 /* Search */
 search {
@@ -616,12 +619,25 @@ main footer nav span {
   #pages::backdrop {
     background: rgb(0 0 0 / 0.35);
   }
+  #found {
+    position: fixed;
+    top: calc(var(--top) + 8px);
+    left: 16px;
+    right: 16px;
+    width: auto;
+    translate: none;
+  }
 }
 @media print {
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: light;
+  }
   header,
   #pages,
   .parts,
   .copy,
+  .filter,
   main footer nav {
     display: none;
   }

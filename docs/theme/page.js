@@ -101,11 +101,12 @@ input.addEventListener("input", async () => {
   list.replaceChildren(
     ...results.slice(0, MOST).map(({ part }) => resultOf(part, words[0])),
   );
+  // A screen reader says only a change that is in view.
+  found.hidden = false;
   status.textContent =
     results.length === 0
       ? "Nothing found"
       : `${Math.min(results.length, MOST)} of ${results.length} results`;
-  found.hidden = false;
 });
 input.addEventListener("keydown", (event) => {
   if (found.hidden) {
@@ -131,6 +132,9 @@ list.addEventListener("keydown", (event) => {
 list.addEventListener("click", close);
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (found.contains(document.activeElement)) {
+      input.focus();
+    }
     close();
   } else if (
     event.key === "/" &&
@@ -153,10 +157,16 @@ const headings = links.map((link) =>
 );
 const mark = () => {
   const now = headings.findLastIndex(
-    (heading) => heading.getBoundingClientRect().top < 120,
+    (heading) =>
+      heading.getClientRects().length > 0 &&
+      heading.getBoundingClientRect().top < 120,
   );
   for (const [i, link] of links.entries()) {
-    link.toggleAttribute("aria-current", i === Math.max(now, 0));
+    if (i === Math.max(now, 0)) {
+      link.setAttribute("aria-current", "location");
+    } else {
+      link.removeAttribute("aria-current");
+    }
   }
 };
 addEventListener("scroll", mark, { passive: true });
@@ -199,13 +209,23 @@ if (filter) {
   filter.hidden = false;
   show();
   const open = () => {
-    const ability = document
-      .getElementById(location.hash.slice(1))
-      ?.closest(".ability");
-    if (ability) {
-      ability.open = true;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target?.closest("[hidden]")) {
+      words.value = "";
+      for (const effect of effects) {
+        effect.checked = true;
+      }
+      show();
+      target.scrollIntoView();
     }
+    target?.closest(".ability")?.setAttribute("open", "");
   };
   addEventListener("hashchange", open);
+  // A link to the address that is there already does not change it.
+  addEventListener("click", ({ target }) => {
+    if (target.closest("a")?.hash === location.hash) {
+      open();
+    }
+  });
   open();
 }
