@@ -622,6 +622,20 @@ JSON
 A script can do anything, so the effect is `destroys`. If your own ability runs a script that only
 reads, use `makeRunOnHost` of `suco/hosts`, and say `effect: "reads"` in its contract.
 
+### Proxmox
+
+`read-proxmox-inventory` lists the nodes, VMs, containers and storages of a Proxmox VE cluster, with
+their state, size and load. It asks one node over SSH with `pvesh`, so it needs no API token, and it
+changes nothing:
+
+```sh
+suco run read-proxmox-inventory --input '{"address":"pve1","user":"root"}'
+```
+
+- For a user that is not root, set `sudo`. Its `sudo` must need no password.
+- `"addresses": true` also asks each guest that runs for its IP addresses. A VM needs the QEMU guest
+  agent for that.
+
 ## At set times
 
 Suco has no scheduler, because your computer has one. For example, a systemd service and its timer:
