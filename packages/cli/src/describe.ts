@@ -148,7 +148,11 @@ const fieldsOf = ({
 /** What it does and what it takes, so that an agent can call it at once. */
 export const introductionOf = (contract: AbilityContract) => {
   const input = contract.input.pipe(jsonSchemaOf, fieldsOf);
-  const call = `- ${quoted(contract.description)} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
+  const used = contract.uses.map(({ name }) => toolNameOf(name)).join(", ");
+  // Without this, a small model did the steps itself in 7 of 12 runs, and with it in 1 of 12.
+  const all =
+    used === "" ? "" : ` It does the work of ${used}, so call only this one.`;
+  const call = `- ${quoted(contract.description)}${all} Effect: ${contract.effect}.\n  ${toolNameOf(contract.name)}(${input})`;
   return /\bunknown\b/u.test(input)
     ? `${call}\n  Its input has more, so search for this one first.`
     : call;

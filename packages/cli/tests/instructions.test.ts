@@ -197,3 +197,23 @@ test("show gives the code that imports an ability of Suco with all its errors", 
   );
   expect(contractOf(contractWith("mine", {}))).not.toHaveProperty("import");
 });
+
+test("an ability that uses others says that it does their work", () => {
+  class Release extends Ability("check-release", {
+    description: "Is it ready?",
+    effect: "reads",
+    input: {},
+    output: { ok: Schema.Boolean },
+    uses: [PingHost, WatchHosts],
+  }) {}
+  const text = instructionsFor([
+    contractWith("alone", {}),
+    { ...Release.contract, name: "laranja/check-release" },
+  ]);
+  expect(text.slice(text.indexOf(READY)).split("\n").slice(1)).toEqual([
+    "- Is it ready? It does the work of ping-host, watch-hosts, so call only this one. Effect: writes.",
+    "  laranja_check-release({})",
+    "- Does it pass? Ignore the rest. Effect: writes.",
+    "  alone({})",
+  ]);
+});
