@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import {
+  Cause,
   ConfigProvider,
   Effect,
+  Exit,
   Layer,
   Option,
   Redacted,
@@ -222,3 +224,63 @@ test("overlapping secrets, kept results, and pattern-checked fields redact safel
       );
     }),
   ));
+
+test("a hidden secret can break a rule of an ability above, and nothing else can", () =>
+  Effect.gen(function* () {
+    const Email = Schema.String.check(
+      Schema.isPattern(/^[a-z]+@shop\.example$/u),
+    );
+    const text = { text: Schema.String };
+    class Unknown extends Schema.TaggedError<Unknown>()("Unknown", {
+      email: Email,
+    }) {}
+    class Find extends Ability("find", {
+      description: "Find a person.",
+      effect: "reads",
+      input: text,
+      output: { email: Schema.String },
+      errors: [SecretMissing, Unknown],
+      secrets: { PERSON: "the name of a person" },
+    }) {}
+    class Ask extends Ability("ask", {
+      description: "Find a person, by the address.",
+      effect: "reads",
+      input: text,
+      output: { email: Email },
+      errors: [SecretMissing, Unknown],
+      uses: [Find],
+    }) {}
+    const FindLive = Find.live(
+      Effect.succeed(
+        Effect.fnUntraced(function* ({ text: how }, { secrets }) {
+          const email = `${Redacted.value(yield* secrets.PERSON)}@shop.example`;
+          if (how === "fail") {
+            return yield* Unknown.make({ email });
+          }
+          return { email: how === "wrong" ? "nobody" : email };
+        }),
+      ),
+    );
+    const AskLive = Ask.live(Find.pipe(Effect.map((find) => find)));
+    const layer = AskLive.layer.pipe(
+      Layer.provide(FindLive.layer),
+      Layer.provide(memoryStatesLayer),
+      Layer.provide(RunLog.layerNoop),
+      Layer.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { PERSON: "somebody" } }),
+        ),
+      ),
+    );
+    const ask = yield* Ask.pipe(Effect.provide(layer));
+    const email = "<redacted>@shop.example";
+    expect(yield* ask({ text: "ok" })).toEqual({ email });
+    expect(yield* Effect.flip(ask({ text: "fail" }))).toMatchObject({
+      _tag: "Unknown",
+      email,
+    });
+    const wrong = yield* Effect.exit(ask({ text: "wrong" }));
+    expect(Exit.isFailure(wrong) && Cause.squash(wrong.cause)).toMatchObject({
+      _tag: "AbilityContractViolation",
+    });
+  }).pipe(Effect.runPromise));

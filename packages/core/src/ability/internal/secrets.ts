@@ -46,6 +46,31 @@ export const checkedBefore = <A, Encoded>(
   );
 };
 
+/** What is in place of a secret. */
+const HIDDEN = "<redacted>";
+
+/**
+ * Do `check`, but let a value pass that breaks only rules, and has a hidden secret in it: an
+ * ability that this one uses has hidden it.
+ */
+export const unlessHidden = <A, Encoded, E>(
+  schema: Schema.Codec<A, Encoded>,
+  check: (value: A) => Effect.Effect<A, E>,
+) => {
+  const encode = Schema.encodeEffect(
+    Schema.fromJsonString(checkedBefore(schema)),
+  );
+  return (value: A) =>
+    check(value).pipe(
+      Effect.catch((issue) =>
+        encode(value).pipe(
+          Effect.filterOrFail((text) => text.includes(HIDDEN)),
+          Effect.mapBoth({ onFailure: () => issue, onSuccess: () => value }),
+        ),
+      ),
+    );
+};
+
 /** A shorter one can be a part of texts that have nothing to do with it. */
 const SHORTEST_HIDDEN = 8;
 
@@ -83,7 +108,7 @@ export function readSecrets(declared: SecretDeclarations = {}) {
 const replaceIn = (json: unknown, texts: ReadonlyArray<string>): unknown => {
   if (typeof json === "string") {
     return texts.reduce(
-      (text, secret) => text.replaceAll(secret, "<redacted>"),
+      (text, secret) => text.replaceAll(secret, HIDDEN),
       json,
     );
   }

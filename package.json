@@ -22,6 +22,7 @@
     "./commands": "./packages/core/src/commands/index.ts",
     "./local": "./packages/local/src/index.ts",
     "./library": "./packages/library/src/index.ts",
+    "./workflows": "./packages/workflows/src/index.ts",
     "./alchemy": "./packages/alchemy/src/index.ts",
     "./files": "./providers/files/index.ts",
     "./history": "./providers/history/index.ts",

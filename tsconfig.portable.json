@@ -5,6 +5,7 @@
   "include": [
     "packages/core",
     "packages/alchemy",
+    "packages/workflows",
     "providers/history",
     "providers/linear"
   ],

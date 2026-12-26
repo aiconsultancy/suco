@@ -1,0 +1,689 @@
+import { expect, test } from "bun:test";
+import {
+  ConfigProvider,
+  Effect,
+  Layer,
+  Option,
+  Redacted,
+  Ref,
+  Schema,
+  Tracer,
+} from "effect";
+import { Ability, type AbilityImplementation, SecretMissing } from "suco";
+import { Catalogue } from "suco/catalogue";
+import { RunLog } from "suco/runs";
+import { readWorkflow, workflowAbility } from "../src/index.ts";
+
+class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {
+  reason: Schema.String,
+}) {}
+class Denied extends Schema.TaggedError<Denied>()("Denied", {
+  team: Schema.String,
+}) {}
+
+const Host = Schema.String.check(Schema.isPattern(/^[a-z][a-z.]*$/u));
+class Ping extends Ability("ping", {
+  description: "Does it answer?",
+  effect: "reads",
+  input: { host: Host, times: Schema.optionalKey(Schema.Int) },
+  output: { host: Host, up: Schema.Boolean, delay: Schema.Number },
+  errors: [Unavailable],
+}) {}
+const PingLive = Ping.live(
+  Effect.succeed(({ host }) =>
+    host.startsWith("broken")
+      ? Unavailable.make({ reason: `no route to ${host}` })
+      : Effect.succeed({ host, up: !host.startsWith("down"), delay: 5 }),
+  ),
+);
+class Report extends Ability("report", {
+  description: "Make sure that there is an issue.",
+  effect: "writes",
+  input: { team: Schema.Literals(["ENG", "OPS"]), title: Schema.String },
+  output: { issue: Schema.Struct({ id: Schema.String, title: Schema.String }) },
+  errors: [Denied, Unavailable],
+}) {}
+const ReportLive = Report.live(
+  Effect.succeed(({ team, title }) =>
+    title.includes("secret")
+      ? Denied.make({ team })
+      : Effect.succeed({ issue: { id: `${team}-1`, title } }),
+  ),
+);
+class ReadAny extends Ability("read-any", {
+  description: "Give what it gets.",
+  effect: "reads",
+  input: { json: Schema.Json },
+  output: { value: Schema.Json, note: Schema.optionalKey(Schema.String) },
+}) {}
+const ReadAnyLive = ReadAny.live(
+  Effect.succeed(({ json }) => Effect.succeed({ value: json })),
+);
+interface Tree {
+  readonly name: string;
+  readonly under: ReadonlyArray<Tree>;
+}
+const Tree: Schema.Codec<Tree> = Schema.Struct({
+  name: Schema.String,
+  under: Schema.Array(Schema.suspend(() => Tree)),
+});
+const Numbered = Schema.Struct({ id: Schema.Number });
+class Grow extends Ability("grow", {
+  description: "Put a tree below a new one.",
+  effect: "reads",
+  input: {
+    tree: Schema.optionalKey(Tree),
+    names: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    size: Schema.optionalKey(
+      Schema.Struct({
+        // A text is good for the first, and never for the second.
+        wide: Schema.Union([Numbered, Schema.Struct({ id: Schema.String })]),
+        high: Numbered,
+      }),
+    ),
+  },
+  output: {
+    tree: Tree,
+    sizes: Schema.Array(Schema.String),
+    label: Schema.Struct({ id: Schema.String }),
+    counts: Schema.Record(Schema.String, Schema.Number),
+  },
+}) {}
+const GrowLive = Grow.live(
+  Effect.succeed(({ tree }) =>
+    Effect.succeed({
+      tree: { name: "top", under: tree ? [tree] : [] },
+      sizes: [],
+      label: { id: "a" },
+      counts: { host: 1 },
+    }),
+  ),
+);
+const LIVE = [PingLive, ReportLive, ReadAnyLive, GrowLive];
+
+const made = (
+  text: string,
+  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
+) =>
+  readWorkflow(text, "yaml").pipe(
+    Effect.flatMap((file) => workflowAbility("flow", file, abilities)),
+  );
+
+/** Run a workflow as an agent does, and get its output or its error as JSON. */
+const run = (
+  text: string,
+  input: unknown = {},
+  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
+) =>
+  Effect.gen(function* () {
+    const flow = yield* made(text, abilities);
+    return yield* Catalogue.use(({ get }) => get("flow")).pipe(
+      Effect.flatMap(({ invoke }) => invoke(input)),
+      Effect.catchTag("AbilityFailed", ({ error }) => Effect.succeed(error)),
+      Effect.provide(
+        Catalogue.layer([...abilities, flow]).pipe(
+          Layer.provide(RunLog.layerNoop),
+        ),
+      ),
+    );
+  });
+
+const DOWN_HOSTS = `
+description: Which hosts are down? Makes sure that each of them has an issue.
+input:
+  team: { type: string, enum: [ENG, OPS] }
+  hosts: { type: array, items: { type: string } }
+steps:
+  - id: checks
+    each: { $from: input.hosts }
+    as: host
+    steps:
+      - id: ping
+        run: ping
+        with: { host: { $from: host } }
+      - id: report
+        match: { $from: ping }
+        cases:
+          - matches: { up: false }
+            steps:
+              - id: ensure
+                run: report
+                with:
+                  team: { $from: input.team }
+                  title: { $text: ["Host ", { $from: host }, " does not answer"] }
+                catch:
+                  Denied: { output: { denied: { $from: error.team } } }
+            output:
+              host: { $from: host }
+              issue: { $from: ensure.issue.id }
+              denied: { $from: ensure.denied }
+        else: skip
+    output: { $from: report }
+output:
+  down: { $from: checks }
+`;
+
+test("a workflow loops, branches, catches, and has a contract of its own", () =>
+  Effect.gen(function* () {
+    const hosts = ["shop", "down", "down.secret"];
+    const input = { team: "ENG", hosts };
+    expect(yield* run(DOWN_HOSTS, input)).toEqual({
+      down: [
+        { host: "down", issue: "ENG-1" },
+        { host: "down.secret", denied: "ENG" },
+      ],
+    });
+    // What nobody caught is the error of the ability. The check could not know the last one.
+    expect(yield* run(DOWN_HOSTS, { team: "ENG", hosts: ["broken"] })).toEqual({
+      _tag: "Unavailable",
+      reason: "no route to broken",
+    });
+    expect(
+      yield* run(DOWN_HOSTS, { team: "ENG", hosts: ["shop", "-f"] }),
+    ).toMatchObject({ _tag: "StepRefused", step: "checks[1]/ping" });
+    const wrong = yield* Effect.flip(run(DOWN_HOSTS, { team: "X", hosts }));
+    expect(wrong).toMatchObject({ _tag: "InvalidAbilityInput" });
+
+    const { contract } = yield* made(DOWN_HOSTS);
+    expect(contract).toMatchObject({ name: "flow", effect: "writes" });
+    expect(contract.uses.map(({ name }) => name)).toEqual(["ping", "report"]);
+    expect(contract.errors.map(({ identifier }) => identifier)).toEqual([
+      "Unavailable",
+      "StepRefused",
+    ]);
+    const text = { type: "string" };
+    expect(Schema.toJsonSchemaDocument(contract.output).schema).toMatchObject({
+      required: ["down"],
+      properties: {
+        down: {
+          items: {
+            required: ["host"],
+            properties: { host: text, issue: text, denied: text },
+          },
+        },
+      },
+    });
+  }).pipe(Effect.runPromise));
+
+const given = { host: "a", hosts: [] };
+const flowOf = (steps: string, output = "{}") =>
+  `description: Test.
+input:
+  host: { type: string }
+  hosts: { type: array, items: { type: string } }
+  count: { type: integer, default: 3 }
+steps: ${steps}
+output: ${output}
+`;
+const PING = "{ id: ping, run: ping, with: { host: { $from: input.host } } }";
+const matching = (matches: string, of = "ping") =>
+  `[${PING}, { id: m, match: { $from: ${of} }, cases: [{ matches: ${matches}, output: yes }], else: { output: no } }]`;
+
+test.each([
+  ["[{ id: a, run: nope }]", "{}", 'steps[0].run: there is no ability "nope"'],
+  ["[{ id: a, run: ping }]", "{}", 'steps[0].with: ping needs "host"'],
+  [
+    "[{ id: a, run: ping, with: { host: a, hots: b } }]",
+    "{}",
+    "steps[0].with.hots: ping has no such input, only host, times",
+  ],
+  [
+    "[{ id: a, run: ping, with: { host: -bad } }]",
+    "{}",
+    "steps[0].with.host: Expected a string matching",
+  ],
+  [
+    "[{ id: a, run: ping, with: { host: { $from: input.count } } }]",
+    "{}",
+    "steps[0].with.host: a number is not a text",
+  ],
+  [
+    "[{ id: a, run: report, with: { team: { $from: input.host }, title: a } }]",
+    "{}",
+    'steps[0].with.team: a text is not "ENG" or "OPS"',
+  ],
+  [
+    "[{ id: a, run: ping, with: { host: { $from: later.host } } }]",
+    "{}",
+    'steps[0].with.host: there is no "later" before this, only input',
+  ],
+  [
+    `[${PING}]`,
+    "{ a: { $from: ping.nope } }",
+    'output.a: an object has no field "nope"',
+  ],
+  [
+    `[${PING}, ${PING}]`,
+    "{}",
+    'steps[1].id: there is already something with the name "ping"',
+  ],
+  [`[{ id: input, each: [1], as: x }]`, "{}", "steps[0].id: there is already"],
+  [`[{ id: a, each: [1], as: error }]`, "{}", "steps[0].as: there is already"],
+  [
+    "[{ id: a, each: { $from: input.host }, as: x }]",
+    "{}",
+    "steps[0].each: a text is not a list",
+  ],
+  [
+    "[{ id: a, run: ping, with: { host: a }, catch: { Oops: {} } }]",
+    "{}",
+    "steps[0].catch.Oops: ping has no such error, only Unavailable",
+  ],
+  [
+    "[{ id: a, run: read-any, with: { json: 1 } }, { id: b, run: ping, with: { host: { $from: a.note } } }]",
+    "{}",
+    "steps[1].with.host: it can be missing",
+  ],
+  [
+    `[${PING}, { id: m, match: { $from: ping.up }, cases: [{ matches: true, output: a }], else: skip }, { id: b, run: ping, with: { host: { $from: m } } }]`,
+    "{}",
+    "steps[2].with.host: it can be missing",
+  ],
+  [
+    `[${PING}]`,
+    "{ a: { $text: [{ $from: ping }] } }",
+    "output.a.$text[0]: an object cannot be a part of a text",
+  ],
+  [`[${PING}]`, "{ a: { $form: ping } }", "output.a: Suco does not know $form"],
+  [
+    `[${PING}]`,
+    "{ a: { $from: ping, b: 1 } }",
+    "output.a: $from must be alone",
+  ],
+  ["[{ id: a, each: [1], as: x }]", "{ a: { $from: a } }", ""],
+  [
+    "[{ id: m, match: 1, cases: [{ matches: 1 }], else: skip }]",
+    "{ a: { $from: m } }",
+    'output.a: "m" never has a value',
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { tree: { $from: a.tree } } }]",
+    "{}",
+    "",
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { tree: { name: 1, under: { $from: a.tree.under } } } }]",
+    "{}",
+    'steps[1].with.tree: "name": 1 is not a text',
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { tree: { name: a, under: { $from: a.sizes } } } }]",
+    "{}",
+    'steps[1].with.tree: "under": a text is not an object',
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { size: { wide: { $from: a.label }, high: { $from: a.label } } } }]",
+    "{}",
+    'steps[1].with.size: "high": "id": a text is not a number',
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { names: { $from: a.counts } } }]",
+    "{}",
+    "steps[1].with.names: a number is not a text",
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { tree: { $from: a.counts } } }]",
+    "{}",
+    'steps[1].with.tree: "name": a number is not a text',
+  ],
+  [
+    "[{ id: a, run: grow, with: { size: { wide: { id: 1 }, high: { id: 1, x: 1 } } } }]",
+    "{}",
+    "steps[0].with.size: Expected no excess property",
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { names: { $from: a.label } } }]",
+    "{}",
+    "",
+  ],
+  [
+    "[{ id: a, run: read-any, with: { json: 1 } }, { id: b, run: grow, with: { names: { $from: a } } }]",
+    "{}",
+    "",
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { size: { wide: { $from: a.label } } } }]",
+    "{}",
+    'steps[1].with.size: "high" is or can be missing',
+  ],
+  [
+    "[{ id: a, run: grow }, { id: b, run: grow, with: { size: { wide: { $from: a.label }, high: { id: 1 }, deep: 1 } } }]",
+    "{}",
+    'steps[1].with.size: there is no field "deep"',
+  ],
+  [
+    matching("{ up: yes }"),
+    "{}",
+    'steps[1].cases[0].matches: "up": true or false is never "yes"',
+  ],
+  [
+    matching("{ pu: true }"),
+    "{}",
+    'steps[1].cases[0].matches: there is no field "pu"',
+  ],
+  [
+    matching("{ delay: { $less: 1 } }"),
+    "{}",
+    "Suco does not know $less, only $in",
+  ],
+  [matching("{ delay: { $lt: [1] } }"), "{}", "$lt needs a number or a text"],
+  [matching("{ delay: { $lt: a } }"), "{}", 'a number is never "a"'],
+  [matching("{ delay: { $in: [] } }"), "{}", "$in needs a list"],
+  [matching("{ delay: { $exists: 1 } }"), "{}", "$exists needs true or false"],
+  [matching("{ $lt: 1, delay: 1 }"), "{}", "$lt cannot be beside a field"],
+])("Suco refuses %s with %s", (steps, output, problem) =>
+  Effect.gen(function* () {
+    const problems = yield* made(flowOf(steps, output)).pipe(
+      Effect.as([]),
+      Effect.catchTag("WorkflowInvalid", (error) =>
+        Effect.succeed(error.problems),
+      ),
+    );
+    if (problem === "") {
+      expect(problems).toEqual([]);
+    } else {
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toContain(problem);
+    }
+  }).pipe(Effect.runPromise),
+);
+
+test.each([
+  ["{ up: true }", true],
+  ["{ up: false }", false],
+  ["{ up: { $not: false }, delay: 5 }", true],
+  ["{ host: { $from: input.host } }", true],
+  ['{ host: { $text: ["sh", "op"] } }', true],
+  ["{ host: { $in: [a, { $from: input.host }] } }", true],
+  ["{ host: { $in: [a, b] } }", false],
+  ["{ delay: { $gte: 5, $lt: 6 } }", true],
+  ["{ delay: { $gt: 5 } }", false],
+  ["{ delay: { $lt: 5 } }", false],
+  ["{ delay: { $lte: 4 } }", false],
+  ["{ host: { $gt: a, $lt: z } }", true],
+  ["{ host: { $exists: true } }", true],
+  ["{ host: { $exists: false } }", false],
+  ["{ delay: { $gt: { $from: input.count } } }", true],
+])("the condition %s is %p", (matches, expected) =>
+  run(flowOf(matching(matches), "{ is: { $from: m } }"), {
+    host: "shop",
+    hosts: [],
+  }).pipe(
+    Effect.map((output) => {
+      expect(output).toEqual({ is: expected ? "yes" : "no" });
+    }),
+    Effect.runPromise,
+  ),
+);
+
+test("a value from outside is never read as a part of the file", () =>
+  Effect.gen(function* () {
+    const tricky = { $from: "input.host", $$b: ["{{x}}", { $text: ["a"] }] };
+    const text = `
+description: Test.
+input:
+  any: { type: object }
+  host: { type: string, default: unseen }
+steps:
+  - { id: read, run: read-any, with: { json: { $from: input.any } } }
+  - { id: data, run: read-any, with: { json: { $$from: a, b: [1, null, true] } } }
+  - id: list
+    each: { $from: read.value.list }
+    as: one
+    output: { $from: one }
+output:
+  value: { $from: read.value }
+  data: { $from: data.value }
+  list: { $from: list }
+`;
+    const any = { ...tricky, list: [1, "a"] };
+    expect(yield* run(text, { any })).toEqual({
+      value: any,
+      data: { $from: "a", b: [1, null, true] },
+      list: [1, "a"],
+    });
+    // What Suco does not know before can be missing in the output, and nowhere else.
+    const read = "{ id: read, run: read-any, with: { json: { a: 1 } } }";
+    const inOutput =
+      "{ x: { $from: read.value.x }, a: { $from: read.value.a } }";
+    const texts =
+      "{ t: { $text: [{ $from: read.value }] }, l: [{ $from: read.value.x }] }";
+    const inText =
+      "{ id: b, run: ping, with: { host: { $text: [{ $from: read.value.x }] } } }";
+    expect(yield* run(flowOf(`[${read}]`, inOutput), given)).toEqual({ a: 1 });
+    expect(yield* run(flowOf(`[${read}]`, texts), given)).toEqual({});
+    expect(yield* run(flowOf(`[${read}, ${inText}]`), given)).toMatchObject({
+      _tag: "StepRefused",
+      step: "b",
+    });
+    // Each object has this, and nobody gave it.
+    const own = "{ x: { $from: read.value.constructor } }";
+    expect(yield* run(flowOf(`[${read}]`, own), given)).toEqual({});
+    // Nobody knew before that this is no list.
+    expect(yield* run(text, { any: { list: 5 } })).toEqual({
+      _tag: "StepRefused",
+      step: "list",
+      reason: "each needs a list",
+    });
+  }).pipe(Effect.runPromise));
+
+test("what writes comes to its end if a step beside it fails", () =>
+  Effect.gen(function* () {
+    const log = yield* Ref.make<ReadonlyArray<string>>([]);
+    const slow = (name: string, effect: "reads" | "writes") => {
+      class Slow extends Ability(name, {
+        description: "Takes its time.",
+        effect,
+        input: { id: Schema.Int },
+        output: {},
+        errors: [Denied],
+      }) {}
+      return Slow.live(
+        Effect.succeed(({ id }) =>
+          id === 0
+            ? Effect.sleep("20 millis").pipe(
+                Effect.andThen(Denied.make({ team: "x" })),
+              )
+            : Effect.sleep("60 millis").pipe(
+                Effect.andThen(
+                  Ref.update(log, (all) => [...all, `${name}${id}`]),
+                ),
+                Effect.as({}),
+              ),
+        ),
+      );
+    };
+    const abilities = [slow("read", "reads"), slow("write", "writes")];
+    const text = (name: string) => `
+description: Test.
+steps:
+  - id: all
+    each: [0, 1, 2, 3]
+    as: one
+    atOnce: 2
+    steps: [{ id: a, run: ${name}, with: { id: { $from: one } } }]
+output: {}
+`;
+    for (const name of ["read", "write"]) {
+      expect(yield* run(text(name), {}, abilities)).toMatchObject({
+        _tag: "Denied",
+      });
+    }
+    yield* Effect.sleep("150 millis");
+    // The second was on its way. The third and the fourth never started.
+    expect(yield* Ref.get(log)).toEqual(["write1"]);
+  }).pipe(Effect.runPromise));
+
+test("a workflow uses a workflow, and the text of the file must be right", () =>
+  Effect.gen(function* () {
+    const inner = yield* readWorkflow(DOWN_HOSTS, "yaml").pipe(
+      Effect.flatMap((file) => workflowAbility("down-hosts", file, LIVE)),
+    );
+    const outer = `{
+  // Comments and a last comma are good.
+  "description": "Test.",
+  "input": { "host": { "type": "string" } },
+  "steps": [{ "id": "down", "run": "down-hosts", "with": { "team": "OPS", "hosts": [{ "$from": "input.host" }] } }],
+  "output": { "$from": "down" },
+}`;
+    const file = yield* readWorkflow(outer, "jsonc");
+    const flow = yield* workflowAbility("flow", file, [...LIVE, inner]);
+    expect(flow.contract).toMatchObject({ effect: "writes" });
+    const { invoke } = yield* Catalogue.use(({ get }) => get("flow")).pipe(
+      Effect.provide(
+        Catalogue.layer([...LIVE, inner, flow]).pipe(
+          Layer.provide(RunLog.layerNoop),
+        ),
+      ),
+    );
+    expect(yield* invoke({ host: "down" })).toEqual({
+      down: [{ host: "down", issue: "OPS-1" }],
+    });
+
+    for (const [text, problem] of [
+      ["a: 1\na: 2", "Duplicate key"],
+      ["description: a\nsteps: []\noutput: {}", '["steps"]'],
+      [flowOf("[{ id: a, run: ping, wiht: {} }]"), "wiht"],
+      [flowOf("[{ id: a.b, run: ping }]"), "Expected letters"],
+      ["description: a\ninput: { a: { type: strin } }", "strin"],
+    ] as const) {
+      const { problems } = yield* Effect.flip(readWorkflow(text, "yaml"));
+      expect(problems.join("\n")).toContain(problem);
+    }
+    const typedInput = `
+description: Test.
+input:
+  at: { type: object, properties: { x: { type: integer }, y: { type: integer } }, required: [x], default: { x: 1 } }
+steps: [{ id: a, run: read-any, with: { json: { $from: input.at } } }]
+output: { at: { $from: a.value } }
+`;
+    expect(yield* run(typedInput)).toEqual({ at: { x: 1 } });
+    expect(yield* run(typedInput, { at: { x: 2, y: 3 } })).toEqual({
+      at: { x: 2, y: 3 },
+    });
+    expect(
+      yield* Effect.flip(run(typedInput, { at: { x: 2, z: 3 } })),
+    ).toMatchObject({ _tag: "InvalidAbilityInput" });
+    const badDefault = yield* Effect.flip(
+      made(
+        "description: a\ninput: { a: { type: integer, default: x }, b: { type: string, pattern: '(' } }\nsteps: [{ id: a, run: ping, with: { host: a } }]\noutput: {}",
+      ),
+    );
+    expect(badDefault.problems).toHaveLength(2);
+    expect(Option.fromNullishOr(badDefault.problems[0]).toString()).toContain(
+      "input.a.default",
+    );
+  }).pipe(Effect.runPromise));
+
+test("two errors of one name need a catch", () =>
+  Effect.gen(function* () {
+    class Other extends Schema.TaggedError<Other>()("Denied", {
+      code: Schema.Int,
+    }) {}
+    class Refuse extends Ability("refuse", {
+      description: "Always fails.",
+      effect: "reads",
+      input: {},
+      output: {},
+      errors: [Other],
+    }) {}
+    const abilities = [
+      Refuse.live(Effect.succeed(() => Other.make({ code: 42 }))),
+      ReportLive,
+    ];
+    const text = (caught: string) => `
+description: Test.
+steps:
+  - { id: a, run: refuse, catch: ${caught} }
+  - { id: b, run: report, with: { team: ENG, title: a secret } }
+output: { code: { $from: a.code } }
+`;
+    const code = "{ Denied: { output: { code: { $from: error.code } } } }";
+    const refused = yield* Effect.flip(made(text("{}"), abilities));
+    expect(refused.problems).toContain(
+      "steps[1]: an earlier step has another error with the name Denied, so catch one of them",
+    );
+    expect(yield* run(text(code), {}, abilities)).toEqual({
+      _tag: "Denied",
+      team: "ENG",
+    });
+  }).pipe(Effect.runPromise));
+
+test("a step that hangs can be stopped, and each step has its place in the trace", () =>
+  Effect.gen(function* () {
+    class Hang extends Ability("hang", {
+      description: "Never ends.",
+      effect: "writes",
+      input: {},
+      output: {},
+    }) {}
+    const HangLive = Hang.live(Effect.succeed(() => Effect.never));
+    const stopped = yield* run(flowOf("[{ id: a, run: hang }]"), given, [
+      HangLive,
+    ]).pipe(Effect.timeoutOption("50 millis"));
+    expect(Option.isNone(stopped)).toBe(true);
+
+    const places: Array<unknown> = [];
+    const native = yield* Effect.tracer;
+    const tracer = Tracer.make({
+      span: (options) => {
+        const made = native.span(options);
+        const end = made.end.bind(made);
+        made.end = (time, exit) => {
+          if (made.name.startsWith("execute_tool")) {
+            places.push(made.attributes.get("suco.step"));
+          }
+          end(time, exit);
+        };
+        return made;
+      },
+    });
+    yield* run(DOWN_HOSTS, { team: "ENG", hosts: ["shop", "down"] }).pipe(
+      Effect.withTracer(tracer),
+    );
+    expect(places).toEqual([
+      "checks[0]/ping",
+      "checks[1]/ping",
+      "checks[1]/report/ensure",
+      undefined,
+    ]);
+  }).pipe(Effect.runPromise));
+
+test("a hidden secret breaks no rule in a workflow", () =>
+  Effect.gen(function* () {
+    const Email = Schema.String.check(Schema.isPattern(/^[a-z]+@shop$/u));
+    class NotInvited extends Schema.TaggedError<NotInvited>()("NotInvited", {
+      email: Email,
+    }) {}
+    class Invite extends Ability("invite", {
+      description: "Invite the person of a secret.",
+      effect: "writes",
+      input: { fail: Schema.Boolean },
+      output: { email: Email },
+      errors: [SecretMissing, NotInvited],
+      secrets: { INVITE_NAME: "the name of a person" },
+    }) {}
+    const InviteLive = Invite.live(
+      Effect.succeed(
+        Effect.fnUntraced(function* ({ fail }, { secrets }) {
+          const name = yield* secrets.INVITE_NAME;
+          const email = `${Redacted.value(name)}@shop`;
+          return fail ? yield* NotInvited.make({ email }) : { email };
+        }),
+      ),
+    );
+    const text = `
+description: Test.
+input: { fail: { type: boolean } }
+steps: [{ id: a, run: invite, with: { fail: { $from: input.fail } } }]
+output: { $from: a }
+`;
+    const email = "<redacted>@shop";
+    const env = { INVITE_NAME: "somebody" };
+    const invite = (fail: boolean) =>
+      run(text, { fail }, [InviteLive]).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
+      );
+    expect(yield* invite(false)).toEqual({ email });
+    expect(yield* invite(true)).toEqual({ _tag: "NotInvited", email });
+  }).pipe(Effect.runPromise));

@@ -1,0 +1,167 @@
+import { Equal, Option, type Schema, SchemaAST } from "effect";
+import {
+  choicesOf,
+  isOpen,
+  lookUp,
+  misfitOf,
+  nameOf,
+  type Typed,
+} from "./types.ts";
+import {
+  fieldOf,
+  isFields,
+  isKeyOfSuco,
+  isList,
+  type Known,
+  plainKey,
+  valueOf,
+} from "./values.ts";
+
+type Json = Schema.Json;
+type Found = Option.Option<Json>;
+
+const compare =
+  (holds: (order: number) => boolean) => (found: Found, wanted: Json) =>
+    Option.exists(found, (value) => {
+      if (typeof value === "number" && typeof wanted === "number") {
+        return holds(value - wanted);
+      }
+      return (
+        typeof value === "string" &&
+        typeof wanted === "string" &&
+        // The order of the characters is the same on each computer.
+        holds(Number(value > wanted) - Number(value < wanted))
+      );
+    });
+
+const COMPARE: Readonly<
+  Record<string, (found: Found, wanted: Json) => boolean>
+> = {
+  $lt: compare((order) => order < 0),
+  $lte: compare((order) => order <= 0),
+  $gt: compare((order) => order > 0),
+  $gte: compare((order) => order >= 0),
+};
+const OPERATORS = ["$in", "$not", "$exists", ...Object.keys(COMPARE)];
+
+/** Whether a condition has its value from an earlier step. */
+const isReference = (condition: Json) =>
+  isFields(condition) &&
+  (Object.hasOwn(condition, "$from") || Object.hasOwn(condition, "$text"));
+
+const operationHolds = (
+  found: Found,
+  operator: string,
+  wanted: Json,
+  known: Known,
+): boolean => {
+  switch (operator) {
+    case "$in":
+      return isList(wanted) && wanted.some((one) => holds(found, one, known));
+    case "$not":
+      return !holds(found, wanted, known);
+    case "$exists":
+      return Option.isSome(found) === wanted;
+    default:
+      return Option.exists(
+        valueOf(wanted, known),
+        (value) => COMPARE[operator]?.(found, value) === true,
+      );
+  }
+};
+
+/** Whether a condition of the file is true for a value. */
+export const holds = (found: Found, condition: Json, known: Known): boolean => {
+  if (!isFields(condition) || isReference(condition)) {
+    const wanted = valueOf(condition, known);
+    return Option.isSome(wanted) && Equal.equals(found, wanted);
+  }
+  return Object.entries(condition).every(([key, wanted]) =>
+    isKeyOfSuco(key)
+      ? operationHolds(found, key, wanted, known)
+      : holds(Option.flatMap(found, fieldOf(plainKey(key))), wanted, known),
+  );
+};
+
+/** How to get the type of a value in a condition. It says itself what is wrong there. */
+type TypeOf = (value: Json) => Typed;
+
+const problemOfOperation = (
+  it: Typed,
+  operator: string,
+  wanted: Json,
+  typeOf: TypeOf,
+): string | undefined => {
+  switch (operator) {
+    case "$in": {
+      if (!isList(wanted) || wanted.length === 0) {
+        return "$in needs a list";
+      }
+      const problems = wanted.map((one) => problemOf(it, one, typeOf));
+      return problems.includes(undefined) ? undefined : problems[0];
+    }
+    case "$not":
+      return problemOf(it, wanted, typeOf);
+    case "$exists":
+      return typeof wanted === "boolean"
+        ? undefined
+        : "$exists needs true or false";
+    default: {
+      const { ast } = typeOf(wanted);
+      const isOrdered = choicesOf(ast).some(
+        (one) =>
+          isOpen(one) ||
+          misfitOf(one, SchemaAST.string) === undefined ||
+          misfitOf(one, SchemaAST.number) === undefined,
+      );
+      return isOrdered
+        ? canBe(it, ast)
+        : `${operator} needs a number or a text`;
+    }
+  }
+};
+
+const canBe = ({ ast }: Typed, wanted: SchemaAST.AST) =>
+  choicesOf(ast).some((one) =>
+    choicesOf(wanted).some(
+      (other) =>
+        misfitOf(one, other) === undefined ||
+        misfitOf(other, one) === undefined,
+    ),
+  )
+    ? undefined
+    : `${nameOf(ast)} is never ${nameOf(wanted)}`;
+
+/** Why a condition has no meaning for a value of this type, or can never be true, if so. */
+export const problemOf = (
+  it: Typed,
+  condition: Json,
+  typeOf: TypeOf,
+): string | undefined => {
+  if (!isFields(condition) || isReference(condition)) {
+    return canBe(it, typeOf(condition).ast);
+  }
+  const keys = Object.keys(condition);
+  const ofSuco = keys.filter(isKeyOfSuco);
+  const unknown = ofSuco.find((key) => !OPERATORS.includes(key));
+  if (unknown !== undefined) {
+    return `Suco does not know ${unknown}, only ${OPERATORS.join(", ")}`;
+  }
+  if (ofSuco.length > 0 && ofSuco.length < keys.length) {
+    return `${ofSuco.join(", ")} cannot be beside a field`;
+  }
+  for (const [key, wanted] of Object.entries(condition)) {
+    const name = plainKey(key);
+    const field = isKeyOfSuco(key) ? it : lookUp(it, name);
+    if (field === undefined) {
+      return `there is no field "${name}"`;
+    }
+    const problem = isKeyOfSuco(key)
+      ? problemOfOperation(it, key, wanted, typeOf)
+      : problemOf(field, wanted, typeOf);
+    if (problem !== undefined) {
+      return isKeyOfSuco(key) ? problem : `"${name}": ${problem}`;
+    }
+  }
+  return undefined;
+};

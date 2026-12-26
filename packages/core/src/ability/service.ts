@@ -23,6 +23,7 @@ import { type KeptResult, resultsOf } from "./internal/results.ts";
 import {
   type AbilitySecrets,
   checkedBefore,
+  unlessHidden,
   hideSecrets,
   readSecrets,
   type SecretDeclarations,
@@ -62,7 +63,7 @@ export interface AbilityContract<
   readonly uses: ReadonlyArray<AbilityContract>;
   readonly input: Input;
   readonly output: Output;
-  readonly errors: ReadonlyArray<Schema.Top & { readonly identifier: string }>;
+  readonly errors: ReadonlyArray<TaggedError>;
   /** All of `errors`, as one Schema. */
   readonly error: Failure;
   /** What it remembers between calls. */
@@ -371,9 +372,15 @@ export const Ability = <
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
 
   const checkInput = Schema.decodeUnknownEffect(Schema.toType(input));
-  const checkOutput = Schema.decodeUnknownEffect(Schema.toType(output));
+  const checkOutput = unlessHidden(
+    output,
+    Schema.decodeUnknownEffect(Schema.toType(output)),
+  );
   // Decoding accepts an error class instance without a look at its fields.
-  const checkError = Schema.encodeUnknownEffect(error);
+  const encodeStrictly = Schema.encodeUnknownEffect(error);
+  const checkError = unlessHidden(error, (failure) =>
+    encodeStrictly(failure).pipe(Effect.as(failure)),
+  );
 
   // A misspelt optional field would have no effect, and nobody would notice.
   const decodeInput = Schema.decodeUnknownEffect(Schema.toCodecJson(input), {
