@@ -1,29 +1,7 @@
-import { Effect, Option, Schema, SchemaGetter } from "effect";
-
-/** Perl gives null for what it does not know. Here, the field is then not there. */
-const optional = <S extends Schema.Top>(schema: S) =>
-  schema.pipe(
-    Schema.NullOr,
-    Schema.optionalKey,
-    Schema.decodeTo(schema.pipe(Schema.toType, Schema.optionalKey), {
-      decode: SchemaGetter.transformOptional(
-        Option.filter((value) => value !== null),
-      ),
-      encode: SchemaGetter.passthrough({ strict: false }),
-    }),
-  );
-
-/** Perl gives a number as text if something has used it as text before. */
-const Num = Schema.Union([Schema.Finite, Schema.FiniteFromString]);
-const Int = Num.check(Schema.isInt());
+import { Effect, Schema } from "effect";
+import { Flag, Int, NodeName, Num, optional } from "../../client/index.ts";
 
 /** The names of the API are from its documentation, https://pve.proxmox.com/pve-docs/api-viewer. */
-
-/** Perl gives 1 or "1" for a yes, and newer versions give true. */
-export const Flag = Schema.Union([
-  Schema.Boolean,
-  Schema.Literals([0, 1, "0", "1", ""]),
-]);
 
 /** One of `/cluster/status`. */
 const Status = Schema.Struct({
@@ -36,10 +14,7 @@ const Status = Schema.Struct({
 /** One of `/cluster/resources`. */
 export const Resource = Schema.Struct({
   type: Schema.String,
-  // It goes into a script.
-  node: optional(
-    Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9.-]*$/u)),
-  ),
+  node: optional(NodeName),
   name: optional(Schema.String),
   status: optional(Schema.String),
   vmid: optional(Int),

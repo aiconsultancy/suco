@@ -1,13 +1,12 @@
-import { Effect, Schema } from "effect";
-import { makeRunOnHost } from "suco/hosts";
-import { ProxmoxFailed, ReadProxmoxInventory } from "./contract.ts";
-import { Addresses, Cluster, type Flag, Resource } from "./replies.ts";
+import { Effect } from "effect";
+import { isYes, makeAskProxmox } from "../../client/index.ts";
+import { ReadProxmoxInventory } from "./contract.ts";
+import { Addresses, Cluster, Resource } from "./replies.ts";
 
-const READ_CLUSTER = `set -e
-printf '{"status":'
-pvesh get /cluster/status --output-format json
+const READ_CLUSTER = `printf '{"status":'
+ask get /cluster/status --output-format json
 printf ',"resources":'
-pvesh get /cluster/resources --output-format json
+ask get /cluster/resources --output-format json
 printf '}'
 `;
 
@@ -17,8 +16,7 @@ const AT_ONCE = 4;
 /** Ask each guest, some at the same time. One that does not answer gives null. */
 const readAddresses = (
   paths: ReadonlyArray<readonly [number, string]>,
-) => `set -e
-d=$(mktemp -d)
+) => `d=$(mktemp -d)
 trap 'rm -rf "$d"' EXIT
 trap 'exit 129' HUP INT TERM
 export d
@@ -35,8 +33,6 @@ for f in "$d"/*; do
 done
 printf ']'
 `;
-
-const isYes = (flag: typeof Flag.Type = false) => Number(flag) === 1;
 
 type Resource = typeof Resource.Type;
 const isGuest = ({ type }: Resource) => type === "qemu" || type === "lxc";
@@ -66,32 +62,10 @@ const addressesIn = (found: (typeof Addresses.Type)[number]["found"]) => {
 
 export const ReadProxmoxInventoryLive = ReadProxmoxInventory.live(
   Effect.gen(function* () {
-    const runOnHost = yield* makeRunOnHost;
+    const askProxmox = yield* makeAskProxmox;
 
-    return Effect.fn(function* ({ sudo = false, addresses = false, ...given }) {
-      const host = { ...given, name: given.address };
-      const failed = (reason: string) =>
-        ProxmoxFailed.make({ address: given.address, reason });
-      const ask = Effect.fnUntraced(function* <A>(
-        script: string,
-        reply: Schema.Codec<A, string>,
-      ) {
-        const { ok, stdout, stderr, problem } = yield* runOnHost(host, {
-          script,
-          sudo,
-          timeoutSeconds: 120,
-        });
-        if (!ok) {
-          return yield* failed(
-            [problem, stderr.trim()].filter(Boolean).join(": ") ||
-              "pvesh failed",
-          );
-        }
-        return yield* Schema.decodeEffect(reply)(stdout).pipe(
-          Effect.mapError(({ message }) => failed(message)),
-        );
-      });
-
+    return Effect.fn(function* ({ addresses = false, ...given }) {
+      const ask = askProxmox(given);
       const { status, resources } = yield* ask(READ_CLUSTER, Cluster);
       const cluster = status.find(({ type }) => type === "cluster");
       const guests = resources.filter(isGuest);
