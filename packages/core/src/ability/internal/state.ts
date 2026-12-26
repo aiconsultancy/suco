@@ -4,6 +4,7 @@ import {
   type StateScope,
   StateUnavailable,
 } from "../../state/service.ts";
+import { jsonOf } from "./json.ts";
 
 /** What an ability can do with its own state. */
 export interface AbilityState<S> {
@@ -37,7 +38,7 @@ export const connectState = <S, Encoded>(
   }
   const { schema, initial, scope } = declared;
   const slot = states.slot(ability, scope);
-  const json = Schema.toCodecJson(schema);
+  const json = jsonOf(schema);
   const decode = (stored: Option.Option<unknown>) =>
     Option.match(stored, {
       onNone: () => Effect.succeed(initial),

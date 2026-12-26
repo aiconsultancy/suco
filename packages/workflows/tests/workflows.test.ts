@@ -9,7 +9,12 @@ import {
   Schema,
   Tracer,
 } from "effect";
-import { Ability, type AbilityImplementation, SecretMissing } from "suco";
+import {
+  Ability,
+  type AbilityImplementation,
+  type AbilityKey,
+  SecretMissing,
+} from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { abilitiesIn, readWorkflow, workflowAbility } from "../src/index.ts";
@@ -101,20 +106,18 @@ const GrowLive = Grow.live(
 );
 const LIVE = [PingLive, ReportLive, ReadAnyLive, GrowLive];
 
-const made = (
-  text: string,
-  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
-) =>
+/** Some can be workflows, which have any name. */
+type Abilities = ReadonlyArray<
+  AbilityImplementation<never, AbilityKey<string> | RunLog>
+>;
+
+const made = (text: string, abilities: Abilities = LIVE) =>
   readWorkflow(text, "yaml").pipe(
     Effect.flatMap((file) => workflowAbility("flow", file, abilities)),
   );
 
 /** Run a workflow as an agent does, and get its output or its error as JSON. */
-const run = (
-  text: string,
-  input: unknown = {},
-  abilities: ReadonlyArray<AbilityImplementation<never, RunLog>> = LIVE,
-) =>
+const run = (text: string, input: unknown = {}, abilities: Abilities = LIVE) =>
   Effect.gen(function* () {
     const flow = yield* made(text, abilities);
     return yield* Catalogue.use(({ get }) => get("flow")).pipe(
@@ -205,6 +208,7 @@ test("a workflow loops, branches, catches, and has a contract of its own", () =>
     });
   }).pipe(Effect.runPromise));
 
+const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
 const given = { host: "a", hosts: [] };
 const flowOf = (steps: string, output = "{}") =>
   `description: Test.
@@ -773,3 +777,152 @@ test("Suco says what is wrong with a file that has no steps yet", () =>
       expect(problems.join("\n")).toMatch(expected);
     }
   }).pipe(Effect.runPromise));
+
+/** `report` gives an optional field with it, and `denied` is only in the other case. */
+const EITHER = `
+description: Test.
+input: { hosts: { type: array, items: { type: string } } }
+steps:
+  - id: all
+    each: { $from: input.hosts }
+    as: host
+    steps:
+      - { id: ping, run: ping, with: { host: { $from: host } } }
+      - { id: read, run: read-any, with: { json: 1 } }
+      - id: one
+        match: { $from: ping.up }
+        cases:
+          - matches: true
+            output: { host: { $from: host }, note: { $from: read.note } }
+        else: { output: { host: { $from: host }, denied: true, more: [{ a: 1 }, { b: 2 }] } }
+    output: { of: { $from: one } }
+output:
+  all: { $from: all }
+  mixed: [{ a: 1 }, { a: 1, b: { c: 1 } }, 5, [{ d: 1 }, { e: 1 }]]
+`;
+
+test("no field of an output is lost, also if another case has other fields", () =>
+  Effect.gen(function* () {
+    const input = { hosts: ["shop", "down"] };
+    const expected = {
+      all: [
+        { of: { host: "shop" } },
+        { of: { host: "down", denied: true, more: [{ a: 1 }, { b: 2 }] } },
+      ],
+      mixed: [{ a: 1 }, { a: 1, b: { c: 1 } }, 5, [{ d: 1 }, { e: 1 }]],
+    };
+    expect(yield* run(EITHER, input)).toEqual(expected);
+    const inner = yield* workflowAbility(
+      "inner",
+      yield* readWorkflow(EITHER, "yaml"),
+      LIVE,
+    );
+    const outer = `
+description: Test.
+input: { hosts: { type: array, items: { type: string } } }
+steps: [{ id: a, run: inner, with: { hosts: { $from: input.hosts } } }]
+output: { $from: a }
+`;
+    expect(yield* run(outer, input, [...LIVE, inner])).toEqual(expected);
+  }).pipe(Effect.runPromise));
+
+test("what an ability says about a choice stays as it is in another workflow", () =>
+  Effect.gen(function* () {
+    const Problem = Schema.Union([
+      Schema.Struct({
+        service: Schema.String,
+        ticket: Schema.optionalKey(Schema.String),
+      }),
+      Schema.Struct({ service: Schema.String, denied: Schema.Literal(true) }),
+    ]).annotate({ description: "One of two" });
+    const denied = { service: "s", denied: true } as const;
+    class Refused extends Schema.TaggedError<Refused>()("Refused", {
+      problem: Problem,
+    }) {}
+    class Give extends Ability("give", {
+      description: "Give a problem.",
+      effect: "reads",
+      input: {},
+      output: { problem: Problem },
+    }) {}
+    class Refuse extends Ability("refuse", {
+      description: "Refuse a problem.",
+      effect: "reads",
+      input: { problem: Problem },
+      output: {},
+      errors: [Refused],
+    }) {}
+    const given = [
+      Give.live(Effect.succeed(() => Effect.succeed({ problem: denied }))),
+      Refuse.live(
+        Effect.succeed(({ problem }) =>
+          // Without this, Effect loses the field when it makes the error.
+          Effect.fail(
+            Refused.make(
+              { problem },
+              { parseOptions: { onExcessProperty: "error" } },
+            ),
+          ),
+        ),
+      ),
+    ];
+    const inner = yield* workflowAbility(
+      "inner",
+      yield* readWorkflow(
+        "description: a\nsteps: [{ id: g, run: give }]\noutput: { problem: { $from: g.problem } }",
+        "yaml",
+      ),
+      given,
+    );
+    const jsonOf = (schema: Schema.Top) =>
+      Schema.toJsonSchemaDocument(schema).schema;
+    expect(jsonOf(inner.contract.output)).toEqual(jsonOf(Give.contract.output));
+    const refusing = yield* workflowAbility(
+      "refusing",
+      yield* readWorkflow(
+        "description: a\nsteps: [{ id: i, run: inner }, { id: r, run: refuse, with: { problem: { $from: i.problem } } }]\noutput: {}",
+        "yaml",
+      ),
+      [...given, inner],
+    );
+    const caught = `
+description: Test.
+steps: [{ id: a, run: refusing, catch: { Refused: { output: { $from: error.problem } } } }]
+output: { got: { $from: a } }
+`;
+    expect(yield* run(caught, {}, [...given, inner, refusing])).toEqual({
+      got: denied,
+    });
+  }).pipe(Effect.runPromise));
+
+test.each<readonly [Schema.Json, Schema.Json]>([
+  [{ a: 1 }, { a: 1, b: 2 }],
+  [{}, { a: 1 }],
+  [[{ a: 1 }], [{ a: 1, b: 2 }]],
+  [{ a: [{ b: 1 }] }, { a: [{ b: 1, c: 1 }] }],
+  [[[{ a: 1 }]], [[{ a: 1, b: 1 }], 5]],
+  [{ a: { b: null } }, { a: { b: null, c: [] } }],
+  [
+    { kind: "x", a: 1 },
+    { kind: "y", a: { b: 1 } },
+  ],
+])("a case gives all of its output, %j or %j", (one, other) =>
+  Effect.gen(function* () {
+    // Effect takes the first that fits, so the order matters.
+    for (const [first, second] of [
+      [one, other],
+      [other, one],
+    ] as const) {
+      const text = (host: string) =>
+        run(
+          flowOf(
+            `[${PING}, { id: m, match: { $from: ping.up }, cases: [{ matches: true, output: ${encodeJson(first)} }], else: { output: ${encodeJson(second)} } }]`,
+            "{ got: { $from: m } }",
+          ),
+          { host, hosts: [] },
+        );
+      expect(yield* text("shop")).toEqual({ got: first });
+      expect(yield* text("down")).toEqual({ got: second });
+    }
+  }).pipe(Effect.runPromise),
+);
