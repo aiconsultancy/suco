@@ -125,7 +125,8 @@ test(
           "a.js": 'import "./gone.js"; import("https://example.com/y.js");',
           "sub/a.html": `<a href="b.html">x</a><a href="../../../package.json">x</a>
 <a href="/index.html">x</a><a href="../index.html#search">x</a><a href="..">x</a>
-<a href="//example.com/z">x</a><a href="%">x</a>`,
+<a href="//example.com/z">x</a><a href="%">x</a><a href="../fonts">x</a>
+<img src="../fonts/">`,
           "sub/a.css": `b { background: url(../favicon.svg), url(c.png) }`,
           "sub/a.js": 'import "//example.com/z.js"; import "../page.js";',
         });
@@ -148,9 +149,15 @@ test(
         ]) {
           expect(broken.stderr).toContain(`index.html: ${problem}`);
         }
-        for (const gone of ["b.html", "../../../package.json", "/index.html"]) {
+        for (const gone of [
+          "b.html",
+          "../../../package.json",
+          "/index.html",
+          "../fonts",
+        ]) {
           expect(broken.stderr).toContain(`sub/a.html: The link ${gone} leads`);
         }
+        expect(broken.stderr).toContain("sub/a.html: The file ../fonts/ is");
         for (const fine of [
           "favicon.svg",
           "style.css",

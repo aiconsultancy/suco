@@ -109,20 +109,26 @@ export const CheckSiteLive = CheckSite.live(
 
     const check = Effect.fnUntraced(
       function* (folder: string) {
-        const names = yield* fs.readDirectory(folder, { recursive: true });
+        const entries = yield* Effect.forEach(
+          yield* fs.readDirectory(folder, { recursive: true }),
+          (name) =>
+            fs
+              .stat(paths.join(folder, name))
+              .pipe(Effect.map((entry) => ({ ...entry, name }))),
+          AT_ONCE,
+        );
+        /** The size of each file, by its address in the site. */
         const sizes = new Map(
-          yield* Effect.forEach(
-            names,
-            (name) =>
-              fs
-                .stat(paths.join(folder, name))
-                .pipe(Effect.map(({ size }) => [name, Number(size)] as const)),
-            AT_ONCE,
-          ),
+          entries
+            .filter(({ type }) => type === "File")
+            .map(({ name, size }) => [
+              name.replaceAll("\\", "/"),
+              Number(size),
+            ]),
         );
         const textsOf = (kind: string) =>
           Effect.forEach(
-            names.filter((name) => name.endsWith(kind)),
+            [...sizes.keys()].filter((name) => name.endsWith(kind)),
             (name) =>
               fs
                 .readFileString(paths.join(folder, name))

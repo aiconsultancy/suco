@@ -1,4 +1,6 @@
 const root = document.documentElement;
+const targetOf = (hash) =>
+  document.getElementById(decodeURIComponent(hash.slice(1)));
 
 document.querySelector(".theme").addEventListener("click", () => {
   const now =
@@ -152,9 +154,7 @@ addEventListener("click", (event) => {
 
 /* Mark the part of the page that you read. */
 const links = [...document.querySelectorAll(".parts a")];
-const headings = links.map((link) =>
-  document.getElementById(link.hash.slice(1)),
-);
+const headings = links.map(({ hash }) => targetOf(hash));
 const mark = () => {
   const now = headings.findLastIndex(
     (heading) =>
@@ -209,7 +209,7 @@ if (filter) {
   filter.hidden = false;
   show();
   const open = () => {
-    const target = document.getElementById(location.hash.slice(1));
+    const target = targetOf(location.hash);
     if (target?.closest("[hidden]")) {
       words.value = "";
       for (const effect of effects) {
