@@ -1,0 +1,54 @@
+# Suco documentation
+
+Suco gives AI agents typed abilities that they can find, run and combine. If you are new here,
+install Suco first, and then read the concepts.
+
+## Start
+
+- [Install Suco](../README.md): Install the command, and run your first ability.
+- [Use Suco from an agent](agents.md): Add the plugin or the MCP server, and remind other agents.
+- [Concepts](concepts.md): The words that Suco uses, and how the parts fit together.
+
+## Use abilities
+
+- [Combine abilities in code](code.md): Call several abilities in one short program.
+- [Secrets](secrets.md): Give an ability a key, also from 1Password, a cloud or an encrypted file.
+- [Run history](history.md): See what an ability did, step by step.
+- [Traces and logs](traces.md): Send what Suco does to an OpenTelemetry tool.
+- [Run at set times](schedule.md): Start an ability with a systemd timer.
+
+## Write abilities
+
+- [Write an ability](write.md): A contract, a behaviour, and what they can import.
+- [Workflows](workflows.md): Join abilities in a YAML file, without code.
+- [State and kept results](state.md): Remember something between calls.
+- [Find work that agents repeat](repeated-work.md): Get ideas for abilities from your agent history.
+- [Examples](../examples/README.md): A small project with seven abilities that work.
+
+## Share and trust
+
+- [Trust the abilities of a project](trust.md): Why Suco asks before it runs code of a project.
+- [Add abilities from a Git repository](add.md): Install the abilities of other people.
+- [Share your abilities](share.md): Publish your abilities, so that others can find them.
+- [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
+
+## Abilities for other systems
+
+You need these only if you use the system.
+
+- [Servers over SSH](servers.md): Run a script on one or more hosts.
+- [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
+- [Linear](linear.md): Find and create issues.
+
+## Reference
+
+- [Abilities](abilities.md): Each ability of Suco, with its input, output and errors.
+- [Commands](commands.md): Each `suco` command and its flags.
+- [Settings and files](settings.md): Environment variables, and where Suco keeps its files.
+- [Use abilities in Alchemy](alchemy.md): Tools and durable steps for programs in the cloud.
+
+## Work on Suco
+
+- [Develop Suco](develop.md): Set up a checkout, run the checks, and add an ability.
+- [Release Suco](release.md): Publish a version, for maintainers.
+- [The design of composition](design/composition.md): Why workflows and programs work as they do.
