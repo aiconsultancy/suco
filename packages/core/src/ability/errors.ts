@@ -22,7 +22,13 @@ export class AbilityContractViolation extends Schema.TaggedError<AbilityContract
   },
 ) {}
 
-/** The user did not set a secret that an ability needs. */
+/** A secret reader did not get the secret. The reason must not have a part of it. */
+export class SecretNotRead extends Schema.TaggedError<SecretNotRead>()(
+  "SecretNotRead",
+  { reason: Schema.String },
+) {}
+
+/** The user did not set a secret that an ability needs, or Suco cannot read it. */
 export class SecretMissing extends Schema.TaggedError<SecretMissing>()(
   "SecretMissing",
   { secret: Schema.String, reason: Schema.String },

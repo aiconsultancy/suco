@@ -579,6 +579,44 @@ other abilities still work. Set it in one of these places. The first one counts:
    `~/Library/Application Support/suco`, and on Windows in `%APPDATA%\suco`. Only you must be
    able to read it: `chmod 600`.
 
+In both places, the value can also be the address of a secret that you keep elsewhere, such as
+`TEXT_TOKEN=op://Private/text service/token`:
+
+| Address                                                                                                                        | Needs                                                                             |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `op://<vault>/<item>/<field>`                                                                                                  | [`op`](https://developer.1password.com/docs/cli) of 1Password                     |
+| `ref+vault://…`, `ref+awssecrets://…`, `ref+azurekeyvault://…` and [more](https://github.com/helmfile/vals#supported-backends) | [`vals`](https://github.com/helmfile/vals)                                        |
+| `fnox://<name>`                                                                                                                | [`fnox`](https://fnox.jdx.dev), for example for a file that is encrypted with age |
+
+- Install the tool and sign in to it first. Suco only calls it.
+- Suco reads the secret when an ability uses it first, and keeps it in memory for five minutes. If the
+  tool asks you something, you have one minute.
+- `fnox://<name>` is in your own configuration of fnox, and never in one of the project, because
+  that can run code. For another file, write `fnox://<absolute path of the file>#<name>`.
+
+For another place, write a secret reader. It is an ability with an address as its input and the
+secret as its output, and you trust and share it in the same way:
+
+```ts
+import { SecretReader } from "suco";
+
+export class ReadPassSecret extends SecretReader("read-pass-secret", {
+  description: "Read a secret at `pass://<name>` with pass.",
+  scheme: "pass",
+}) {}
+
+export const ReadPassSecretLive = ReadPassSecret.live(
+  Effect.map(makeExecute, (execute) =>
+    Effect.fn(function* ({ address }) {
+      const name = address.replace("pass://", "");
+      // … `return { secret }`, or `yield* SecretNotRead.make({ reason })`
+    }),
+  ),
+);
+```
+
+Only Suco calls a reader. Agents do not see it, and no other ability can use it.
+
 In [Alchemy](#use-abilities-in-alchemy), a secret comes from the `secrets` of your stack.
 
 Suco replaces the value of a declared secret with `<redacted>` in each result and error of the
@@ -655,7 +693,7 @@ WantedBy=timers.target
 ```
 
 `systemctl --user enable --now check-shop.timer` starts it. An ability that fails has the exit code 1,
-so systemd shows it as failed. For secrets of 1Password, start `op run --env-file=<file> -- suco run …`.
+so systemd shows it as failed. It has no settings of your shell, so set the [secrets](#secrets) for it.
 
 ## Linear
 

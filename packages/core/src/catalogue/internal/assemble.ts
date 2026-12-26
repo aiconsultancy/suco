@@ -1,11 +1,21 @@
-import { Cause, Context, Effect, Layer, Schema } from "effect";
+import {
+  Cause,
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Predicate,
+  Schema,
+} from "effect";
 import {
   type AbilityContract,
   type BoundAbility,
   type AbilityImplementation,
   type AbilityKey,
   AbilityName,
+  SecretNotRead,
 } from "../../ability/index.ts";
+import { makeSecretReaders, SecretReaders } from "../../ability/service.ts";
 import { AbilityRejected } from "../errors.ts";
 
 /** How long an optional ability can take to start. */
@@ -15,6 +25,36 @@ const isAbilityName = Schema.is(AbilityName);
 
 const leaveOut = (name: string, reason: unknown) =>
   Effect.logWarning(`The ability ${name} is left out`, reason);
+
+const decodeRead = Schema.decodeUnknownEffect(
+  Schema.Struct({ secret: Schema.String }),
+);
+const decodeNotRead = Schema.decodeUnknownOption(SecretNotRead);
+
+/** Read an address with `reader`. Its error can be of code that the user added. */
+const readWith =
+  ({ contract, invoke }: BoundAbility) =>
+  (address: string) =>
+    invoke({ address }).pipe(
+      Effect.flatMap(decodeRead),
+      Effect.map(({ secret }) => secret),
+      Effect.mapError((error) =>
+        (error._tag === "AbilityFailed"
+          ? decodeNotRead(error.error)
+          : Option.none()
+        ).pipe(
+          Option.getOrElse(() =>
+            SecretNotRead.make({
+              reason: `${contract.name} is not a correct secret reader`,
+            }),
+          ),
+        ),
+      ),
+    );
+
+const isReader = ({ contract }: { readonly contract: AbilityContract }) =>
+  Option.isSome(contract.scheme);
+const isNoReader = Predicate.not(isReader);
 
 /**
  * Start each ability after the abilities it uses. A problem with one of
@@ -110,7 +150,25 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
       }
     }
   });
-  yield* register(implementations, true);
-  yield* register(optional, false);
+  // The other abilities need the secrets that these read. A reader is no ability to call, also not
+  // for another ability: a secret must not be a result.
+  yield* register(implementations.filter(isReader), true);
+  yield* register(optional.filter(isReader), false);
+  const readers = new Map<string, ReturnType<typeof readWith>>();
+  for (const reader of abilities.splice(0)) {
+    const scheme = Option.getOrElse(reader.contract.scheme, () => "");
+    if (readers.has(scheme)) {
+      yield* leaveOut(reader.contract.name, `Another one reads ${scheme}://`);
+    } else {
+      readers.set(scheme, readWith(reader));
+    }
+  }
+  usable.clear();
+  const secretReaders = yield* makeSecretReaders(readers);
+
+  yield* Effect.gen(function* () {
+    yield* register(implementations.filter(isNoReader), true);
+    yield* register(optional.filter(isNoReader), false);
+  }).pipe(Effect.provideService(SecretReaders, secretReaders));
   return abilities;
 });

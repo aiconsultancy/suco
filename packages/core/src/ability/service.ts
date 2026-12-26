@@ -27,7 +27,9 @@ import {
   hideSecrets,
   readSecrets,
   type SecretDeclarations,
+  secretsFor,
 } from "./internal/secrets.ts";
+export { makeSecretReaders, SecretReaders } from "./internal/readers.ts";
 import {
   type AbilityState,
   connectState,
@@ -72,6 +74,8 @@ export interface AbilityContract<
   readonly keepResults: number;
   /** The secrets that it and the abilities it uses need, and what each is. */
   readonly secrets: SecretDeclarations;
+  /** The kind of address that it reads secrets from, if it is a secret reader. */
+  readonly scheme: Option.Option<string>;
 }
 
 export interface AnyAbility {
@@ -331,6 +335,8 @@ export const Ability = <
      * `{ LINEAR_API_KEY: "a personal API key of Linear" }`.
      */
     readonly secrets?: K;
+    /** Only for `SecretReader`. */
+    readonly scheme?: string;
   },
 ): DeclaredAbility<Name, I, O, E, Uses, S, K> => {
   const input = structOf(options.input);
@@ -367,6 +373,7 @@ export const Ability = <
       ...uses.map((used) => used.secrets),
       options.secrets,
     ),
+    scheme: Option.fromUndefinedOr(options.scheme),
   } satisfies AbilityContract<Name>;
 
   const Tag = Context.Service<AbilityKey<Name>, AbilityHandler<I, O, E>>()(key);
@@ -444,9 +451,9 @@ export const Ability = <
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
         const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
-        const secrets = yield* readSecrets(options.secrets);
+        const secrets = secretsFor<K>(yield* readSecrets(options.secrets));
         // It can get a secret of an ability that it uses in its own input.
-        const hide = yield* hideSecrets(yield* readSecrets(contract.secrets));
+        const hide = hideSecrets(yield* readSecrets(contract.secrets));
         const hideInInput = hide(input);
         const hideInOutput = hide(output);
         const hideInError = hide(error);

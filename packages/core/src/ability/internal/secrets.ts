@@ -5,10 +5,12 @@ import {
   Option,
   Record,
   Redacted,
+  Result,
   Schema,
 } from "effect";
 import { SecretMissing } from "../errors.ts";
 import { checkedBefore } from "./json.ts";
+import { SecretReaders } from "./readers.ts";
 
 /** The secrets that a contract declares: the name of each, and what it is. */
 export type SecretDeclarations = Readonly<Record<string, string>>;
@@ -20,6 +22,13 @@ export type AbilitySecrets<Declared extends SecretDeclarations> = {
     SecretMissing
   >;
 };
+
+/** What Suco knows of a declared secret. */
+interface DeclaredSecret {
+  readonly use: Effect.Effect<Redacted.Redacted, SecretMissing>;
+  /** Its value, if nobody has to read it first. */
+  readonly known: Effect.Effect<Option.Option<Redacted.Redacted>>;
+}
 
 /** What is in place of a secret. */
 const HIDDEN = "<redacted>";
@@ -49,10 +58,16 @@ export const unlessHidden = <A, Encoded, E>(
 /** A shorter one can be a part of texts that have nothing to do with it. */
 const SHORTEST_HIDDEN = 8;
 
-/** Read a secret now. If there is none, fail when it is used. */
-const readSecret = (secret: string, description: string) => {
+/**
+ * Read a secret now. If there is none, fail when it is used. One at an address, such as
+ * `op://vault/item/field`, is read when it is used first: the user can have to say yes to that.
+ */
+const readSecret = Effect.fnUntraced(function* (
+  secret: string,
+  description: string,
+) {
   const missing = (reason: string) => SecretMissing.make({ secret, reason });
-  return Config.Redacted(secret).pipe(
+  const given = yield* Config.Redacted(secret).pipe(
     Config.option,
     Effect.mapError(({ message }) =>
       missing(`${secret} cannot be read: ${message}`),
@@ -63,21 +78,43 @@ const readSecret = (secret: string, description: string) => {
       ),
     ),
     Effect.result,
-    Effect.map(Effect.fromResult),
   );
-};
+  const { find } = yield* SecretReaders;
+  const known = Result.getSuccess(given);
+  return known.pipe(
+    Option.map(Redacted.value),
+    Option.flatMap((address) =>
+      find(address).pipe(
+        Option.map(({ read, known: seen }): DeclaredSecret => ({
+          use: Effect.mapError(read, ({ reason }) =>
+            missing(`${secret} cannot be read from ${address}: ${reason}`),
+          ),
+          known: seen,
+        })),
+      ),
+    ),
+    Option.getOrElse((): DeclaredSecret => ({
+      use: Effect.fromResult(given),
+      known: Effect.succeed(known),
+    })),
+  );
+});
 
 /**
  * Read the secrets of a contract from the `ConfigProvider`. An ability does this
  * when it starts, because Alchemy gives a Worker only what it reads at that time.
  */
-export function readSecrets<const Declared extends SecretDeclarations>(
-  declared: Declared | undefined,
-): Effect.Effect<AbilitySecrets<Declared>>;
-export function readSecrets(declared: SecretDeclarations = {}) {
-  return Effect.all(
+export const readSecrets = (declared: SecretDeclarations = {}) =>
+  Effect.all(
     Record.map(declared, (description, name) => readSecret(name, description)),
   );
+
+/** What the code of an ability gets, for the secrets that it declares itself. */
+export function secretsFor<Declared extends SecretDeclarations>(
+  secrets: Readonly<Record<string, DeclaredSecret>>,
+): AbilitySecrets<Declared>;
+export function secretsFor(secrets: Readonly<Record<string, DeclaredSecret>>) {
+  return Record.map(secrets, ({ use }) => use);
 }
 
 const replaceIn = (json: unknown, texts: ReadonlyArray<string>): unknown => {
@@ -101,31 +138,35 @@ const replaceIn = (json: unknown, texts: ReadonlyArray<string>): unknown => {
 };
 
 /** Make functions that remove the values of `secrets` from what an ability gives. */
-export const hideSecrets = Effect.fnUntraced(function* (
-  secrets: AbilitySecrets<SecretDeclarations>,
-) {
-  const values = yield* Effect.forEach(Object.values(secrets), Effect.option);
-  const texts = values
-    .flatMap((value) => Option.toArray(value).map(Redacted.value))
-    .filter((text) => text.length >= SHORTEST_HIDDEN)
-    // One can be a part of another.
-    .sort((a, b) => b.length - a.length);
+export const hideSecrets = (
+  secrets: Readonly<Record<string, DeclaredSecret>>,
+) => {
+  const readTexts = Effect.forEach(
+    Object.values(secrets),
+    ({ known }) => known,
+  ).pipe(
+    Effect.map((values) =>
+      values
+        .flatMap((value) => Option.toArray(value).map(Redacted.value))
+        .filter((text) => text.length >= SHORTEST_HIDDEN)
+        // One can be a part of another.
+        .toSorted((a, b) => b.length - a.length),
+    ),
+  );
 
   return <A, Encoded>(schema: Schema.Codec<A, Encoded>) => {
     const codec = checkedBefore(schema);
     const encode = Schema.encodeEffect(codec);
     const decode = Schema.decodeUnknownEffect(codec);
-    return (value: A) =>
-      texts.length === 0
-        ? Effect.succeed(value)
-        : encode(value).pipe(
-            Effect.flatMap((json) => {
-              const hidden = replaceIn(json, texts);
-              // Decoding would lose what is not in the Schema, such as a `cause`.
-              return Equal.equals(hidden, json)
-                ? Effect.succeed(value)
-                : decode(hidden);
-            }),
-          );
+    return Effect.fnUntraced(function* (value: A) {
+      const texts = yield* readTexts;
+      if (texts.length === 0) {
+        return value;
+      }
+      const json = yield* encode(value);
+      const hidden = replaceIn(json, texts);
+      // Decoding would lose what is not in the Schema, such as a `cause`.
+      return Equal.equals(hidden, json) ? value : yield* decode(hidden);
+    });
   };
-});
+};

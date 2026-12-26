@@ -15,6 +15,7 @@ import { McpProtocol, McpTest } from "effect/ai";
 import { Ability, AbilityName } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
+import { provider as secrets } from "suco/secrets";
 import { AppConfig } from "../src/config.ts";
 import { appLayer, hostLayer } from "../src/layer.ts";
 import { mcpTools } from "../src/mcp.ts";
@@ -67,7 +68,10 @@ test("AppConfig, catalogue registration, and word search work", () =>
       const catalogue = yield* Catalogue;
       const names = catalogue.abilities.map(({ contract }) => contract.name);
       expect(names.every(Schema.is(AbilityName))).toBe(true);
-      expect(names.toSorted()).toEqual(
+      // Agents do not see the secret readers.
+      const readers = secrets.abilities.map(({ contract }) => contract.name);
+      expect(names).not.toContain("read-1password-secret");
+      expect([...names, ...readers].toSorted()).toEqual(
         [...new Bun.Glob("*/src/*/contract.ts").scanSync(`${ROOT}/providers`)]
           .map((p) => p.split("/")[2] ?? "")
           .toSorted(),
