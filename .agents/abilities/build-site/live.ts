@@ -5,6 +5,7 @@ import * as history from "suco/history";
 import * as hosts from "suco/hosts";
 import * as linear from "suco/linear";
 import * as proxmox from "suco/proxmox";
+import * as secrets from "suco/secrets";
 import * as workshop from "suco/workshop";
 import { CheckSite } from "../check-site/contract.ts";
 import { BuildSite, SiteNotBuilt } from "./contract.ts";
@@ -18,6 +19,7 @@ const SHELF: ReadonlyArray<AbilityContract> = [
   files,
   linear,
   proxmox,
+  secrets,
   workshop,
   history,
 ].flatMap(({ provider }) => provider.abilities.map(({ contract }) => contract));

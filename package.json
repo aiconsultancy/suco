@@ -29,6 +29,7 @@
     "./hosts": "./providers/hosts/index.ts",
     "./linear": "./providers/linear/index.ts",
     "./proxmox": "./providers/proxmox/index.ts",
+    "./secrets": "./providers/secrets/index.ts",
     "./workshop": "./providers/workshop/index.ts",
     "./server": "./plugins/opencode.ts",
     "./package.json": "./package.json"
