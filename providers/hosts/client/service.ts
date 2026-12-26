@@ -184,7 +184,10 @@ export const makeAskHosts = Effect.gen(function* () {
       results,
       ({ name, ok, exitCode, stdout, stderr, problem }) =>
         (ok
-          ? Effect.mapError(read(stdout), ({ message }) => message)
+          ? Effect.mapError(
+              read(stdout),
+              ({ message }) => `Suco cannot read its answer: ${message}`,
+            )
           : Effect.fail(
               [problem, stderr.trim()].filter(Boolean).join(": ") ||
                 `The script ended with ${String(exitCode)}`,

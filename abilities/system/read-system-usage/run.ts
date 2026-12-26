@@ -21,8 +21,11 @@ if [ "$(uname -s)" = Darwin ]; then
     /page size of/ { size = $8 }
     /^Pages (free|inactive|speculative):/ { pages += $NF }
     END { printf "memoryAvailable %.0f\\n", pages * size }'
-  sysctl -n vm.swapusage | awk '{
-    printf "swapTotal %.0f\\nswapUsed %.0f\\n", $3 * 1048576, $6 * 1048576 }'
+  sysctl -n vm.swapusage | awk '
+    function bytes(text) {
+      return text * (text ~ /G$/ ? 1073741824 : text ~ /K$/ ? 1024 : 1048576)
+    }
+    { printf "swapTotal %.0f\\nswapUsed %.0f\\n", bytes($3), bytes($6) }'
   echo disks
   df -kP
 else
@@ -33,12 +36,20 @@ else
     { bytes[$1] = $2 * 1024 }
     END {
       printf "memoryTotal %.0f\\n", bytes["MemTotal:"]
-      printf "memoryAvailable %.0f\\n", bytes["MemAvailable:"]
+      # Some containers do not have it.
+      available = bytes["MemAvailable:"]
+      if (!available) available = bytes["MemFree:"] + bytes["Buffers:"] + bytes["Cached:"]
+      printf "memoryAvailable %.0f\\n", available
       printf "swapTotal %.0f\\n", bytes["SwapTotal:"]
       printf "swapUsed %.0f\\n", bytes["SwapTotal:"] - bytes["SwapFree:"]
     }' /proc/meminfo
   echo disks
-  df -kPT
+  # A share whose server is off stops df, and with it all that this script found.
+  timeout 10 df -kPT
+  case $? in
+  124 | 143) echo "shares missing"; df -kPTl ;;
+  127) df -kPT ;;
+  esac
 fi
 # df fails if it cannot read one of many, such as a share of another user.
 true
@@ -49,17 +60,25 @@ const NOT_REAL =
   /^(?:tmpfs|devtmpfs|devfs|ramfs|efivarfs|squashfs|overlay|autofs|fuse\.(?:portal|snapfuse|lxcfs)|map .*)$/u;
 /** Parts of the one disk of a Mac that only the system uses. */
 const OF_MACOS = /^\/System\/Volumes\/(?!Data$)/u;
-const DISK =
-  /^(?<source>\S.*?)\s+(?:(?<kind>[a-z]\S*)\s+)?(?<total>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+(?<percent>\d+)%\s+(?<mount>\/.*)$/u;
+/** Docker takes these files from the disk of its host. */
+const OF_CONTAINER = /^\/etc\/(?:hosts|hostname|resolv\.conf)$/u;
+const TYPED =
+  /^(?<source>\S.*?)\s+(?<kind>\S+)\s+(?<total>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+(?<percent>\d+)%\s+(?<mount>\/.*)$/u;
+const UNTYPED =
+  /^(?<source>\S.*?)\s+(?<total>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+(?<percent>\d+)%\s+(?<mount>\/.*)$/u;
 
-const disksIn = (lines: ReadonlyArray<string>) => {
-  const disks = lines.flatMap((line) => {
-    const found = DISK.exec(line)?.groups;
+const disksIn = (text: string) => {
+  const pattern = /^Filesystem\s+Type\s/u.test(text) ? TYPED : UNTYPED;
+  const disks = text.split("\n").flatMap((line) => {
+    const found = pattern.exec(line)?.groups;
     if (found === undefined) {
       return [];
     }
     const { source = "", kind, mount = "" } = found;
-    const isReal = !NOT_REAL.test(kind ?? source) && !OF_MACOS.test(mount);
+    const isReal =
+      !NOT_REAL.test(kind ?? source) &&
+      !OF_MACOS.test(mount) &&
+      !OF_CONTAINER.test(mount);
     // In a container of Docker, `/` is an overlay.
     return isReal || mount === "/"
       ? [
@@ -108,7 +127,8 @@ export const readUsage = (stdout: string) => {
       availableBytes: number("memoryAvailable"),
     },
     swap: { totalBytes: number("swapTotal"), usedBytes: number("swapUsed") },
-    disks: disksIn(disks.split("\n")),
+    disks: disksIn(disks),
+    ...(/^shares missing$/mu.test(disks) ? { sharesMissing: true } : {}),
   });
 };
 

@@ -36,7 +36,7 @@ case $2 in
 kern.boottime) echo "{ sec = $(($(date +%s) - 3600)), usec = 5 } Fri Dec 25 10:00:00 2026" ;;
 vm.loadavg) echo "{ 1.50 2.25 3.00 }" ;;
 hw.memsize) echo 17179869184 ;;
-vm.swapusage) echo "total = 2048.00M  used = 512.50M  free = 1535.50M  (encrypted)" ;;
+vm.swapusage) echo "total = 2.00G  used = 512.50M  free = 1535.50M  (encrypted)" ;;
 esac
 `,
   vm_stat: print(`Mach Virtual Memory Statistics: (page size of 16384 bytes)
@@ -66,9 +66,13 @@ udev             devtmpfs     1000000         0   1000000       0% /dev
 tmpfs            tmpfs        1000000      1000    999000       1% /run
 /dev/sda2        btrfs         100000     90000     10000      90% /home
 rpool/data       zfs           200000    100000    100000      50% /data
+overlay          overlay       200000    100000    100000      50% /var/lib/docker/overlay2/a/merged
+/dev/sdb1        ext4          200000    100000    100000      50% /etc/hosts
+C:\\              9p            200000    100000    100000      50% /mnt/c
 //nas/media      cifs          300000    300000         0     100% /mnt/my media`),
   ps: `#!/bin/sh
 case "$*" in
+*user=*) echo "ps: a width is missing" >&2; exit 1 ;;
 *args*) cat <<'END'
       1 /sbin/init splash
     812 postgres -D /data --password=hunter2
@@ -87,6 +91,21 @@ esac
 LISTEN 0      511                 [::]:443           [::]:*    users:(("nginx",pid=44,fd=6),("nginx",pid=43,fd=6))
 LISTEN 0      128              0.0.0.0:22         0.0.0.0:*    users:(("sshd",pid=12,fd=3))
 LISTEN 0      200                    *:9000             *:*`),
+};
+
+/** A container, whose shares do not answer, and a program that prints something else. */
+const OLD = {
+  uname: print("Linux"),
+  timeout: "#!/bin/sh\nexit 124\n",
+  df: `#!/bin/sh
+[ "$1" = -kPTl ] || exit 1
+cat <<'END'
+Filesystem       Type     1024-blocks      Used Available Capacity Mounted on
+overlay          overlay       100000     90000     10000      90% /
+END
+`,
+  ps: "#!/bin/sh\nexit 1\n",
+  ss: print("LISTEN 0 4096 127.0.0.1:99999999999999999999 0.0.0.0:*"),
 };
 
 const K = 1024;
@@ -123,6 +142,7 @@ beforeAll(async () => {
     ".": { ssh: SSH },
     mac: MAC,
     linux: LINUX,
+    old: OLD,
   })) {
     for (const [name, text] of Object.entries(programs)) {
       const path = join(folder, place, name);
@@ -205,6 +225,7 @@ test("read-system-usage gives the real disks of each host, each one time", () =>
         disks: [
           expect.objectContaining({ mount: "/", kind: "btrfs" }),
           expect.objectContaining({ mount: "/data", source: "rpool/data" }),
+          expect.objectContaining({ mount: "/mnt/c", kind: "9p" }),
           {
             mount: "/mnt/my media",
             source: "//nas/media",
@@ -297,5 +318,33 @@ test("read-open-ports gives each port with its address and its program", () => {
       },
     ],
     failed,
+  });
+});
+
+test("a host with an old or another system says what is missing", () => {
+  const input = { hosts: [{ name: "old", address: "old" }] };
+  expect(run("read-system-usage", input)).toMatchObject({
+    systems: [
+      { disks: [{ mount: "/", usedPercent: 90 }], sharesMissing: true },
+    ],
+    failed: [],
+  });
+  expect(run("find-processes", input)).toEqual({
+    systems: [],
+    failed: [
+      {
+        name: "old",
+        reason: "This needs the program ps, of the package procps",
+      },
+    ],
+  });
+  expect(run("read-open-ports", input)).toEqual({
+    systems: [],
+    failed: [
+      {
+        name: "old",
+        reason: expect.stringContaining("Suco cannot read its answer"),
+      },
+    ],
   });
 });

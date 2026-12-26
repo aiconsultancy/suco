@@ -23,11 +23,15 @@ suco run read-open-ports --input '{"sudo":true}'
 ```
 
 - `read-system-usage` leaves out disks that are only in memory. A disk that is in more than one place, as with
-  Btrfs, is in the list one time.
+  Btrfs, is in the list one time. If a network share does not answer, only the disks of the computer itself are in
+  the list, and `sharesMissing` says so.
 - `find-processes` does not give the arguments of a program, because they can have passwords. Set `arguments` if
   you need them.
 - `read-open-ports` knows only your own programs. With `sudo`, it knows those of all users. That `sudo` must need no
   password.
+
+Linux needs the packages `procps` and `iproute2` for the programs and the ports. A small system such as Alpine does
+not have them at first, and the answer then says what is missing.
 
 ## Ask servers
 

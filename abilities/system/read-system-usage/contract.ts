@@ -39,6 +39,12 @@ export const Usage = Schema.Struct({
     description:
       "Each real disk or share one time, without those that are only in memory",
   }),
+  sharesMissing: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description:
+        "True if a network share did not answer, so `disks` has only what is in the computer",
+    }),
+  ),
 });
 
 export class ReadSystemUsage extends Ability("read-system-usage", {

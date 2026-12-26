@@ -5,7 +5,14 @@ import { FindProcesses, Process } from "./contract.ts";
 const LIMIT = 10;
 /** `comm` and `args` can have spaces, so each comes last in a list of its own. */
 const scriptFor = (withArguments: boolean) => `LC_ALL=C; export LC_ALL
-ps -A -o pid= -o ppid= -o user= -o pcpu= -o rss= -o comm= || exit
+# Without a width, Linux cuts the name of a user.
+user=user
+[ "$(uname -s)" = Darwin ] || user=user:32
+if ! ps -A -o pcpu= -o $user= >/dev/null 2>&1; then
+  echo "This needs the program ps, of the package procps" >&2
+  exit 1
+fi
+ps -A -o pid= -o ppid= -o $user= -o pcpu= -o rss= -o comm= || exit
 ${withArguments ? "echo arguments\nps -A -o pid= -o args=" : ""}
 `;
 const PROCESS =
