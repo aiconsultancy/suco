@@ -333,6 +333,9 @@ output:
 | `matches`                | The fields that must be equal, or `$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt`, `$gte`                          |
 | `$from`, `$text`         | A value of the input or of an earlier step, and a text of several parts. For data with such a key, write `$$from` |
 
+Each step has an `id`, which names what it gives. The `output` of a workflow has fields, and one whose
+value is missing is left out.
+
 The abilities that it can call are those of Suco, and those in the folders beside it, also other
 workflows. The rest of its contract comes from them: the output, the errors, the secrets and the effect.
 

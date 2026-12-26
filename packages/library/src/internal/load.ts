@@ -45,7 +45,7 @@ const loadCode = Effect.fnUntraced(function* ({ name, folder }: AbilityFolder) {
   return ability.withName(name);
 });
 
-/** Make the ability of a workflow. It can call those beside it, and those of Suco. */
+/** Make the ability of a workflow. A name of Suco means its ability, also if one is beside it. */
 const loadWorkflow = (
   { name, folder, workflow }: WorkflowFolder,
   beside: (name: string) => Loaded | undefined,
@@ -56,9 +56,10 @@ const loadWorkflow = (
     workflow,
     abilitiesIn(workflow).flatMap(
       (used) =>
+        abilities.find(({ contract }) => contract.name === used) ??
         // In the file, an ability has no namespace.
         beside(used)?.withName(used) ??
-        abilities.filter(({ contract }) => contract.name === used),
+        [],
     ),
   ).pipe(
     Effect.mapError(({ problems }) =>

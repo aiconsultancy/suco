@@ -1,7 +1,12 @@
 import { isBuiltin } from "node:module";
 import { Effect, FileSystem, Option, Path, Record, Schema } from "effect";
 import { AbilityName } from "suco";
-import { abilitiesIn, readWorkflow, WORKFLOW_FILES } from "suco/workflows";
+import {
+  abilitiesIn,
+  readWorkflow,
+  WORKFLOW_FILES,
+  WorkflowInvalid,
+} from "suco/workflows";
 import type { AbilitiesNotAdded } from "../errors.ts";
 import { isProvided, type Provided } from "./modules.ts";
 
@@ -54,14 +59,21 @@ export const workflowIn = Effect.fnUntraced(function* (folder: string) {
   if (yield* fs.exists(paths.join(folder, "live.ts"))) {
     return Option.none();
   }
-  for (const [file, format] of Record.toEntries(WORKFLOW_FILES)) {
-    const path = paths.join(folder, file);
-    if (yield* fs.exists(path)) {
-      const text = yield* fs.readFileString(path);
-      return yield* readWorkflow(text, format).pipe(Effect.asSome);
-    }
+  const [first, ...others] = yield* Effect.filter(
+    Record.toEntries(WORKFLOW_FILES),
+    ([file]) => fs.exists(paths.join(folder, file)),
+  );
+  if (first === undefined) {
+    return Option.none();
   }
-  return Option.none();
+  if (others.length > 0) {
+    return yield* WorkflowInvalid.make({
+      problems: [`${Object.keys(WORKFLOW_FILES).join(" and ")} are both there`],
+    });
+  }
+  const [file, format] = first;
+  const text = yield* fs.readFileString(paths.join(folder, file));
+  return yield* readWorkflow(text, format).pipe(Effect.asSome);
 });
 
 /** The names in `directory`. One that is not there, or is a file, has none. */
@@ -208,13 +220,15 @@ export const importsOf = Effect.fnUntraced(function* (
     onNone: () => [],
     onSome: abilitiesIn,
   })) {
-    if (yield* fs.exists(paths.join(root, used))) {
-      needs.add(used);
-    } else if (!provided.names.has(used)) {
+    if (provided.abilities.some(({ contract }) => contract.name === used)) {
+      continue;
+    }
+    if (!(yield* fs.exists(paths.join(root, used)))) {
       return yield* failed(
         `${name} runs ${used}, which is not beside it and not in Suco`,
       );
     }
+    needs.add(used);
   }
   needs.delete(name);
   if (refused.size > 0) {

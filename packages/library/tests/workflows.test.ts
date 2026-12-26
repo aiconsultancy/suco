@@ -81,6 +81,7 @@ scenario(
     Effect.gen(function* () {
       const { stdout, stderr } = suco("list", "made", "for", "a", "test");
       expect(yield* decode(stdout)).toHaveLength(3);
+      expect(suco("run", "greet-hosts", ...TWO)).toMatchObject({ exitCode: 0 });
       for (const [name, reason] of [
         ["loop-a", "It calls a workflow that calls it, or itself"],
         ["loop-b", "It calls a workflow that calls it, or itself"],
@@ -88,6 +89,7 @@ scenario(
         ["unknown", 'steps[0].run: there is no ability "nope"'],
         ["wrong", 'steps[0].with: say-hello needs "subject"'],
         ["not-yaml", "Expected"],
+        ["two-files", "workflow.yaml and workflow.jsonc are both there"],
       ]) {
         expect(stderr).toContain(`/${name} is left out ${reason}`);
       }
@@ -100,6 +102,10 @@ scenario(
     "unknown/workflow.yaml": calling("nope"),
     "wrong/workflow.yaml": calling("say-hello"),
     "not-yaml/workflow.yaml": "a: [",
+    "two-files/workflow.yaml": GREET_HOSTS,
+    "two-files/workflow.jsonc": GREET_TWICE,
+    // Suco has this name, so `greet-hosts` does not call it.
+    "ping-host/workflow.yaml": calling("say-hello"),
   },
 );
 
@@ -111,6 +117,7 @@ scenario(
       const files = {
         ...workflows,
         "unknown/workflow.yaml": calling("nope"),
+        "calls-code/workflow.yaml": calling("code"),
         "not-yaml/workflow.yaml": "a: [",
       };
       yield* commit(project, inFolder(FOLDER, files));
@@ -129,6 +136,7 @@ scenario(
       expect(suco("trust", "unknown").stderr).toContain(
         "unknown runs nope, which is not beside it and not in Suco",
       );
+      expect(suco("trust", "calls-code").stderr).toContain("runs code");
       expect(suco("trust", "not-yaml").stderr).toContain(
         "not-yaml is not a correct workflow",
       );
