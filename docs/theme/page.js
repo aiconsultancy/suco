@@ -1,0 +1,170 @@
+const root = document.documentElement;
+
+document.querySelector(".theme").addEventListener("click", () => {
+  const now =
+    root.dataset.theme ??
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const next = now === "dark" ? "light" : "dark";
+  root.dataset.theme = next;
+  try {
+    localStorage.setItem("suco-theme", next);
+  } catch {
+    // The choice lasts until the page closes.
+  }
+});
+
+for (const pre of document.querySelectorAll("article pre")) {
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "copy";
+  copy.textContent = "Copy";
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(
+        pre.querySelector("code").textContent,
+      );
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Select the text to copy it";
+    }
+    setTimeout(() => (copy.textContent = "Copy"), 2000);
+  });
+  pre.after(copy);
+}
+
+/* Search: each part of a page that has all the words. A word in a heading counts more. */
+const input = document.querySelector("#search");
+const found = document.querySelector("#found");
+const list = found.querySelector("ul");
+const status = found.querySelector("p");
+const MOST = 12;
+let index;
+const load = () => {
+  index ??= fetch("search.json").then((answer) => answer.json());
+  return index;
+};
+
+const scoreOf = ({ title, heading, text }, words) => {
+  const inTitle = title.toLowerCase();
+  const inHeading = heading.toLowerCase();
+  const inText = text.toLowerCase();
+  let score = 0;
+  for (const word of words) {
+    const here =
+      (inHeading.includes(word) ? 8 : 0) +
+      (inTitle.includes(word) ? 4 : 0) +
+      (inText.includes(word) ? 1 : 0);
+    if (here === 0) {
+      return 0;
+    }
+    score += here;
+  }
+  return score;
+};
+
+const excerptOf = (text, word) => {
+  const at = Math.max(0, text.toLowerCase().indexOf(word) - 40);
+  return `${at > 0 ? "…" : ""}${text.slice(at, at + 130)}…`;
+};
+
+const resultOf = ({ page, id, title, heading, text }, word) => {
+  const item = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = id === "" ? page : `${page}#${id}`;
+  const name = document.createElement("b");
+  name.textContent =
+    heading === "" || heading === title ? title : `${title}: ${heading}`;
+  const excerpt = document.createElement("span");
+  excerpt.textContent = excerptOf(text, word);
+  link.append(name, excerpt);
+  item.append(link);
+  return item;
+};
+
+const close = () => (found.hidden = true);
+input.addEventListener("focus", load);
+input.addEventListener("input", async () => {
+  const words = input.value.toLowerCase().split(/\s+/u).filter(Boolean);
+  if (words.length === 0) {
+    close();
+    return;
+  }
+  const typed = input.value;
+  const parts = await load();
+  if (typed !== input.value) {
+    return;
+  }
+  const results = parts
+    .map((part) => ({ part, score: scoreOf(part, words) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+  list.replaceChildren(
+    ...results.slice(0, MOST).map(({ part }) => resultOf(part, words[0])),
+  );
+  status.textContent =
+    results.length === 0
+      ? "Nothing found"
+      : `${Math.min(results.length, MOST)} of ${results.length} results`;
+  found.hidden = false;
+});
+input.addEventListener("keydown", (event) => {
+  if (found.hidden) {
+    return;
+  }
+  if (event.key === "Enter") {
+    list.querySelector("a")?.click();
+  } else if (event.key === "ArrowDown") {
+    event.preventDefault();
+    list.querySelector("a")?.focus();
+  }
+});
+list.addEventListener("keydown", (event) => {
+  const move = {
+    ArrowDown: "nextElementSibling",
+    ArrowUp: "previousElementSibling",
+  }[event.key];
+  if (move) {
+    event.preventDefault();
+    (event.target.closest("li")[move]?.querySelector("a") ?? input).focus();
+  }
+});
+list.addEventListener("click", close);
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    close();
+  } else if (
+    event.key === "/" &&
+    !/^(?:INPUT|TEXTAREA)$/u.test(document.activeElement.tagName)
+  ) {
+    event.preventDefault();
+    input.focus();
+  }
+});
+addEventListener("click", (event) => {
+  if (!event.target.closest("search")) {
+    close();
+  }
+});
+
+/* Mark the part of the page that you read. */
+const links = [...document.querySelectorAll(".parts a")];
+const headings = links.map((link) =>
+  document.getElementById(link.hash.slice(1)),
+);
+const mark = () => {
+  const now = headings.findLastIndex(
+    (heading) => heading.getBoundingClientRect().top < 120,
+  );
+  for (const [i, link] of links.entries()) {
+    link.toggleAttribute("aria-current", i === Math.max(now, 0));
+  }
+};
+addEventListener("scroll", mark, { passive: true });
+mark();
+
+/* Show this page in the list of all pages, without a scroll of the page itself. */
+const pages = document.querySelector("#pages");
+const here = pages.querySelector('[aria-current="page"]');
+if (here) {
+  pages.scrollTop = here.offsetTop - pages.clientHeight / 2;
+}

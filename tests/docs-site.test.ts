@@ -1,0 +1,201 @@
+import { expect, test } from "bun:test";
+import { cpSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { Effect, Schema } from "effect";
+import { highlight } from "../.agents/abilities/build-docs/code.ts";
+import {
+  addressOf,
+  contentOf,
+  partsOf,
+  unescape,
+  withHelp,
+} from "../.agents/abilities/build-docs/page.ts";
+import {
+  withAbilities,
+  write,
+} from "../packages/library/tests/fixtures/own-abilities.ts";
+
+const ROOT = join(import.meta.dir, "..");
+const ABILITIES = ["_docs", "build-docs", "check-site"];
+
+const Listed = Schema.Struct({ name: Schema.String }).pipe(
+  Schema.Array,
+  Schema.fromJsonString,
+);
+const Index = Schema.Struct({
+  page: Schema.String,
+  title: Schema.String,
+  id: Schema.String,
+  heading: Schema.String,
+  text: Schema.String,
+}).pipe(Schema.Array, Schema.fromJsonString);
+
+test(
+  "suco builds and checks the website of its documentation",
+  () =>
+    withAbilities({}, (_suco, home, _start, sucoIn) =>
+      Effect.gen(function* () {
+        const project = `${home}/work`;
+        const site = `${project}/dist/docs`;
+        for (const path of [
+          "README.md",
+          "SUBSPACE.md",
+          "docs",
+          "examples/README.md",
+          "package.json",
+          ...ABILITIES.map((name) => `.agents/abilities/${name}`),
+        ]) {
+          cpSync(join(ROOT, path), join(project, path), { recursive: true });
+        }
+        const suco = (...args: ReadonlyArray<string>) =>
+          sucoIn(project, ...args);
+        const read = (name: string) =>
+          Effect.promise(() => Bun.file(`${site}/${name}`).text());
+        const check = () =>
+          suco("run", "check-site", "--input", '{"folder":"dist/docs"}');
+
+        expect(suco("trust", "build-docs", "check-site").exitCode).toBe(0);
+        expect(suco("run", "build-docs")).toMatchObject({
+          stderr: "",
+          exitCode: 0,
+        });
+        expect(check()).toMatchObject({ stderr: "", exitCode: 0 });
+
+        const abilities = yield* Schema.decodeEffect(Listed)(
+          suco("list").stdout,
+        );
+        const reference = yield* read("abilities.html");
+        for (const { name } of abilities) {
+          expect(reference.includes(`id="${name}"`)).toBe(
+            !ABILITIES.includes(name),
+          );
+        }
+        // Agents do not see the readers of secrets, and neither do people here.
+        expect(reference).not.toContain("read-fnox-secret");
+        const write_ = yield* read("write.html");
+        expect(write_).toContain('href="trust.html"');
+        expect(write_).toContain('<a href="write.html" aria-current="page">');
+        const parts = yield* Schema.decodeEffect(Index)(
+          yield* read("search.json"),
+        );
+        expect(parts).toContainEqual({
+          page: "secrets.html",
+          title: "Secrets",
+          id: "set-a-secret",
+          heading: "Set a secret",
+          text: expect.stringContaining("chmod 600"),
+        });
+
+        yield* write(site, {
+          "write.html": write_
+            .replace('href="trust.html"', 'href="trust.html#gone"')
+            .replace('href="code.html"', 'href="gone.html"'),
+        });
+        const { stderr } = check();
+        expect(stderr).toContain("write.html: The link trust.html#gone leads");
+        expect(stderr).toContain("write.html: The link gone.html leads");
+
+        const start = yield* read("index.html");
+        yield* write(site, {
+          "index.html": `${start.replace("Content-Security-Policy", "Other")}
+    <a href='#gone'>x</a><a href="tel:+44">x</a><b id='search'></b>
+    <script src="https://example.com/x.js"></script>
+    <img src=gone.svg srcset="gone.png 2x">{{gone}}`,
+          "a.css": `@import "gone.css"; b { background: url('gone.webp') }`,
+          "b.css":
+            "b { background: url('favicon.svg?v=1'); mask: URL(style.css#a); clip-path: url(#a) }",
+          "a.js": 'import "./gone.js"; import("https://example.com/y.js");',
+        });
+        const broken = check();
+        expect(broken.exitCode).toBe(1);
+        for (const problem of [
+          "The link #gone leads nowhere",
+          "The id search is there more than once",
+          "https://example.com/x.js loads from another server",
+          "https://example.com/y.js loads from another server",
+          "The file gone.svg is not there",
+          "The file gone.png is not there",
+          "The file gone.css is not there",
+          "The file gone.webp is not there",
+          "The file gone.js is not there",
+          "The page does not have the policy",
+          "{{gone}} is not filled",
+        ]) {
+          expect(broken.stderr).toContain(`index.html: ${problem}`);
+        }
+        for (const fine of ["favicon.svg", "style.css", "tel:", "#a "]) {
+          expect(broken.stderr).not.toContain(fine);
+        }
+
+        // It leaves another project as it is.
+        yield* write(project, {
+          "package.json": '{"name":"shop","version":"1.0.0"}',
+        });
+        expect(suco("run", "build-docs").stderr).toContain("DocsNotBuilt");
+        expect(existsSync(`${site}/index.html`)).toBe(true);
+      }),
+    ),
+  60_000,
+);
+
+test("a page of Markdown becomes HTML with links that work on the website", () => {
+  const files = new Set(["README.md", "docs/README.md", "docs/design/b.md"]);
+  const html = contentOf(
+    "docs/a.md",
+    `# A & B
+
+[b](design/b.md#two) [home](README.md) [install](../README.md) [here](#c)
+[code](../packages/cli/src/main.ts) [web](https://example.com/a.md)
+
+## \`c <d>\` & e
+
+\`\`\`ts
+const a = "<b>"; // done
+\`\`\`
+`,
+    files,
+  );
+  for (const link of [
+    "b.html#two",
+    "index.html",
+    "install.html",
+    "#c",
+    "https://github.com/aiconsultancy/suco/blob/main/packages/cli/src/main.ts",
+    "https://example.com/a.md",
+  ]) {
+    expect(html).toContain(`href="${link}"`);
+  }
+  expect(html).toContain('<span class="text">&quot;&lt;b&gt;&quot;</span>');
+  const page = { file: "docs/a.md", title: "A", about: "", section: "" };
+  expect(partsOf(page, html)).toMatchObject([
+    { page: "a.html", id: "", heading: "", text: expect.stringContaining("b") },
+    {
+      heading: "c <d> & e",
+      id: "c-d--e",
+      level: 2,
+      text: 'const a = "<b>"; // done',
+    },
+  ]);
+  expect(withHelp('<h2 id="c">C</h2><table></table>')).toBe(
+    '<h2 id="c">C<a class="anchor" href="#c" aria-label="Link to this part">#</a></h2><div class="table"><table></table></div>',
+  );
+  expect(addressOf("examples/README.md")).toBe("examples.html");
+});
+
+test.each([
+  ["sh", "suco run a # b", "word:suco,remark:# b"],
+  ["sh", "echo a#b 'c # d'", "text:'c # d'"],
+  ["ts", "const a = `x`; /* y\nz */", "word:const,text:`x`,remark:/* y\nz */"],
+  ["yaml", "- id: a # b", "word:id,remark:# b"],
+  ["json", '{ "a": "b" }', 'word:"a",text:"b"'],
+  ["text", "const <a>", ""],
+])("the words of %s in %s", (language, code, expected) => {
+  const html = highlight(code, language);
+  const found = [...html.matchAll(/<span class="(\w+)">(.*?)<\/span>/gsu)].map(
+    ([, kind, text = ""]) => `${kind}:${text.replaceAll("&quot;", '"')}`,
+  );
+  expect(found.join()).toBe(expected);
+  // No part of the code is lost, and none of it is HTML.
+  expect(unescape(html.replaceAll(/<\/?span[^>]*>/gu, ""))).toBe(code);
+  expect(html).not.toContain("<a>");
+});

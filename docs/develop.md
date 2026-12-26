@@ -37,19 +37,19 @@ rules, and `providers/hosts/src/check-hosts` is an example of a composite.
 The scripts of this repository are abilities, in `.agents/abilities`. Read one, and [trust](trust.md) it before
 you run it:
 
-| Ability                    | What it does                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `start-work`               | Makes a branch in its own worktree, with the dependencies                                                                             |
-| `run-checks`               | Runs the checks, and returns only what is wrong                                                                                       |
-| `check-docs`               | Finds wrong links, commands and inputs in the documentation                                                                           |
-| `build-site`, `check-site` | Build and check the old landing page in `site/`. The page has a label for each ability, so build it again after you change a contract |
-| `check-pull-request`       | Says what a pull request waits for, and what is missing                                                                               |
-| `merge-pull-request`       | Waits for the checks, and merges the pull request if nothing is missing                                                               |
-| `build-package`            | Makes the npm package, in `dist/npm`. It does not publish it                                                                          |
-| `build-binary`             | Makes the binary for this computer                                                                                                    |
-| `fetch-effect-source`      | Gets the source of the Effect version that Suco uses                                                                                  |
-| `read-traces`              | Reads the traces that a dashboard of Aspire has                                                                                       |
-| `capture-page`             | Saves a picture of a web page                                                                                                         |
+| Ability                    | What it does                                                            |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `start-work`               | Makes a branch in its own worktree, with the dependencies               |
+| `run-checks`               | Runs the checks, and returns only what is wrong                         |
+| `check-docs`               | Finds wrong links, commands and inputs in the documentation             |
+| `build-docs`, `check-site` | Build the website of the documentation in `dist/docs`, and check it     |
+| `check-pull-request`       | Says what a pull request waits for, and what is missing                 |
+| `merge-pull-request`       | Waits for the checks, and merges the pull request if nothing is missing |
+| `build-package`            | Makes the npm package, in `dist/npm`. It does not publish it            |
+| `build-binary`             | Makes the binary for this computer                                      |
+| `fetch-effect-source`      | Gets the source of the Effect version that Suco uses                    |
+| `read-traces`              | Reads the traces that a dashboard of Aspire has                         |
+| `capture-page`             | Saves a picture of a web page                                           |
 
 ## Change the documentation
 
@@ -60,5 +60,16 @@ pages, so add each new page there. Then check it:
 suco trust check-docs
 suco run check-docs
 ```
+
+To see the website, build it, and start a web server in its folder:
+
+```sh
+suco trust build-docs check-site
+suco run build-docs
+suco run check-site --input '{"folder":"dist/docs"}'
+```
+
+`docs/theme/` has the template, the styles and the search of the website. The page of the built-in
+[abilities](abilities.md) gets its list from the contracts.
 
 A test runs the same check. Another test runs each command of `examples/README.md`, and compares the result.

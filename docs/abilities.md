@@ -11,4 +11,6 @@ suco show ping-host      # the full contract of one
 
 `suco show` prints the exact Schemas, and the `import` line for your own code.
 
-<!-- The website puts the list here, from the contracts. -->
+More abilities of Suco are not built in, such as those for one system. You [add](add.md) them by a name.
+
+<!-- abilities -->
