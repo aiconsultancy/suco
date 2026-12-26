@@ -34,7 +34,7 @@ const MAX_FIRST = 220;
 
 /** Claude Code cuts longer instructions. */
 const MAX_INSTRUCTIONS = 4096;
-/** Kept for the names of the abilities whose input has no place. */
+/** Room for the names of the abilities whose introduction does not fit. */
 const ROOM_FOR_NAMES = 400;
 
 /**
@@ -42,14 +42,14 @@ const ROOM_FOR_NAMES = 400;
  * reason. So they name each ability of the user and the project, with its input if it fits.
  */
 export const instructionsFor = (contracts: ReadonlyArray<AbilityContract>) => {
-  // Those of the project come last, and matter most.
+  // The abilities of the project come after those of the user in `contracts`, and matter more.
   const own = contracts.filter((one) => !isOfSuco(one)).toReversed();
   if (own.length === 0) {
     return INSTRUCTIONS;
   }
   /**
-   * `lead` and the names from `start` on that fit in `size`, each of them whole. Without quotes,
-   * a small model wrote `run_gate` for `run-gate`.
+   * `lead`, and as many whole names from `start` on as fit in `size`. The names have quotes,
+   * because without them a small model wrote run_gate for run-gate.
    */
   const withNames = (lead: string, start: number, size: number) => {
     let text = "";
@@ -98,7 +98,7 @@ const toolOf = (ability: AbilityContract) => {
   const { name, input, output } = contractOf(ability);
   return decodeTool({
     name: toolNameOf(name),
-    // An agent sees this, but its harness can keep the hints to itself.
+    // An agent sees this text, but its harness can hide the hints from it.
     description: labelOf(ability),
     inputSchema: shortSchemaOf(withCallField(input)),
     outputSchema: shortSchemaOf(output),

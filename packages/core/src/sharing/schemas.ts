@@ -23,7 +23,7 @@ const Description = Schema.String.check(
   }),
 );
 
-/** A name can become a part of a text that an agent reads, so it has no other text. */
+/** A name can become a part of a text that an agent reads, so it has no other characters. */
 const SecretName = Schema.String.check(
   Schema.isPattern(/^[A-Za-z_]\w{0,99}$/u, {
     message: "The name of a secret can have only letters, digits and _",

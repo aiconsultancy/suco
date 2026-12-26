@@ -19,7 +19,7 @@ export const isHelper = (name: string) =>
   name.startsWith("_") && isAbilityName(name.slice(1));
 
 const CODE = /\.[cm]?[jt]s$/u;
-/** One of these is all that a workflow has. */
+/** One of these files is all that a workflow needs. */
 export const isWorkflowFile = (file: string) =>
   Object.hasOwn(WORKFLOW_FILES, file);
 
@@ -76,7 +76,7 @@ export const workflowIn = Effect.fnUntraced(function* (folder: string) {
   return yield* readWorkflow(text, format).pipe(Effect.asSome);
 });
 
-/** The names in `directory`. One that is not there, or is a file, has none. */
+/** The names in `directory`. A file has none, and neither has a directory that does not exist. */
 const entriesOf = Effect.fnUntraced(function* (directory: string) {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs
@@ -94,7 +94,7 @@ const entriesOf = Effect.fnUntraced(function* (directory: string) {
     );
 });
 
-/** The folders in `directory` whose name `is` right. */
+/** The folders in `directory` whose name passes `is`. */
 export const directoriesIn = Effect.fnUntraced(function* (
   directory: string,
   is: (name: string) => boolean,
@@ -158,12 +158,12 @@ export const findOffer = Effect.fnUntraced(function* (
   return Option.none();
 });
 
-/** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is not `y.ts`. */
+/** A path in an import. Bun ignores what is after `?`, so `x.ts?/../y.ts` is x.ts, and not y.ts. */
 const PATH = /^\.\.?\/[^?#%\\]*$/u;
 
 /**
- * Only a file whose imports Suco checks. Bun can run any other as code, also a text file, and
- * for a folder it reads a `package.json`, which can name a file anywhere else.
+ * Whether Suco can check the imports of this file. Bun can run any other file as code, also a text
+ * file, and for a folder it reads a `package.json`, which can name a file anywhere else.
  */
 const canImport = Effect.fnUntraced(function* (path: string) {
   const fs = yield* FileSystem.FileSystem;

@@ -32,7 +32,7 @@ export const connectState = <S, Encoded>(
   declared: StateDeclaration<Schema.Codec<S, Encoded>> | undefined,
 ): AbilityState<S> => {
   if (declared === undefined) {
-    // The type of the handler does not have this state.
+    // The types do not let the handler use a state that the contract does not declare.
     const missing = Effect.die(`${ability} has no state in its contract`);
     return { get: missing, modify: () => missing };
   }

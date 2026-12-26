@@ -33,10 +33,10 @@ export const summaryOf = ({ name, description, effect }: AbilityContract) => ({
 
 const isObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 
-/** Rules for a value. Suco checks them, so an agent does not have to read them. */
+/** Suco checks these rules itself, so an agent does not have to read them. */
 const RULES = ["maxLength", "minLength", "pattern"];
 
-/** The JSON Schema without what costs an agent more to read than it helps. */
+/** The JSON Schema without the parts that cost an agent more to read than they help. */
 export const shortSchemaOf = (schema: unknown): unknown => {
   if (Array.isArray(schema)) {
     return schema.map(shortSchemaOf);
@@ -65,9 +65,9 @@ export const shortSchemaOf = (schema: unknown): unknown => {
   return Object.fromEntries(entries);
 };
 
-/** More than this is not short. */
+/** With more choices than this, a type is not short. */
 const MOST_CHOICES = 8;
-/** What JSON has in place of a number that it does not know. */
+/** Effect writes these numbers as texts, because JSON does not have them. */
 const NO_NUMBERS: ReadonlyArray<unknown> = ["Infinity", "-Infinity", "NaN"];
 
 const literalOf = (value: unknown) =>
@@ -127,7 +127,10 @@ const typeOf = (schema: unknown): string => {
   return typeof type === "string" && type !== "object" ? type : "unknown";
 };
 
-/** A text of the author, which must not look like more than that. */
+/**
+ * Put a text of the author in one line, and break the end of a comment in it, so that it cannot end
+ * the comment that it is in.
+ */
 const quoted = (text: string) =>
   text.replaceAll(/\s+/gu, " ").replaceAll("*/", "* /").trim();
 
@@ -150,8 +153,8 @@ const fieldsOf = ({
 export const introductionOf = (contract: AbilityContract) => {
   const input = contract.input.pipe(jsonSchemaOf, fieldsOf);
   const used = new Set(contract.uses.map(({ name }) => toolNameOf(name)));
-  // Without this, a small model often does the steps itself. Before something destroys, a step
-  // such as a look at what will go can be right.
+  // Without this sentence, a small model often does the steps itself. An ability that destroys does
+  // not get it: a step before the call, such as a look at what will go, can be right.
   const all =
     used.size === 0 || contract.effect === "destroys"
       ? ""

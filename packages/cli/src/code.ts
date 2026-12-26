@@ -4,7 +4,7 @@ import { Catalogue, type CatalogueContract } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { contractOf, summaryOf } from "./describe.ts";
 
-/** Time that a program can use while no ability runs, against endless loops. */
+/** How long a program can run while no ability runs. This stops endless loops. */
 const OWN_SECONDS = 5;
 const LIMITS = { timeoutMs: 3_600_000, maxOutputBytes: 1_000_000 };
 
@@ -102,7 +102,7 @@ export const makeCode = Effect.gen(function* () {
   const catalogue = yield* Catalogue;
   return (program: string) =>
     log.record("code", execute(catalogue, program)).pipe(
-      // Its abilities are below this, so a program is one trace.
+      // The spans of its abilities are below this one, so a program is one trace.
       Effect.withSpan("execute_tool code", {
         attributes: {
           "gen_ai.operation.name": "execute_tool",

@@ -16,10 +16,10 @@ const LIMIT = 50;
 /** In bytes. An index of 500 abilities is smaller. */
 const LARGEST_INDEX = 500_000;
 
-/** The most popular ones, and as many as GitHub gives at once. */
+/** The most popular repositories, as many as GitHub gives in one answer. */
 const SEARCH = `https://api.github.com/search/repositories?q=topic:${TOPIC}&sort=stars&per_page=100`;
 
-/** These become a part of a command, so they have no other characters. */
+/** A command contains these names, so they have no other characters. */
 const FullName = Schema.String.check(
   Schema.isPattern(/^[a-z\d]+(?:-[a-z\d]+)*\/[\w.-]+$/iu),
 );
@@ -75,7 +75,7 @@ export const FindSharedAbilitiesLive = FindSharedAbilities.live(
         );
         let size = 0;
         const text = yield* response.stream.pipe(
-          // The rest of a larger one is left out, so it is no JSON.
+          // This cuts off a larger index, which is then not JSON.
           Stream.takeWhile((bytes) => {
             size += bytes.length;
             return size <= LARGEST_INDEX;

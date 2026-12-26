@@ -26,7 +26,8 @@ export const localStatesLayer = <E extends { readonly message: string }>(
             return localValues({
               directory: yield* directory,
               name: "state",
-              // A project has an absolute path, so this one is of no project.
+              // The ID of a project is an absolute path, so an empty text is not the ID of a
+              // project.
               group:
                 scope === "user"
                   ? ""

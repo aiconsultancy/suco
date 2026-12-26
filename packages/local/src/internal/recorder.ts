@@ -31,7 +31,7 @@ const stopRequest = Effect.callback<void>((resume) => {
   return Effect.sync(ignore);
 });
 
-/** Keep the history in a `RunStore`, without a wait for the abilities. */
+/** Keep the history in a `RunStore`. Abilities do not wait for that. */
 export const recorderLayer = Layer.effect(
   RunLog,
   Effect.gen(function* () {
@@ -49,8 +49,8 @@ export const recorderLayer = Layer.effect(
       );
 
     /**
-     * Changes wait while another process has the lock, because they are taken
-     * after that. Any other failure loses them.
+     * `store.apply` calls `take` only when it has the lock. So while another process has the lock,
+     * the changes stay in the queue. After any other failure, the batch is lost.
      */
     const writeBatch = Effect.suspend(() => {
       const batch: Array<StoredRun> = [];
@@ -79,7 +79,7 @@ export const recorderLayer = Layer.effect(
       );
     });
     const writing = yield* Semaphore.make(1);
-    // What it logs is about this service, and not about who asks for it.
+    // Its log messages are about this service, and not about the code that asked for it.
     const context = yield* Effect.context();
     const writeAll = writing
       .withPermit(
@@ -103,7 +103,8 @@ export const recorderLayer = Layer.effect(
         ),
       ),
     );
-    // At exit this stops first, so its wait for a lock is not added to that one.
+    // At exit, this fiber stops before the last write begins, so that the two do not both wait for
+    // a lock.
     yield* Queue.peek(waiting).pipe(
       Effect.andThen(writeAll),
       Effect.ignore,

@@ -28,7 +28,7 @@ export const ReadFnoxSecretLive = ReadFnoxSecret.live(
         "get",
         name,
       );
-      // It ends what it prints with a line break.
+      // `fnox` ends its output with a line break.
       return { secret: secret.replace(/\r?\n$/u, "") };
     });
   }),

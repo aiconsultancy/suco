@@ -59,7 +59,7 @@ export const checkWorkflow = (
     return new Map(scope).set(name, type);
   };
 
-  /** Who calls the workflow knows an error only by its name. */
+  /** The caller of the workflow knows an error only by its name. */
   const addError = (error: Failure, place: string) => {
     const other = errors.get(error.identifier) ?? error;
     report(
@@ -71,7 +71,7 @@ export const checkWorkflow = (
     errors.set(error.identifier, error);
   };
 
-  /** The steps see each other in their order, and nothing outside sees them. */
+  /** A step sees the steps before it. Nothing outside of the block sees them. */
   const typeOfBlock = (block: Block, scope: Scope, place: string): Typed => {
     let known = scope;
     for (const [i, step] of (block.steps ?? []).entries()) {
@@ -102,7 +102,7 @@ export const checkWorkflow = (
         const known = quoted(fields.map((one) => one.name));
         report(here, `${ability} has no such input, only ${known}`);
       } else if (isData(value)) {
-        // All of it is in the file, so this can also check rules such as a pattern.
+        // The whole value is in the file, so this can also check rules such as a pattern.
         const codec = codecOf(typed(field.ast));
         const data = Option.getOrNull(valueOf(value, {}));
         report(here, problemOfData(codec, data));

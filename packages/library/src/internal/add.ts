@@ -238,9 +238,9 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
   readonly namespace?: string | undefined;
   readonly provided: Provided;
   readonly origin: { readonly repository: string; readonly commit?: string };
-  /** Whether `directory` has only copies of Suco, which it can always replace. */
+  /** Whether `directory` has only copies that Suco made. Suco can always replace these. */
   readonly isSucos: boolean;
-  /** It gets each folder, before Suco copies one. */
+  /** Suco calls this with the folders before it copies them. */
   readonly check: Check;
 }) {
   const { directory, namespace, offer, origin } = options;
@@ -316,7 +316,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
     yield* install(changes, area);
     return {
       ...origin,
-      // The user has to know all that they trust.
+      // If the user trusts these, show the helpers too, because the user also trusts them.
       abilities: names
         .filter((name) => options.isSucos || !isHelper(name))
         .map((name) =>

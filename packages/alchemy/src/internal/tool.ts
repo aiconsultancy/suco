@@ -5,8 +5,8 @@ import { type AbilityClass, labelOf } from "suco";
 const STRICT = { onExcessProperty: "error" } as const;
 
 /**
- * JSON for `schema` that refuses a field which it does not have. Alchemy decodes the input of
- * a tool and publishes its JSON Schema without options, so both are a part of this one.
+ * JSON for `schema` that refuses unknown fields. Alchemy decodes the input of a tool and publishes
+ * its JSON Schema without options, so this codec does both.
  */
 const strictJson = <A, Encoded>(
   schema: Schema.Codec<A, Encoded>,
@@ -59,7 +59,7 @@ export const asTool = <const Name extends string, I, O, E>(
       parameters: strictJson(input),
       success: Schema.toCodecJson(output),
       failure: Schema.toCodecJson(error),
-      // A call that a crash cut off can have changed something already.
+      // A call that a crash cut off may have changed something already.
       replay: effect === "reads" ? "safe" : "unsafe",
     },
     ability.handler,

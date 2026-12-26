@@ -6,7 +6,7 @@ import { isHelper, isWorkflowFile } from "./offer.ts";
 
 const PATIENCE = "2 minutes";
 
-/** An address, and what comes after `#`, which is not an option or a refspec. */
+/** An address and, after `#`, a ref. The ref cannot look like an option or a refspec. */
 const SOURCE = /^([^#]+)(?:#([^:+-][^:]*))?$/u;
 
 const isNamespace = Schema.is(Namespace);
@@ -17,10 +17,10 @@ const BY_NAME = /^[a-z][a-z0-9-]*$/u;
 
 const ON_GITHUB = /^[\w-][\w.-]*\/[\w.-]+$/u;
 
-/** It looks like a URL: `C:/Users/laranja/tools`. */
+/** A path that looks like a URL, such as `C:/Users/laranja/tools`. */
 const ON_WINDOWS = /^[A-Za-z]:[\\/]/u;
 
-/** Who has the repository. A path on this computer has nobody. */
+/** The owner of the repository. A path on this computer has none. */
 const ownerOf = (repository: string) => {
   const url = URL.canParse(repository) ? new URL(repository) : undefined;
   if (url?.protocol === "file:" || ON_WINDOWS.test(repository)) {
@@ -53,7 +53,7 @@ const namespaceOf = Effect.fnUntraced(function* (repository: string) {
       });
 });
 
-/** Without the settings of the user, a repository cannot start their filters. */
+/** Without the settings of the user, a repository cannot start the filters in them. */
 const NO_SETTINGS = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",

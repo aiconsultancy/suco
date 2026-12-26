@@ -3,7 +3,7 @@ import type { AbilityImplementation, AbilityKey } from "../service.ts";
 
 /** Abilities of one area, such as a service or a kind of work. */
 export interface Provider<out Err, out R> {
-  /** People import what it has from `suco/<name>`. */
+  /** People import its abilities from `suco/<name>`. */
   readonly name: string;
   readonly abilities: ReadonlyArray<
     AbilityImplementation<Err, R | AbilityKey<string>>
@@ -11,8 +11,8 @@ export interface Provider<out Err, out R> {
 }
 
 /**
- * Effect makes a layer once for all that name it. Another provider can have the
- * same client with other settings, so each provider makes its own.
+ * Effect builds a layer once for all who use it. Another provider can have the same client with
+ * other settings, so each provider gets a layer of its own.
  */
 const ownLayer = <Clients, Err, R>(clients: Layer.Layer<Clients, Err, R>) =>
   clients.pipe(Layer.fresh, Layer.build, Layer.effectContext);

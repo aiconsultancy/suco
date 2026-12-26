@@ -10,13 +10,13 @@ import {
 } from "effect";
 import { SecretNotRead } from "../errors.ts";
 
-/** A person can have to say yes first, for example with a fingerprint. */
+/** The user may have to confirm first, for example with a fingerprint. */
 const PATIENCE: Duration.Input = "1 minute";
-/** Suco can run for days as a server, and a secret can change. */
+/** Suco can run for days as a server, and a secret can change in that time. */
 const FRESH: Duration.Input = "5 minutes";
 const MOST = 1000;
 
-/** The kind of an address can say more after a `+`, as in `ref+vault://`. */
+/** An address can have a `+` and more after its scheme, as in `ref+vault://`. */
 export const isScheme = (text: string) => /^[a-z][a-z0-9]*$/u.test(text);
 const ADDRESS = /^([a-z][a-z0-9]*)(?:\+[a-z0-9.-]+)?:\/\//u;
 
@@ -24,8 +24,9 @@ const ADDRESS = /^([a-z][a-z0-9]*)(?:\+[a-z0-9.-]+)?:\/\//u;
 interface SecretAtAddress {
   readonly read: Effect.Effect<Redacted.Redacted, SecretNotRead>;
   /**
-   * What has been read here so far. To hide a secret must not read it. When it changes, a call that
-   * began before still has the one of before.
+   * The values that were read here so far. This does not start a read, because hiding a secret must
+   * not ask the user for it. After the secret changes, a call that began earlier still has the
+   * earlier value.
    */
   readonly known: Effect.Effect<ReadonlyArray<Redacted.Redacted>>;
 }
@@ -34,11 +35,14 @@ interface SecretAtAddress {
 type ReadAddress = (address: string) => Effect.Effect<string, SecretNotRead>;
 
 /**
- * What reads secrets at an address. Only what the user sets as a secret is looked up here, and
- * never a value that an ability gets.
+ * What reads secrets at an address. Suco looks up only what the user sets as a secret, and never a
+ * value that an ability gets.
  */
 export class SecretReaders extends Context.Reference<{
-  /** None if `text` is no address, or nothing reads its kind. Then it is the secret itself. */
+  /**
+   * None if `text` is not an address, or if nothing reads that kind of address. Then `text` is the
+   * secret itself.
+   */
   readonly find: (text: string) => Option.Option<SecretAtAddress>;
 }>("suco/packages/core/src/ability/internal/readers/SecretReaders", {
   defaultValue: () => ({ find: () => Option.none() }),

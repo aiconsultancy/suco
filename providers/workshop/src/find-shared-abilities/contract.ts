@@ -29,7 +29,7 @@ export class FindSharedAbilities extends Ability("find-shared-abilities", {
     ),
     /** How many others match. Use more words in `query` to find them. */
     more: Schema.Int,
-    /** Repositories that share abilities, but have no index that is right. */
+    /** Repositories that share abilities, but whose index is missing or wrong. */
     unreadable: Schema.Array(Schema.String),
   },
   errors: [SearchFailed],

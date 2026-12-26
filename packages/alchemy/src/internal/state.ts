@@ -2,7 +2,7 @@ import { Effect, Layer, Option, Ref, Schedule, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
 import { AbilityStates, StateUnavailable } from "suco/state";
 
-/** How often a call tries, if another one changes the state meanwhile. */
+/** How often a call tries if other calls change the state at the same time. */
 const TRIES = 20;
 
 const Json = Schema.fromJsonString(Schema.Unknown);
@@ -23,7 +23,7 @@ export const sqlState = Layer.effect(
     const table = sql("suco_state");
     const isPrepared = yield* Ref.make(false);
 
-    // A Worker has no database while it loads, so the first use does this.
+    // A Worker has no database while it loads, so this happens at the first use.
     const prepare = Effect.gen(function* () {
       if (yield* Ref.get(isPrepared)) {
         return;

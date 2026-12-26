@@ -15,7 +15,10 @@ export type Abilities = ReadonlyMap<
   Pick<BoundAbility, "contract" | "invoke">
 >;
 
-/** Fail as the ability itself did. Its secrets are hidden, which can break a rule. */
+/**
+ * Fail with the same error as the ability. Its secrets are hidden, which can break a rule of a
+ * field.
+ */
 const failAs = ({ errors }: AbilityContract, json: Schema.Json) =>
   Schema.decodeEffect(checkedBefore(Schema.Union(errors)))(json).pipe(
     Effect.orDie,
@@ -30,8 +33,9 @@ const blockFor = (error: Schema.Json, caught: Run["catch"] = {}) =>
     : undefined;
 
 /**
- * What does the steps of a workflow that Suco has checked. If one of several steps at the same
- * time fails, Effect stops the others. What `isBesideOthers` and writes then comes to its end.
+ * Make the function that does the steps of a checked workflow. If one of several steps at the same
+ * time fails, Effect stops the others. With `isBesideOthers`, a step that writes still runs to its
+ * end.
  */
 export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
   /** All calls of abilities go through this. */
@@ -44,7 +48,7 @@ export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
     const { contract, invoke } = yield* Effect.fromNullishOr(
       abilities.get(run),
     ).pipe(
-      // The check has refused a workflow without it.
+      // The check refuses a workflow with an ability that is not there.
       Effect.orDie,
     );
     const call = invoke(Option.getOrNull(valueOf(given, known))).pipe(
