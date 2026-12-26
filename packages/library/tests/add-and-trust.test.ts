@@ -237,6 +237,7 @@ test.each(["source", "staged copy"])(
         });
       const provided = {
         names: new Set<string>(),
+        abilities: [],
         modules: { effect: Effect.succeed({}), suco: Effect.succeed({}) },
       };
       const error = yield* trustAbilities(

@@ -2,7 +2,7 @@ import { Effect, Path, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { AbilityName, Namespace } from "suco";
 import { AbilitiesNotAdded } from "../errors.ts";
-import { isHelper, PLACES } from "./offer.ts";
+import { isHelper, isWorkflowFile, PLACES } from "./offer.ts";
 
 const PATIENCE = "2 minutes";
 
@@ -110,9 +110,9 @@ export const collectionPaths = (files: ReadonlySet<string>) => {
         folders.add(folder);
       } else if (
         isAbility(name) &&
-        entry === "contract.ts" &&
         deeper === undefined &&
-        files.has(folder + "/live.ts")
+        (isWorkflowFile(entry) ||
+          (entry === "contract.ts" && files.has(folder + "/live.ts")))
       ) {
         folders.add(folder);
         offered = true;

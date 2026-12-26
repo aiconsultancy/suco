@@ -1,6 +1,12 @@
 import { isBuiltin } from "node:module";
-import { Effect, FileSystem, Option, Path, Schema } from "effect";
+import { Effect, FileSystem, Option, Path, Record, Schema } from "effect";
 import { AbilityName } from "suco";
+import {
+  abilitiesIn,
+  readWorkflow,
+  WORKFLOW_FILES,
+  WorkflowInvalid,
+} from "suco/workflows";
 import type { AbilitiesNotAdded } from "../errors.ts";
 import { isProvided, type Provided } from "./modules.ts";
 
@@ -13,6 +19,9 @@ export const isHelper = (name: string) =>
   name.startsWith("_") && isAbilityName(name.slice(1));
 
 const CODE = /\.[cm]?[jt]s$/u;
+/** One of these is all that a workflow has. */
+export const isWorkflowFile = (file: string) =>
+  Object.hasOwn(WORKFLOW_FILES, file);
 
 const transpiler = new Bun.Transpiler({ loader: "ts" });
 
@@ -36,9 +45,35 @@ export interface Offer {
 export const hasCode = Effect.fnUntraced(function* (folder: string) {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs.readDirectory(folder).pipe(
-    Effect.map((files) => files.some((file) => CODE.test(file))),
+    Effect.map((files) =>
+      files.some((file) => CODE.test(file) || isWorkflowFile(file)),
+    ),
     Effect.orElseSucceed(() => true),
   );
+});
+
+/** The workflow in `folder`, if it has one, and no code. */
+export const workflowIn = Effect.fnUntraced(function* (folder: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  if (yield* fs.exists(paths.join(folder, "live.ts"))) {
+    return Option.none();
+  }
+  const [first, ...others] = yield* Effect.filter(
+    Record.toEntries(WORKFLOW_FILES),
+    ([file]) => fs.exists(paths.join(folder, file)),
+  );
+  if (first === undefined) {
+    return Option.none();
+  }
+  if (others.length > 0) {
+    return yield* WorkflowInvalid.make({
+      problems: [`${Object.keys(WORKFLOW_FILES).join(" and ")} are both there`],
+    });
+  }
+  const [file, format] = first;
+  const text = yield* fs.readFileString(paths.join(folder, file));
+  return yield* readWorkflow(text, format).pipe(Effect.asSome);
 });
 
 /** The names in `directory`. One that is not there, or is a file, has none. */
@@ -81,7 +116,6 @@ export const directoriesIn = Effect.fnUntraced(function* (
 /** The abilities in `root`, which has one folder for each. */
 export const offerOf = Effect.fnUntraced(function* (root: string) {
   const fs = yield* FileSystem.FileSystem;
-  const paths = yield* Path.Path;
   const folders = yield* directoriesIn(
     root,
     (name) => isAbilityName(name) || isHelper(name),
@@ -93,11 +127,12 @@ export const offerOf = Effect.fnUntraced(function* (root: string) {
       helpers.push(name);
       continue;
     }
-    const complete = yield* Effect.all([
-      fs.exists(paths.join(folder, "contract.ts")),
-      fs.exists(paths.join(folder, "live.ts")),
-    ]).pipe(
-      Effect.map(([contract, live]) => contract && live),
+    const complete = yield* fs.readDirectory(folder).pipe(
+      Effect.map(
+        (files) =>
+          files.some(isWorkflowFile) ||
+          ["contract.ts", "live.ts"].every((file) => files.includes(file)),
+      ),
       // A request for an unreadable ability must get the real error.
       Effect.orElseSucceed(() => true),
     );
@@ -175,6 +210,25 @@ export const importsOf = Effect.fnUntraced(function* (
         needs.add(folder);
       }
     }
+  }
+  const workflow = yield* workflowIn(paths.join(root, name)).pipe(
+    Effect.catchTag("WorkflowInvalid", ({ problems }) =>
+      failed(`${name} is not a correct workflow: ${problems.join("; ")}`),
+    ),
+  );
+  for (const used of Option.match(workflow, {
+    onNone: () => [],
+    onSome: abilitiesIn,
+  })) {
+    if (provided.abilities.some(({ contract }) => contract.name === used)) {
+      continue;
+    }
+    if (!(yield* fs.exists(paths.join(root, used)))) {
+      return yield* failed(
+        `${name} runs ${used}, which is not beside it and not in Suco`,
+      );
+    }
+    needs.add(used);
   }
   needs.delete(name);
   if (refused.size > 0) {

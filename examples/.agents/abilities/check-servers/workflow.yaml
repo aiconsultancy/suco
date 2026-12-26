@@ -1,0 +1,24 @@
+description: Is there something new to deploy, and which of these servers do not answer?
+input:
+  servers: { type: array, items: { type: string } }
+steps:
+  - id: changes
+    run: list-changes
+  - id: problems
+    each: { $from: input.servers }
+    as: server
+    atOnce: 8
+    steps:
+      - id: ping
+        run: ping-host
+        with: { host: { $from: server } }
+      - id: problem
+        match: { $from: ping.reachable }
+        cases:
+          - matches: false
+            output: { $text: [{ $from: server }, " does not answer"] }
+        else: skip
+    output: { $from: problem }
+output:
+  changes: { $from: changes.commits }
+  problems: { $from: problems }

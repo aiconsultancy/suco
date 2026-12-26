@@ -24,6 +24,7 @@ const { abilities: ownAbilities } = Provider("builtins", {
 
 /** What the abilities in folders get from Suco. */
 const provided: Provided = {
+  abilities: ownAbilities,
   names: new Set([
     "code",
     ...ownAbilities.map(({ contract }) => contract.name),

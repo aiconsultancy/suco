@@ -17,6 +17,7 @@ const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS] = [
 ] as const;
 const LOCAL = "packages/local/src";
 const LIBRARY = "packages/library/src";
+const WORKFLOWS = "packages/workflows/src";
 const PROVIDERS = "providers";
 
 /** What each part can use of the others. A part that is not here is a mistake. */
@@ -28,9 +29,9 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [SHARING]: [ABILITY],
   [COMMANDS]: [],
   [LOCAL]: [RUNS, STATE],
-  [LIBRARY]: [ABILITY, SHARING],
+  [LIBRARY]: [ABILITY, SHARING, WORKFLOWS],
   "packages/alchemy/src": [ABILITY, RUNS, STATE],
-  "packages/workflows/src": [ABILITY],
+  [WORKFLOWS]: [ABILITY],
   "packages/cli/src": [
     ABILITY,
     CATALOGUE,

@@ -24,7 +24,7 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
   implementations: ReadonlyArray<
     AbilityImplementation<Err, R | AbilityKey<string>>
   >,
-  optional: ReadonlyArray<AbilityImplementation<never, never>>,
+  optional: ReadonlyArray<AbilityImplementation<never, R | AbilityKey<string>>>,
 ) {
   const scope = yield* Effect.scope;
   // Abilities of one provider get the same clients.

@@ -1,6 +1,7 @@
 import { isBuiltin } from "node:module";
 import { resolve, sep } from "node:path";
 import { Effect } from "effect";
+import type { Callable } from "suco/workflows";
 
 /**
  * Where the files of Suco are. An ability can be a link, so its real path can be
@@ -15,6 +16,8 @@ const PACKAGE = /^[^./]/u;
 export interface Provided {
   /** What they can import, by specifier. */
   readonly modules: Readonly<Record<string, Effect.Effect<object>>>;
+  /** The abilities of Suco, which a workflow can call. */
+  readonly abilities: ReadonlyArray<Callable>;
   /** The names that they cannot have without a namespace. */
   readonly names: ReadonlySet<string>;
 }

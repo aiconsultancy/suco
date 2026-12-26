@@ -53,7 +53,9 @@ export class Catalogue extends Context.Service<Catalogue, CatalogueContract>()(
     implementations: ReadonlyArray<
       AbilityImplementation<Err, R | AbilityKey<string>>
     >,
-    optional: ReadonlyArray<AbilityImplementation<never, never>> = [],
+    optional: ReadonlyArray<
+      AbilityImplementation<never, R | AbilityKey<string>>
+    > = [],
   ) {
     return Layer.effect(
       Catalogue,

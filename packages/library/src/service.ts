@@ -1,13 +1,10 @@
-import { Effect, FileSystem, Option, Path, Predicate, Schema } from "effect";
-import { AbilityName, isImplementation, Namespace } from "suco";
+import { Array, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { AbilityName, Namespace } from "suco";
 import { INDEX_FILE, SharedAbility, SharedIndex, TOPIC } from "suco/sharing";
-import { AbilitiesNotShared, AbilityNotLoaded } from "./errors.ts";
+import { AbilitiesNotShared } from "./errors.ts";
 import { checkOffered } from "./internal/add.ts";
-import {
-  importFile,
-  type Provided,
-  provideModules,
-} from "./internal/modules.ts";
+import { loadFolders } from "./internal/load.ts";
+import type { Provided } from "./internal/modules.ts";
 import {
   type AbilityFolder,
   directoriesIn,
@@ -22,45 +19,12 @@ export {
   trustedFolders,
 } from "./internal/trust.ts";
 
-const PATIENCE = "5 seconds";
-
 const encodeIndex = Schema.encodeEffect(
   Schema.fromJsonString(SharedIndex, { space: 2 }),
 );
 
 const isAbilityName = Schema.is(AbilityName);
 const isNamespace = Schema.is(Namespace);
-
-/** Get the ability that `folder` has in `live.ts`, with the name of the user. */
-const loadFolder = Effect.fnUntraced(function* ({
-  name,
-  folder,
-}: AbilityFolder) {
-  const paths = yield* Path.Path;
-  const failed = (reason: string) => AbilityNotLoaded.make({ folder, reason });
-
-  const exported = yield* importFile(
-    paths.join(folder, "live.ts"),
-    failed,
-  ).pipe(
-    Effect.timeoutOrElse({
-      duration: PATIENCE,
-      orElse: () => failed(`live.ts did not load in ${PATIENCE}`),
-    }),
-  );
-  const [ability, ...others] = Predicate.isObject(exported)
-    ? Object.values(exported).filter(isImplementation)
-    : [];
-  if (ability === undefined || others.length > 0) {
-    return yield* failed("live.ts must export one ability, made with `live`");
-  }
-  if (ability.contract.name !== paths.basename(folder)) {
-    return yield* failed(
-      `Its folder must have the name of the ability, ${ability.contract.name}`,
-    );
-  }
-  return ability.withName(name);
-});
 
 /** The abilities in `directory`, and those in its namespaces. */
 export const foldersIn = Effect.fnUntraced(function* (directory: string) {
@@ -91,8 +55,8 @@ export const loadAbilities = Effect.fnUntraced(function* (
   if (folders.length === 0) {
     return [];
   }
-  yield* provideModules(provided);
-  const [loaded, failures] = yield* Effect.partition(folders, loadFolder);
+  const results = yield* loadFolders(folders, provided);
+  const [loaded, failures] = Array.separate(results.values());
   for (const { folder, reason } of failures) {
     yield* Effect.logWarning(`The ability in ${folder} is left out`, reason);
   }
@@ -128,15 +92,18 @@ export const shareAbilities = Effect.fnUntraced(function* (options: {
       problems: [`${place} is a link, which Suco does not copy`],
     });
   }
-  yield* provideModules(provided);
+  const folderOf = (name: string) => paths.join(root, name);
+  const results = yield* loadFolders(
+    names.map((name) => ({ name, folder: folderOf(name) })),
+    provided,
+  );
 
   const check = Effect.fnUntraced(
     function* (name: string) {
       yield* checkOffered(offer.value, name, provided);
-      const { contract } = yield* loadFolder({
-        name,
-        folder: paths.join(root, name),
-      });
+      const { contract } = yield* Effect.fromNullishOr(
+        results.get(folderOf(name)),
+      ).pipe(Effect.orDie, Effect.flatMap(Effect.fromResult));
       return yield* Schema.decodeEffect(SharedAbility)({
         name,
         description: contract.description,
