@@ -32,7 +32,7 @@ const guest = (type: string, vmid: number, more = {}) => ({
   maxdisk: 32 * GB,
   ...more,
 });
-/** In the form of the documentation of the API, with 1 for a yes. */
+/** In the form of the documentation of the API, with 1 for a yes, and as Perl can give it. */
 const REPLIES: Readonly<Record<string, unknown>> = {
   "/cluster/status": [
     {
@@ -70,12 +70,12 @@ const REPLIES: Readonly<Record<string, unknown>> = {
       disk: GB,
       maxdisk: 100 * GB,
     }),
-    node("pve2", { status: "offline" }),
+    node("pve2", { status: "offline", cpu: null, maxmem: null }),
     guest("lxc", 103, {
       name: "homebridge",
       tags: "proxmox-helper-scripts;home",
     }),
-    guest("qemu", 201, { name: "mk8s-node1" }),
+    guest("qemu", 201, { name: "mk8s-node1", tags: null, mem: String(GB) }),
     guest("qemu", 202, { name: "no-agent" }),
     guest("qemu", 203, {
       name: "off",
@@ -84,6 +84,7 @@ const REPLIES: Readonly<Record<string, unknown>> = {
       // A node can leave this out.
       mem: undefined,
     }),
+    guest("qemu", 204, { name: "agent-refuses", cpu: "0.25" }),
     guest("qemu", 9000, { name: undefined, status: "stopped", template: 1 }),
     {
       type: "storage",
@@ -150,8 +151,11 @@ const REPLIES: Readonly<Record<string, unknown>> = {
           { "ip-address": "192.0.2.41", "ip-address-type": "ipv4", prefix: 24 },
         ],
       },
-      { name: "tailscale0" },
+      { name: "tailscale0", "ip-addresses": null },
     ],
+  },
+  "/nodes/pve1/qemu/204/agent/network-get-interfaces": {
+    result: { error: { class: "GenericError", desc: "Command disabled" } },
   },
 };
 
@@ -240,6 +244,7 @@ test("read-proxmox-inventory gives the cluster, its nodes, guests and storages",
     onPve1(201, "vm", "mk8s-node1"),
     onPve1(202, "vm", "no-agent"),
     onPve1(203, "vm", "off", off),
+    onPve1(204, "vm", "agent-refuses"),
     onPve1(9000, "vm", "9000", { status: "stopped", template: true }),
   ];
   expect(run(input)).toEqual({
@@ -284,6 +289,7 @@ test("read-proxmox-inventory gives the cluster, its nodes, guests and storages",
     [103, ["192.0.2.30", "2001:db8::30"]],
     [201, ["192.0.2.41"]],
     [202, []],
+    [204, []],
   ]);
   expect(run({ ...input, addresses: true })).toMatchObject({
     guests: guests.map((one) => {
@@ -297,17 +303,37 @@ test("read-proxmox-inventory gives the cluster, its nodes, guests and storages",
   expect(after).not.toMatch(/pvesh (?!get )/u);
 }, 60_000);
 
+test("read-proxmox-inventory asks no guest if it has no place for the answers", async () => {
+  await write("log", "");
+  const real = Bun.which("mktemp") ?? "";
+  await write(
+    "mktemp",
+    `#!/bin/sh\n[ "$1" = -d ] && { echo "no space left" >&2; exit 1; }\nexec ${real} "$@"\n`,
+  );
+  // Else the answers would go to files in the root folder.
+  expect(run({ address: "pve1", addresses: true })).toMatchObject({
+    error: { _tag: "ProxmoxFailed", reason: "no space left" },
+  });
+  expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("/lxc/");
+  rmSync(join(folder, "mktemp"));
+}, 60_000);
+
 test("read-proxmox-inventory works without a cluster, and says what is wrong", async () => {
   await reply("/cluster/status", [
     { type: "node", name: "alone", ip: "192.0.2.9", online: 1 },
   ]);
-  await reply("/cluster/resources", [node("alone")]);
+  await reply("/cluster/resources", [
+    node("alone"),
+    guest("qemu", 7, { node: undefined }),
+  ]);
+  await write("log", "");
   expect(run({ address: "alone", addresses: true })).toEqual({
     cluster: null,
     nodes: [{ name: "alone", online: true, address: "192.0.2.9" }],
-    guests: [],
+    guests: [{ ...onPve1(7, "vm", "guest-7"), node: "" }],
     storages: [],
   });
+  expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("/nodes/");
   const failure = (reason: string) => ({
     error: {
       _tag: "ProxmoxFailed",

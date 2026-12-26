@@ -1,6 +1,21 @@
-import { Schema } from "effect";
+import { Effect, Option, Schema, SchemaGetter } from "effect";
 
-const optional = Schema.optionalKey;
+/** Perl gives null for what it does not know. Here, the field is then not there. */
+const optional = <S extends Schema.Top>(schema: S) =>
+  schema.pipe(
+    Schema.NullOr,
+    Schema.optionalKey,
+    Schema.decodeTo(schema.pipe(Schema.toType, Schema.optionalKey), {
+      decode: SchemaGetter.transformOptional(
+        Option.filter((value) => value !== null),
+      ),
+      encode: SchemaGetter.passthrough({ strict: false }),
+    }),
+  );
+
+/** Perl gives a number as text if something has used it as text before. */
+const Num = Schema.Union([Schema.Finite, Schema.FiniteFromString]);
+const Int = Num.check(Schema.isInt());
 
 /** The names of the API are from its documentation, https://pve.proxmox.com/pve-docs/api-viewer. */
 
@@ -27,18 +42,18 @@ export const Resource = Schema.Struct({
   ),
   name: optional(Schema.String),
   status: optional(Schema.String),
-  vmid: optional(Schema.Int),
+  vmid: optional(Int),
   template: optional(Flag),
   tags: optional(Schema.String),
   storage: optional(Schema.String),
   plugintype: optional(Schema.String),
   shared: optional(Flag),
-  cpu: optional(Schema.Finite),
-  maxcpu: optional(Schema.Finite),
-  mem: optional(Schema.Int),
-  maxmem: optional(Schema.Int),
-  disk: optional(Schema.Int),
-  maxdisk: optional(Schema.Int),
+  cpu: optional(Num),
+  maxcpu: optional(Num),
+  mem: optional(Int),
+  maxmem: optional(Int),
+  disk: optional(Int),
+  maxdisk: optional(Int),
 });
 
 /** What the first script prints. */
@@ -65,8 +80,14 @@ const Found = Schema.Union([
   Schema.Struct({ result: Schema.Array(Interface) }),
 ]);
 
-/** What the second script prints. A guest that did not answer has null. */
+/**
+ * What the second script prints. A guest that did not answer has null, and so has one with another
+ * answer: the agent of a VM can also give an error, and that must not hide all other guests.
+ */
 export const Addresses = Schema.Struct({
   id: Schema.Int,
-  found: Schema.NullOr(Found),
+  found: Found.pipe(
+    Schema.NullOr,
+    Schema.catchDecoding(() => Effect.succeedSome(null)),
+  ),
 }).pipe(Schema.Array, Schema.fromJsonString);

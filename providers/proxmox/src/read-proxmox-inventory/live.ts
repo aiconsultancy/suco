@@ -15,8 +15,12 @@ printf '}'
 const AT_ONCE = 4;
 
 /** Ask each guest, some at the same time. One that does not answer gives null. */
-const readAddresses = (paths: ReadonlyArray<readonly [number, string]>) => `
-d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT
+const readAddresses = (
+  paths: ReadonlyArray<readonly [number, string]>,
+) => `set -e
+d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
+trap 'exit 129' HUP INT TERM
 export d
 xargs -n 2 -P ${String(AT_ONCE)} sh -c '
   timeout 10 pvesh get "$1" --output-format json >"$d/$0" 2>/dev/null && [ -s "$d/$0" ] || echo null >"$d/$0"
@@ -91,13 +95,14 @@ export const ReadProxmoxInventoryLive = ReadProxmoxInventory.live(
       const { status, resources } = yield* ask(READ_CLUSTER, Cluster);
       const cluster = status.find(({ type }) => type === "cluster");
       const guests = resources.filter(isGuest);
-      const paths = guests
-        .filter((one) => addresses && one.status === "running")
-        .map(({ node = "", type, vmid = 0 }) => {
-          const last =
-            type === "lxc" ? "interfaces" : "agent/network-get-interfaces";
-          return [vmid, `/nodes/${node}/${type}/${vmid}/${last}`] as const;
-        });
+      const paths = guests.flatMap(({ node, type, vmid, status: state }) => {
+        if (!addresses || state !== "running" || !node || !vmid) {
+          return [];
+        }
+        const last =
+          type === "lxc" ? "interfaces" : "agent/network-get-interfaces";
+        return [[vmid, `/nodes/${node}/${type}/${vmid}/${last}`] as const];
+      });
       const found = new Map(
         paths.length === 0
           ? []
