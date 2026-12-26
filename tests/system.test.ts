@@ -101,6 +101,7 @@ const OLD = {
 [ "$1" = -kPTl ] || exit 1
 cat <<'END'
 Filesystem       Type     1024-blocks      Used Available Capacity Mounted on
+tmpfs            tmpfs         100000         0    100000       0% /run
 overlay          overlay       100000     90000     10000      90% /
 END
 `,
@@ -325,7 +326,10 @@ test("a host with an old or another system says what is missing", () => {
   const input = { hosts: [{ name: "old", address: "old" }] };
   expect(run("read-system-usage", input)).toMatchObject({
     systems: [
-      { disks: [{ mount: "/", usedPercent: 90 }], sharesMissing: true },
+      {
+        disks: [{ mount: "/", source: "overlay", usedPercent: 90 }],
+        sharesMissing: true,
+      },
     ],
     failed: [],
   });

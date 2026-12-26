@@ -68,7 +68,7 @@ const UNTYPED =
   /^(?<source>\S.*?)\s+(?<total>\d+)\s+(?<used>\d+)\s+(?<available>\d+)\s+(?<percent>\d+)%\s+(?<mount>\/.*)$/u;
 
 const disksIn = (text: string) => {
-  const pattern = /^Filesystem\s+Type\s/u.test(text) ? TYPED : UNTYPED;
+  const pattern = /^Filesystem\s+Type\s/mu.test(text) ? TYPED : UNTYPED;
   const disks = text.split("\n").flatMap((line) => {
     const found = pattern.exec(line)?.groups;
     if (found === undefined) {
