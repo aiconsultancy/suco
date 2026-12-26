@@ -220,7 +220,8 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
   expect(shown.exitCode).toBe(0);
   expect(JSON.parse(shown.stdout)).toMatchObject({
     name: "check-hosts",
-    import: "suco/hosts",
+    import:
+      'import { ConfigInvalid, ConfigUnreadable, FileNotWritten } from "suco/files";\nimport { CheckHosts, PingUnavailable } from "suco/hosts";',
     uses: [
       { ability: "validate-config" },
       { ability: "ping-host" },

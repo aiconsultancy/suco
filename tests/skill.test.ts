@@ -60,7 +60,11 @@ test("the example of the skill is that of create-ability, has no type error, and
       "a",
     );
     run("git", "tag", "a@1.0.0");
-    const suco = join(ROOT, "skills/suco/scripts/suco");
+    // A link to the script or to the skill works, also in a folder with a space.
+    const suco = join(home, "a suco");
+    symlinkSync(join(ROOT, "skills/suco/scripts/suco"), suco);
+    const linked = join(home, "a skill");
+    symlinkSync(join(ROOT, "skills/suco"), linked);
     const input = {
       repository: project,
       name: "find-untagged",
@@ -75,7 +79,7 @@ test("the example of the skill is that of create-ability, has no type error, and
     const printed = run(
       "sh",
       "-c",
-      commands.replace("<folder of this skill>", join(ROOT, "skills/suco")),
+      commands.replace("<folder of this skill>", linked),
     );
     expect(printed).toContain('"abilities": [\n    "find-untagged"\n  ]');
     expect(JSON.parse(printed.slice(printed.lastIndexOf("\n{")))).toEqual({

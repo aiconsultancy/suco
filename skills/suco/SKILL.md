@@ -123,14 +123,18 @@ export const FindUntaggedLive = FindUntagged.live(
 - `fs.readDirectory(path, { recursive: true })` also gives what is in the folders below.
 - They can import only `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`,
   `suco/commands`, `suco/<provider>` and files of `.agents/abilities`.
-- To use another ability, import its contract, such as `PingHost`, put it in
-  `uses: [PingHost]`, and get it with `const pingHost = yield* PingHost` where the example
-  gets `run`. `suco show ping-host` gives the `import` of one of Suco.
+- To use another ability, such as `ping-host`: `suco show ping-host` gives the `import` to
+  copy, its input and its output. For one of this project, read `../<name>/contract.ts`. In
+  the contract, add `uses: [PingHost]`, and put its errors in `errors`. In `live.ts`, get it
+  with `const pingHost = yield* PingHost` where the example gets `run`, and call
+  `const { reachable } = yield* pingHost({ host })`.
+- Only for an ability that needs `secrets`, `state` or `keepResults`, read about them in
+  [the README](../../README.md).
 - To try it, in the folder of the project:
 
 ```sh
-SUCO=<folder of this skill>/scripts/suco
-$SUCO trust find-untagged && $SUCO run find-untagged --input '{"folder":"packages"}'
+SUCO="<folder of this skill>/scripts/suco"
+"$SUCO" trust find-untagged && "$SUCO" run find-untagged --input '{"folder":"packages"}'
 ```
 
 ## Abilities of other people

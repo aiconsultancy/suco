@@ -235,9 +235,9 @@ export const SayHelloLive = SayHello.live(
 ```
 
 An ability can import `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`
-and `suco/commands`, which runs a program and gives what it prints. To use an ability of Suco, import its contract from the `import` that
-`suco show ping-host` gives, which is `suco/hosts`. To use one of yours, import it from
-`../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
+and `suco/commands`, which runs a program and gives what it prints. To use an ability
+of Suco, copy the `import` that `suco show ping-host` gives, which has the ability and its
+errors. To use one of yours, import it from `../<name>/contract.ts`. An ability cannot use npm packages, and Suco does not download
 them. It must not write to stdout, for example with `console.log`, because Suco sends
 its results there.
 
