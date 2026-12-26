@@ -187,7 +187,7 @@ output:
   `$gt`, `$gte`. `atOnce: 8` beside `each` does 8 items at the same time.
 - It cannot calculate or change a text. If you need that, write an ability with code for that
   part, and call it.
-- Try it as the ability above, with `trust` and `run`. If it has a mistake, `run` says where.
+- Try it as the ability above, with `trust` and `run`. If it has a mistake, one of them says where.
 
 ## Abilities of other people
 
