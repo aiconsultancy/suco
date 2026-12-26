@@ -162,6 +162,13 @@ the history of agents.
 
 ## Pull Request Reviews
 
+**Before each push of a PR with code, the author does an Effect AF code review** of the whole
+diff, with the skill
+[`effect-af-code-quality-review`](https://github.com/withakay/agent-skills/tree/main/skills/effect-af-code-quality-review),
+and fixes what it finds. In short: use what Effect has before you write your own, hide no
+failure, keep no state in a module, and delete what is not needed. The independent reviewer
+below uses the same skill.
+
 Run an independent
 [thermo-nuclear code quality review](.agents/skills/thermo-nuclear-code-quality-review/SKILL.md)
 on each PR's final diff before merging. This policy authorises agents to run it

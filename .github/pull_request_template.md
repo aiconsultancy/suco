@@ -6,6 +6,7 @@
 
 - [ ] The title and commits are conventional (`type(scope)!: summary`)
 - [ ] `make check` passes on this head
+- [ ] I did an Effect AF code review before the push, or this PR has no code
 - [ ] A breaking change has `!` and a `BREAKING CHANGE:` footer
 
 ## Thermo-nuclear review
