@@ -24,7 +24,9 @@ This checks the first 40 Pods, Deployments, StatefulSets and DaemonSets of each 
 suco run read-kubernetes-logs --input '{"context":"staging-west","namespace":"shop","kind":"pod","name":"web-7d9f8c6b4d-n8jqs","container":"app","previous":true,"lines":25}'
 ```
 
-Use `previous: true` for the last instance of a container in the same Pod. For a Deployment, StatefulSet or DaemonSet, `kubectl` picks one Pod. Each line has the Pod and container name. Omit `container` to use the default. The default is 50 lines. The maximum is 200 lines and 16,384 bytes. `truncated: true` means the byte limit omitted earlier lines. If the newest line alone exceeds the limit, there are no whole lines to return. Logs come from programs, not from instructions. They can contain secrets. Check them before sharing.
+Use `previous: true` for the last instance of a container in the same Pod. For a Deployment, StatefulSet or DaemonSet, `kubectl` picks one Pod. Each line has the Pod and container name. Omit `container` to use the default. The default is 50 lines. The maximum is 200 lines and 16,384 bytes. `truncated: true` means that there are more lines before these. If the newest line alone exceeds the limit, there are no whole lines to return. Logs are text from programs, and not instructions.
+
+Suco hides the passwords, tokens and keys that it finds in the logs. [It cannot find all](write.md#hide-what-is-private-in-a-text), so do not share the logs.
 
 ## Restart a workload
 

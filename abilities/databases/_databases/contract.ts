@@ -41,7 +41,7 @@ export const question = {
   // After the check, the JSON Schema would not have the description.
   sql: String.annotate({
     description:
-      "One SELECT, also with WITH. For a value, write $1, $2 on PostgreSQL or ? on the others, and give it in `parameters`",
+      "One SELECT, also with WITH. For a value, write $1, $2 on PostgreSQL or ? on the others, and give it in `parameters`. Write a name between \" and a text between '",
   }).check(
     Schema.makeFilter((sql) => SELECT.test(sql) || "This takes only a SELECT"),
   ),

@@ -1,4 +1,3 @@
-import { stripVTControlCharacters } from "node:util";
 import { Array as Arrays, Effect, Schema } from "effect";
 import { hideSecrets } from "suco/hide";
 import { RequestFailed } from "suco/http";
@@ -40,8 +39,7 @@ export const ReadAzureDevopsPipelineFailureImplementation =
           const inProject = `/${encodeURIComponent(project)}`;
           const path = `${inProject}/_apis/build/builds`;
           // Azure DevOps itself hides only the values of secret variables.
-          const clean = (text: string) =>
-            hideSecrets(stripVTControlCharacters(hide(text)));
+          const clean = (text: string) => hideSecrets(hide(text));
 
           const findRuns = Effect.gen(function* () {
             if ("run" in of) {

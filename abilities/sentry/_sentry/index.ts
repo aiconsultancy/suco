@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
 import { Config, Effect, Redacted, Schema, Struct } from "effect";
 import { HttpClientRequest } from "effect/http";
+import { hideSecrets } from "suco/hide";
 
 const { Finite, FiniteFromString, NullOr, String } = Schema;
 
@@ -18,7 +19,7 @@ export const target = {
 
 const LONGEST = 1000;
 
-/** Make a function that gives the requests about the issues of an organization, and cuts long texts. */
+/** Make a function that gives the requests about the issues of an organization, and hides secrets in a text and cuts it. */
 export const makeAtIssues = Effect.map(
   Config.String("SENTRY_URL").pipe(Config.withDefault("https://sentry.io")),
   (server) => (organization: string, token: Redacted.Redacted) => {
@@ -38,7 +39,9 @@ export const makeAtIssues = Effect.map(
         ),
       cut: (text: string) => {
         // Before a cut can leave a part of it.
-        const all = text.replaceAll(Redacted.value(token), "<redacted>");
+        const all = hideSecrets(
+          text.replaceAll(Redacted.value(token), "<redacted>"),
+        );
         return all.length > LONGEST ? `${all.slice(0, LONGEST)}…` : all;
       },
     };

@@ -1,10 +1,11 @@
 import { Effect, FileSystem, Stream } from "effect";
+import { endOfLog } from "suco/hide";
 import { orRefuse, refuse } from "../_launchd/errors.ts";
 import { makeLaunchd } from "../_launchd/service.ts";
 import { ReadLaunchdLog } from "./contract.ts";
 
 /** Nothing makes a log shorter, so read only its end. */
-const MOST_BYTES = 65_536;
+const LONGEST = 65_536;
 
 export const ReadLaunchdLogImplementation = ReadLaunchdLog.implement(
   Effect.gen(function* () {
@@ -24,16 +25,13 @@ export const ReadLaunchdLogImplementation = ReadLaunchdLog.implement(
       if (type !== "File") {
         return yield* refuse(`${logFile} is not a normal file`);
       }
-      const offset = Math.max(0, Number(size) - MOST_BYTES);
+      const end = endOfLog({ lines, characters: LONGEST });
+      const bytesToRead = end.ask.bytes;
+      const offset = Math.max(0, Number(size) - bytesToRead);
       const text = yield* fs
-        .stream(logFile, { offset, bytesToRead: MOST_BYTES })
+        .stream(logFile, { offset, bytesToRead })
         .pipe(Stream.decodeText, Stream.mkString);
-      const parts = text.split(/(?<=\n)/u);
-      return {
-        logFile,
-        log: parts.slice(-lines).join(""),
-        truncated: offset > 0 || parts.length > lines,
-      };
+      return { logFile, ...end.read(text) };
     }, orRefuse);
   }),
 );

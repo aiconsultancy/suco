@@ -12,7 +12,7 @@ const TOKEN = "prom-secret-token-12345";
 
 const up = { job: "api", instance: "10.0.0.1:8080" };
 const alert = (alertname: string, state: string) => ({
-  labels: { alertname, severity: "critical" },
+  labels: { alertname, severity: "critical", instance: "http://a/?key=n0body" },
   annotations: {},
   state,
   activeAt: "2026-01-01T00:05:00Z",
@@ -37,16 +37,17 @@ const ANSWERS = {
         lastError: "",
       },
       {
-        labels: { job: "worker", instance: "10.0.0.3:9090" },
+        labels: { job: "worker", instance: "http://10.0.0.3/a?token=n0body" },
         scrapeUrl: "http://10.0.0.3:9090/metrics",
         health: "unknown",
         lastError: "",
       },
       {
         labels: { job: "db" },
-        scrapeUrl: "http://10.0.0.2:9187/metrics",
+        scrapeUrl: "http://10.0.0.2:9187/metrics?token=n0body",
         health: "down",
-        lastError: "connection refused",
+        lastError:
+          'Get "http://10.0.0.2:9187/metrics?token=n0body": connection refused',
       },
     ],
     droppedTargets: [],
@@ -62,7 +63,7 @@ const ANSWERS = {
           }),
           rule("Broken", {
             health: "err",
-            lastError: "found duplicate series",
+            lastError: "found duplicate series, TOKEN=n0body",
           }),
         ],
       },
@@ -328,21 +329,26 @@ test("read-prometheus-status says what is down, what fires, and which rules are 
     targetsNotUp: list(
       {
         job: "worker",
-        instance: "10.0.0.3:9090",
+        instance: "http://10.0.0.3/a?token=<hidden>",
         health: "unknown",
         lastError: "",
       },
       {
         job: "db",
-        instance: "http://10.0.0.2:9187/metrics",
+        instance: "http://10.0.0.2:9187/metrics?token=<hidden>",
         health: "down",
-        lastError: "connection refused",
+        lastError:
+          'Get "http://10.0.0.2:9187/metrics?token=<hidden>": connection refused',
       },
     ),
     alerts: list(
       expect.objectContaining({
         state: "firing",
-        labels: { alertname: "Api", severity: "critical" },
+        labels: {
+          alertname: "Api",
+          severity: "critical",
+          instance: "http://a/?key=<hidden>",
+        },
       }),
       expect.objectContaining({ state: "pending" }),
     ),
@@ -352,7 +358,7 @@ test("read-prometheus-status says what is down, what fires, and which rules are 
         name: "Broken",
         type: "alerting",
         health: "err",
-        lastError: "found duplicate series",
+        lastError: "found duplicate series, TOKEN=<hidden>",
       },
       {
         name: "job:errors",

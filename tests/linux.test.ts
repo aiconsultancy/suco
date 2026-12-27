@@ -115,8 +115,13 @@ switch (prog) {
   case 'journalctl':
     if (has('demo1.service')) fail('No journal files were opened due to insufficient permissions.');
     if (has('demo2.service')) give('X'.repeat(50000));
+    if (mode === 'keys') {
+      const key = ['-----BEGIN PRIVATE ' + 'KEY-----', ...Array(50).fill('n0body'), '-----END PRIVATE ' + 'KEY-----'];
+      give(...[key, key, key, Array(10).fill('refused')].flat().slice(-args[args.indexOf('-n') + 1]));
+    }
     if (has('demo0.service')) give(...Array.from({length:21}, (_,i) => i === 0 ? 'discarded' : 'journal line '+i));
     if (has('demo4.service')) process.exit(137);
+    if (has('demo3.service')) give('PASSWORD=' + 'n0body'.repeat(5000), ...Array(4).fill('TOKEN=' + 'n0body'.repeat(800)), '10.0.0.5: refused');
     give('journal line'); break;
   default: fail();
 }
@@ -531,7 +536,8 @@ test("gives the end of the logs of at most 5 failed services", async () => {
     "read-linux-failed-services",
     { hosts: [{ name: "lab", address: "capture" }] },
   );
-  expect(sshBytes).toBeLessThan(20_000);
+  // Two of the logs are cut, each at 36,003.
+  expect(sshBytes).toBeLessThan(75_000);
   expect(output).toMatchObject({
     hosts: [
       {
@@ -552,14 +558,35 @@ test("gives the end of the logs of at most 5 failed services", async () => {
             truncated: true,
             log: "X".repeat(4000),
           },
-          { service: "demo3.service", log: "journal line" },
+          {
+            service: "demo3.service",
+            truncated: true,
+            log: `${"\nTOKEN=<hidden>".repeat(4)}\n10.0.0.5: refused`,
+          },
           { service: "demo4.service", log: expect.stringContaining("137") },
         ],
       },
     ],
     failed: [],
   });
+  // It got as many lines as it asked for, so there are more, also if two keys have most of them.
+  const { run } = setup("apt", "keys");
+  const keys = await run("read-linux-failed-services");
+  expect(keys.text).not.toContain("n0body");
+  expect(keys.output).toMatchObject({
+    hosts: [
+      {
+        services: {
+          0: {
+            log: expect.stringMatching(/^\nrefused\n/u),
+            truncated: true,
+          },
+        },
+      },
+    ],
+  });
   expect(text).not.toContain("discarded");
+  expect(text).not.toContain("n0body");
 });
 
 test("reports a package manager that exits without printing a reason", async () => {

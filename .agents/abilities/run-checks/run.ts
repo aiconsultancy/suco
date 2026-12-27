@@ -1,11 +1,11 @@
 import { Effect } from "effect";
-import { makeRun } from "suco/commands";
+import { makeExecute } from "suco/commands";
 import { RunChecks } from "./contract.ts";
 
-const CHECKS = ["typecheck", "lint", "test"];
-const IMPORTANT = /\b(?:error|panic)\b|^\(fail\)|^\s*(?:Expected|Received)\b/u;
+const IMPORTANT =
+  /\b(?:error|panic)\b|^\(fail\)|^\s*(?:Expected|Received)\b|\blimit is\b/u;
 /** The first problems are often the cause of the others. */
-const LINES = 30;
+const LINES = 60;
 
 const importantLines = (text: string) => {
   const lines = text.split("\n").filter((line) => line.trim() !== "");
@@ -17,21 +17,18 @@ const importantLines = (text: string) => {
 
 export const RunChecksImplementation = RunChecks.implement(
   Effect.map(
-    makeRun,
-    (run) => () =>
-      // One at a time: the tests have time limits.
-      Effect.forEach(CHECKS, (check) =>
-        run("bun", "run", check).pipe(
-          Effect.as([]),
-          Effect.catchTag("CommandFailed", ({ reason }) =>
-            Effect.succeed([[check, importantLines(reason)] as const]),
-          ),
+    makeExecute,
+    (execute) =>
+      ({ onlyAffected = false }) =>
+        execute("bun", [
+          "tools/check/main.ts",
+          ...(onlyAffected ? ["--affected"] : []),
+        ]).pipe(
+          Effect.map(({ exitCode, stdout, stderr }) => ({
+            passed: exitCode === 0,
+            times: stdout.split("\n").filter(Boolean),
+            problems: exitCode === 0 ? [] : importantLines(stderr),
+          })),
         ),
-      ).pipe(
-        Effect.map((failed) => ({
-          passed: failed.flat().length === 0,
-          problems: Object.fromEntries(failed.flat()),
-        })),
-      ),
   ),
 );

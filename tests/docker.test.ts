@@ -66,7 +66,15 @@ if (one === 'system' && two === 'df') {
 } else if (one === 'container' && two === 'logs') {
   if (args.at(-1) !== 'web') process.exit(5);
   if (mode === 'logs-error') { console.error('configured logging driver does not support reading'); process.exit(1); }
-  if (mode === 'big-log') { console.log('x'.repeat(10000)); process.exit(); }
+  if (mode === 'big-log') { console.log('x'.repeat(100000)); process.exit(); }
+  if (mode === 'cut-key') { console.log(['PASSWORD=' + 'n0body'.repeat(7000), ...Array(7).fill('TOKEN=' + 'n0body'.repeat(800)), 'dial tcp 10.0.0.5: refused'].join('\\n')); process.exit(); }
+  if (mode === 'wide-log') { console.log('x'.repeat(10000)); process.exit(); }
+  if (['long-key', 'three-keys', 'blank-end'].includes(mode)) {
+    const key = ['-----BEGIN PRIVATE ' + 'KEY-----', ...Array(50).fill('n0body'), '-----END PRIVATE ' + 'KEY-----'];
+    const all = [...(mode === 'long-key' ? key : [key, key, key].flat()), 'recent', ...Array(mode === 'blank-end' ? 5 : 0).fill('')];
+    console.log(all.slice(-Number(args[args.indexOf('--tail') + 1])).join('\\n')); process.exit();
+  }
+  if (mode === 'half-log') { console.log('PASSWORD=n0body'); console.error('Error response from daemon: gone'); process.exit(1); }
   console.log('old'); console.log('recent'); console.error('error stream');
 } else if (one === 'container' && two === 'restart') {
   if (args.at(-1) !== 'web') process.exit(5);
@@ -256,7 +264,7 @@ test("caps large log lines and gives the reason of Docker", () => {
     () => ({ container: "web", hosts: [{ name: "lab", address: "capture" }] }),
     "big-log",
   );
-  expect(logs.sshBytes).toBeLessThan(8050);
+  expect(logs.sshBytes).toBeLessThan(48_050);
   expect(logs.text).not.toContain("x".repeat(8001));
   expect(logs.output).toMatchObject({ hosts: [{ truncated: true }] });
   const failed = run(
@@ -267,6 +275,38 @@ test("caps large log lines and gives the reason of Docker", () => {
   expect(failed.output).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("does not support") }],
+  });
+});
+
+test("hides secrets in logs, also one that starts before the lines that you get", () => {
+  const read = (mode: string, lines: number) =>
+    run("read-docker-logs", () => ({ container: "web", lines }), mode);
+  const cut = read("cut-key", 100);
+  expect(cut.text).not.toContain("n0body");
+  expect(cut.output).toMatchObject({
+    hosts: [
+      {
+        log: `${"\nTOKEN=<hidden>".repeat(7)}\ndial tcp 10.0.0.5: refused`,
+        truncated: true,
+      },
+    ],
+  });
+  expect(read("long-key", 2).output).toMatchObject({
+    hosts: [{ log: "<key>\nrecent", truncated: false }],
+  });
+  // Docker gives only the end of the first key.
+  for (const some of [read("three-keys", 10), read("blank-end", 15)]) {
+    expect(some.text).not.toContain("n0body");
+    expect(some.output).toMatchObject({
+      hosts: [{ log: "\nrecent", truncated: true }],
+    });
+  }
+  expect(read("wide-log", 2).output).toMatchObject({
+    hosts: [{ log: "x".repeat(7999), truncated: true }],
+  });
+  expect(read("half-log", 2).output).toMatchObject({
+    hosts: [],
+    failed: [{ reason: "Error response from daemon: gone" }],
   });
 });
 

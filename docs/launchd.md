@@ -105,8 +105,11 @@ suco run read-launchd-log --input '{"label":"suco.backup","lines":20}'
 ```
 
 This works with each service in `~/Library/LaunchAgents` whose definition names a file for its output. If it has a file of
-its own for errors, you get that one. Suco reads not more than the last 64 KB. `truncated` is true if the file has more
+its own for errors, you get that one. You get not more than the last 64 KB. `truncated` is true if the file has more
 before that.
+
+Suco hides the passwords, tokens and keys that it finds in the log. [It cannot find all](write.md#hide-what-is-private-in-a-text), so do
+not share the log.
 
 ## Remove a service
 

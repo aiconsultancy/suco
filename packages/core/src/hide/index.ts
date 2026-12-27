@@ -7,9 +7,33 @@ const put = (by: string, what: RegExp) => (text: string) =>
 
 // A text can be long, and a stranger can write it. So no pattern reads the same part of it again and again.
 
-const pemKeys = put(
-  "<key>",
-  /-----BEGIN [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----[^]*?(?:-----END [^-]*-----|$)/gu,
+/** The colours of a terminal, and the links in one, can be in the middle of a secret. */
+const colours = put(
+  "",
+  new RegExp(
+    raw`\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B\r\n]*(?:\u0007|\u001B\\)|[ -/]*[0-~])`,
+    "gu",
+  ),
+);
+
+/** Lines of such a key. A log can have the time or the name of a container before each of them. */
+const BEFORE = raw`(?:[^\n]{0,200}[ \t])?`;
+const WHOLE = raw`${BEFORE}[A-Za-z\d+/]{60,76}={0,2}\r?\n`;
+const PART = raw`[A-Za-z\d+/=]{1,76}\r?\n`;
+const pemKeys = flow(
+  put(
+    "<key>",
+    /-----BEGIN [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----[^]*?(?:-----END [^-]*-----|$)/gu,
+  ),
+  // The end of one, if its start is not in the text. It starts at a line that has no whole line of a key before
+  // it, so this reads each line one time. The first line of the text can be a part of one.
+  put(
+    "<key>",
+    new RegExp(
+      raw`^(?<!${WHOLE})(?:(?<![^])${PART}|${WHOLE})(?:${WHOLE})*(?:${BEFORE}${PART}){0,2}${BEFORE}-----END [A-Z ]{0,30}PRIVATE KEY(?: BLOCK)?-----`,
+      "gmu",
+    ),
+  ),
 );
 const webTokens = put("<token>", /\beyJ[\w-]{8,}[\w.-]*/gu);
 
@@ -35,9 +59,9 @@ const GAP = raw`[^\S\r\n]*`;
 const END = raw`(?=[\s,})\]\\"]|$)`;
 /**
  * If nobody gave a value, or if it only says that there is one, this is often the reason of an error. A
- * value in an address is hidden before, and the one after its `&` can stay.
+ * value in an address is hidden before, and what comes after its `&` or the last quote can stay.
  */
-const NOTHING = raw`(?!(?<=[?&#][\w.[\]%-]{1,60}=)<hidden>&|(?:null|undefined|none|<?nil>?|true|false|''|\\{0,63}"\\{0,63}"(?!"))${END})`;
+const NOTHING = raw`(?!(?<=[?&#][\w.[\]%-]{1,60}=)<hidden>[&"]|(?:null|undefined|none|<?nil>?|true|false|''|\\{0,63}"\\{0,63}"(?!"))${END})`;
 /** Such a header without quotes goes on to the end of its line. */
 const headers = put(
   "$1<hidden>",
@@ -141,7 +165,7 @@ const longKeys = (text: string) =>
  * It finds only what looks like this, or what has a name that says so. A secret can still be in the text.
  */
 export const hideSecrets: (text: string) => string = flow(
-  pemKeys,
+  flow(colours, pemKeys),
   // First, because a password can have a part that looks like a token.
   passwordsInAddresses,
   webTokens,
@@ -168,3 +192,59 @@ export const hidePrivate: (text: string) => string = flow(
   put("<ip>", /(?<![\w:])(?:[\da-f]{0,4}:){3,7}[\da-f]{0,4}(?![\w:])/giu),
   put("<phone>", /\+\d{8,15}\b/gu),
 );
+
+/** Before what the answer has. A key can start there, and without its start, the rest does not look like a key. */
+const SPARE = { lines: 100, characters: 8000 };
+const linesOf = (text: string) => text.split(/(?<=\n)/u);
+
+/** What both texts have at their end. */
+const sameEnd = (one: string, other: string) => {
+  const most = Math.min(one.length, other.length);
+  let size = 0;
+  while (size < most && one.at(-1 - size) === other.at(-1 - size)) {
+    size += 1;
+  }
+  return one.slice(one.length - size);
+};
+
+/**
+ * Show the end of a log, with not more than these lines and characters, and without secrets. `ask` says how
+ * much of its end to get from a program or a file. That is more than what `read` gives, and `read` needs it
+ * to hide a key that starts earlier, and to know if there is more.
+ */
+export const endOfLog = ({
+  lines = Infinity,
+  characters = Infinity,
+}: {
+  readonly lines?: number;
+  readonly characters?: number;
+}) => {
+  const most = {
+    lines: lines + SPARE.lines,
+    characters: characters + SPARE.characters,
+  };
+  return {
+    // In UTF-8, what JavaScript counts as one character has at most 3 bytes.
+    ask: { lines: most.lines + 1, bytes: 3 * (most.characters + 1) },
+    read: (text: string) => {
+      const all = linesOf(text);
+      const isLong = all.length > most.lines || text.length > most.characters;
+      // The rest of a key that is longer goes on to the first space or the end of the line.
+      const spare = isLong
+        ? all
+            .slice(0, SPARE.lines)
+            .join("")
+            .slice(0, Math.max(SPARE.characters, text.search(/\s/u)))
+        : "";
+      // Alone, what comes after it can start with the rest of a key. In all of the text, this rest is hidden, so
+      // both are the same only after the key.
+      const rest = hideSecrets(text.slice(spare.length));
+      const log = linesOf(sameEnd(hideSecrets(text), rest))
+        .slice(-lines)
+        .join("")
+        .slice(-characters)
+        .toWellFormed();
+      return { log, truncated: isLong || log.length < rest.length };
+    },
+  };
+};

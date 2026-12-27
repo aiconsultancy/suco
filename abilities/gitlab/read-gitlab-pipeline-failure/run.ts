@@ -2,13 +2,14 @@
 import { Effect, Option, Redacted, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
 import { ifSet } from "suco";
+import { endOfLog } from "suco/hide";
 import { makeRead } from "suco/http";
 import { makeAtProject } from "../_gitlab/index.ts";
 import { ReadGitlabPipelineFailure } from "./contract.ts";
 
 const JOBS = 10;
-/** In characters. The end says why a job failed. */
-const LOG = 4000;
+/** The end says why a job failed. */
+const END = endOfLog({ characters: 4000 });
 const Pipeline = Schema.fromJsonString(
   Schema.Struct({ status: Schema.String }),
 );
@@ -48,13 +49,7 @@ export const ReadGitlabPipelineFailureImplementation =
         const readLog = (id: number) =>
           get(`/jobs/${String(id)}/trace`, Schema.String).pipe(
             Effect.match({
-              onSuccess: (raw) => {
-                const text = hide(raw);
-                return {
-                  log: text.slice(-LOG),
-                  truncated: text.length > LOG,
-                };
-              },
+              onSuccess: (raw) => END.read(hide(raw)),
               onFailure: ({ reason }) => ({ problem: reason }),
             }),
           );

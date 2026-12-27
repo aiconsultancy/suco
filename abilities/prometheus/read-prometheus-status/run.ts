@@ -1,4 +1,5 @@
-import { Effect, Schema } from "effect";
+import { Effect, Record, Schema } from "effect";
+import { hideSecrets } from "suco/hide";
 import { Labels, makeAsk } from "../_prometheus/index.ts";
 import { Alert, ReadPrometheusStatus } from "./contract.ts";
 
@@ -37,14 +38,18 @@ export const ReadPrometheusStatusImplementation =
           targetsNotUp: cut(
             notUp.map(({ labels, scrapeUrl, health, lastError = "" }) => ({
               job: labels["job"] ?? "",
-              instance: labels["instance"] ?? scrapeUrl,
+              instance: hideSecrets(labels["instance"] ?? scrapeUrl),
               health,
-              lastError,
+              lastError: hideSecrets(lastError),
             })),
           ),
           alerts: cut(
             rules
               .flatMap(({ alerts = [] }) => alerts)
+              .map((one) => ({
+                ...one,
+                labels: Record.map(one.labels, (label) => hideSecrets(label)),
+              }))
               // Those that fire come before those that are pending.
               .toSorted((a, b) => a.state.localeCompare(b.state)),
           ),
@@ -52,7 +57,10 @@ export const ReadPrometheusStatusImplementation =
           brokenRules: cut(
             rules
               .filter(({ health }) => health !== "ok")
-              .map(({ lastError = "", ...rule }) => ({ ...rule, lastError })),
+              .map(({ lastError = "", ...rule }) => ({
+                ...rule,
+                lastError: hideSecrets(lastError),
+              })),
           ),
           warnings: [...targets.warnings, ...answer.warnings],
         };
