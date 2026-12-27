@@ -39,4 +39,4 @@ export const Status = Schema.Struct({
 }).pipe(Schema.fromJsonString);
 
 export const nameOf = ({ HostName, DNSName, ID }: typeof Peer.Type) =>
-  HostName || DNSName.split(".")[0] || ID;
+  DNSName.split(".")[0] || HostName || ID;

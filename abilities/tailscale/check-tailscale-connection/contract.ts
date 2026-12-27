@@ -24,7 +24,7 @@ export class CheckTailscaleConnection extends Ability(
       ),
       timeoutSeconds: Schema.optionalKey(
         Schema.Int.check(
-          Schema.isBetween({ minimum: 1, maximum: 60 }),
+          Schema.isBetween({ minimum: 1, maximum: 50 }),
         ).annotate({
           description: "The most time to wait for each ping. Default: 5",
         }),
