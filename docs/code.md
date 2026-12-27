@@ -33,7 +33,7 @@ correct, because `ping-host` gives `"reachable": false` for a host that does not
 
 ## What a program cannot do
 
-- It has no files, network, packages or timers. It can only call abilities.
+- It has no files, network, packages or timers. It can only call abilities and sleep.
 - It cannot call an ability with the effect `destroys`, such as `replace-file`. The agent must call
   that ability as its own tool, so that the agent can ask you first.
 - It cannot run for more than five seconds in which it neither calls an ability nor sleeps, or for

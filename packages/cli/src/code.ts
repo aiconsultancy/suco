@@ -1,4 +1,4 @@
-import { Duration, Effect, Ref, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import type { Diagnostic } from "psychoscript/effect";
 import { Catalogue, type CatalogueContract } from "suco/catalogue";
 import { RunLog } from "suco/runs";
@@ -36,25 +36,22 @@ const execute = Effect.fnUntraced(function* (
   );
   const byName = new Map(catalogue.abilities.map((a) => [a.contract.name, a]));
   const names = [...byName.keys()];
-  const running = yield* Ref.make(0);
+  let running = 0;
   const outsideProgram = <A, E>(work: Effect.Effect<A, E>) =>
-    Effect.acquireUseRelease(
-      Ref.update(running, (count) => count + 1),
-      () => work,
-      () => Ref.update(running, (count) => count - 1),
-    );
+    Effect.suspend(() => {
+      running++;
+      return work;
+    }).pipe(Effect.ensuring(Effect.sync(() => running--)));
   const sleep = Host.fn(
-    ([seconds]: readonly unknown[]) => {
-      if (!Schema.is(SleepSeconds)(seconds)) {
-        return Effect.fail(
-          Host.fail(
-            "InvalidSleep",
-            `Give sleep a number from 1 to ${TOTAL_SECONDS} seconds.`,
+    ([seconds]: readonly unknown[]) =>
+      Schema.is(SleepSeconds)(seconds)
+        ? outsideProgram(Effect.sleep(`${seconds} seconds`))
+        : Effect.fail(
+            Host.fail(
+              "InvalidSleep",
+              `Give sleep a number from 1 to ${TOTAL_SECONDS} seconds.`,
+            ),
           ),
-        );
-      }
-      return Duration.seconds(seconds).pipe(Effect.sleep, outsideProgram);
-    },
     { type: "async" },
   );
   const tools = Host.namespace({
@@ -91,9 +88,8 @@ const execute = Effect.fnUntraced(function* (
     return catalogue.search(query).map(({ contract }) => describe(contract));
   });
   const endless = Effect.gen(function* () {
-    for (let own = 0; own < OWN_SECONDS;) {
+    for (let own = 0; own < OWN_SECONDS; own += running === 0 ? 1 : 0) {
       yield* Effect.sleep("1 second");
-      own += (yield* Ref.get(running)) === 0 ? 1 : 0;
     }
     return yield* codeFailure({
       kind: "TimeoutExceeded",
