@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
@@ -146,6 +147,9 @@ test(
 <img src="../fonts/">`,
           "sub/a.css": `b { background: url(../favicon.svg), url(c.png) }`,
           "sub/a.js": 'import "//example.com/z.js"; import "../page.js";',
+          // The first becomes small on the way to a visitor, and the second does not.
+          "long.html": "word ".repeat(200_000),
+          "large.html": randomBytes(100_000).toString("base64"),
         });
         const broken = check();
         expect(broken.exitCode).toBe(1);
@@ -175,6 +179,8 @@ test(
           expect(broken.stderr).toContain(`sub/a.html: The link ${gone} leads`);
         }
         expect(broken.stderr).toContain("sub/a.html: The file ../fonts/ is");
+        expect(broken.stderr).toContain("large.html: A visitor downloads");
+        expect(broken.stderr).not.toContain("long.html: A visitor");
         for (const fine of [
           "favicon.svg",
           "style.css",
