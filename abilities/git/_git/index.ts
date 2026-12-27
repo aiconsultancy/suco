@@ -43,7 +43,7 @@ export const makeGit = Effect.map(
     (
       args: ReadonlyArray<string>,
       ok: ReadonlyArray<number> = [0],
-      extra: Readonly<Record<string, string | undefined>> = {},
+      extra: Readonly<Record<string, string>> = {},
     ) => {
       const failed = (reason: string) =>
         CommandFailed.make({ command: `git ${args.join(" ")}`, reason });

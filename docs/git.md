@@ -94,7 +94,8 @@ Nothing changes in your repository: not the files, the index, the branches, the 
 temporary folder, and goes away also after an error or Ctrl-C. It copies the files of one commit, but no history, so it is
 fast for a large repository too.
 
-- It has the whole history, the tags and the address of `origin`. Your branches are there as `origin/…`.
+- It has the whole history and the tags. If your repository has an `origin`, the copy has its address too, and your
+  branches are there as `origin/…`.
 - **It has no installed packages, no ignored files such as `.env`, and no submodules.** `setup` runs first in the copy, for
   example `["bun","install"]` or `["git","submodule","update","--init"]`.
 - The folder of now is as it is, with its ignored files. So build it again if the command uses what you built.

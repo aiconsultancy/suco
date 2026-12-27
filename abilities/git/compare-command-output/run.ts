@@ -13,8 +13,9 @@ const CLONE = "clone -q --shared --no-checkout --template= -o origin -- .";
 const ORIGIN = "config --default= --get remote.origin.url";
 const STATUS = "status --porcelain --untracked-files=normal";
 const CHECKOUT = "-c core.hooksPath=/dev/null checkout -q -f --detach";
+/** Without the settings that change the ends of the lines, because these can be the only difference. */
 const DIFF =
-  "diff --no-index --no-ext-diff --no-textconv --no-color --text -U3 before after";
+  "-c core.autocrlf=false -c core.attributesFile=/dev/null diff --no-index --no-ext-diff --no-textconv --no-color --text -U3 before after";
 /** In characters. */
 const MOST = 10_000_000;
 const MOST_SHOWN = 5000;

@@ -193,7 +193,8 @@ test.concurrent("a command that fails, crashes or is not there is a result", asy
     after: { exitCode: 0 },
   });
   expect(missing.markdown).toContain("$ new/tool 'it'\\''s'\n");
-  expect(inFolder.markdown).toMatch(/^-.*<folder>\/new.*o such/mu);
+  // Each shell has its own words for a folder that is not there.
+  expect(inFolder.markdown).toMatch(/^-.*<folder>\/new/mu);
   expect(crash).toMatchObject({
     isSame: false,
     before: { exitCode: 137 },
@@ -262,6 +263,21 @@ test.concurrent("the settings of Git change nothing in the answer", async () => 
   expect(markdown).toEndWith(
     "-first https://example.com // x\n-end\n+second https://example.com // x\n+end \n```",
   );
+});
+
+test.concurrent("a difference in only the ends of the lines is there", async () => {
+  const { compare, folder } = make();
+  const settings = join(home, "line-ends");
+  mkdirSync(join(settings, "git"), { recursive: true });
+  writeFileSync(join(settings, "git/config"), "[core]\nautocrlf = input\n");
+  writeFileSync(join(settings, "git/attributes"), "* text=auto");
+  writeFileSync(join(folder, "b.txt"), "");
+  const { isSame, markdown } = await compare(
+    { command: sh("[ -e b.txt ] && printf 'one\\r\\n' || echo one") },
+    { XDG_CONFIG_HOME: settings },
+  );
+  expect(isSame).toBe(false);
+  expect(markdown).toEndWith("-one\n+one\r\n```");
 });
 
 test.concurrent("what is different each time can be left out", async () => {
