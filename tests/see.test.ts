@@ -242,9 +242,16 @@ test.skipIf(!hasBrowser)(
             });
             for (const copy of yield* Effect.forEach(names, read)) {
               if (!copy.equals(png)) {
-                different.push(
-                  `${round} ${copy.readUInt32BE(16)}x${copy.readUInt32BE(20)} ${copy.toString("base64")}`,
-                );
+                const parts = (name: string, file: Buffer) =>
+                  (file.toString("base64").match(/.{1,400}/gu) ?? []).map(
+                    (part, at) => `${name} ${String(at)} ${part}`,
+                  );
+                if (different.length === 0) {
+                  different.push(
+                    ...parts("first", png),
+                    ...parts("other", copy),
+                  );
+                }
               }
             }
           }
