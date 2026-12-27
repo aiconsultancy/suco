@@ -15,7 +15,7 @@ export const CLOUDFLARE_SECRETS = {
 };
 
 /** With one of the others it is an address, and `domainToASCII` would leave out the rest without a word. */
-const NAME = /^[^\s/?#:\\]+$/u;
+const NAME = /^[^\s/?#%:\\]+$/u;
 export const Name = Schema.String.check(Schema.isPattern(NAME)).annotate({
   description: "The whole name, such as www.example.com",
 });

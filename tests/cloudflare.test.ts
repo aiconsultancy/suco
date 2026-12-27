@@ -516,7 +516,7 @@ test("read-cloudflare-dns-records gives those of the one zone with this name", a
   );
   // This is no name, and Cloudflare gives all zones without a filter.
   zones = zones.slice(0, 1);
-  expect(await read({ zone: "a%2fb" })).toMatchObject(failedWith("no zone"));
+  expect(await read({ zone: "a^b" })).toMatchObject(failedWith("no zone"));
   zones = [...zones, ...zones.map((zone) => ({ ...zone, id: ZONE_PAUSED }))];
   expect(await read({})).toMatchObject(failedWith("more than one zone"));
 }, 60_000);
@@ -616,6 +616,7 @@ test("ensure-cloudflare-dns-record changes nothing if the name has another recor
     { name: "new.example.com/a.example.com" },
     { name: "new.example.com?a.example.com" },
     { zone: "example.com/a" },
+    { zone: "example%2ecom" },
   ]) {
     expect(await ensure({ ...other, ...wrong })).toMatchObject({
       _tag: "InvalidAbilityInput",
