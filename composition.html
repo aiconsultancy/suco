@@ -349,7 +349,9 @@ single abilities. This is one job, and Claude Code is not tested.</p>
 <h2 id="left-out">Left out<a class="anchor" href="#left-out" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>Parallel branches.</strong> <code>each</code> has <code>atOnce</code>. More can come when a real workflow needs it.</li>
-<li><strong>Retries and timeouts in the file.</strong> They need <code>repeatable</code> first, so they come with step 6.</li>
+<li><strong>Retries and timeouts for steps that write.</strong> They need <code>repeatable</code> first, so they come with
+step 6. A step with <code>reads</code> can already use <a href="workflows.html#wait-for-an-answer"><code>until</code></a>.
+Repeating it is safe because it does not write.</li>
 <li><strong>Jumps to another step, and <code>while</code>.</strong> Without them, each workflow ends.</li>
 <li><strong>Undo.</strong> An ability that takes something back is one more ability.</li>
 </ul>

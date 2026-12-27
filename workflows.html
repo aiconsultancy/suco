@@ -126,7 +126,7 @@
 <tr><th>Step</th><th>Its keys</th><th>What it does</th></tr>
 </thead>
 <tbody>
-<tr><td><code>run</code></td><td><code>with</code>, <code>catch</code></td><td>Calls an ability</td></tr>
+<tr><td><code>run</code></td><td><code>with</code>, <code>catch</code>, <code>until</code></td><td>Calls an ability</td></tr>
 <tr><td><code>each</code></td><td><code>as</code>, <code>atOnce</code>, <code>steps</code>, <code>output</code></td><td>Does its steps for each item of a list, one after the other. With <code>atOnce</code>, from 1 to 100, it does up to that many at the same time</td></tr>
 <tr><td><code>match</code></td><td><code>cases</code>, <code>else</code></td><td>Takes the first case that fits. <code>else</code> is required: it has <code>steps</code>, an <code>output</code> or both, or it is <code>skip</code></td></tr>
 </tbody>
@@ -143,6 +143,24 @@
 <div class="code"><pre><code><span class="word">cases</span>:
   - <span class="word">matches</span>: { state: { $in: [open, new] }, age: { $gt: 30 } }
 </code></pre></div>
+<h2 id="wait-for-an-answer">Wait for an answer<a class="anchor" href="#wait-for-an-answer" aria-label="Link to this part">#</a></h2>
+<p>Use <code>until</code> to repeat a step until its answer matches a condition. It uses the same <code>matches</code>
+as <code>match</code>. Only an ability with the effect <code>reads</code> can repeat. This step waits for a host to
+answer a ping:</p>
+<div class="code"><pre><code><span class="word">steps</span>:
+  - <span class="word">id</span>: ping
+    <span class="word">run</span>: ping-host
+    <span class="word">with</span>: { host: { $from: input.host } }
+    <span class="word">until</span>: { matches: { reachable: true }, seconds: 300, every: 10 }
+</code></pre></div>
+<p>Suco calls the ability at once, then waits <code>every</code> seconds between calls. Each call is a run in
+the <a href="history.html">history</a>. <code>every</code> is from 1 to 600, not more than <code>seconds</code>, and defaults to 5. <code>seconds</code> is required and
+is from 1 to 3600. It limits the whole step, even if a call does not finish. At that limit,
+Suco stops polling and returns <code>StepRefused</code>. It shows up to 2000 characters of what the ability
+said last, with secrets hidden. That can also be an error that a <code>catch</code> handles. If the ability
+gave no answer, it says so. The next step does not run. An agent can have a shorter limit for one call, and then it stops the workflow.</p>
+<p>An error ends the workflow unless a <code>catch</code> handles it. With <code>until</code>, a <code>catch</code> can only have
+an <code>output</code>. Suco checks that output against <code>matches</code> too.</p>
 <h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this part">#</a></h2>
 <p>An error ends the workflow, and the caller gets it. To handle the error instead, name it in the <code>catch</code> of the
 step. Inside <code>catch</code>, <code>steps</code> and <code>output</code> can read the fields of the error, such as
@@ -175,7 +193,7 @@ workflow. If you need to calculate something, <a href="write.html">write an abil
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-parts-of-the-file">The parts of the file</a></li><li><a href="#conditions">Conditions</a></li><li><a href="#errors">Errors</a></li><li><a href="#which-abilities-it-can-call">Which abilities it can call</a></li><li><a href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#no-code-on-purpose">No code, on purpose</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-parts-of-the-file">The parts of the file</a></li><li><a href="#conditions">Conditions</a></li><li><a href="#wait-for-an-answer">Wait for an answer</a></li><li><a href="#errors">Errors</a></li><li><a href="#which-abilities-it-can-call">Which abilities it can call</a></li><li><a href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#no-code-on-purpose">No code, on purpose</a></li></ul></nav>
     </div>
   </body>
 </html>
