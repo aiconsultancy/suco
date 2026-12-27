@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Restic · Suco</title>
+    <meta name="description" content="Check backups, find a file in snapshots and restore it." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html" aria-current="page">Restic</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="restic">Restic</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add restic
+</code></pre></div>
+<p>They look at backups of <a href="https://restic.net">restic</a>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-restic-backups</code></td><td>Says how old the newest backup of each host is, and checks them</td></tr>
+<tr><td><code>find-restic-file</code></td><td>Finds the versions of a file in the snapshots</td></tr>
+<tr><td><code>restore-restic-file</code></td><td>Restores a file or a folder into a new folder</td></tr>
+</tbody>
+</table></div>
+<p><strong>None of them makes, forgets, prunes or unlocks a backup.</strong> They need restic 0.18 or newer.</p>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Set the same variables as for restic itself, in the environment of Suco or in the file for its <a href="secrets.html">secrets</a>:</p>
+<ul>
+<li><code>RESTIC_REPOSITORY</code>, such as <code>/srv/restic</code>, <code>s3:https://…</code>, <code>sftp:…</code> or <code>rest:https://user:password@…</code></li>
+<li>one of <code>RESTIC_PASSWORD</code>, <code>RESTIC_PASSWORD_FILE</code> and <code>RESTIC_PASSWORD_COMMAND</code>. The last one is a command that Suco lets restic run.</li>
+<li>for the storage: <code>RESTIC_REST_PASSWORD</code>, <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_SESSION_TOKEN</code>, <code>B2_ACCOUNT_ID</code>,
+<code>B2_ACCOUNT_KEY</code>, <code>AZURE_ACCOUNT_NAME</code>, <code>AZURE_ACCOUNT_KEY</code> or <code>GOOGLE_APPLICATION_CREDENTIALS</code></li>
+</ul>
+<p>An agent cannot name another repository, because it would get your password. restic also gets all other variables of Suco, such as
+<code>RESTIC_CACHE_DIR</code> and <code>RESTIC_REST_USERNAME</code>. Suco takes out only <code>RESTIC_HOST</code>, because it would hide the other hosts.</p>
+<p>No call locks the repository, so none can stop a backup.</p>
+<h2 id="are-my-backups-fine">Are my backups fine?<a class="anchor" href="#are-my-backups-fine" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-restic-backups --input <span class="text">'{&quot;maxAgeHours&quot;:26,&quot;check&quot;:&quot;structure&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong><code>backups</code> has the newest snapshot for each host and its folders</strong>, with <code>ageHours</code>. <code>overdue</code> is true if it is older than
+<code>maxAgeHours</code>. If the folders of a backup changed, the old ones are there too, and get overdue.</li>
+<li><strong>A snapshot can be incomplete.</strong> If restic cannot read a file, it leaves it out, and the snapshot does not say so. Only the backup
+itself does, with exit code 3. So look at its log too, and compare <code>sizeBytes</code>.</li>
+<li><code>locks</code> has who locked the repository. An <code>old</code> one is from a restic that crashed. If it is <code>exclusive</code>, no backup works until a person
+runs <code>restic unlock</code>.</li>
+<li><code>check</code> says what somebody has looked at. With <code>structure</code>, restic looks if all parts are there, but <strong>a changed byte in a file is only
+found with <code>data</code></strong>. That reads the whole repository, so it can take hours and cost money. Then give more <code>timeoutSeconds</code>. A backup or
+a <code>prune</code> that runs meanwhile can look like damage.</li>
+<li><code>problem</code> has what restic could not read, such as a damaged snapshot, and names each snapshot with a time in the future. That
+one does not count as the newest, because it would look fresh for ever.</li>
+</ul>
+<h2 id="find-a-file">Find a file<a class="anchor" href="#find-a-file" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-restic-file --input <span class="text">'{&quot;pattern&quot;:&quot;report.txt&quot;,&quot;host&quot;:&quot;web1&quot;}'</span>
+</code></pre></div>
+<p>Each version is there one time, with the <code>newest</code> and the <code>oldest</code> snapshot that has it. So a file that did not change for a year
+is one version. If only its rights changed, or something copied it, that is a version too. You get at most 50, and <code>found</code> says
+how many there are.</p>
+<h2 id="restore-it">Restore it<a class="anchor" href="#restore-it" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run restore-restic-file --input <span class="text">'{&quot;snapshot&quot;:&quot;303d1e21&quot;,&quot;path&quot;:&quot;/srv/a/report.txt&quot;,&quot;target&quot;:&quot;back&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>The file is then at <code>back/report.txt</code></strong>, and <code>restored</code> has the whole path. <code>target</code> must be new or empty, so nothing that is there
+can change. Only you can open this folder, because a restored file can have more rights than you want.</li>
+<li>It restores all or nothing. It works in a hidden folder beside <code>target</code>, so the disk there must have the space. After an error, the
+time limit or a stop, Suco deletes this folder. Only after a hard kill does it stay, as <code>.suco-restic-…</code>.</li>
+<li>If one file is damaged, the error names it. A person can get all others with <code>restic restore</code>.</li>
+<li>More than 1 GB needs <code>maxBytes</code>, and often more <code>timeoutSeconds</code>.</li>
+<li>A link stays a link, and can point to a place outside of the folder. As root, files also get back their owner.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="proxmox.html"><span>Previous</span>Proxmox</a><a rel="next" href="sentry.html"><span>Next</span>Sentry</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/restic.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#are-my-backups-fine">Are my backups fine?</a></li><li><a href="#find-a-file">Find a file</a></li><li><a href="#restore-it">Restore it</a></li></ul></nav>
+    </div>
+  </body>
+</html>
