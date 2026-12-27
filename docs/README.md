@@ -42,7 +42,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Databases](databases.md): Inspect SQL schemas, read data and explain queries.
 - [DigitalOcean](digitalocean.md): List, create and delete droplets.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
-- [Git](git.md): Find uncommitted work and branches that are already merged.
+- [Git](git.md): Find uncommitted work and merged branches, and compare command output.
 - [GitHub](github.md): Ensure issues and wait for pull request checks.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.

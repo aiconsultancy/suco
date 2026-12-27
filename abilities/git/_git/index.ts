@@ -15,14 +15,18 @@ const SAFE = [
   "advice.graftFileDeprecated=false",
 ];
 /** In a Git hook, these are about another repository. */
-const ENV = {
+export const NO_HOOK = {
   GIT_DIR: undefined,
   GIT_INDEX_FILE: undefined,
   GIT_WORK_TREE: undefined,
+};
+const ENV = {
+  ...NO_HOOK,
   GIT_GRAFT_FILE: "/dev/null",
   GIT_OPTIONAL_LOCKS: "0",
 };
 
+export const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 export const upTo = (minimum: number, maximum: number, description: string) =>
   Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum, maximum })).annotate({
@@ -39,7 +43,7 @@ export const makeGit = Effect.map(
     (
       args: ReadonlyArray<string>,
       ok: ReadonlyArray<number> = [0],
-      extra: Readonly<Record<string, string>> = {},
+      extra: Readonly<Record<string, string | undefined>> = {},
     ) => {
       const failed = (reason: string) =>
         CommandFailed.make({ command: `git ${args.join(" ")}`, reason });
