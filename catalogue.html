@@ -569,7 +569,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_DATABASE has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. A server stops the query then too</td></tr><tr><td><code>sql</code></td><td>text</td><td>One SELECT, also with WITH. For a value, write $1, $2 on PostgreSQL or ? on the others, and give it in <code>parameters</code>. Write a name between &quot; and a text between '</td></tr><tr><td><code>parameters</code></td><td>list of text, or number, or yes or no, or nothing (optional)</td><td></td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th></tr></thead><tbody><tr><td><code>plan</code></td><td>text</td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>DatabaseFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:password@host/shop or sqlite:/data/shop.db</p>
+<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:&lt;password&gt;@host/shop or sqlite:/data/shop.db</p>
 
 
 
@@ -581,7 +581,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_DATABASE has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. A server stops the query then too</td></tr><tr><td><code>sql</code></td><td>text</td><td>One SELECT, also with WITH. For a value, write $1, $2 on PostgreSQL or ? on the others, and give it in <code>parameters</code>. Write a name between &quot; and a text between '</td></tr><tr><td><code>parameters</code></td><td>list of text, or number, or yes or no, or nothing (optional)</td><td></td></tr><tr><td><code>limit</code></td><td>number (optional)</td><td>How many rows at most. Default: 100</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>columns</code></td><td>list of text</td><td></td></tr><tr><td><code>rows</code></td><td>list of list of text, or number, or yes or no, or nothing</td><td></td></tr><tr><td><code>more</code></td><td>yes or no</td><td>True if there are more rows than <code>limit</code>, or if they do not fit into 50,000 characters</td></tr><tr><td><code>truncated</code></td><td>list of text</td><td>The columns with a text of more than 2,000 characters. Only its start is here</td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>DatabaseFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:password@host/shop or sqlite:/data/shop.db</p>
+<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:&lt;password&gt;@host/shop or sqlite:/data/shop.db</p>
 
 
 
@@ -593,7 +593,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_DATABASE has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. A server stops the query then too</td></tr><tr><td><code>table</code></td><td>text (optional)</td><td>The exact name, without its schema</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>engine</code></td><td>&quot;postgres&quot; or &quot;mysql&quot; or &quot;sqlite&quot;</td><td>MariaDB is <code>mysql</code> too</td></tr><tr><td><code>tables</code></td><td>list of { schema, name, kind, definition }</td><td></td></tr><tr><td><code>more</code></td><td>yes or no</td><td>True if there are more than 500</td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>DatabaseFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:password@host/shop or sqlite:/data/shop.db</p>
+<p><b>Secrets:</b> <code>SUCO_DATABASE</code>, the address of a database, such as postgres://reader:&lt;password&gt;@host/shop or sqlite:/data/shop.db</p>
 
 
 
@@ -1246,7 +1246,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_MONGODB has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. The server stops the work then too</td></tr><tr><td><code>collection</code></td><td>text</td><td>The exact name of a collection or a view</td></tr><tr><td><code>pipeline</code></td><td>list of any data</td><td>The stages of an aggregation, such as [{&quot;$match&quot;:{&quot;status&quot;:&quot;open&quot;}},{&quot;$sort&quot;:{&quot;createdAt&quot;:-1}}]. Without a stage, it takes all documents. If a field has an ObjectId or a date, a text finds nothing: write {&quot;$oid&quot;:&quot;65a0...&quot;} or {&quot;$date&quot;:&quot;2026-01-15T10:30:00Z&quot;}</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>plan</code></td><td>any data</td><td>How MongoDB finds the documents, and then the other stages, with the plan of each <code>$unionWith</code>. With shards, one after the other. COLLSCAN reads the whole collection, and so do <code>collectionScans</code></td></tr><tr><td><code>docsExamined</code></td><td>number, or nothing</td><td>Each number is null if MongoDB does not give it, for example because the time was up</td></tr><tr><td><code>keysExamined</code></td><td>number, or nothing</td><td></td></tr><tr><td><code>returned</code></td><td>number, or nothing</td><td>What all plans gave to the other stages</td></tr><tr><td><code>milliseconds</code></td><td>number, or nothing</td><td></td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>MongodbFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:password@cluster.example.net/shop</p>
+<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:&lt;password&gt;@cluster.example.net/shop</p>
 
 
 
@@ -1258,7 +1258,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_MONGODB has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. The server stops the work then too</td></tr><tr><td><code>collection</code></td><td>text</td><td>The exact name of a collection or a view</td></tr><tr><td><code>pipeline</code></td><td>list of any data</td><td>The stages of an aggregation, such as [{&quot;$match&quot;:{&quot;status&quot;:&quot;open&quot;}},{&quot;$sort&quot;:{&quot;createdAt&quot;:-1}}]. Without a stage, it takes all documents. If a field has an ObjectId or a date, a text finds nothing: write {&quot;$oid&quot;:&quot;65a0...&quot;} or {&quot;$date&quot;:&quot;2026-01-15T10:30:00Z&quot;}</td></tr><tr><td><code>limit</code></td><td>number (optional)</td><td>How many documents at most. Default: 100</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>documents</code></td><td>list of any data</td><td>In Extended JSON, so each value can go into a pipeline as it is</td></tr><tr><td><code>more</code></td><td>yes or no</td><td>True if there are more documents than <code>limit</code>, or if they do not fit into 50,000 characters</td></tr><tr><td><code>truncated</code></td><td>list of text</td><td>The fields that are not whole. A text of more than 2,000 characters has only its start here, and a binary value of more than 2,000 bytes only its size</td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>MongodbFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:password@cluster.example.net/shop</p>
+<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:&lt;password&gt;@cluster.example.net/shop</p>
 
 
 
@@ -1270,7 +1270,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 <div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>database</code></td><td>text (optional)</td><td>Its name, if SUCO_MONGODB has more than one. Without it, the error says their names</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>Default: 30. The server stops the work then too</td></tr><tr><td><code>collection</code></td><td>text (optional)</td><td>Its exact name</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>collections</code></td><td>list of { name, kind }</td><td></td></tr><tr><td><code>details</code></td><td>{ documents, indexes, sampled, fields } (optional)</td><td></td></tr><tr><td><code>more</code></td><td>yes or no</td><td>True if there are more than 500 collections or fields</td></tr></tbody></table></div>
 <p><b>Errors:</b> <code>SecretMissing</code>, <code>MongodbFailed</code></p>
-<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:password@cluster.example.net/shop</p>
+<p><b>Secrets:</b> <code>SUCO_MONGODB</code>, the address of a MongoDB database, such as mongodb+srv://reader:&lt;password&gt;@cluster.example.net/shop</p>
 
 
 
