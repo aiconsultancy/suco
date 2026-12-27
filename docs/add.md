@@ -17,6 +17,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | Name            | What you get                                                                 |
 | --------------- | ---------------------------------------------------------------------------- |
 | `coding-agents` | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
+| `docker`        | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`           | [Find uncommitted work and branches that are already merged](git.md)         |
 | `github-pages`  | [Publish a static website](github-pages.md)                                  |
 | `github`        | [Ensure issues and wait for pull request checks](github.md)                  |
@@ -27,7 +28,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `messages`      | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `nix`           | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
 | `proxmox`       | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
-| `ssh`           | [Run a script on one or more servers](ssh.md)                                |
+| `ssh`           | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `system`        | [See how full and how busy computers are](system.md)                         |
 | `tailscale`     | [List devices, check a connection and read settings](tailscale.md)           |
 

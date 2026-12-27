@@ -4,9 +4,13 @@ import { Catalogue, type CatalogueContract } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { contractOf, summaryOf } from "./describe.ts";
 
-/** How long a program can run while no ability runs. This stops endless loops. */
+/** How long a program can run while nothing else runs. This stops endless loops. */
 const OWN_SECONDS = 5;
-const LIMITS = { timeoutMs: 3_600_000, maxOutputBytes: 1_000_000 };
+const TOTAL_SECONDS = 3600;
+const LIMITS = { timeoutMs: TOTAL_SECONDS * 1000, maxOutputBytes: 1_000_000 };
+const SleepSeconds = Schema.Finite.check(
+  Schema.isBetween({ minimum: 1, maximum: TOTAL_SECONDS }),
+);
 
 export class CodeFailed extends Schema.TaggedError<CodeFailed>()("CodeFailed", {
   kind: Schema.String,
@@ -33,6 +37,23 @@ const execute = Effect.fnUntraced(function* (
   const byName = new Map(catalogue.abilities.map((a) => [a.contract.name, a]));
   const names = [...byName.keys()];
   let running = 0;
+  const outsideProgram = <A, E>(work: Effect.Effect<A, E>) =>
+    Effect.suspend(() => {
+      running++;
+      return work;
+    }).pipe(Effect.ensuring(Effect.sync(() => running--)));
+  const sleep = Host.fn(
+    ([seconds]: readonly unknown[]) =>
+      Schema.is(SleepSeconds)(seconds)
+        ? outsideProgram(Effect.sleep(`${seconds} seconds`))
+        : Effect.fail(
+            Host.fail(
+              "InvalidSleep",
+              `Give sleep a number from 1 to ${TOTAL_SECONDS} seconds.`,
+            ),
+          ),
+    { type: "async" },
+  );
   const tools = Host.namespace({
     keys: (path) => (path.length === 0 ? names : []),
     resolve: (path) => {
@@ -49,11 +70,7 @@ const execute = Effect.fnUntraced(function* (
         );
       }
       const call = ([input]: readonly unknown[]) =>
-        Effect.suspend(() => {
-          running++;
-          return found.invoke(input);
-        }).pipe(
-          Effect.ensuring(Effect.sync(() => running--)),
+        outsideProgram(found.invoke(input)).pipe(
           Effect.mapError((e) =>
             e._tag === "AbilityFailed"
               ? e.error
@@ -76,12 +93,12 @@ const execute = Effect.fnUntraced(function* (
     }
     return yield* codeFailure({
       kind: "TimeoutExceeded",
-      message: `The program ran for ${OWN_SECONDS} seconds without an ability.`,
+      message: `The program ran for ${OWN_SECONDS} seconds without calling an ability or sleeping.`,
     });
   });
   const result = yield* Runtime.make({
     limits: LIMITS,
-    globals: () => ({ tools, search }),
+    globals: () => ({ tools, search, sleep }),
   })
     .execute(program)
     .pipe(Effect.raceFirst(endless));

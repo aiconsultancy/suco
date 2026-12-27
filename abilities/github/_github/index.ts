@@ -19,7 +19,11 @@ export const Repository = Schema.String.check(
 
 const failed = (reason: string) => GithubFailed.make({ reason });
 /** GitHub refused it, so nothing has changed. After 408 it can have happened. */
-const REFUSED = /\(HTTP 4(?!08)\d\d\)$/mu;
+const isRefused = (stderr: string) => {
+  // Only the last status is from `gh`. An earlier one is in the text of GitHub.
+  const status = stderr.match(/\(HTTP \d{3}\)$/gmu)?.at(-1) ?? "";
+  return /4(?!08)\d\d/u.test(status);
+};
 
 const makeGh = <E>(uncertain: (reason: string) => E) =>
   Effect.map(
@@ -37,7 +41,7 @@ const makeGh = <E>(uncertain: (reason: string) => E) =>
           Effect.filterOrFail(
             ({ exitCode }) => exitCode === 0,
             ({ stderr }) =>
-              (REFUSED.test(stderr) ? failed : uncertain)(stderr.trim()),
+              (isRefused(stderr) ? failed : uncertain)(stderr.trim()),
           ),
           Effect.flatMap(({ stdout }) =>
             Effect.mapError(Schema.decodeEffect(reply)(stdout), ({ message }) =>

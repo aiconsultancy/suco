@@ -349,6 +349,14 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
     runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
   ).toMatchObject({ output: { error: { _tag: "GithubFailed" } } });
 
+  // The text of GitHub can have another status. The last one is from gh.
+  st.errorStatus = 502;
+  st.errorText = "gh: The other service said no (HTTP 403)\n(HTTP 502)";
+  writeFileSync(join(folder, "state.json"), JSON.stringify(st));
+  expect(
+    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+  ).toMatchObject({ output: { error: { _tag: "GithubUncertain" } } });
+
   st.errorStatus = 408;
   st.errorText = "gh: Request Timeout (HTTP 408)";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
