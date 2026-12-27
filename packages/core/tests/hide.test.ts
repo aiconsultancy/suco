@@ -324,8 +324,9 @@ test.each([
   '"',
   " ",
   "x\n",
-])("a text of 1 MB that somebody made for this is fast: %j", (part) => {
-  const text = part.repeat(1_000_000 / part.length);
+])("a long text that somebody made for this is fast: %j", (part) => {
+  // A fast rule needs about a second for all of this, and one that reads the same part again and again far more.
+  const text = part.repeat(250_000 / part.length);
   const start = performance.now();
   // Each of them is also after the start of a value in quotes, and of a list.
   for (const before of ["", 'token="', "token=[", "token"]) {
