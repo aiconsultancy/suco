@@ -5,6 +5,7 @@
 export const TO_ADD: ReadonlyArray<string> = [
   "github-pages",
   "linear",
+  "messages",
   "proxmox",
   "ssh",
   "system",
