@@ -394,6 +394,7 @@ test("the certificates of a folder are read, but no key", () => {
       one("many.pem", "nas.example.com"),
     ],
     found: 8,
+    ofAuthorities: 3,
     more: false,
     unreadable: [
       expect.stringContaining("broken.crt"),
@@ -420,6 +421,26 @@ test("the certificates of a folder are read, but no key", () => {
     certificates: { length: 200, 0: { names: ["old.example.com"] } },
     found: 201,
     more: true,
+  });
+
+  for (let index = 0; index < 201; index += 1) {
+    write(`broken/${String(index)}.crt`, KEY);
+  }
+  expect(read({ folder: "broken" })).toMatchObject({
+    found: 0,
+    more: true,
+    unreadable: { length: 200 },
+  });
+}, 60_000);
+
+test("a certificate that somebody made is there, though it is marked as that of an authority", () => {
+  write("home/nas.crt", CERTIFICATES.homemade);
+  write("home/printer.crt", CERTIFICATES.homemadeNames);
+  write("home/authority.crt", CERTIFICATES.ca);
+  expect(read({ folder: "home" })).toMatchObject({
+    certificates: [{ names: ["nas.lan"] }, { names: ["printer", "192.0.2.7"] }],
+    found: 2,
+    ofAuthorities: 1,
   });
 }, 60_000);
 

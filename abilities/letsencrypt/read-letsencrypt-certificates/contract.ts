@@ -21,7 +21,13 @@ export class ReadLetsencryptCertificates extends Ability(
           "At most 200, and those that end first come first. It has none of the authorities",
       }),
       found: Schema.Int,
-      more: Schema.Boolean,
+      ofAuthorities: Schema.Int.annotate({
+        description:
+          "How many it left out, because they belong to an authority, as in `chain.pem`",
+      }),
+      more: Schema.Boolean.annotate({
+        description: "True if one of the two lists had more than 200",
+      }),
       unreadable: Schema.Array(Schema.String).annotate({
         description:
           "Why it could not look at a file or a folder, so a certificate can be missing here",

@@ -49,15 +49,16 @@ export const ReadLetsencryptCertificatesImplementation =
             orElse: () => failed(`${folder} has too many files`),
           }),
         );
-        const certificates = all
-          .flat()
+        const each = all.flat();
+        const certificates = each
           .filter(({ isOfAuthority }) => !isOfAuthority)
           .toSorted((a, b) => a.daysLeft - b.daysLeft);
         return {
           certificates: certificates.slice(0, 200),
           found: certificates.length,
-          more: certificates.length > 200,
-          unreadable,
+          ofAuthorities: each.length - certificates.length,
+          more: certificates.length > 200 || unreadable.length > 200,
+          unreadable: unreadable.slice(0, 200),
         };
       });
     }),

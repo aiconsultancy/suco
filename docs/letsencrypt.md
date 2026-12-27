@@ -81,8 +81,8 @@ suco run read-letsencrypt-certificates --input '{"folder":"/etc/letsencrypt/live
 
 Without `folder`, it reads those that Suco made. It also reads the certificates of other programs and other
 authorities, in files that end with `.crt`, `.cer` or `.pem`. If a file has more than one certificate, it reads all of them.
-It leaves out those that belong to an authority itself, so a file with only these, such as `chain.pem`, is not in the
-answer. Those that end first come first, and `daysLeft` is below 0 if one has ended.
+It leaves out those that belong to an authority itself, as in `chain.pem`, and `ofAuthorities` says how many. One that you
+made yourself is there, if it is for a name such as `nas.lan`. Those that end first come first, and `daysLeft` is below 0 if one has ended.
 
 **Look at `unreadable` too.** It names each file and each folder that you cannot read, each file of more than 1 MB, and
 each link to a folder, because the ability does not follow these. There can be more certificates in them. Often only root can read

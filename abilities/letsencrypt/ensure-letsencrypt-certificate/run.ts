@@ -59,7 +59,8 @@ export const EnsureLetsencryptCertificateImplementation =
 
       const checkVersion = execute("lego", ["--version"]).pipe(
         Effect.mapError(
-          () => "Install lego 5: https://go-acme.github.io/lego/installation",
+          ({ reason }) =>
+            `${reason}. Install lego 5: https://go-acme.github.io/lego/installation`,
         ),
         Effect.filterOrFail(
           ({ stdout }) => /version v?(?:[5-9]|\d{2,})\./u.test(stdout),

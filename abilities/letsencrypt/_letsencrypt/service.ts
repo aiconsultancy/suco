@@ -64,7 +64,12 @@ export const makeReader = Effect.map(FileSystem.FileSystem, (fs) =>
           ends: DateTime.formatIso(ends),
           daysLeft: Math.floor(Duration.toDays(left)),
           fingerprint: x509.fingerprint256,
-          isOfAuthority: x509.ca,
+          // `openssl` also marks one so that somebody made for a server. That has the name of one.
+          isOfAuthority:
+            x509.ca &&
+            !/(?:DNS|IP Address):|^CN=\S+\.\S+$/mu.test(
+              `${x509.subjectAltName ?? ""}\n${x509.subject}`,
+            ),
         };
       };
       return yield* Effect.try({
