@@ -5,7 +5,11 @@ export const ALL = "All tests";
  * In seconds. If a file of tests needs more on purpose, give it a limit of its own here, so that a reviewer
  * sees it.
  */
-const LIMITS: Readonly<Record<string, number>> = { [ALL]: 180 };
+const LIMITS: Readonly<Record<string, number>> = {
+  [ALL]: 180,
+  // It starts a real Chrome more than 30 times, and that needs 38 seconds on GitHub.
+  "tests/browser.test.ts": 60,
+};
 const FILE_LIMIT = 30;
 /** With so many runs of `main` before it, the run of now is one of 20. */
 export const BEFORE = 19;
