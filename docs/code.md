@@ -19,6 +19,9 @@ This prints `{ "value": ["example.invalid"] }`. To read the program from stdin, 
 - **Find abilities.** `search("")` lists all abilities. `search("words")` gives the contracts of
   those that match.
 - **Handle an error.** In `catch (e)`, `e._tag` is the name of the error, and `e` has its fields.
+- **Wait** with `await sleep(5)`. Give it a number from 1 to 3600 seconds. Use it to pause
+  before you check again in a program you only need once. An agent can have a shorter limit for one
+  call, and then it stops the program.
 
 A program is plain JavaScript, on purpose. Agents write it reliably, and nobody keeps it. The
 sandbox has `Promise`, but not the Effect library. Each call is still a normal run: Suco checks the
@@ -33,8 +36,8 @@ correct, because `ping-host` gives `"reachable": false` for a host that does not
 - It has no files, network, packages or timers. It can only call abilities.
 - It cannot call an ability with the effect `destroys`, such as `replace-file`. The agent must call
   that ability as its own tool, so that the agent can ask you first.
-- It cannot run for more than five seconds in which no ability runs, or for more than one hour in
-  total.
+- It cannot run for more than five seconds in which it neither calls an ability nor sleeps, or for
+  more than one hour in total.
 - It cannot return more than 1 MB.
 
 ## See what a program called
