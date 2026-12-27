@@ -1,0 +1,20 @@
+description: >-
+  Wait at most 5 minutes for a website to be ready after a deployment or restart.
+  It must return a status from 200 to 299. For HTTPS, a browser must also accept its certificate.
+input:
+  url:
+    {
+      type: string,
+      maxLength: 2048,
+      pattern: '^[Hh][Tt][Tt][Pp][Ss]?://[^/\s@]+(?:[/?#]\S*)?$',
+    }
+steps:
+  - id: site
+    run: check-website
+    with: { url: { $from: input.url } }
+    until: { matches: { ok: true }, seconds: 300, every: 10 }
+output:
+  status: { $from: site.status }
+  redirects: { $from: site.redirects }
+  durationMs: { $from: site.durationMs }
+  certificate: { $from: site.certificate }

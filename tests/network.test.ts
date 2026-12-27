@@ -7,6 +7,12 @@ import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Effect, Fiber, Layer, Ref } from "effect";
+import { TestClock } from "effect/testing";
+import { Catalogue } from "suco/catalogue";
+import { RunLog } from "suco/runs";
+import { readWorkflow, workflowAbility } from "suco/workflows";
+import { CheckWebsite } from "../abilities/network/check-website/contract.ts";
 import { addFor } from "./fixtures/add.ts";
 
 const MAIN = fileURLToPath(
@@ -490,6 +496,74 @@ test("check-tcp-ports tells a refused port from one without an answer", async ()
 
 const visit = async (url: string, env = {}) =>
   (await runAbility("check-website", { url }, env)).output;
+
+test("wait-for-website returns the first good answer", async () => {
+  const base = `http://127.0.0.1:${String(httpPort)}`;
+  expect(await runAbility("wait-for-website", { url: `${base}/r2` })).toEqual({
+    exitCode: 0,
+    output: {
+      status: 200,
+      redirects: [`${base}/ok`],
+      durationMs: expect.any(Number),
+      certificate: null,
+    },
+  });
+});
+
+test("wait-for-website does not wait for an address that can never be good", async () => {
+  for (const url of ["https://user:secret@example.com", "https:///path"]) {
+    expect(
+      (await runAbility("wait-for-website", { url })).output,
+    ).toMatchObject({ _tag: "InvalidAbilityInput" });
+  }
+});
+
+test("wait-for-website checks again after ten seconds", () =>
+  Effect.gen(function* () {
+    const file = Bun.file(
+      new URL(
+        "../abilities/network/wait-for-website/workflow.yaml",
+        import.meta.url,
+      ),
+    );
+    const text = yield* Effect.promise(() => file.text());
+    const calls = yield* Ref.make(0);
+    const probe = CheckWebsite.implement(
+      Effect.succeed(() =>
+        Ref.getAndUpdate(calls, (count) => count + 1).pipe(
+          Effect.map((count) => ({
+            ok: count > 0,
+            // It answers the first time too, but a browser refuses its certificate.
+            status: 200,
+            durationMs: 0,
+            redirects: [],
+            certificate: null,
+          })),
+        ),
+      ),
+    );
+    const workflow = yield* workflowAbility(
+      "wait-for-website",
+      yield* readWorkflow(text, "yaml"),
+      [probe],
+    );
+    const layer = Catalogue.layer([probe, workflow]).pipe(
+      Layer.provide(RunLog.layerNoop),
+    );
+    const fiber = yield* Catalogue.use(({ get }) =>
+      get("wait-for-website"),
+    ).pipe(
+      Effect.flatMap(({ invoke }) => invoke({ url: "http://example.com" })),
+      Effect.provide(layer),
+      Effect.forkChild,
+    );
+    yield* TestClock.adjust("9 seconds");
+    expect(yield* Ref.get(calls)).toBe(1);
+    expect(fiber.pollUnsafe()).toBeUndefined();
+    yield* TestClock.adjust("1 second");
+    expect(fiber.pollUnsafe()).toBeDefined();
+    expect(yield* Fiber.join(fiber)).toMatchObject({ status: 200 });
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
 
 test("check-website follows redirects, reads no body, and sends no user", async () => {
   const base = `http://127.0.0.1:${String(httpPort)}`;

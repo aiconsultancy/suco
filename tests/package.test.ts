@@ -142,6 +142,31 @@ test("the packaged CLI can load an ability it creates", () => {
   });
 });
 
+test("the packaged CLI can add a first-party workflow to a project", () => {
+  const main = join(suco, "packages/cli/src/main.ts");
+  const project = join(program, "site");
+  mkdirSync(project);
+  const cli = (...args: Array<string>) =>
+    runIn(project, process.execPath, main, ...args);
+  const added = cli("add", "network", "--project");
+  expect(added.exitCode).toBe(0);
+  expect(JSON.parse(added.stdout)).toMatchObject({
+    abilities: expect.arrayContaining(["check-website", "wait-for-website"]),
+  });
+  expect(cli("trust", "wait-for-website", "check-website")).toMatchObject({
+    exitCode: 0,
+    stderr: "",
+  });
+  expect(cli("list", "wait-for-website")).toMatchObject({
+    exitCode: 0,
+    stdout: expect.stringContaining('"wait-for-website"'),
+  });
+  expect(cli("show", "wait-for-website")).toMatchObject({
+    exitCode: 0,
+    stdout: expect.stringContaining('"check-website"'),
+  });
+});
+
 const node = Bun.which("node") ?? "node";
 const withNode = test.skipIf(
   Bun.which("node") === null && process.env["CI"] === undefined,
