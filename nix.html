@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nix · Suco</title>
+    <meta name="description" content="Find packages, and see what NixOS computers run and what a new configuration changes." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html" aria-current="page">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="nix">Nix</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add nix
+</code></pre></div>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-nix-packages</code></td><td>Finds packages in nixpkgs, with their version and their attribute</td></tr>
+<tr><td><code>read-nixos-systems</code></td><td>Says what NixOS computers run, and which services failed</td></tr>
+<tr><td><code>compare-nixos-system</code></td><td>Builds a new configuration, and says what it would change</td></tr>
+</tbody>
+</table></div>
+<p>The first one needs <a href="https://nixos.org/download/"><code>nix</code></a> on this computer. The others need only NixOS on the
+computer that they ask. You do not have to turn on <code>nix-command</code> or <code>flakes</code>: the abilities do that for one call,
+and never change your configuration. They also never accept the settings that a flake asks for, such as another
+binary cache.</p>
+<h2 id="find-a-package">Find a package<a class="anchor" href="#find-a-package" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-nix-packages --input <span class="text">'{&quot;words&quot;:[&quot;json&quot;,&quot;processor&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;nixpkgs&quot;</span>: <span class="text">&quot;26.11.20261223.a70507a&quot;</span>,
+  <span class="word">&quot;packages&quot;</span>: [
+    {
+      <span class="word">&quot;attribute&quot;</span>: <span class="text">&quot;jq&quot;</span>,
+      <span class="word">&quot;version&quot;</span>: <span class="text">&quot;1.8.2&quot;</span>,
+      <span class="word">&quot;description&quot;</span>: <span class="text">&quot;Lightweight and flexible command-line JSON processor&quot;</span>,
+      <span class="word">&quot;program&quot;</span>: <span class="text">&quot;jq&quot;</span>,
+      <span class="word">&quot;refused&quot;</span>: []
+    }
+  ],
+  <span class="word">&quot;more&quot;</span>: false
+}
+</code></pre></div>
+<p>Write the <code>attribute</code> after <code>pkgs.</code> in a configuration, or after <code>nixpkgs#</code> for the command <code>nix</code>.</p>
+<ul>
+<li><strong>The version depends on nixpkgs.</strong> Without <code>nixpkgs</code>, it is the one in your
+<a href="https://nix.dev/manual/nix/latest/command-ref/new-cli/nix3-registry">registry</a>, which your command <code>nix</code> uses too.
+You can also give a branch of the repository <code>NixOS/nixpkgs</code>, such as <code>&quot;nixpkgs&quot;: &quot;nixos-26.11&quot;</code>. A flake can have an
+older commit of that branch in its <code>flake.lock</code>, and so an older version of the package.</li>
+<li><strong>It does not find all that <code>nix search</code> finds.</strong> It looks in all names, but only in the descriptions that are in
+the folder <code>pkgs/by-name</code> of nixpkgs. So it needs some seconds and little memory, where <code>nix search</code> can need
+minutes and more than 4 GB. If you find nothing, a package can still have your words in its
+description. Then try a part of the name.</li>
+<li><strong>Packages of a language or a program are in a set.</strong> Give its name, such as <code>&quot;set&quot;: &quot;python3Packages&quot;</code>. There, the
+ability looks only in the names. If no name fits, that is an error, because a description can still fit.</li>
+<li><code>refused</code> says why Nix does not build the package, for example because it is <code>unfree</code>. Your configuration can
+allow it.</li>
+<li><strong>Null is what Nix could not evaluate</strong>, and an empty text is what the package does not have. A package that Nix
+cannot evaluate at all is not in the list, as with the old name of a package that has a new one.</li>
+</ul>
+<h2 id="see-what-computers-run">See what computers run<a class="anchor" href="#see-what-computers-run" aria-label="Link to this part">#</a></h2>
+<p><code>hosts</code> has the same fields as in <a href="ssh.html#how-it-connects">SSH</a>. Without it, you ask this computer:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-nixos-systems --input <span class="text">'{&quot;hosts&quot;:[{&quot;name&quot;:&quot;web&quot;,&quot;address&quot;:&quot;web.example&quot;}]}'</span>
+</code></pre></div>
+<ul>
+<li><code>running</code> is the system that the computer uses now. <code>revision</code> is the commit of its configuration, or null if the
+configuration does not say it.</li>
+<li><code>profile</code> is the generation that NixOS chose last. The next start usually has it too. But the boot loader can have
+another one, for example if somebody chose it in the boot menu, or if <code>/boot</code> was full. The ability does not look
+at the boot loader.</li>
+<li><code>needsRestart</code> is true if the kernel, its modules, its parameters or the initrd of <code>profile</code> are not those of the last
+start. It is <code>null</code> if one of them is not there, as in some containers.</li>
+<li><code>failedUnits</code> also has services that systemd starts again and again.</li>
+</ul>
+<h2 id="see-what-a-new-configuration-would-change">See what a new configuration would change<a class="anchor" href="#see-what-a-new-configuration-would-change" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run compare-nixos-system --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;hosts&quot;</span>: [{ <span class="text">&quot;name&quot;</span>: <span class="text">&quot;web&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;web.example&quot;</span> }],
+  <span class="text">&quot;flake&quot;</span>: <span class="text">&quot;github:me/config#web&quot;</span>
+}
+JSON
+</code></pre></div>
+<ul>
+<li><strong>Use it only with a source that you trust.</strong> To evaluate and to build a flake runs its code on that computer.
+NixOS builds in a sandbox, unless somebody has turned the sandbox off. The ability uses no
+<code>sudo</code>, so do not log in as root for it.</li>
+<li><strong>The computer itself reads the flake.</strong> So <code>flake</code> is a path there or an address, and not a path on your computer.
+Without it, the computer builds what is in <code>/etc/nixos</code>.</li>
+<li><strong>The address cannot have a user, a password or a token</strong>, because other users of the computer can see it. Put the
+user of a Git server in the <code>~/.ssh/config</code> of the computer, and a token in the <code>access-tokens</code> of its <code>nix.conf</code>.</li>
+<li><strong>It fills the Nix store</strong> of the computer until the next garbage collection. This also deletes what you have built
+and not activated.</li>
+<li><code>packages</code> has each package with another version.</li>
+<li><code>units</code> compares <code>/etc/systemd/system</code>. A unit is in <code>changed</code> if its text or what its link leads to is different, and a
+folder such as <code>multi-user.target.wants</code> if other units start together. It does not compare the units of users in
+<code>/etc/systemd/user</code>, or other files in <code>/etc</code>.</li>
+</ul>
+<p><strong>If a build fails, the host is in <code>failed</code> with the end of the log.</strong> A build can print a secret, so look at the
+reason before you share it.</p>
+<h2 id="activate-it">Activate it<a class="anchor" href="#activate-it" aria-label="Link to this part">#</a></h2>
+<p>These abilities do not activate a system, because a wrong one can cut the computer off from the network, or not
+start. <strong>Nobody has tried the commands in this section on a real NixOS computer yet.</strong> They come from the manual of
+NixOS. Have another way to the computer than the network, such as its console.</p>
+<p>First try the <code>path</code> in <code>built</code>. Run this on the computer:</p>
+<div class="code"><pre><code>sudo /nix/store/3d4h6gkbx8kddpzxxgzgm8m0zligy5xf-nixos-system-web-26.11.20261223.a70507a/bin/switch-to-configuration test
+</code></pre></div>
+<p><code>test</code> leaves the choice for the next start alone, so a restart brings back the system that would have started before.
+But it does not undo what services did with their data.</p>
+<p>If all is well, choose it for the next start too:</p>
+<div class="code"><pre><code>system=/nix/store/3d4h6gkbx8kddpzxxgzgm8m0zligy5xf-nixos-system-web-26.11.20261223.a70507a
+sudo nix-env --profile /nix/var/nix/profiles/system --set <span class="text">&quot;$system&quot;</span> &amp;&amp;
+  sudo <span class="text">&quot;$system/bin/switch-to-configuration&quot;</span> switch
+</code></pre></div>
+<p><strong>A <code>switch</code> can fail after it has changed the boot loader.</strong> Then the next start can have the new system, also if the
+old one still runs. So look at what it printed before you restart the computer.</p>
+<p>To go back, give the exact <code>number</code> of a generation, which <code>read-nixos-systems</code> says:</p>
+<div class="code"><pre><code>sudo nix-env --profile /nix/var/nix/profiles/system --switch-generation 41 &amp;&amp;
+  sudo /nix/var/nix/profiles/system/bin/switch-to-configuration switch
+</code></pre></div>
+<p>You can also do this with <code>run-on-hosts</code> of <a href="ssh.html">SSH</a>. Then start it as a unit of systemd, so that the end of the
+connection does not stop it halfway:</p>
+<div class="code"><pre><code><span class="word">suco</span> run run-on-hosts --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;hosts&quot;</span>: [{ <span class="text">&quot;name&quot;</span>: <span class="text">&quot;web&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;web.example&quot;</span> }],
+  <span class="text">&quot;sudo&quot;</span>: true,
+  <span class="text">&quot;script&quot;</span>: <span class="text">&quot;systemd-run --wait --collect --unit=activate-nixos /nix/store/3d4h6gkbx8kddpzxxgzgm8m0zligy5xf-nixos-system-web-26.11.20261223.a70507a/bin/switch-to-configuration test&quot;</span>
+}
+JSON
+</code></pre></div>
+<p>What it printed is then in <code>journalctl --unit=activate-nixos</code>. After that, <code>read-nixos-systems</code> says what runs, and
+which services failed.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="messages.html"><span>Previous</span>Messages</a><a rel="next" href="proxmox.html"><span>Next</span>Proxmox</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/nix.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-a-package">Find a package</a></li><li><a href="#see-what-computers-run">See what computers run</a></li><li><a href="#see-what-a-new-configuration-would-change">See what a new configuration would change</a></li><li><a href="#activate-it">Activate it</a></li></ul></nav>
+    </div>
+  </body>
+</html>
