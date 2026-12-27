@@ -5,7 +5,12 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { ifSet, SecretMissing } from "suco";
 import { makeRun } from "suco/commands";
 import { hideSecrets } from "suco/hide";
-import { makeRead, RequestFailed } from "suco/http";
+import {
+  makeRead,
+  makeWrite,
+  RequestFailed,
+  RequestUncertain,
+} from "suco/http";
 
 /** What each contract needs. */
 export const AZURE_DEVOPS = {
@@ -15,6 +20,11 @@ export const AZURE_DEVOPS = {
       "a personal access token for one organization of Azure DevOps. Without it, Suco uses the sign-in of `az`, but only for https://dev.azure.com",
   },
 } as const;
+
+/** The rest of a name cannot leave its place in the address. */
+export const Project = Schema.String.check(
+  Schema.isPattern(/^[^._]/u),
+).annotate({ description: "Its name or its ID" });
 
 /** The API leaves out a value that is not there, or gives null. */
 export const maybe = <S extends Schema.Top>(schema: S) =>
@@ -43,6 +53,7 @@ export const makeAzureDevops = Effect.gen(function* () {
   const base = address.replace(/\/+$/u, "");
   const refuse = (reason: string) => RequestFailed.make({ host: base, reason });
   const http = yield* HttpClient.HttpClient;
+  const write = yield* makeWrite;
   const run = yield* makeRun;
   const signInWithAz = run("az", ...TOKEN_OF_AZ.split(" ")).pipe(
     Effect.timeoutOrElse({
@@ -87,6 +98,21 @@ export const makeAzureDevops = Effect.gen(function* () {
         Ref.set(next, headers["x-ms-continuationtoken"] ?? ""),
       ),
     );
+    const complete = (request: HttpClientRequest.HttpClientRequest) =>
+      request.pipe(
+        HttpClientRequest.prependUrl(base),
+        isPersonal
+          ? HttpClientRequest.basicAuth("", token)
+          : HttpClientRequest.bearerToken(token),
+        HttpClientRequest.acceptJson,
+      );
+    const explain = (why: RequestFailed) =>
+      RequestFailed.make(
+        Struct.evolve(why, {
+          reason: (reason) =>
+            `${NOT_SIGNED_IN.includes(why.status) ? NO_SIGN_IN : ""}${hide(reason)}`,
+        }),
+      );
     /** With a body, it is a POST that also changes nothing. */
     const ask = <A>(
       path: string,
@@ -100,28 +126,43 @@ export const makeAzureDevops = Effect.gen(function* () {
             HttpClientRequest.bodyJsonUnsafe(body),
           )
         : HttpClientRequest.get(path, options);
-      return read(
-        request.pipe(
-          HttpClientRequest.prependUrl(base),
-          isPersonal
-            ? HttpClientRequest.basicAuth("", token)
-            : HttpClientRequest.bearerToken(token),
-          HttpClientRequest.acceptJson,
+      return read(complete(request), Schema.fromJsonString(reply)).pipe(
+        Effect.mapError(explain),
+      );
+    };
+    /** Send a JSON Patch. Azure DevOps does all of it, or nothing. */
+    const change = <A>(
+      method: "PATCH" | "POST",
+      path: string,
+      patch: ReadonlyArray<Schema.JsonObject>,
+      reply: Schema.Codec<A, unknown>,
+    ) =>
+      write(
+        HttpClientRequest.make(method)(path, {
+          urlParams: { "api-version": VERSION },
+        }).pipe(
+          HttpClientRequest.bodyJsonUnsafe(patch, {
+            contentType: "application/json-patch+json",
+          }),
+          complete,
         ),
         Schema.fromJsonString(reply),
       ).pipe(
-        Effect.mapError((why) =>
-          RequestFailed.make(
-            Struct.evolve(why, {
-              reason: (reason) =>
-                `${NOT_SIGNED_IN.includes(why.status) ? NO_SIGN_IN : ""}${hide(reason)}`,
-            }),
-          ),
-        ),
+        Effect.mapError((why) => {
+          if (why._tag === "RequestFailed") {
+            return explain(why);
+          }
+          // With the page for the sign-in in place of an answer, nothing has changed.
+          return NOT_SIGNED_IN.includes(why.status)
+            ? refuse(`${NO_SIGN_IN}HTTP ${why.status}`)
+            : RequestUncertain.make(Struct.evolve(why, { reason: hide }));
+        }),
       );
-    };
     /** If the last answer was a list that has more. */
     const hasMore = Effect.map(Ref.get(next), Boolean);
-    return { base, ask, hide, hasMore };
+    return { base, ask, change, hide, hasMore };
   });
 });
+export type Connection = Effect.Success<
+  ReturnType<Effect.Success<typeof makeAzureDevops>>
+>;
