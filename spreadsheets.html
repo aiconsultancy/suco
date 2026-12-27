@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Spreadsheets · Suco</title>
-    <meta name="description" content="See what is in Excel files, and ask them with SQL." />
+    <meta name="description" content="See what is in Excel and CSV files, and ask them with SQL." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add spreadsheets
 </code></pre></div>
-<p>Two abilities read <code>.xlsx</code> and <code>.xlsm</code> files on this computer. They change no file, and need no other program:</p>
+<p>Two abilities read <code>.xlsx</code>, <code>.xlsm</code>, <code>.csv</code> and <code>.tsv</code> files on this computer. They change no file, and need no other program:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -139,9 +139,36 @@ through. So write a text always in <code>'</code>.</li>
 <p><strong>This does not find each mistake.</strong> <code>SUM(Price * Quantity)</code> still takes 1.234 for the text <code>1.234,56</code>, because SQLite makes a number of it
 before the sum. And <code>Paid &gt; 100</code> is true for a text. Both give no error. The <code>notes</code> in the answer say if a column has
 one, and an agent must tell you about them.</p>
+<h2 id="numbers-and-dates-in-a-csv">Numbers and dates in a CSV<a class="anchor" href="#numbers-and-dates-in-a-csv" aria-label="Link to this part">#</a></h2>
+<p>A CSV has only texts. Suco makes a number or a date of one only if there is one way to read it:</p>
+<div class="table"><table>
+<thead>
+<tr><th>The column has</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1.234,56</code>, <code>12.50</code></td><td>Numbers</td></tr>
+<tr><td><code>1,234</code></td><td><strong>Not sure.</strong> Set <code>decimal</code> to <code>.</code> if this is more than a thousand, or to <code>,</code></td></tr>
+<tr><td><code>25/10/2026</code>, <code>2026-10-05</code></td><td>Dates</td></tr>
+<tr><td><code>05.10.2026</code></td><td>A date in October, because with dots the day is first. With <code>dates</code> <code>mdy</code>, it is in May</td></tr>
+<tr><td><code>05/10/2026</code></td><td><strong>Not sure.</strong> Set <code>dates</code> to <code>dmy</code> or <code>mdy</code></td></tr>
+<tr><td><code>01067</code>, <code>80331</code></td><td>Text, because of the zero in front. So is a number with 16 digits or more</td></tr>
+<tr><td><code>€ 5.00</code>, <code>25%</code>, <code>5/10/26</code></td><td>Text, and <code>notes</code> says it</td></tr>
+</tbody>
+</table></div>
+<p>If Suco is not sure, the column stays text, and <code>notes</code> says why. The row with the names, and what is above it, does not count. If it is
+not row 1, give <code>header</code>. A query of this table fails until you say it, also if it does not use the column:</p>
+<div class="code"><pre><code><span class="word">suco</span> run query-spreadsheet --input <span class="text">'{&quot;files&quot;:[{&quot;file&quot;:&quot;paid.csv&quot;,&quot;decimal&quot;:&quot;.&quot;,&quot;dates&quot;:&quot;dmy&quot;}],&quot;sql&quot;:&quot;SELECT SUM(Paid) FROM paid&quot;}'</span>
+</code></pre></div>
+<p>What does not fit then, such as <code>12.50</code> with <code>,</code>, stays a text. A sum of it fails, and <code>notes</code> says it.</p>
+<p>A CSV is one table with the name of its file. Suco finds the separator itself (tab, <code>;</code>, <code>|</code> or <code>,</code>), and reads UTF-8 and UTF-16. A file
+with something else is taken for Windows-1252.</p>
+<p><strong>A comma can also be a part of a number or a text.</strong> If the row with the names has no comma, or one with a space after it as in
+<code>Paid, EUR</code>, but a row below has one, a query fails until you set <code>separator</code>. Without names (<code>&quot;header&quot;:0</code>), the same is true if
+the first row has no comma, or if each row can be one number, such as <code>1,23</code>. For a file with only one column, write <code>;</code>. If there
+is only a title above the names, give <code>header</code>.</p>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this part">#</a></h2>
 <ul>
-<li><strong>All work together has two minutes.</strong> A workbook with a million rows took 8 seconds.</li>
+<li><strong>All work together has two minutes.</strong> A workbook with a million rows took 8 seconds, and a CSV of 136 MB took 20.</li>
 <li>A file can have 500 MB, and each part of an <code>.xlsx</code> 1 GB after it is unpacked. Then there is an error, and no part of an answer.</li>
 <li>Suco reads the first 1000 columns of a sheet, up to <code>ALL</code>. If a row has more, <code>notes</code> says it.</li>
 <li>An old <code>.xls</code>, an <code>.ods</code> and a file with a password give an error that says what to do.</li>
@@ -163,7 +190,7 @@ one, and an agent must tell you about them.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#ask-with-sql">Ask with SQL</a></li><li><a href="#limits">Limits</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#ask-with-sql">Ask with SQL</a></li><li><a href="#numbers-and-dates-in-a-csv">Numbers and dates in a CSV</a></li><li><a href="#limits">Limits</a></li></ul></nav>
     </div>
   </body>
 </html>
