@@ -91,6 +91,7 @@
 <tr><td><code>lookup-dns</code></td><td>Says which DNS records a domain has</td></tr>
 <tr><td><code>check-tcp-ports</code></td><td>Says which of up to 20 TCP ports of a host are open</td></tr>
 <tr><td><code>check-website</code></td><td>Says if a website answers, how fast, and when its certificate ends</td></tr>
+<tr><td><code>wait-for-website</code></td><td>Waits for a website to be ready after a deployment or restart</td></tr>
 </tbody>
 </table></div>
 <h2 id="look-up-dns-records">Look up DNS records<a class="anchor" href="#look-up-dns-records" aria-label="Link to this part">#</a></h2>
@@ -148,6 +149,16 @@ and <code>certificate</code> is there. A port that starts without TLS (STARTTLS)
 <li>It can also ask sites in your own network. It refuses an address with a user or a password. Do not give it an
 address with a key in it, because the address is in the answer.</li>
 </ul>
+<h2 id="wait-for-a-website">Wait for a website<a class="anchor" href="#wait-for-a-website" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run wait-for-website --input <span class="text">'{&quot;url&quot;:&quot;https://example.com&quot;}'</span>
+</code></pre></div>
+<p>It checks at once and waits 10 seconds between checks. It stops on the first answer with <code>ok: true</code>
+or returns <code>StepRefused</code> after 5 minutes. <code>durationMs</code> is the time of the last check, not the whole wait.
+A wrong name takes 5 minutes too, because the name of a new website can come later. If you are not sure, run
+<code>check-website</code> first.</p>
+<p>For a server at home with a certificate you made, copy the <a href="https://github.com/aiconsultancy/suco/blob/main/abilities/network/wait-for-website/workflow.yaml">workflow file</a>
+under a new name. In <code>until.matches</code>, use <code>{ status: 200 }</code> instead of <code>{ ok: true }</code>. For a one-off check,
+call <code>check-website</code> in <a href="code.html">a program</a> and use <code>await sleep(10)</code> between checks.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="messages.html"><span>Previous</span>Messages</a><a rel="next" href="nix.html"><span>Next</span>Nix</a></nav>
@@ -162,7 +173,7 @@ address with a key in it, because the address is in the answer.</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#look-up-dns-records">Look up DNS records</a></li><li><a href="#check-tcp-ports">Check TCP ports</a></li><li><a href="#check-a-website-and-its-certificate">Check a website and its certificate</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#look-up-dns-records">Look up DNS records</a></li><li><a href="#check-tcp-ports">Check TCP ports</a></li><li><a href="#check-a-website-and-its-certificate">Check a website and its certificate</a></li><li><a href="#wait-for-a-website">Wait for a website</a></li></ul></nav>
     </div>
   </body>
 </html>
