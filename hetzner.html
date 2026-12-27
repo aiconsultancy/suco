@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hetzner Cloud · Suco</title>
+    <meta name="description" content="List, create and delete servers." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="hetzner.html" aria-current="page">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="hetzner-cloud">Hetzner Cloud</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add hetzner
+</code></pre></div>
+<p>Three abilities work with the servers of a <a href="https://www.hetzner.com/cloud">Hetzner Cloud</a>
+project:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-hetzner-servers</code></td><td>Lists the servers, with their net and gross price for each month</td></tr>
+<tr><td><code>ensure-hetzner-server</code></td><td>Creates a server if its name is not there, and waits until it is ready</td></tr>
+<tr><td><code>delete-hetzner-server</code></td><td>Deletes a server by its exact name and id</td></tr>
+</tbody>
+</table></div>
+<p>They need the <a href="secrets.html">secret</a> <code>HETZNER_API_TOKEN</code>. Make it in the Hetzner Console of the
+project, under <strong>Security &gt; API tokens</strong>. A token works only in its own project.</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-hetzner-servers --input <span class="text">'{}'</span>
+</code></pre></div>
+<p>The result has each server with its state, type, location, addresses, labels and monthly net and
+gross price for its location. The price is in the currency of the project. It reads all pages, up
+to 200 servers. If the list is cut, <code>more</code> is true.</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-hetzner-server --input \
+  <span class="text">'{&quot;name&quot;:&quot;web-1&quot;,&quot;serverType&quot;:&quot;cpx22&quot;,&quot;image&quot;:&quot;ubuntu-24.04&quot;,&quot;location&quot;:&quot;nbg1&quot;,&quot;sshKeys&quot;:[&quot;ops&quot;]}'</span>
+</code></pre></div>
+<p><strong>A server costs money each month.</strong> <code>ensure-hetzner-server</code> creates the server only if the project has none
+with this exact name. If there is one, it changes nothing and gives <code>changed: false</code>, and <code>typeMatches</code> is
+false if that server has another type. In both cases it waits until the server is ready, for 300 seconds
+unless you set <code>timeoutSeconds</code>. It needs at least one SSH key of the project, by its name, and does not give
+a root password.</p>
+<p><strong>Do not put secrets in <code>userData</code>.</strong> Hetzner keeps <code>userData</code>, and each program on the server can
+read it.</p>
+<div class="code"><pre><code><span class="word">suco</span> run delete-hetzner-server --input <span class="text">'{&quot;name&quot;:&quot;web-1&quot;,&quot;id&quot;:123456}'</span>
+</code></pre></div>
+<p>The name and the id must belong to the same server. <strong>Everything on the server is lost.</strong> The ability waits
+until the server is gone, for 120 seconds unless you set <code>timeoutSeconds</code>. A server with delete protection
+stays, and the error has the words of Hetzner. Remove the protection in the Hetzner Console first.</p>
+<p><code>RequestFailed</code> means that Hetzner did not do it, for example with status 409 if another call made the server
+at the same moment. Then call <code>ensure-hetzner-server</code> again. After <code>RequestUncertain</code>, the server can be there
+or can be gone, so look with <code>read-hetzner-servers</code> before you try again. If Hetzner accepted the change
+already, the reason has the id of the server.</p>
+<p>To use another address than <code>https://api.hetzner.cloud/v1</code>, for example an emulator, set
+<code>HETZNER_API_URL</code>. Suco sends your token to that address.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="gitlab.html"><span>Previous</span>GitLab</a><a rel="next" href="kubernetes.html"><span>Next</span>Kubernetes</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/hetzner.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"></nav>
+    </div>
+  </body>
+</html>
