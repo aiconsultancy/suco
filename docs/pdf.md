@@ -54,7 +54,8 @@ are those of the new file.
 
 - **The new file has no password and no protection**, also if a source has one.
 - Bookmarks and attached files of the sources are not in it. Some electronic invoices have their data in an attached file.
-- If `file` is there already, nothing changes, unless you set `replace`. It can then also be one of the sources.
+- If `file` is there already, nothing changes, unless you set `replace`. It can then also be one of the sources. The new file
+  gets the mode of the old one, such as `0600`, but not its owner or an access list (ACL).
 
 ## A PDF with a password
 

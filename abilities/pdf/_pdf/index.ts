@@ -84,7 +84,10 @@ export const makePdf = Effect.gen(function* () {
       ),
     );
 
-  /** The real folder of a file, as the system finds it: it follows a link before a `..` after it. */
+  /**
+   * The real folder of a file, as the system finds it: it follows a link before a `..` after it. The
+   * `realPath` of Effect takes the `..` away first, and then this is another folder.
+   */
   const placeOf = (file: string) => {
     const name = paths.basename(file);
     const keep = name !== "" && name !== "." && name !== "..";
@@ -163,9 +166,9 @@ export const makePdf = Effect.gen(function* () {
       if (!replace && (yield* fs.exists(path))) {
         return yield* failed(`${path} is there already`);
       }
-      const before = replace
-        ? yield* fs.lstat(path).pipe(Effect.orElseSucceed(() => undefined))
-        : undefined;
+      const before = yield* fs
+        .stat(path)
+        .pipe(Effect.orElseSucceed(() => undefined));
       const folder = yield* fs.makeTempDirectoryScoped({
         directory: paths.dirname(path),
         prefix: ".suco-pdf-",

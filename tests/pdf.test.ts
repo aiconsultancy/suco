@@ -473,6 +473,12 @@ test("follows link/.. as the OS does and keeps private file rights on replace", 
   expect(statSync(target).mode & 0o777).toBe(0o600);
   expect(readFileSync(wrong, "utf8")).toBe(wrongBefore);
 
+  // The new file takes the place of a link, and is as private as what the link led to.
+  symlinkSync(target, join(folder, "to-target.pdf"));
+  const sources = [{ file: "src.pdf", pages: "1" }];
+  run("create-pdf", { file: "to-target.pdf", sources, replace: true });
+  expect(statSync(join(folder, "to-target.pdf")).mode & 0o777).toBe(0o600);
+
   const rendered = run("render-pdf", {
     file: "src.pdf",
     folder: "other/link/../imgs",
