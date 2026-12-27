@@ -4,32 +4,30 @@ import { readChanges, scriptFor } from "../_linux/change.ts";
 import { EnsureLinuxPackages } from "./contract.ts";
 
 /** Each manager also takes other things than the exact name of a package, so look for that first. */
-const PREPARE = `present=$(printf '%s\\n' "$before" | awk -v pm="$pm" '$1=="installed" {if (pm=="apt") sub(/:[^:]+$/,"",$2); if (pm=="dnf") sub(/\\.[^.]+$/,"",$2); print $2}')
-target_for() {
+const PREPARE = `has() {
   case $pm in
-    apt)
-      policy=$(apt-cache policy -- "$1") || exit $?
-      printf '%s\\n' "$policy" | awk -v pkg="$1" 'NR==1 && $0!=pkg ":" {exit} $1=="Candidate:" && $2 ~ /^[0-9][A-Za-z0-9.:+~_-]*$/ {print pkg "=" $2; exit}'
-      return;;
-    dnf) available=$(dnf repoquery --available --qf '%{name}\\n' -- "$1") || exit $?;;
-    apk) available=$(apk search -x -q -- "$1") || exit $?;;
+    apt) dpkg-query -W -f='\${db:Status-Status}\\n' -- "$1" 2>/dev/null | grep -qx installed;;
+    dnf) rpm -q --qf '%{NAME}\\n' -- "$1" | grep -Fqx -- "$1";;
+    apk) apk info -e -- "$1" >/dev/null;;
   esac
-  printf '%s\\n' "$available" | grep -Fxq -- "$1" && printf '%s\\n' "$1"
+}
+offered() {
+  case $pm in
+    # It also knows names that nobody can install. They have no candidate.
+    apt) apt-cache policy -- "$1" | sed -n '/^[^ ]/{s/:$//;h;}; /^  Candidate: [0-9]/{g;p;}';;
+    dnf) dnf repoquery --available --qf '%{name}\\n' -- "$1";;
+    apk) apk search -x -q -- "$1";;
+  esac | grep -Fx -- "$1" >/dev/null
 }
 missing=
-for name in $names; do printf '%s\\n' "$present" | grep -Fxq -- "$name" || missing="$missing $name"; done
+for name in $names; do has "$name" || missing="$missing $name"; done
 [ -z "$missing" ] || refresh
-targets=
-for name in $missing; do
-  target=$(target_for "$name") || fail "Cannot check for an installable package with exactly the name $name"
-  [ -n "$target" ] || fail "There is no installable package with exactly the name $name"
-  targets="$targets $target"
-done
+for name in $missing; do offered "$name" || fail "There is no package to install with exactly the name $name"; done
 `;
-const INSTALL = `[ -z "$targets" ] || case $pm in
-  apt) apt install $targets;;
-  dnf) dnf install $targets;;
-  apk) apk add $targets;;
+const INSTALL = `[ -z "$missing" ] || case $pm in
+  apt) apt install $missing;;
+  dnf) dnf install $missing;;
+  apk) apk add $missing;;
 esac`;
 
 export const EnsureLinuxPackagesImplementation = EnsureLinuxPackages.implement(

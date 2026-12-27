@@ -3,7 +3,6 @@ import { makeAskHosts } from "suco/hosts";
 import { SYSTEMD } from "../_linux/index.ts";
 import { EnsureLinuxService } from "./contract.ts";
 
-const enabledStates = ["enabled", "enabled-runtime"];
 const scriptFor = (
   unit: string,
   enabled: boolean,
@@ -14,11 +13,8 @@ state() { file=$(get UnitFileState); active=$(get ActiveState); printf '%s\\n' "
 id=$(get Id); loaded=$(get LoadState)
 [ "$id $loaded" = '${unit} loaded' ] || fail 'No unit is loaded with exactly the name ${unit}'
 state
-case $file in ${enabledStates.join("|")}) boot=yes;; *) boot=no;; esac
-if [ "$boot" != ${enabled ? "yes" : "no"} ]; then
-  [ "$file" != enabled-runtime ] || set -- --runtime
-  ctl ${enabled ? "enable" : "disable"} "$@" -- '${unit}'
-fi
+# "enabled-runtime" ends with the next start of the computer.
+[ "$file" ${enabled ? "=" : "!="} enabled ] || ctl ${enabled ? "enable" : "disable"} -- '${unit}'
 [ "$active" = ${running ? "active" : "inactive"} ] || ctl ${running ? "start" : "stop"} -- '${unit}'
 state
 `;
@@ -45,7 +41,7 @@ export const EnsureLinuxServiceImplementation = EnsureLinuxService.implement(
                 activeState,
                 changed: oldFile !== unitFileState || oldActive !== activeState,
                 matched:
-                  enabledStates.includes(unitFileState) === enabled &&
+                  (unitFileState === "enabled") === enabled &&
                   activeState === (running ? "active" : "inactive"),
               }),
             ),

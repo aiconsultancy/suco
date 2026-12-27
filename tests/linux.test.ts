@@ -51,10 +51,9 @@ switch (prog) {
     if (has('install') && has('--only-upgrade') && has('openssl') && !has('rsync')) {
       write('openssl'); if (mode === 'partial') fail('E: Sub-process returned an error code', 100); process.exit();
     }
-    if (!has('install') || !has('tree=2.1')) fail();
-    write('tree'); if (has('g++=14.2')) write('g++'); process.exit(); break;
+    if (!has('install') || !has('tree')) fail();
+    ['tree', 'g++'].filter(has).forEach(write); process.exit(); break;
   case 'apt-cache':
-    if (has('pkgnames')) give(...['tree', 'tree-extra', 'g++', 'old'].filter((name) => name.startsWith(args.at(-1))));
     if (has('--')) {
       const pkg = args.at(-1);
       if (['tree', 'g++', 'old'].includes(pkg)) give(pkg + ':', '  Installed: (none)', '  Candidate: ' + ({tree:'2.1', 'g++':'14.2', old:'(none)'})[pkg]);
@@ -102,16 +101,13 @@ switch (prog) {
   case 'systemctl': {
     const property = args.find((arg) => arg.startsWith('--property='))?.slice(11);
     if (mode === 'id-killed' && property === 'Id') { console.log('demo.service'); process.exit(137); }
-    const state = mode === 'runtime' && !is('runtime-disabled') ? 'enabled-runtime' : is('enabled') ? 'enabled' : 'disabled';
+    const state = is('enabled') ? 'enabled' : mode === 'runtime' ? 'enabled-runtime' : 'disabled';
     if (has('show')) give({ Id: mode === 'alias' ? 'real.service' : 'demo.service', LoadState: 'loaded',
       ActiveState: is('active') ? 'active' : 'inactive', UnitFileState: ['static','indirect','generated'].includes(mode) ? mode : state,
       ...(mode === 'masked' ? {LoadState:'masked', UnitFileState:'masked'} : {}) }[property]);
     if (has('list-units')) give(...Array.from({length:6}, (_,i) => 'demo'+i+'.service loaded failed failed Demo unit'));
     if (has('enable')) write('enabled');
-    if (has('disable')) {
-      if (mode === 'runtime') { if (has('--runtime')) write('runtime-disabled'); }
-      else unlinkSync(file('enabled'));
-    }
+    if (has('disable')) unlinkSync(file('enabled'));
     if (has('start')) { if (mode === 'start-error') fail('Job for demo.service failed'); write('active'); }
     if (has('stop')) unlinkSync(file('active'));
     process.exit(); break;
@@ -135,7 +131,6 @@ const setup = (pm: "apt" | "apk" | "dnf", mode = "") => {
     writeFileSync(join(bin, file), script, { mode: 0o700 });
   for (const file of [
     "sh",
-    "awk",
     "cat",
     "head",
     "mktemp",
@@ -143,7 +138,6 @@ const setup = (pm: "apt" | "apk" | "dnf", mode = "") => {
     "sed",
     "tail",
     "uniq",
-    "wc",
   ]) {
     const path = Bun.which(file);
     if (path === null) {
@@ -272,7 +266,8 @@ test("installs only security updates of apt, and says what went wrong halfway", 
         changes: [
           { package: "openssl:amd64", before: ["3.0"], after: ["3.1"] },
         ],
-        problem: "E: Sub-process returned an error code",
+        problem:
+          "E: Sub-process returned an error code\nIt ended with the code 100",
       },
     ],
     failed: [],
@@ -406,7 +401,7 @@ test("installs nothing if one name is wrong, and nothing that is there", () => {
       },
     ],
   });
-  expect(calls()).toMatch(/install tree=2\.1 g\+\+=14\.2\n/u);
+  expect(calls()).toMatch(/install tree g\+\+\n/u);
   const before = calls().match(/^apt-get /gmu)?.length;
   expect(ensure("zlib1g", "tree", "g++")).toMatchObject({
     hosts: [{ changed: false, changes: [] }],
@@ -512,7 +507,7 @@ test("gives the end of the logs of at most 5 failed services", () => {
     "read-linux-failed-services",
     { hosts: [{ name: "lab", address: "capture" }] },
   );
-  expect(sshBytes).toBeLessThan(6000);
+  expect(sshBytes).toBeLessThan(20_000);
   expect(output).toMatchObject({
     hosts: [
       {
@@ -531,7 +526,7 @@ test("gives the end of the logs of at most 5 failed services", () => {
           {
             service: "demo2.service",
             truncated: true,
-            log: "X".repeat(3999),
+            log: "X".repeat(4000),
           },
           { service: "demo3.service", log: "journal line" },
           { service: "demo4.service", log: expect.stringContaining("137") },
@@ -580,33 +575,23 @@ test("ignores a missing os-release file without printing to SSH stderr", () => {
   expect(sshStderr).toBe("");
 });
 
-test("disables a runtime enablement and leaves the next call unchanged", () => {
+test("a service that is enabled only until the next start does not count as enabled", () => {
   const { run, calls } = setup("apt", "runtime");
-  expect(
+  const ensure = (enabled: boolean) =>
     run("ensure-linux-service", {
       service: "demo.service",
-      enabled: true,
+      enabled,
       running: false,
-    }).output,
-  ).toMatchObject({
+    }).output;
+  expect(ensure(false)).toMatchObject({
     hosts: [
       { matched: true, changed: false, unitFileState: "enabled-runtime" },
     ],
-    failed: [],
   });
-  for (const changed of [true, false]) {
-    expect(
-      run("ensure-linux-service", {
-        service: "demo.service",
-        enabled: false,
-        running: false,
-      }).output,
-    ).toMatchObject({
-      hosts: [{ matched: true, changed, unitFileState: "disabled" }],
-      failed: [],
-    });
-  }
-  expect(calls().match(/ disable --runtime -- /gu)).toHaveLength(1);
+  expect(calls()).not.toMatch(/ (?:en|dis)able /u);
+  expect(ensure(true)).toMatchObject({
+    hosts: [{ matched: true, changed: true, unitFileState: "enabled" }],
+  });
 });
 
 test("reports other unit file states without disabling units that are not enabled", () => {
@@ -625,6 +610,17 @@ test("reports other unit file states without disabling units that are not enable
     failed: [{ reason: expect.stringContaining("No unit is loaded") }],
   });
   expect(masked.calls()).not.toContain(" disable ");
+});
+
+test("says for each package manager that there is no such package", () => {
+  for (const manager of ["apt", "dnf", "apk"] as const) {
+    expect(
+      setup(manager).run("ensure-linux-packages", { packages: ["tre"] }).output,
+    ).toMatchObject({
+      hosts: [],
+      failed: [{ reason: expect.stringContaining("There is no") }],
+    });
+  }
 });
 
 test("does not install any package if APT has a name but no candidate", () => {

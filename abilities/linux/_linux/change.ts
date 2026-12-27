@@ -39,27 +39,22 @@ refresh() {
 installed() {
   case $pm in
     apt) dpkg-query -W -f='\${db:Status-Status} \${Package}:\${Architecture} \${Version}\\n';;
-    dnf) rpm -qa --qf 'installed %{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\\n';;
-    apk) list=$(apk list --installed --manifest) || return $?; printf '%s\\n' "$list" | sed 's/^/installed /';;
+    dnf) rpm -qa --qf '%{NAME}.%{ARCH} %{EPOCHNUM}:%{VERSION}-%{RELEASE}\\n';;
+    apk) apk list --installed --manifest;;
   esac
 }
-before=$(installed)
 ${prepare}
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 trap 'exit 1' HUP INT TERM
-printf '%s\\n' "$before"
+installed
 echo changed
-code=0
 (
 ${change}
-) >"$log" 2>&1 || code=$?
+) >"$log" 2>&1 && : >"$log" || echo "It ended with the code $?" >>"$log"
 installed
 echo "ended $pm $(reboot)"
-if [ "$code" != 0 ]; then
-  problem=$(tail -c 2000 "$log")
-  if printf '%s\\n' "$problem" | grep -q '[^[:space:]]'; then printf '%s\\n' "$problem"; else echo "Package manager exit code $code"; fi
-fi
+uniq "$log" | tail -c 2000
 `;
 
 const PARTS =
@@ -77,7 +72,8 @@ const decode = Schema.decodeUnknownEffect(
 /** A package can be there in more than one version, such as the kernel. */
 const versionsIn = (text: string) => {
   const all = Array.from(
-    text.matchAll(/^installed (\S+) (\S+)$/gmu),
+    // Only APT says a state, because it also has packages that somebody removed.
+    text.matchAll(/^(?:installed )?(\S+) (\S+)$/gmu),
     ([, name = "", version = ""]) => ({ name, version }),
   );
   return Map.groupBy(all, ({ name }) => name);

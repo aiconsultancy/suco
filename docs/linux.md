@@ -45,7 +45,7 @@ the computer. APT keeps your own configuration files, waits up to 60 seconds for
 restart services through `needrestart`. A package itself can still restart its service, so choose a good time.
 
 `changes` has up to 100 packages, with all versions that were there before and after. If the package manager
-did not do all, `problem` has what it said or its exit code, and `changes` has what it did until then. After `connection lost`
+did not do all, `problem` has what it said and its exit code, and `changes` has what it did until then. After `connection lost`
 or `time is up`, the work can go on there, so look at the host before you try again.
 
 ## Install missing packages
@@ -64,9 +64,9 @@ suco run ensure-linux-service --input '{"service":"nginx.service","enabled":true
 ```
 
 Use the real name of the unit with `.service`. The ability refuses aliases and masked units.
-`running` means the unit is active. `enabled` matches both persistent and runtime enablement. Static,
-indirect and generated units are not enabled directly. `matched` says if both settings match after the call.
-If systemd refuses a change, `failed` has its error.
+`running` means the unit is active. `enabled` means that it starts with the computer, so the states
+`enabled-runtime`, `static`, `indirect` and `generated` do not count as enabled. `matched` says if both settings match after the
+call. If systemd refuses a change, `failed` has its error.
 
 ## Read failed services
 
@@ -75,6 +75,6 @@ suco run read-linux-failed-services --input '{"hosts":[{"name":"server","address
 ```
 
 This gives up to 5 failed services of each host, and the last 20 lines of the log of each since the last start
-of the computer, 4000 bytes at most. `truncated` is true if the log has more. If `journalctl` fails,
+of the computer, 4000 characters at most. `truncated` is true if the log has more. If `journalctl` fails,
 `log` includes its exit code. Logs can contain secrets that Suco cannot hide. Read them only when needed, and
 do not share them.
