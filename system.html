@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>System · Suco</title>
+    <meta name="description" content="See how full and how busy computers are, and what runs on them." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html" aria-current="page">System</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="system">System</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add system
+</code></pre></div>
+<p>These abilities only read. They work on Linux and macOS, on this computer or on servers over SSH.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it says</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-system-usage</code></td><td>How full the disks and the memory are, how busy the CPUs are, and the last start</td></tr>
+<tr><td><code>find-processes</code></td><td>Which programs run, with the ones first that use the most CPU or memory</td></tr>
+<tr><td><code>read-open-ports</code></td><td>Which TCP ports are open for connections, and which program has each</td></tr>
+</tbody>
+</table></div>
+<h2 id="ask-this-computer">Ask this computer<a class="anchor" href="#ask-this-computer" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-system-usage --input <span class="text">'{}'</span>
+<span class="word">suco</span> run find-processes --input <span class="text">'{&quot;order&quot;:&quot;memory&quot;,&quot;limit&quot;:5}'</span>
+<span class="word">suco</span> run read-open-ports --input <span class="text">'{&quot;sudo&quot;:true}'</span>
+</code></pre></div>
+<ul>
+<li><code>read-system-usage</code> leaves out disks that are only in memory. A disk that is in more than one place, as with
+Btrfs, is in the list one time. If a network share does not answer, only the disks of the computer itself are in
+the list, and <code>sharesMissing</code> says so.</li>
+<li><code>find-processes</code> does not give the arguments of a program, because they can have passwords. Set <code>arguments</code> if
+you need them.</li>
+<li><code>read-open-ports</code> knows only your own programs. With <code>sudo</code>, it knows those of all users. That <code>sudo</code> must need no
+password.</li>
+</ul>
+<p>Linux needs the packages <code>procps</code> and <code>iproute2</code> for the programs and the ports. A small system such as Alpine does
+not have them at first, and the answer then says what is missing.</p>
+<h2 id="ask-servers">Ask servers<a class="anchor" href="#ask-servers" aria-label="Link to this part">#</a></h2>
+<p><code>hosts</code> has the same fields as in <a href="ssh.html#how-it-connects">SSH</a>. All servers are asked at the same time:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-system-usage --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;hosts&quot;</span>: [
+    { <span class="text">&quot;name&quot;</span>: <span class="text">&quot;web&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;192.0.2.10&quot;</span>, <span class="text">&quot;user&quot;</span>: <span class="text">&quot;admin&quot;</span> },
+    { <span class="text">&quot;name&quot;</span>: <span class="text">&quot;backup&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;backup-alias&quot;</span> }
+  ]
+}
+JSON
+</code></pre></div>
+<p><code>failed</code> has the servers that gave no answer, with the reason. They do not stop the others.</p>
+<h2 id="find-what-is-nearly-full">Find what is nearly full<a class="anchor" href="#find-what-is-nearly-full" aria-label="Link to this part">#</a></h2>
+<p>With the tool <a href="code.html"><code>code</code></a>, an agent gets only the disks that matter:</p>
+<div class="code"><pre><code><span class="word">const</span> answer = <span class="word">await</span> tools[<span class="text">&quot;read-system-usage&quot;</span>]({ hosts });
+<span class="word">return</span> answer.hosts.flatMap(({ name, disks }) =&gt;
+  disks
+    .filter(({ usedPercent }) =&gt; usedPercent &gt; 85)
+    .map((disk) =&gt; ({ name, ...disk })),
+);
+</code></pre></div>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="ssh.html"><span>Previous</span>SSH</a><a rel="next" href="commands.html"><span>Next</span>Commands</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/system.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#ask-this-computer">Ask this computer</a></li><li><a href="#ask-servers">Ask servers</a></li><li><a href="#find-what-is-nearly-full">Find what is nearly full</a></li></ul></nav>
+    </div>
+  </body>
+</html>

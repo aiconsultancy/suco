@@ -73,7 +73,7 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html" aria-current="page">SSH</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html" aria-current="page">SSH</a></li><li><a href="system.html">System</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
@@ -107,19 +107,22 @@ does not know. To accept only certain keys, set <code>hostKeys</code>.</li>
 <li><code>failed</code> has the names of the hosts whose script did not end with 0, or with a code in
 <code>okExitCodes</code>. In a <a href="workflows.html">workflow</a>, <code>matches: { failed: [] }</code> goes on only if all hosts are
 correct.</li>
-<li>A host with the <code>problem</code> <code>not reached</code> had the exit code 255. <code>ssh</code> gives this code if it cannot
-connect, so your script must not end with 255.</li>
+<li><code>problem</code> says why it is not known how the script ended. After <code>not reached</code>, the script did not start. After
+<code>connection lost</code> or <code>time is up</code>, it can still run on the host. Your script must not end with 255, because
+<code>ssh</code> gives this code if it has no connection.</li>
 <li>After <code>timeoutSeconds</code>, Suco stops waiting. The default is 300. The script can continue on the host.</li>
 </ul>
 <h2 id="use-it-in-your-own-ability">Use it in your own ability<a class="anchor" href="#use-it-in-your-own-ability" aria-label="Link to this part">#</a></h2>
 <p>A script can do anything, so the effect of <code>run-on-hosts</code> is <code>destroys</code>. If your ability runs a script
-that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, which is built in, and write <code>effect: &quot;reads&quot;</code> in its contract.</p>
+that only reads, use <code>makeRunOnHost</code> from <code>suco/hosts</code>, which is built in, and write <code>effect: &quot;reads&quot;</code> in its contract.
+To ask several servers the same, or this computer if there are none, use <code>makeAskHosts</code>, as the abilities of
+<a href="system.html">System</a> do.</p>
 <h2 id="without-ssh">Without SSH<a class="anchor" href="#without-ssh" aria-label="Link to this part">#</a></h2>
 <p><code>ping-host</code>, <code>check-hosts</code> and <code>watch-hosts</code> are built in. They only look if a host answers a ping, and need no
 access to it. See the <a href="catalogue.html">abilities catalogue</a>.</p>
 </article>
         <footer>
-          <nav aria-label="Next and previous page"><a rel="prev" href="proxmox.html"><span>Previous</span>Proxmox</a><a rel="next" href="commands.html"><span>Next</span>Commands</a></nav>
+          <nav aria-label="Next and previous page"><a rel="prev" href="proxmox.html"><span>Previous</span>Proxmox</a><a rel="next" href="system.html"><span>Next</span>System</a></nav>
           <p>
             <a href="https://github.com/aiconsultancy/suco/edit/main/docs/ssh.md">Change this page on GitHub</a>. These pages
             describe the branch <code>main</code>, which can be newer than
