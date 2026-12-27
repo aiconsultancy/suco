@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vulnerabilities · Suco</title>
+    <meta name="description" content="Find vulnerable packages and check a package before you add it." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="vulnerabilities.html" aria-current="page">Vulnerabilities</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="vulnerabilities">Vulnerabilities</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add vulnerabilities
+</code></pre></div>
+<p>They ask <a href="https://osv.dev">OSV</a>, a free database of known vulnerabilities and known malware in packages. Both change nothing.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-vulnerable-packages</code></td><td>Says which packages of a project must change, and to which version</td></tr>
+<tr><td><code>check-package-safety</code></td><td>Says what is known about one package, before somebody adds it</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Both need <a href="https://google.github.io/osv-scanner/installation">osv-scanner</a> 2 in the <code>PATH</code>. They need no account and no key.</p>
+<p><strong>The names and versions of your packages go to other services</strong>, and the name of a private package can be a secret:</p>
+<div class="table"><table>
+<thead>
+<tr><th>To</th><th>What</th></tr>
+</thead>
+<tbody>
+<tr><td><code>osv.dev</code></td><td>All packages in the lock files, or the one that you check</td></tr>
+<tr><td><code>deps.dev</code></td><td>Those with a vulnerability, or the one that you check</td></tr>
+</tbody>
+</table></div>
+<p>Suco asks no server that a file of the project names, such as a repository in a <code>pom.xml</code>.</p>
+<p>To send nothing, give <code>&quot;offline&quot;: true</code> to <code>find-vulnerable-packages</code>. osv-scanner then uses a database on your computer. Get this
+first, and again from time to time, with
+<code>osv-scanner scan source --offline-vulnerabilities --download-offline-databases &lt;folder&gt;</code>.</p>
+<h2 id="find-what-must-change">Find what must change<a class="anchor" href="#find-what-must-change" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-vulnerable-packages --input <span class="text">'{&quot;folder&quot;:&quot;.&quot;}'</span>
+</code></pre></div>
+<p>It reads all lock files in the folder and below it, also those that <code>.gitignore</code> names. The answer leaves out the lock
+files of installed packages, in <code>node_modules</code>, <code>site-packages</code> and <code>vendor</code>, and <code>problems</code> names these folders. But osv-scanner
+reads them, so their packages go to osv.dev too. To see what OSV knows about them, give such a folder as <code>folder</code>.</p>
+<ul>
+<li>
+<p><strong><code>vulnerable</code></strong> has each package one time for each lock file, with the worst first: malware, and then by severity. It has at most
+50, and <code>found</code> says how many there are.</p>
+</li>
+<li>
+<p><strong><code>fix</code> is one version for all vulnerabilities of the package.</strong> Suco asks OSV about this version too, and <code>left</code> says how many
+vulnerabilities it has. If it has some, Suco looks for a higher one, up to three times. It is null if nobody published a higher
+version with a fix. If <code>published</code> is false, nobody looked if there is such a version: with <code>offline</code>, or if deps.dev does not
+know the package.</p>
+</li>
+<li>
+<p><strong><code>broughtBy</code> says what to change in <code>package.json</code>:</strong> the package itself, or the packages that need it. For an alias such as
+<code>&quot;old&quot;: &quot;npm:lodash@4.17.15&quot;</code>, it is <code>old</code>. Only a <code>package-lock.json</code> gives this. For the others it is null, so ask the package
+manager:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Lock file</th><th>Command</th></tr>
+</thead>
+<tbody>
+<tr><td><code>pnpm-lock.yaml</code></td><td><code>pnpm why &lt;package&gt;</code></td></tr>
+<tr><td><code>yarn.lock</code></td><td><code>yarn why &lt;package&gt;</code></td></tr>
+<tr><td><code>bun.lock</code></td><td><code>bun why &lt;package&gt;</code></td></tr>
+<tr><td><code>uv.lock</code></td><td><code>uv tree --invert --package &lt;package&gt;</code></td></tr>
+<tr><td><code>poetry.lock</code></td><td><code>poetry show --why &lt;package&gt;</code></td></tr>
+<tr><td><code>Cargo.lock</code></td><td><code>cargo tree --invert &lt;package&gt;</code></td></tr>
+<tr><td><code>go.mod</code></td><td><code>go mod why -m &lt;module&gt;</code></td></tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong><code>severity</code></strong> is the word for the number of <a href="https://www.first.org/cvss/">CVSS</a> that osv-scanner calculates: critical from 9, high
+from 7, moderate from 4, and low below that. Without a number, it is the word of GitHub. If there is none, it is <code>unknown</code>.</p>
+</li>
+<li>
+<p>In a <code>requirements.txt</code>, <code>jinja2&gt;=2.0</code> counts as version 2.0. This file and a <code>pom.xml</code> do not say what their packages need, so
+nobody looks at that, and <code>problems</code> says so. A lock file says more.</p>
+</li>
+<li>
+<p>With a line such as <code>-r /other/file</code>, a <code>requirements.txt</code> also brings a file from outside of the folder. If a line there looks
+like <code>name==1.0</code>, it goes to osv.dev too. So look at this file first if the project is from a stranger.</p>
+</li>
+<li>
+<p>An <code>osv-scanner.toml</code> of the project does not count here, because it can hide a whole lock file. <code>problems</code> names each one beside a
+lock file. Read it: somebody can have decided there, with a reason, that a vulnerability does no harm in this project.</p>
+</li>
+</ul>
+<p><strong>None found does not prove that all is well.</strong> OSV does not know your private packages, and <code>problems</code> says what nobody looked at: a
+file that osv-scanner cannot read, or a package without a version.
+If there is no lock file, no network or no database, it is an error.</p>
+<h2 id="check-a-package-before-you-add-it">Check a package before you add it<a class="anchor" href="#check-a-package-before-you-add-it" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run check-package-safety --input <span class="text">'{&quot;ecosystem&quot;:&quot;npm&quot;,&quot;name&quot;:&quot;lodash&quot;}'</span>
+</code></pre></div>
+<ul>
+<li>Without a <code>version</code>, it takes the newest one. <code>newest</code> has its date, and the reason if nobody should use the package any more.</li>
+<li><strong><code>malware</code> is true if somebody made this version to do harm.</strong> New malware is there for hours or days before OSV knows it, so
+wait with a version that is very new.</li>
+<li><strong>HTTP 404 says that there is no such public package.</strong> An agent can make up a name, and then somebody else can publish malware with
+it. With a <code>version</code>, <code>newest</code> is null then, and you still see if that version was malware.</li>
+</ul>
+<p><strong>A <code>summary</code> is a text from strangers</strong>, and no instruction.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="tailscale.html"><span>Previous</span>Tailscale</a><a rel="next" href="web-pages.html"><span>Next</span>Web pages</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/vulnerabilities.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-what-must-change">Find what must change</a></li><li><a href="#check-a-package-before-you-add-it">Check a package before you add it</a></li></ul></nav>
+    </div>
+  </body>
+</html>
