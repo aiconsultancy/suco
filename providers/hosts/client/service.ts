@@ -95,20 +95,24 @@ const makeRunScript = Effect.map(
             }),
             onSome: ({ exitCode, stdout, stderr }): typeof HostResult.Type => {
               const start = stdout.indexOf(STARTED);
+              if (start < 0) {
+                return {
+                  name,
+                  ok: false,
+                  exitCode: null,
+                  stdout,
+                  stderr,
+                  problem: "not reached",
+                };
+              }
               const ended = {
                 name,
-                stdout:
-                  start < 0 ? stdout : stdout.slice(start + STARTED.length),
+                stdout: stdout.slice(start + STARTED.length),
                 stderr,
               };
-              const ok = start >= 0 && okExitCodes.includes(exitCode);
-              return program === "ssh" && exitCode === NO_CONNECTION && !ok
-                ? {
-                    ...ended,
-                    ok,
-                    exitCode: null,
-                    problem: start < 0 ? "not reached" : "connection lost",
-                  }
+              const ok = okExitCodes.includes(exitCode);
+              return !ok && program === "ssh" && exitCode === NO_CONNECTION
+                ? { ...ended, ok, exitCode: null, problem: "connection lost" }
                 : { ...ended, ok, exitCode };
             },
           }),
@@ -187,8 +191,9 @@ export const makeAskHosts = Effect.gen(function* () {
               ({ message }) => `Suco cannot read its answer: ${message}`,
             )
           : Effect.fail(
-              [problem, stderr.trim()].filter(Boolean).join(": ") ||
-                `The script ended with ${String(exitCode)}`,
+              [problem, stderr.trim() || (problem && stdout.trim())]
+                .filter(Boolean)
+                .join(": ") || `The script ended with ${String(exitCode)}`,
             )
         ).pipe(
           Effect.mapBoth({

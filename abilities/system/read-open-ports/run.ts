@@ -5,7 +5,10 @@ import { OpenPort, ReadOpenPorts } from "./contract.ts";
 /** On macOS, `lsof` ends with 1 if it finds nothing. The `lsof` of BusyBox knows no options. */
 const SCRIPT = `LC_ALL=C; export LC_ALL
 if [ "$(uname -s)" = Darwin ]; then
-  lsof -nP -iTCP -sTCP:LISTEN | tail -n +2
+  found=$(lsof -nP -iTCP -sTCP:LISTEN)
+  code=$?
+  [ $code -le 1 ] || exit $code
+  printf '%s\\n' "$found" | tail -n +2
 elif command -v ss >/dev/null; then
   ss -Hltnp
 else

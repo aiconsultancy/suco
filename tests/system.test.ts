@@ -14,6 +14,7 @@ const SSH = `#!/bin/sh
 while [ "$1" != -- ]; do shift; done
 case $2 in
 off) echo "No route to host" >&2; exit 255 ;;
+forced) echo "Restricted shell"; exit 0 ;;
 lost) echo "a text of .bashrc"; echo suco-started; echo "Broken pipe" >&2; exit 255 ;;
 esac
 PATH="$FAKES/$2:$PATH"
@@ -153,6 +154,10 @@ beforeAll(async () => {
     mac: MAC,
     linux: LINUX,
     old: OLD,
+    noLsof: {
+      uname: print("Darwin"),
+      lsof: "#!/bin/sh\necho 'lsof: not found' >&2\nexit 127\n",
+    },
     bad: { getconf: "#!/bin/sh\nexit 1\n" },
   })) {
     for (const [name, text] of Object.entries(programs)) {
@@ -370,7 +375,12 @@ test("a host with an old or another system says what is missing", () => {
 });
 
 test("a host whose connection breaks can still be at work", () => {
-  const input = { hosts: [{ name: "lost", address: "lost" }] };
+  const input = {
+    hosts: ["lost", "forced", "noLsof"].map((name) => ({
+      name,
+      address: name,
+    })),
+  };
   expect(run("read-open-ports", input)).toEqual({
     hosts: [],
     failed: [
@@ -379,6 +389,13 @@ test("a host whose connection breaks can still be at work", () => {
         reason: "connection lost: Broken pipe",
         problem: "connection lost",
       },
+      // Its key can only run one program, which is not the script.
+      {
+        name: "forced",
+        reason: "not reached: Restricted shell",
+        problem: "not reached",
+      },
+      { name: "noLsof", reason: "lsof: not found" },
     ],
   });
 });
