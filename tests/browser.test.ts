@@ -40,11 +40,23 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+/** A small computer cannot start many browsers at the same time. */
+const running = new Set<Promise<unknown>>();
+const inTurn = async <A>(work: () => Promise<A>) => {
+  while (running.size >= 8) {
+    await Promise.race(running);
+  }
+  const turn = work();
+  const ended = turn.catch(() => undefined);
+  running.add(ended);
+  return turn.finally(() => running.delete(ended));
+};
+
 type Env = Readonly<Record<string, string>>;
 /** Run the abilities with a temporary folder of their own. */
 const makeRun = (env: Env) => {
   const temporary = mkdtempSync(join(home, "t"));
-  const run = async (name: string, input: unknown) => {
+  const start = async (name: string, input: unknown) => {
     const child = Bun.spawn(
       [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
       {
@@ -71,6 +83,10 @@ const makeRun = (env: Env) => {
     const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
     return output;
   };
+  const run = (name: string, input: unknown) =>
+    "CHROME_PATH" in env
+      ? start(name, input)
+      : inTurn(() => start(name, input));
   /** What stays there, without the pictures. */
   const left = () =>
     readdirSync(temporary).filter((name) => !name.startsWith("suco-page-"));
@@ -628,7 +644,7 @@ test.concurrent.skipIf(!hasBrowser)(
     expect(left()).toEqual([]);
     await server.stop(true);
   },
-  60_000,
+  120_000,
 );
 
 test.concurrent.skipIf(!hasBrowser)(
@@ -770,5 +786,5 @@ test.concurrent.skipIf(!hasBrowser)(
     expect(left()).toEqual([]);
     await server.stop(true);
   },
-  60_000,
+  120_000,
 );

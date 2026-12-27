@@ -190,7 +190,8 @@ export const makeStart = Effect.gen(function* () {
         Effect.catchTag("SchemaError", ({ message }) => failed(message)),
       );
       const page = { url: "about:blank" };
-      const { targetId } = yield* ask("Target.createTarget", page, Target);
+      // On a busy computer, the browser can need long until it is there.
+      const { targetId } = yield* ask("Target.createTarget", page, Target, 30);
       const attach = { targetId, flatten: true };
       const session = yield* ask("Target.attachToTarget", attach, Session);
       // From here on, all commands are for this page.
