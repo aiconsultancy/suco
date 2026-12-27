@@ -17,20 +17,30 @@ export const Repository = Schema.String.check(
   Schema.isPattern(/^\w[\w.-]*\/(?!\.{1,2}$)[\w.][\w.-]*$/u),
 ).annotate({ description: "Its owner and its name, such as acme/api" });
 
-const failed = (reason: string) => GithubFailed.make({ reason });
-/** GitHub refused it, so nothing has changed. After 408 it can have happened. */
+export const failed = (reason: string) => GithubFailed.make({ reason });
+/** What `gh` says before it sends a change, or if no picture came through. */
+const NOT_SENT =
+  /^unknown flag: |^attaching files requires | is empty$| is not a supported file type | must be at most |^the pull request was not changed$/mu;
+/** GitHub or `gh` refused it, so nothing has changed. After 408 it can have happened. */
 const isRefused = (stderr: string) => {
   // Only the last status is from `gh`. An earlier one is in the text of GitHub.
   const status = stderr.match(/\(HTTP \d{3}\)$/gmu)?.at(-1) ?? "";
-  return /4(?!08)\d\d/u.test(status);
+  return /4(?!08)\d\d/u.test(status) || NOT_SENT.test(stderr);
 };
 
 const makeGh = <E>(uncertain: (reason: string) => E) =>
   Effect.map(
     makeExecute,
     (execute) =>
-      <A>(args: ReadonlyArray<string>, reply: Schema.Codec<A, string>) =>
-        execute("gh", args, { env: { GH_HOST: "github.com" } }).pipe(
+      <A>(
+        args: ReadonlyArray<string>,
+        reply: Schema.Codec<A, string>,
+        {
+          seconds = 30,
+          ...place
+        }: { readonly seconds?: number; readonly folder?: string } = {},
+      ) =>
+        execute("gh", args, { env: { GH_HOST: "github.com" }, ...place }).pipe(
           // After a crash, it can have happened.
           Effect.mapError(({ reason }) =>
             reason.startsWith("NotFound")
@@ -38,8 +48,9 @@ const makeGh = <E>(uncertain: (reason: string) => E) =>
               : uncertain(reason),
           ),
           Effect.timeoutOrElse({
-            duration: "30 seconds",
-            orElse: () => Effect.fail(uncertain("No answer in 30 seconds")),
+            duration: `${seconds} seconds`,
+            orElse: () =>
+              Effect.fail(uncertain(`No answer in ${seconds} seconds`)),
           }),
           Effect.filterOrFail(
             ({ exitCode }) => exitCode === 0,

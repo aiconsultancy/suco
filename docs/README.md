@@ -45,7 +45,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [DigitalOcean](digitalocean.md): List, create and delete droplets.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
 - [Git](git.md): Find uncommitted work and merged branches, and compare command output.
-- [GitHub](github.md): Ensure issues and wait for pull request checks.
+- [GitHub](github.md): Ensure issues, wait for pull request checks and add pull request evidence.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
 - [Grafana](grafana.md): Find and update dashboards, read alerts and silence alerts.
