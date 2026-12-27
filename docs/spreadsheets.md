@@ -1,16 +1,17 @@
 # Spreadsheets
 
-Suco does not have this ability built in. Add it first:
+Suco does not have these abilities built in. Add them first:
 
 ```sh
 suco add spreadsheets
 ```
 
-One ability reads `.xlsx` and `.xlsm` files on this computer. It changes no file, and needs no other program:
+Two abilities read `.xlsx` and `.xlsm` files on this computer. They change no file, and need no other program:
 
-| Ability            | What it does                                                                  |
-| ------------------ | ----------------------------------------------------------------------------- |
-| `read-spreadsheet` | Says what is in each sheet: its columns, kinds of values, first and last rows |
+| Ability             | What it does                                                                  |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `read-spreadsheet`  | Says what is in each sheet: its columns, kinds of values, first and last rows |
+| `query-spreadsheet` | Asks one or more files with SQL, over all rows                                |
 
 ## See what is in a file
 
@@ -37,6 +38,34 @@ What the values are:
 - A number with a format only of zeros is a code, and a text: `01067`.
 - **Suco calculates no formula.** You get the value that Excel has kept. If another program made the file and nobody has opened it in
   Excel yet, there is none. It is then the text `#NOT CALCULATED`, and not empty or 0.
+
+## Ask with SQL
+
+```sh
+suco run query-spreadsheet --input '{"files":[{"file":"orders.xlsx"}],"sql":"SELECT Customer, SUM(Paid) AS paid FROM Orders WHERE \"Paid on\" >= '\''2026-10-01'\'' AND \"Paid on\" < '\''2026-11-01'\'' GROUP BY Customer"}'
+```
+
+- **Each sheet is a table with its name.** With more than one file, the name of the file comes first, such as `"may Sheet1"`. If
+  two files have the same name in other folders, it is the path that you gave, such as `"2026/may.xlsx Sheet1"`. Give the same
+  `files` to `read-spreadsheet`, and `table` has the exact names.
+- It is the SQL of [SQLite](https://www.sqlite.org/lang_select.html), with one `SELECT`. Write a name with a space in `"`.
+- Write `< '2026-11-01'` for the end of October, because `<= '2026-10-31'` leaves out what has a time on the last day.
+- An empty cell is `NULL`, and not 0.
+- `_row` is the number of the row in the file. With `WHERE _row < 1204` you leave out a row of totals.
+- You get at most 1000 rows and 50,000 characters, and `more` is true if there are others.
+
+**A wrong number is worse than an error**, so Suco does more than SQLite here:
+
+- `SUM`, `AVG` and `TOTAL` fail if they get a text. SQLite itself takes 1.234 for `1.234,56` and 0 for `n/a`. If you want to leave
+  out the texts, write `SUM(iif(typeof(Paid) = 'text', NULL, Paid))`.
+- **A name that is not there is an error**, also in `"`. SQLite itself takes `"Dat"` for a text, and then a filter lets all rows
+  through. So write a text always in `'`.
+- `5 / 2` is 2.5 for numbers of a file and for each sum, as in a spreadsheet. But `COUNT(*) / 2` is a whole number, so write `COUNT(*) / 2.0`.
+- A number has at most 15 digits, as in Excel.
+
+**This does not find each mistake.** `SUM(Price * Quantity)` still takes 1.234 for the text `1.234,56`, because SQLite makes a number of it
+before the sum. And `Paid > 100` is true for a text. Both give no error. The `notes` in the answer say if a column has
+one, and an agent must tell you about them.
 
 ## Limits
 

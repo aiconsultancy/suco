@@ -69,7 +69,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Prometheus](prometheus.md): Ask for values, and see what is down and which alerts fire.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [Sentry](sentry.md): Find errors, read where in the code they are, and resolve or assign them.
-- [Spreadsheets](spreadsheets.md): See what is in Excel files.
+- [Spreadsheets](spreadsheets.md): See what is in Excel files, and ask them with SQL.
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
 - [Supabase](supabase.md): See if projects are healthy, what is unsafe or slow, and why something fails.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
