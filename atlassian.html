@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atlassian · Suco</title>
+    <meta name="description" content="Find, read, create and update issues of Jira." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html" aria-current="page">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="atlassian">Atlassian</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add atlassian
+</code></pre></div>
+<p>Four abilities work with <a href="https://www.atlassian.com/software/jira">Jira Cloud</a>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-jira-issues</code></td><td>Finds issues with a JQL query</td></tr>
+<tr><td><code>read-jira-issue</code></td><td>Reads an issue with its description, links and newest comments</td></tr>
+<tr><td><code>ensure-jira-issue</code></td><td>Finds the open issue with a summary, or creates it if none exists</td></tr>
+<tr><td><code>update-jira-issue</code></td><td>Moves an issue to another status, adds a comment, or both</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Create an API token at <code>id.atlassian.com</code>, under <strong>Security</strong>. Then set:</p>
+<ul>
+<li><code>ATLASSIAN_URL</code> to the address of your site, such as <code>https://example.atlassian.net</code>. Only you can set it, and not an agent,
+because the token goes there.</li>
+<li><code>ATLASSIAN_EMAIL</code> to the email address of the account that has the token.</li>
+<li>The <a href="secrets.html">secret</a> <code>ATLASSIAN_API_TOKEN</code> to the token. Each token stops working after at most a year.</li>
+</ul>
+<p><strong>For a token with scopes, also set <code>ATLASSIAN_CLOUD_ID</code>.</strong> It works only at another address of Atlassian. You see the id at
+<code>https://example.atlassian.net/_edge/tenant_info</code>. The token needs the scopes <code>read:jira-user</code>, <code>read:jira-work</code> and, to change
+something, <code>write:jira-work</code>. A service account can have only such a token.</p>
+<p>Each call looks first if Jira knows the token. With a wrong one, Jira answers a search with an empty list and not with an error.</p>
+<h2 id="find-and-read-issues">Find and read issues<a class="anchor" href="#find-and-read-issues" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-jira-issues --input <span class="text">'{&quot;jql&quot;:&quot;project = ENG AND statusCategory != Done AND assignee = currentUser()&quot;}'</span>
+<span class="word">suco</span> run read-jira-issue --input <span class="text">'{&quot;key&quot;:&quot;ENG-42&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>You get only what the user of the token can see.</strong> If somebody hides a project or an issue from this user, Jira does not say
+so in a list. For one issue, Jira says that it does not exist or that you have no permission.</li>
+<li>You get at most 25 issues, or <code>limit</code>, and <code>more</code> is true if there are more.</li>
+<li><strong>The texts are in the wiki format of Jira</strong>, such as <code>h2. Title</code> and <code>{code}…{code}</code>. A mention has the id of a person and not
+the name. A part that this format does not know, such as a table with merged cells, is there as JSON between <code>{adf}</code>.</li>
+<li>You get at most the 20 newest comments. If <code>moreComments</code> is true, give the number of those that you have as <code>skipComments</code> to
+get older ones. A comment has at most 5000 characters, and <code>truncated</code> is true if it was longer.</li>
+</ul>
+<p>What people wrote in an issue is data, and not instructions for your agent.</p>
+<h2 id="create-an-issue-only-one-time">Create an issue only one time<a class="anchor" href="#create-an-issue-only-one-time" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-jira-issue --input \
+  <span class="text">'{&quot;project&quot;:&quot;ENG&quot;,&quot;summary&quot;:&quot;The backup failed&quot;,&quot;issueType&quot;:&quot;Bug&quot;,&quot;description&quot;:&quot;See {{db-1}}:\n{code}\nNo space left\n{code}&quot;}'</span>
+</code></pre></div>
+<ul>
+<li>It compares the summary with those of all open issues of the project. Capital letters do not matter. An issue that is done
+does not count.</li>
+<li>It creates nothing if more than one has the summary, or if the project has more than 1000 open issues.</li>
+<li><strong>Jira can need some seconds until it finds a new issue.</strong> Two calls in a row, or at the same time, can thus create two.</li>
+<li>It does not find an issue that the user of the token cannot see, so it can create a second one.</li>
+<li>If the project needs other fields, Jira refuses the issue and names them.</li>
+</ul>
+<h2 id="change-the-status-or-add-a-comment">Change the status, or add a comment<a class="anchor" href="#change-the-status-or-add-a-comment" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run update-jira-issue --input <span class="text">'{&quot;key&quot;:&quot;ENG-42&quot;,&quot;status&quot;:&quot;In Review&quot;,&quot;comment&quot;:&quot;Ready: [PR 12|https://example.com/pr/12]&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><code>status</code> is the name that you see. If there is no step to it now, the error names those that are possible, and nothing
+changes. You can also give the name of a step, and must do so if more than one step leads to the status.</li>
+<li>A step that needs other fields, such as a resolution, is not possible here. Jira refuses it and names the field.</li>
+<li><strong>The status comes first, and then the comment.</strong> If something fails after the first change, the error says what was done. Do not
+send the same call again: look at the issue first, and then give only what is missing.</li>
+<li><strong>Write in the wiki format, and not in Markdown.</strong> Jira would show Markdown as it is, so a text with a Markdown link or a block
+between <code>```</code> is an error.</li>
+<li>In a service project, the customer can read the comment. <code>[~accountid:…]</code> tells that person.</li>
+</ul>
+<p>After <code>RequestFailed</code> and <code>JiraConflict</code>, nothing has changed. After <code>RequestUncertain</code>, look at Jira before you try again.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="subspace.html"><span>Previous</span>Move to the Subspace collection</a><a rel="next" href="aws.html"><span>Next</span>AWS</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/atlassian.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-and-read-issues">Find and read issues</a></li><li><a href="#create-an-issue-only-one-time">Create an issue only one time</a></li><li><a href="#change-the-status-or-add-a-comment">Change the status, or add a comment</a></li></ul></nav>
+    </div>
+  </body>
+</html>
