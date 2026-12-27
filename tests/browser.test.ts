@@ -17,9 +17,9 @@ import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
 import type { World } from "./fixtures/browser.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 const pathOf = (file: string) => fileURLToPath(new URL(file, import.meta.url));
-const MAIN = pathOf("../packages/cli/src/main.ts");
 const SHOP = "http://shop.test";
 const PASSWORD = 's3cret&pw "x"';
 
@@ -42,9 +42,11 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-/** A small computer cannot start many browsers at the same time. */
-const running = new Set<Promise<unknown>>();
-const inTurn = async <A>(work: () => Promise<A>) => {
+/** A small computer cannot start many programs at the same time. */
+const inTurn = async <A>(
+  running: Set<Promise<unknown>>,
+  work: () => Promise<A>,
+) => {
   while (running.size >= 8) {
     await Promise.race(running);
   }
@@ -53,43 +55,34 @@ const inTurn = async <A>(work: () => Promise<A>) => {
   running.add(ended);
   return turn.finally(() => running.delete(ended));
 };
+const browsers = new Set<Promise<unknown>>();
+const imitations = new Set<Promise<unknown>>();
 
 type Input = Readonly<Record<string, unknown>>;
 type Env = Readonly<Record<string, string>>;
+interface Way {
+  readonly speed?: number;
+  readonly pauses?: number;
+  readonly suco?: typeof here;
+}
 /** Run the abilities with a temporary folder of their own. */
-const makeRun = (env: Env) => {
+const makeRun = (more: Env, { suco, ...time }: Way = {}) => {
   const temporary = mkdtempSync(join(home, "t"));
-  const start = async (name: string, input: unknown) => {
-    const child = Bun.spawn(
-      [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-      {
-        cwd: home,
-        env: {
-          PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-          DBUS_SESSION_BUS_ADDRESS: "disabled:",
-          HOME: home,
-          SUCO_DATA: "memory",
-          TMPDIR: temporary,
-          ...env,
-        },
-        stdout: "pipe",
-        stderr: "pipe",
-      },
-    );
-    const [stdout, stderr, exitCode] = await Promise.all([
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-      child.exited,
-    ]);
-    // Stop at once if a page has started something.
-    expect(existsSync(started)).toBe(false);
-    const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-    return output;
+  const env = {
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+    DBUS_SESSION_BUS_ADDRESS: "disabled:",
+    TMPDIR: temporary,
+    ...more,
   };
+  const running = "CHROME_PATH" in more ? imitations : browsers;
   const run = (name: string, input: unknown) =>
-    "CHROME_PATH" in env
-      ? start(name, input)
-      : inTurn(() => start(name, input));
+    inTurn(running, async () => {
+      const around = { folder: home, env, ...time };
+      const { output } = await runAbility(name, input, around, suco);
+      // Stop at once if a page has started something.
+      expect(existsSync(started)).toBe(false);
+      return output;
+    });
   const read = (input: Input = {}) =>
     run("read-browser-page", { url: `${SHOP}/`, ...input });
   const makeCard = (input: Input) =>
@@ -109,7 +102,7 @@ const Line = Schema.fromJsonString(
   Schema.Record(Schema.String, Schema.Unknown),
 );
 /** The imitation, in which this happens. */
-const inWorld = (world: typeof World.Type, env: Env = {}) => {
+const inWorld = (world: World, env: Env = {}, way: Way = { pauses: 10 }) => {
   const folder = mkdtempSync(join(home, "world-"));
   const file = join(folder, "world.json");
   writeFileSync(file, JSON.stringify(world));
@@ -125,7 +118,7 @@ const inWorld = (world: typeof World.Type, env: Env = {}) => {
           .map((line) => Schema.decodeSync(Line)(line))
       : [];
   return {
-    ...makeRun({ CHROME_PATH: program, ...env }),
+    ...makeRun({ CHROME_PATH: program, ...env }, way),
     commands,
     paramsOf: (method: string) =>
       commands()
@@ -133,6 +126,9 @@ const inWorld = (world: typeof World.Type, env: Env = {}) => {
         .map(({ params }) => params),
   };
 };
+
+/** The same for what comes only at the end of a limit. With a higher speed, it would also end what is only slow. */
+const atLimit = (world: World) => inWorld(world, {}, { speed: 2, pauses: 10 });
 
 test.concurrent("a browser gets an empty profile and no port, and nothing of it stays", async () => {
   const secret = {
@@ -142,7 +138,9 @@ test.concurrent("a browser gets an empty profile and no port, and nothing of it 
     XDG_RUNTIME_DIR: home,
     XDG_CONFIG_HOME: home,
   };
-  const { read, left, commands, paramsOf } = inWorld({}, secret);
+  // Only a program that ends shows that nothing stays open.
+  const way = { suco: asProgram };
+  const { read, left, commands, paramsOf } = inWorld({}, secret, way);
   expect(await read()).toEqual({
     url: `${SHOP}/`,
     title: "Shop",
@@ -265,8 +263,8 @@ test.concurrent("an answer says what is not there", async () => {
     said("error", { type: "number", value }),
   );
   const text = `${"a".repeat(30_000)}the end`;
-  const loads = inWorld({ onOpen: [...many, request("1.1", "Fetch")], text });
-  const frame = inWorld({
+  const loads = atLimit({ onOpen: [...many, request("1.1", "Fetch")], text });
+  const frame = atLimit({
     onOpen: [
       request("A", "Document"),
       finished("A"),
@@ -274,8 +272,8 @@ test.concurrent("an answer says what is not there", async () => {
     ],
     frames: Array.from({ length: 51 }, (_, index) => `${SHOP}/${index}`),
   });
-  const slow = inWorld({ onOpen: another });
-  const quiet = inWorld({ onOpen: many.slice(0, 50), text });
+  const slow = atLimit({ onOpen: another });
+  const quiet = atLimit({ onOpen: many.slice(0, 50), text });
   const [first, inFrame, document, rest, late] = await Promise.all([
     // A request does not end, then one of a frame of the same website, and then the page itself.
     loads.read(),
@@ -373,7 +371,7 @@ test.concurrent("an error has its reason, and nothing stays", async () => {
         ],
       ] as const
     ).map(async ([world, reason]) => {
-      const { read, left } = inWorld(world);
+      const { read, left } = atLimit(world);
       expect(await read()).toMatchObject(failure(reason));
       expect(left()).toEqual([]);
     }),
@@ -412,8 +410,8 @@ test.concurrent("steps say where they stopped, and if that did something", async
   const pay = [{ open: SHOP }, click, { wait: "Hello" }];
   const fine = inWorld({});
   const covered = inWorld({ act: "This is over it: <div>" });
-  const silent = inWorld({ silent: "act" });
-  const late = inWorld({ text: "Wait" });
+  const silent = atLimit({ silent: "act" });
+  const late = atLimit({ text: "Wait" });
   const refused = inWorld({
     results: { "Page.navigate": { errorText: "net::ERR_CONNECTION_REFUSED" } },
   });
@@ -616,8 +614,10 @@ test.concurrent.skipIf(!hasBrowser)(
   async () => {
     const server = serve();
     const url = `http://127.0.0.1:${String(server.port)}`;
-    const { read, left } = makeRun({});
-    const ofHome = () => readdirSync(home).filter((name) => name[0] === ".");
+    const { read, left } = makeRun({}, { suco: asProgram });
+    const ofHome = () =>
+      // Bun itself has a folder there.
+      readdirSync(home).filter((name) => name[0] === "." && name !== ".bun");
     const before = ofHome();
     expect(await read({ url, widths: [390], wholePage: true })).toMatchObject({
       title: "Home",
@@ -655,10 +655,10 @@ test.concurrent.skipIf(!hasBrowser)(
   async () => {
     const server = serve();
     const url = `http://127.0.0.1:${String(server.port)}`;
-    const { go, left } = makeRun({
-      BROWSER_PASSWORD: PASSWORD,
-      BROWSER_PASSWORD_SITE: url,
-    });
+    const own = { BROWSER_PASSWORD: PASSWORD, BROWSER_PASSWORD_SITE: url };
+    const { go, left } = makeRun(own);
+    // It tries 40 times, and has 10 seconds of pauses for that.
+    const stop = makeRun(own, { pauses: 5 });
     const login = { open: `${url}/login` };
     const store = { open: `${url}/store` };
     const edition = { open: `${url}/edition` };
@@ -695,7 +695,7 @@ test.concurrent.skipIf(!hasBrowser)(
         [edition, { fill: "Edition", with: "Same" }],
         [edition, { fill: "Edition", with: "1" }],
         [live, { fill: "Turned", with: secret }],
-      ].map((steps) => go(steps)),
+      ].map((steps) => stop.go(steps)),
     );
     const kept = go([edition, { fill: "Now", with: "x", enter: true }]);
     const lost = go([edition, { fill: "Always", with: "x", enter: true }]);
@@ -786,7 +786,7 @@ test.concurrent.skipIf(!hasBrowser)(
         },
       })),
     );
-    expect(left()).toEqual([]);
+    expect([...left(), ...stop.left()]).toEqual([]);
     await server.stop(true);
   },
   120_000,

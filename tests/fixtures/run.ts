@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- the command is made with effect/cli and effect/process, and the Effect version is pinned
 import { expect } from "bun:test";
+import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import {
   Cause,
@@ -9,6 +10,7 @@ import {
   Duration,
   Effect,
   Exit,
+  FileSystem,
   Layer,
   Stdio,
 } from "effect";
@@ -31,6 +33,11 @@ interface Around {
   readonly env?: Variables;
   /** Only for `here`: how many times faster the time goes. All that waits keeps its order. */
   readonly speed?: number;
+  /**
+   * The same only for waits shorter than a second. Each limit keeps its real time, as a busy computer needs
+   * it. So it is not for an ability with a limit that is shorter than a second.
+   */
+  readonly pauses?: number;
 }
 type Suco = (
   args: ReadonlyArray<string>,
@@ -98,7 +105,20 @@ const programsLayer = (env: Variables) =>
     Layer.effect(ChildProcessSpawner.ChildProcessSpawner),
   );
 
-const clockLayer = (speed: number) =>
+/** A new temporary folder is where `TMPDIR` says. Otherwise it would be in that of the test. */
+const filesLayer = ({ TMPDIR: directory = tmpdir() }: Variables) =>
+  FileSystem.FileSystem.pipe(
+    Effect.map((real): FileSystem.FileSystem => ({
+      ...real,
+      makeTempDirectory: (options) =>
+        real.makeTempDirectory({ directory, ...options }),
+      makeTempDirectoryScoped: (options) =>
+        real.makeTempDirectoryScoped({ directory, ...options }),
+    })),
+    Layer.effect(FileSystem.FileSystem),
+  );
+
+const clockLayer = (speed: number, pauses: number) =>
   Clock.Clock.pipe(
     Effect.map((real) => {
       const start = BigInt(real.currentTimeMillisUnsafe()) * 1_000_000n;
@@ -114,8 +134,12 @@ const clockLayer = (speed: number) =>
         currentTimeNanos: Effect.sync(nanos),
         monotonicTimeNanosUnsafe: elapsed,
         monotonicTimeNanos: Effect.sync(elapsed),
-        sleep: (duration: Duration.Duration) =>
-          real.sleep(Duration.millis(Duration.toMillis(duration) / speed)),
+        sleep: (duration: Duration.Duration) => {
+          const wait = Duration.toMillis(duration);
+          return real.sleep(
+            Duration.millis(wait / (wait < 1000 ? pauses : speed)),
+          );
+        },
       };
     }),
     Layer.effect(Clock.Clock),
@@ -148,7 +172,7 @@ const leave = () => {
  * JSON. It needs about 10 ms, and a program needs about 300.
  */
 export const here: Suco = async (args, around) => {
-  const { folder, speed = 1 } = around;
+  const { folder, speed = 1, pauses = speed } = around;
   const env = variablesOf(around);
   let stdout = "";
   let stderr = "";
@@ -165,9 +189,13 @@ export const here: Suco = async (args, around) => {
   try {
     const exit = await cli.pipe(
       Effect.provide(
-        Layer.mergeAll(argsLayer(args), programsLayer(env)).pipe(
+        Layer.mergeAll(
+          argsLayer(args),
+          programsLayer(env),
+          filesLayer(env),
+        ).pipe(
           Layer.provideMerge(hostLayer),
-          Layer.provideMerge(clockLayer(speed)),
+          Layer.provideMerge(clockLayer(speed, pauses)),
           Layer.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env }))),
         ),
       ),
