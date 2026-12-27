@@ -7,17 +7,9 @@ import {
   NOTION,
   unreadable,
 } from "../_notion/contract.ts";
-import { Definitions, Shown } from "../_notion/properties.ts";
+import { definitions, NotionMismatch, Shown } from "../_notion/properties.ts";
 
 const { Array, Boolean, optionalKey, String, Struct } = Schema;
-
-const properties = Schema.toType(Definitions);
-
-/** The call does not fit the database, and these are its properties. */
-export class NotionMismatch extends Schema.TaggedError<NotionMismatch>()(
-  "NotionMismatch",
-  { reason: String, properties: optionalKey(properties) },
-) {}
 
 const Condition = Struct({
   property: String,
@@ -60,7 +52,7 @@ export class QueryNotionDatabase extends Ability("query-notion-database", {
   },
   output: {
     title: String,
-    properties,
+    properties: definitions,
     rows: Array(Struct(Shown)),
     unreadable,
     more: Boolean.annotate({

@@ -2,14 +2,11 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
-const TOKEN = "ntn_secret_token_0123456789";
+const TOKEN = "token-of-nobody";
 const PAGE = "1f0a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8";
 const DATABASE = "2f0a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8";
 const TASKS = "3f0a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8";
@@ -20,10 +17,12 @@ const plain = (id: string) => id.replaceAll("-", "");
 
 type Json = Readonly<Record<string, unknown>>;
 interface Asked {
+  readonly method?: string;
   readonly path: string;
   readonly only: ReadonlyArray<string>;
   readonly version: string | null;
   readonly body: Json;
+  readonly from?: number;
 }
 const world: {
   asked: Array<Asked>;
@@ -31,12 +30,27 @@ const world: {
   truncated: boolean;
   capped: boolean;
   refusal: (() => Response) | undefined;
+  /** What is below the page, and the rows of the database that a look for a title finds. */
+  below: Array<{ id: string; title?: string; in_trash?: boolean }>;
+  rows: Array<{ id: string; title: string }>;
+  properties: Readonly<Record<string, Json>>;
+  parent: Json;
+  /** Each request that changes something, with its method. */
+  changes: Array<Json>;
+  /** What comes instead of the answer to a change, which is done all the same. */
+  lost: (() => Response) | undefined;
 } = {
   asked: [],
   markdown: "",
   truncated: false,
   capped: false,
   refusal: undefined,
+  below: [],
+  rows: [],
+  properties: {},
+  parent: {},
+  changes: [],
+  lost: undefined,
 };
 
 /** The forms are from https://developers.notion.com/reference for the version 2026-12-01. */
@@ -140,6 +154,13 @@ const DEFINITIONS: Readonly<Record<string, Json>> = {
   Tags: { type: "multi_select", multi_select: { options: [choice("api")] } },
   Estimate: { type: "number", number: { format: "number" } },
   Owner: { type: "people", people: {} },
+  Due: { type: "date", date: {} },
+  Priority: { type: "select", select: { options: [choice("High")] } },
+  Urgent: { type: "checkbox", checkbox: {} },
+  Note: { type: "rich_text", rich_text: {} },
+  Mail: { type: "email", email: {} },
+  Late: { type: "formula", formula: { expression: "false" } },
+  Link: { type: "url", url: {} },
   Projects: {
     type: "relation",
     relation: {
@@ -176,11 +197,7 @@ const page = (id: string, properties: Json) => ({
   id,
   ...common(id),
   is_archived: true,
-  parent: {
-    type: "data_source_id",
-    data_source_id: TASKS,
-    database_id: DATABASE,
-  },
+  parent: world.parent,
   properties,
 });
 const DATABASE_FIELDS = {
@@ -222,11 +239,122 @@ const listOf = (results: ReadonlyArray<unknown>, next: string | null) =>
     }),
   });
 
-const answerTo = ({ path, only, body }: Asked) => {
+/** A look for a title. The documentation does not say if capital letters matter, so here they do not. */
+const titleAsked = (body: Json) => {
+  const Look = Schema.Struct({
+    filter: Schema.Struct({
+      title: Schema.Struct({ equals: Schema.String }),
+    }),
+  });
+  return Schema.is(Look)(body) ? body.filter.title.equals : undefined;
+};
+const NEW = "7f0a2b3c-4d5e-6f70-8192-a3b4c5d6e7f8";
+const isText = Schema.is(
+  Schema.Array(
+    Schema.Struct({ text: Schema.Struct({ content: Schema.String }) }),
+  ),
+);
+const isName = Schema.is(Schema.Struct({ name: Schema.String }));
+const isNames = Schema.is(Schema.Array(Schema.Struct({ name: Schema.String })));
+/** What Notion makes of a value that it takes. */
+const saved = (type: string, value: unknown): Json => {
+  if (isText(value)) {
+    return { type, [type]: words(...value.map(({ text }) => text.content)) };
+  }
+  if (isName(value)) {
+    return { type, [type]: option(value.name) };
+  }
+  return {
+    type,
+    [type]:
+      type === "multi_select" && isNames(value)
+        ? value.map(({ name }) => option(name))
+        : value,
+  };
+};
+const Properties = Schema.Record(
+  Schema.String,
+  Schema.Record(Schema.String, Schema.Unknown),
+);
+const New = Schema.Struct({
+  parent: Schema.Record(Schema.String, Schema.String),
+  properties: Properties,
+});
+const takeAll = (properties: typeof Properties.Type) =>
+  Object.fromEntries(
+    Object.entries(properties).map(([name, value]) => {
+      const [[type, inner] = ["", null]] = Object.entries(value);
+      return [name, saved(type, inner)];
+    }),
+  );
+const titleIn = (properties: typeof Properties.Type) =>
+  Object.values(properties)
+    .flatMap(({ title }) => (isText(title) ? title : []))
+    .map(({ text }) => text.content)
+    .join("");
+const change = ({ method, path, body }: Asked) => {
+  world.changes.push({ method, path, ...body });
+  if (path.endsWith("/markdown")) {
+    world.markdown += "\nMore";
+    const warnings = [{ code: "unsupported_tag", message: "What is <x>?" }];
+    return Response.json({
+      object: "page_markdown",
+      id: PAGE,
+      markdown: world.markdown,
+      truncated: false,
+      unknown_block_ids: [],
+      ...(world.truncated && { warnings }),
+    });
+  }
+  if (method === "PATCH") {
+    const { properties } = Schema.decodeUnknownSync(
+      Schema.Struct({ properties: Properties }),
+    )(body);
+    world.properties = { ...world.properties, ...takeAll(properties) };
+    return Response.json(page(PAGE, withId(world.properties)));
+  }
+  const { parent, properties } = Schema.decodeUnknownSync(New)(body);
+  const list = parent["page_id"] === undefined ? world.rows : world.below;
+  list.push({ id: NEW, title: titleIn(properties) });
+  return Response.json(page(NEW, withId(takeAll(properties))));
+};
+
+const answerTo = (asked: Asked) => {
+  const { method, path, only, body } = asked;
   const [, , kind = "", id = "", what] = path.split("/");
   const dashed = [PAGE, DATABASE, TASKS, TWO].find(
     (one) => plain(one) === plain(id),
   );
+  if (method === "PATCH" || (kind === "pages" && method === "POST")) {
+    const answer = change(asked);
+    return world.lost?.() ?? answer;
+  }
+  if (kind === "blocks" && dashed === PAGE) {
+    const { from = 0 } = asked;
+    const blocks = world.below.slice(from, from + 100);
+    const end = from + 100;
+    return Response.json({
+      object: "list",
+      type: "block",
+      block: {},
+      results: blocks.map(({ id: block, title, in_trash = false }) => ({
+        object: "block",
+        id: block,
+        parent: { type: "page_id", page_id: PAGE },
+        created_time: "2026-12-01T09:00:00.000Z",
+        last_edited_time: "2026-12-20T09:00:00.000Z",
+        created_by: user,
+        last_edited_by: user,
+        has_children: false,
+        in_trash,
+        ...(title === undefined
+          ? { type: "divider", divider: {} }
+          : { type: "child_page", child_page: { title } }),
+      })),
+      has_more: end < world.below.length,
+      next_cursor: end < world.below.length ? `at ${String(end)}` : null,
+    });
+  }
   if (kind === "search") {
     const untitled = page(
       HIDDEN,
@@ -253,8 +381,16 @@ const answerTo = ({ path, only, body }: Asked) => {
             truncated: world.truncated,
             unknown_block_ids: world.truncated ? [HIDDEN] : [],
           }
-        : page(PAGE, withId(VALUES)),
+        : page(PAGE, withId(world.properties)),
     );
+  }
+  if (
+    kind === "pages" &&
+    [...world.rows, ...world.below].some(
+      (one) => one.id === id && one.title !== "HIDDEN",
+    )
+  ) {
+    return Response.json(page(id, {}));
   }
   if (kind === "databases" && (dashed === DATABASE || dashed === TWO)) {
     const names = dashed === DATABASE ? ["Tasks"] : ["Tasks", "Old tasks"];
@@ -285,6 +421,23 @@ const answerTo = ({ path, only, body }: Asked) => {
     if (JSON.stringify(body["filter"])?.includes('"equals":"five"')) {
       return error(400, "validation_error", "body failed validation");
     }
+    const wanted = titleAsked(body);
+    if (wanted !== undefined) {
+      const same = world.rows.filter(
+        ({ title }) => title.toLowerCase() === wanted.toLowerCase(),
+      );
+      return listOf(
+        same.map(({ id: row, title }) =>
+          title === "HIDDEN"
+            ? { object: "page", id: row }
+            : page(
+                row,
+                withId({ Name: { type: "title", title: words(title) } }),
+              ),
+        ),
+        world.capped ? "cursor-2" : null,
+      );
+    }
     const shown = Object.entries(VALUES).filter(([name]) =>
       only.length > 0 ? only.includes(name) : name === "Name",
     );
@@ -301,33 +454,25 @@ const answerTo = ({ path, only, body }: Asked) => {
 
 let server: ReturnType<typeof Bun.serve> | undefined;
 let home = "";
-const run = async (name: string, input: Json, env: Json = {}) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", "-"],
+const run = (
+  name: string,
+  input: Json,
+  env: Readonly<Record<string, string>> = {},
+  suco = here,
+) =>
+  runAbility(
+    name,
+    input,
     {
-      cwd: home,
+      folder: home,
       env: {
-        PATH: process.env["PATH"],
-        HOME: home,
-        SUCO_DATA: "memory",
         NOTION_API_KEY: TOKEN,
         NOTION_API_URL: `http://127.0.0.1:${String(server?.port)}/`,
         ...env,
       },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-      stdout: "pipe",
-      stderr: "pipe",
     },
+    suco,
   );
-  const [code, out, err] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  const text = code === 0 ? out : err;
-  const output: unknown = JSON.parse(text);
-  return { code, text, output };
-};
 
 beforeAll(() => {
   home = mkdtempSync(join(tmpdir(), "suco-notion-"));
@@ -349,7 +494,9 @@ beforeAll(() => {
       if (request.headers.get("authorization") !== `Bearer ${TOKEN}`) {
         return error(401, "unauthorized", "API token is invalid.");
       }
-      return world.refusal?.() ?? answerTo(asked);
+      const from = Number(searchParams.get("start_cursor")?.slice(3) ?? 0);
+      const { method } = request;
+      return world.refusal?.() ?? answerTo({ ...asked, method, from });
     },
   });
 });
@@ -359,6 +506,16 @@ beforeEach(() => {
   world.truncated = false;
   world.capped = false;
   world.refusal = undefined;
+  world.below = [];
+  world.rows = [];
+  world.properties = VALUES;
+  world.parent = {
+    type: "data_source_id",
+    data_source_id: TASKS,
+    database_id: DATABASE,
+  };
+  world.changes = [];
+  world.lost = undefined;
 });
 afterAll(() => {
   void server?.stop(true);
@@ -366,7 +523,12 @@ afterAll(() => {
 });
 
 test("find-notion-pages gives pages and databases with their titles, and the next part", async () => {
-  const { output } = await run("find-notion-pages", { title: "login" });
+  const { output } = await run(
+    "find-notion-pages",
+    { title: "login" },
+    {},
+    asProgram,
+  );
   expect(output).toEqual({
     pages: [
       {
@@ -489,7 +651,7 @@ test("the ID comes from each form of an address, and a wrong one asks nothing", 
       `https://www.notion.so/team/${plain(DATABASE)}?v=${plain(HIDDEN)}&p=${id}&pm=s`,
     ].map((address) => run("read-notion-page", { page: address })),
   );
-  expect(outputs.map(({ code }) => code)).toEqual([0, 0, 0, 0]);
+  expect(outputs.map(({ exitCode }) => exitCode)).toEqual([0, 0, 0, 0]);
   const count = world.asked.length;
   const wrong = await Promise.all(
     [
@@ -533,6 +695,13 @@ test("query-notion-database finds the data source of an address, and sends a fil
       Tags: { type: "multi_select", multi_select: { options: ["api"] } },
       Estimate: { type: "number" },
       Owner: { type: "people" },
+      Due: { type: "date" },
+      Priority: { type: "select", select: { options: ["High"] } },
+      Urgent: { type: "checkbox" },
+      Note: { type: "rich_text" },
+      Mail: { type: "email" },
+      Late: { type: "formula" },
+      Link: { type: "url" },
       Projects: { type: "relation", relation: { data_source_id: TWO } },
     },
     rows: [
@@ -634,8 +803,8 @@ test("a page or a database that is not there is mostly not shared, and the error
     run("read-notion-page", { page: HIDDEN }),
     run("query-notion-database", { database: HIDDEN }),
   ]);
-  for (const { code, output } of [read, query]) {
-    expect(code).toBe(1);
+  for (const { exitCode, output } of [read, query]) {
+    expect(exitCode).toBe(1);
     expect(output).toMatchObject({
       error: {
         _tag: "RequestFailed",
@@ -652,7 +821,7 @@ test("other errors say what Notion said, without the token", async () => {
   const input = { title: "login" };
   const none = await run("find-notion-pages", input, { NOTION_API_KEY: "" });
   const wrong = await run("find-notion-pages", input, {
-    NOTION_API_KEY: "ntn_another_token",
+    NOTION_API_KEY: "token-of-another",
   });
   expect(wrong.output).toMatchObject({
     error: {
@@ -661,7 +830,7 @@ test("other errors say what Notion said, without the token", async () => {
       reason: expect.stringContaining("API token is invalid."),
     },
   });
-  expect(none.code).toBe(1);
+  expect(none.output).toMatchObject({ error: { _tag: "SecretMissing" } });
 
   world.refusal = () => error(403, "restricted_resource", `No: ${TOKEN}`);
   const refused = await run("find-notion-pages", input);
@@ -688,4 +857,354 @@ test("other errors say what Notion said, without the token", async () => {
     error: { status: 429, reason: expect.stringContaining("wait 42") },
   });
   expect(world.asked).toHaveLength(1);
+});
+
+const sent = (parent: Json, properties: Json, more: Json = {}) => ({
+  method: "POST",
+  path: "/v1/pages",
+  parent,
+  properties,
+  notifications: { mode: "silent" },
+  ...more,
+});
+const title = (content: string) => ({ title: [{ text: { content } }] });
+
+test("ensure-notion-page adds a page below a page one time, and finds it after the first 100 blocks", async () => {
+  world.below = [
+    { id: HIDDEN, title: "weekly" },
+    { id: DATABASE, title: "Weekly", in_trash: true },
+    ...Array.from({ length: 150 }, () => ({ id: TWO })),
+  ];
+  const input = {
+    parent: PAGE,
+    title: "Weekly",
+    text: "# Notes\n\n<callout>We ship it</callout>",
+  };
+  const { output } = await run("ensure-notion-page", input);
+  const url = `https://app.notion.com/p/${plain(NEW)}`;
+  expect(output).toEqual({ id: NEW, url, changed: true });
+  const only = [
+    sent(
+      { page_id: PAGE },
+      { title: title("Weekly") },
+      { markdown: input.text },
+    ),
+  ];
+  expect(world.changes).toEqual(only);
+  const again = await run("ensure-notion-page", input);
+  expect(again.output).toEqual({ id: NEW, url, changed: false });
+  expect(world.changes).toEqual(only);
+});
+
+test("after a lost answer, the same call finds the row and adds no second one", async () => {
+  world.rows = [{ id: HIDDEN, title: "fix login" }];
+  world.lost = () =>
+    error(
+      503,
+      "service_unavailable",
+      "The change was saved, but the response could not be built in time.",
+    );
+  const input = {
+    parent: `https://www.notion.so/team/${plain(DATABASE)}?v=${plain(HIDDEN)}`,
+    title: "Fix login",
+    properties: {
+      Status: "To do",
+      Tags: ["api"],
+      Estimate: 3,
+      Owner: [{ id: PERSON, name: "Ada" }],
+      Projects: [PAGE],
+    },
+  };
+  const first = await run("ensure-notion-page", input);
+  expect(first.output).toMatchObject({
+    error: {
+      _tag: "RequestUncertain",
+      reason: expect.stringContaining("The change was saved"),
+    },
+  });
+  world.lost = undefined;
+  const second = await run("ensure-notion-page", input);
+  expect(second.output).toMatchObject({ id: NEW, changed: false });
+  expect(world.changes).toEqual([
+    sent(
+      { data_source_id: TASKS },
+      {
+        Name: title("Fix login"),
+        Status: { status: { name: "To do" } },
+        Tags: { multi_select: [{ name: "api" }] },
+        Estimate: { number: 3 },
+        Owner: { people: [{ id: PERSON }] },
+        Projects: { relation: [{ id: PAGE }] },
+      },
+    ),
+  ]);
+});
+
+test("ensure-notion-page adds nothing if it is not sure, but `another` adds one more", async () => {
+  const mismatch = (reason: string) => ({
+    error: { _tag: "NotionMismatch", reason: expect.stringContaining(reason) },
+  });
+  world.rows = [
+    { id: PAGE, title: "Call Bob" },
+    { id: HIDDEN, title: "Call Bob" },
+  ];
+  const row = { parent: TASKS, title: "Call Bob" };
+  const two = await run("ensure-notion-page", row);
+  expect(two.output).toMatchObject(mismatch(`${PAGE} and ${HIDDEN}`));
+
+  world.below = Array.from({ length: 1001 }, () => ({ id: TWO }));
+  const below = { parent: PAGE, title: "Weekly" };
+  const many = await run("ensure-notion-page", below);
+  expect(many.output).toMatchObject(mismatch("more than 1000 blocks"));
+
+  world.capped = true;
+  const rows = await run("ensure-notion-page", { parent: TASKS, title: "New" });
+  expect(rows.output).toMatchObject(mismatch("too many rows"));
+  world.capped = false;
+
+  const names = { ...row, properties: { Name: "Call Ada" } };
+  const other = await run("ensure-notion-page", names);
+  expect(other.output).toMatchObject(mismatch('"Name" is the title'));
+
+  const status = { ...below, another: true, properties: { Status: "Done" } };
+  const noRow = await run("ensure-notion-page", status);
+  expect(noRow.output).toMatchObject(mismatch('no property "Status"'));
+  expect(world.changes).toEqual([]);
+
+  const more = await run("ensure-notion-page", { ...row, another: true });
+  expect(more.output).toMatchObject({ id: NEW, changed: true });
+  expect(world.changes).toHaveLength(1);
+});
+
+test("nobody knows if a row that the connection cannot read has the title", async () => {
+  world.rows = [{ id: NEW, title: "HIDDEN" }];
+  const input = { parent: TASKS, title: "hidden" };
+  const { output } = await run("ensure-notion-page", input);
+  expect(output).toMatchObject({
+    error: {
+      _tag: "NotionMismatch",
+      reason: expect.stringContaining(`can be this one: ${NEW}`),
+    },
+  });
+  expect(world.asked.map(({ body }) => body)).toContainEqual({
+    filter: { property: "Name", title: { equals: "hidden" } },
+    result_type: "page",
+  });
+  expect(world.changes).toEqual([]);
+});
+
+const update = (properties: Json) =>
+  run("update-notion-page", { page: PAGE, properties });
+
+test("update-notion-page changes only what is named, and nothing if it is so already", async () => {
+  const long = "😀".repeat(1500);
+  const properties = { Status: "Done", Name: long, Estimate: 0 };
+  const { output } = await update(properties);
+  expect(output).toEqual({
+    changed: true,
+    before: { Status: "In review", Name: "Fix login", Estimate: 0 },
+    after: {
+      id: PAGE,
+      url: `https://app.notion.com/p/${plain(PAGE)}`,
+      last_edited_time: "2026-12-20T09:00:00.000Z",
+      properties,
+      incomplete: [],
+    },
+  });
+  const pieces = [1000, 500].map((count) => ({
+    text: { content: "😀".repeat(count) },
+  }));
+  const changes = [
+    {
+      method: "PATCH",
+      path: `/v1/pages/${PAGE}`,
+      properties: {
+        Status: { status: { name: "Done" } },
+        Name: { title: pieces },
+        Estimate: { number: 0 },
+      },
+      notifications: { mode: "silent" },
+    },
+  ];
+  expect(world.changes).toEqual(changes);
+  const same = {
+    ...properties,
+    Due: { start: "2026-12-30", end: "2026-12-31" },
+    Owner: [{ id: PERSON }, { id: PERSON }],
+  };
+  const again = await update(same);
+  expect(again.output).toMatchObject({ changed: false });
+  expect(world.changes).toEqual(changes);
+});
+
+test("update-notion-page changes the title of a page that is no row", async () => {
+  world.parent = { type: "page_id", page_id: TWO };
+  world.properties = { title: { type: "title", title: words("Old") } };
+  const { output } = await update({ title: "New" });
+  expect(output).toMatchObject({
+    changed: true,
+    before: { title: "Old" },
+    after: { properties: { title: "New" } },
+  });
+  const status = await update({ Status: "Done" });
+  expect(status.output).toMatchObject({ error: { _tag: "NotionMismatch" } });
+  expect(world.changes).toHaveLength(1);
+});
+
+test("each value goes to Notion in its own form, and can be made empty", async () => {
+  const at = { start: "2026-12-30T09:00:00+01:00", end: null };
+  const cases: ReadonlyArray<readonly [Json, Json]> = [
+    [
+      {
+        Priority: "High",
+        Urgent: true,
+        Note: "*Call* Bob",
+        Mail: EMAIL,
+        Link: "https://a.io",
+        Due: { start: "2026-12-30", end: "2027-01-02" },
+        Estimate: 2.5,
+        Owner: [{ id: PERSON, name: "Ada" }],
+      },
+      {
+        Priority: { select: { name: "High" } },
+        Urgent: { checkbox: true },
+        Note: { rich_text: [{ text: { content: "*Call* Bob" } }] },
+        Mail: { email: EMAIL },
+        Link: { url: "https://a.io" },
+        Due: { date: day("2026-12-30", "2027-01-02") },
+        Estimate: { number: 2.5 },
+        Owner: { people: [{ id: PERSON }] },
+      },
+    ],
+    [{ Due: at }, { Due: { date: { ...at, time_zone: null } } }],
+    [
+      {
+        Priority: null,
+        Urgent: false,
+        Note: "",
+        Mail: null,
+        Link: null,
+        Due: null,
+        Estimate: null,
+        Owner: [],
+        Tags: [],
+      },
+      {
+        Priority: { select: null },
+        Urgent: { checkbox: false },
+        Note: { rich_text: [] },
+        Mail: { email: null },
+        Link: { url: null },
+        Due: { date: null },
+        Estimate: { number: null },
+        Owner: { people: [] },
+        Tags: { multi_select: [] },
+      },
+    ],
+  ];
+  for (const [properties, taken] of cases) {
+    world.changes = [];
+    const { output } = await update(properties);
+    expect(output).toMatchObject({ changed: true });
+    expect(world.changes).toMatchObject([{ method: "PATCH" }]);
+    expect(world.changes[0]?.["properties"]).toEqual(taken);
+  }
+});
+
+test("what does not fit changes nothing, and the error has what is possible", async () => {
+  const wrong: ReadonlyArray<readonly [Json, string]> = [
+    [{ Status: "Done", State: "Done" }, 'no property "State"'],
+    [{ Status: "Finished" }, '"Status" has no option Finished'],
+    [
+      { Tags: ["api", "web"] },
+      '"Tags" has no option web. Suco makes no new one',
+    ],
+    [{ Estimate: "five" }, '"Estimate" is a number'],
+    [{ Urgent: null }, '"Urgent" is a checkbox'],
+    [{ Priority: "" }, '"Priority" is a select'],
+    [{ Due: "2026-12-31" }, '"Due" is a date'],
+    [{ Mail: "data:text/html,a" }, '"Mail" is a email'],
+    [{ Late: true }, '"Late" is a formula'],
+    [{ Link: "javascript:alert(1)" }, '"Link" is a url'],
+    [{ Projects: [] }, "only a part of Projects"],
+  ];
+  for (const [properties, reason] of wrong) {
+    const { output } = await update(properties);
+    expect(output).toMatchObject({
+      error: {
+        _tag: "NotionMismatch",
+        reason: expect.stringContaining(reason),
+      },
+    });
+  }
+  const { output } = await update({ Status: "Finished" });
+  const options = ["To do", "In review", "Done"];
+  expect(output).toMatchObject({
+    error: { properties: { Status: { status: { options } } } },
+  });
+  expect(world.changes).toEqual([]);
+});
+
+test("add-notion-text adds to the end, and says what Notion did not understand", async () => {
+  world.truncated = true;
+  const text =
+    'Costs \\$5\n\n[x](https://a.io) \\<page url="x"> <mailto:a@b.c> psql <database>';
+  const { output } = await run("add-notion-text", { page: PAGE, text });
+  expect(output).toEqual({ warnings: ["What is <x>?"] });
+  const position = { type: "end" };
+  expect(world.changes).toEqual([
+    {
+      method: "PATCH",
+      path: `/v1/pages/${PAGE}/markdown`,
+      type: "insert_content",
+      insert_content: { content: text, position },
+    },
+  ]);
+});
+
+test("a text cannot move or change something that is there, tell somebody, or run code", async () => {
+  const wrong = [
+    'See <page url="https://app.notion.com/p/1">Plans</page>',
+    "<page>Plans</page>",
+    '<database inline="true">Plans</database >',
+    '<database title=">" url="x">',
+    '\\\\<PAGE\nurl = "x">',
+    '<synced-block-reference url="x"></synced-block-reference>',
+    '<synced_block url="x">',
+    '<mention url="user://1">Ada</mention>',
+    '<mention-user url="user://1"/>',
+    '<mail to="a@b.c">',
+    "[x](javascript:alert(1))",
+    "[x]: < javascript:alert(1)",
+    '<embed source="data:text/html,x">',
+  ];
+  for (const text of wrong) {
+    const all = await Promise.all([
+      run("add-notion-text", { page: PAGE, text }),
+      run("ensure-notion-page", { parent: PAGE, title: "x", text }),
+    ]);
+    for (const { output } of all) {
+      expect(output).toMatchObject({ _tag: "InvalidAbilityInput" });
+    }
+  }
+  expect(world.asked).toEqual([]);
+});
+
+test("without a capability, the error names it", async () => {
+  world.refusal = () =>
+    world.asked.length > 2
+      ? error(403, "restricted_resource", "Insufficient permissions")
+      : answerTo(
+          world.asked.at(-1) ?? { path: "", only: [], version: "", body: {} },
+        );
+  const { output } = await update({ Status: "Done" });
+  expect(output).toMatchObject({
+    error: {
+      _tag: "RequestFailed",
+      status: 403,
+      reason: expect.stringMatching(
+        /Insufficient permissions[^]*Update content/u,
+      ),
+    },
+  });
 });
