@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Let's Encrypt · Suco</title>
+    <meta name="description" content="Get and renew TLS certificates." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html" aria-current="page">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="lets-encrypt">Let's Encrypt</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add letsencrypt
+</code></pre></div>
+<p>Two abilities work with the TLS certificates of <a href="https://letsencrypt.org">Let's Encrypt</a>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ensure-letsencrypt-certificate</code></td><td>Gets a certificate for one or more names, or renews it if it ends soon</td></tr>
+<tr><td><code>read-letsencrypt-certificates</code></td><td>Says when the certificates in a folder end</td></tr>
+</tbody>
+</table></div>
+<p>The first one needs the program <a href="https://go-acme.github.io/lego/installation"><code>lego</code></a>, version 5 or later. The
+second one needs no program.</p>
+<h2 id="get-or-renew-a-certificate">Get or renew a certificate<a class="anchor" href="#get-or-renew-a-certificate" aria-label="Link to this part">#</a></h2>
+<p>Try it first without <code>production</code>:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-letsencrypt-certificate --input <span class="text">'{&quot;names&quot;:[&quot;shop.example.com&quot;,&quot;www.shop.example.com&quot;]}'</span>
+</code></pre></div>
+<p>This gets a test certificate, which browsers do not trust. If that works, get the real one:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-letsencrypt-certificate --input \
+  <span class="text">'{&quot;names&quot;:[&quot;shop.example.com&quot;,&quot;www.shop.example.com&quot;],&quot;production&quot;:true}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Everybody can then read the names</strong>, for ever, in public lists of all certificates. So the effect of this
+ability is <code>destroys</code>, and your agent can ask you first.</li>
+<li>You accept the <a href="https://letsencrypt.org/repository/">terms of Let's Encrypt</a> with it.</li>
+<li>The result has the paths of the certificate and of its key. It never has the key itself. <code>kind</code> says which server
+made the certificate: <code>staging</code>, <code>production</code> or <code>other</code>.</li>
+<li>If you run it again, <code>lego</code> renews the certificate only if it ends soon. <code>changed</code> is then <code>true</code>, and each
+program that uses the certificate must load it again. To do this each day, use a <a href="schedule.html">timer</a>.</li>
+<li>The certificate has exactly the <code>names</code> that you give. The first one is also the name of the files, so
+keep it the first one.</li>
+</ul>
+<p><strong>Let's Encrypt has <a href="https://letsencrypt.org/docs/rate-limits/">limits</a></strong>, such as five certificates with the
+same names in a week. After the error <code>LetsencryptFailed</code>, no certificate was made, but a wrong try counts too, so
+find the reason first. After <code>LetsencryptUncertain</code>, there can be a certificate that did not arrive here.</p>
+<h2 id="show-that-the-names-are-yours">Show that the names are yours<a class="anchor" href="#show-that-the-names-are-yours" aria-label="Link to this part">#</a></h2>
+<p>Let's Encrypt looks for a proof. There are three ways:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Way</th><th>When to use it</th></tr>
+</thead>
+<tbody>
+<tr><td>Your DNS</td><td>The computer is at home or in a private network, or for <code>*.example.com</code></td></tr>
+<tr><td><code>webroot</code>, the folder of a web server</td><td>A web server already answers at port 80 of each name</td></tr>
+<tr><td>Neither</td><td>Port 80 of this computer is free, and the internet can reach it</td></tr>
+</tbody>
+</table></div>
+<p>For your DNS, set <code>LETSENCRYPT_DNS</code> and the <a href="secrets.html">secret</a> <code>LETSENCRYPT_DNS_TOKEN</code>. The token is the key of its
+API. Make one that can change only this zone. These DNS services work: <code>bunny</code>, <code>cloudflare</code>, <code>desec</code>,
+<code>digitalocean</code>, <code>dnsimple</code>, <code>duckdns</code>, <code>gandiv5</code>, <code>hetzner</code>, <code>linode</code>, <code>netlify</code>, <code>vercel</code> and <code>vultr</code>.</p>
+<p>If you set <code>LETSENCRYPT_DNS</code>, the ability uses it for all names, unless the input has <code>webroot</code>. That must be a
+folder that is there already, and that not everybody can write to.</p>
+<h2 id="where-the-keys-are">Where the keys are<a class="anchor" href="#where-the-keys-are" aria-label="Link to this part">#</a></h2>
+<p>Only you decide this, and not the input. The files are in <code>~/.letsencrypt</code>, or in the folder of the setting
+<code>LETSENCRYPT_FOLDER</code>. Real certificates are in <code>production</code> there, and test certificates in <code>staging</code>, so a test
+never replaces a real one. Only the owner can open these two folders and read a key: the ability sets these rights
+each time, so other rights do not stay. If your web server runs as another user, let it
+start as root, as nginx does, or copy the key for it.</p>
+<p>For another ACME server, such as <a href="https://github.com/letsencrypt/pebble">Pebble</a>, set <code>LETSENCRYPT_URL</code>. Its
+certificates are in the folder <code>other</code>.</p>
+<h2 id="see-when-certificates-end">See when certificates end<a class="anchor" href="#see-when-certificates-end" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-letsencrypt-certificates --input <span class="text">'{&quot;folder&quot;:&quot;/etc/letsencrypt/live&quot;}'</span>
+</code></pre></div>
+<p>Without <code>folder</code>, it reads those that Suco made. It also reads the certificates of other programs and other
+authorities, in files that end with <code>.crt</code>, <code>.cer</code> or <code>.pem</code>. If a file has more than one certificate, it reads all of them.
+It leaves out those that belong to an authority itself, as in <code>chain.pem</code>, and <code>ofAuthorities</code> says how many. One that you
+made yourself is there, if it is for a name such as <code>nas.lan</code>. Those that end first come first, and <code>daysLeft</code> is below 0 if one has ended.</p>
+<p><strong>Look at <code>unreadable</code> too.</strong> It names each file and each folder that you cannot read, each file of more than 1 MB, and
+each link to a folder, because the ability does not follow these. There can be more certificates in them. Often only root can read
+<code>/etc/letsencrypt/live</code>: then the ability gives an error.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="launchd.html"><span>Previous</span>launchd</a><a rel="next" href="linear.html"><span>Next</span>Linear</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/letsencrypt.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#get-or-renew-a-certificate">Get or renew a certificate</a></li><li><a href="#show-that-the-names-are-yours">Show that the names are yours</a></li><li><a href="#where-the-keys-are">Where the keys are</a></li><li><a href="#see-when-certificates-end">See when certificates end</a></li></ul></nav>
+    </div>
+  </body>
+</html>
