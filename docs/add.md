@@ -22,6 +22,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `github-pages`  | [Publish a static website](github-pages.md)                                  |
 | `github`        | [Ensure issues and wait for pull request checks](github.md)                  |
 | `gitlab`        | [Ensure issues and read failed pipelines](gitlab.md)                         |
+| `hetzner`       | [List, create and delete servers](hetzner.md)                                |
 | `kubernetes`    | [Check workloads, read logs, restart and scale](kubernetes.md)               |
 | `launchd`       | [Start programs at set times on a Mac](launchd.md)                           |
 | `linear`        | [Find and create issues](linear.md)                                          |
