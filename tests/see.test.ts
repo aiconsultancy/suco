@@ -172,86 +172,97 @@ test.skipIf(!hasBrowser)(
   async () => {
     const before = process.env["TMPDIR"];
     const place = mkdtempSync(join(tmpdir(), "suco-see-"));
-    process.env["TMPDIR"] = place;
-    await Effect.runPromise(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const folder = yield* fs.makeTempDirectoryScoped();
-        const capturePage = yield* CapturePage;
-        const { url } = yield* serve((request) => {
-          const { pathname } = new URL(request.url);
-          const [type, body] = PAGES[pathname] ?? ["text/plain", ""];
-          return new Response(body, { headers: { "content-type": type } });
-        });
-        const capture = (page: string, name: string, ready = {}) =>
-          capturePage({
-            url: `${url}${page}`,
-            path: `${folder}/${name}`,
-            width: 640,
-            height: 480,
-            ...ready,
+    try {
+      // Without its folder, the first page fails, but not those after it.
+      process.env["TMPDIR"] = join(place, "missing");
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const folder = yield* fs.makeTempDirectoryScoped({
+            directory: place,
           });
-        const read = (name: string) =>
-          fs
-            .readFile(`${folder}/${name}`)
-            .pipe(Effect.map((bytes) => Buffer.from(bytes)));
-        const ready = { waitFor: '"3" apples' };
+          const capturePage = yield* CapturePage;
+          const { url } = yield* serve((request) => {
+            const { pathname } = new URL(request.url);
+            const [type, body] = PAGES[pathname] ?? ["text/plain", ""];
+            return new Response(body, { headers: { "content-type": type } });
+          });
+          const capture = (page: string, name: string, ready = {}) =>
+            capturePage({
+              url: `${url}${page}`,
+              path: `${folder}/${name}`,
+              width: 640,
+              height: 480,
+              ...ready,
+            });
+          const read = (name: string) =>
+            fs
+              .readFile(`${folder}/${name}`)
+              .pipe(Effect.map((bytes) => Buffer.from(bytes)));
+          const ready = { waitFor: '"3" apples' };
 
-        expect(yield* capture("/", "page.png", ready)).toEqual({
-          path: `${folder}/page.png`,
-          title: "Shop",
-        });
-        // Its profile is in a folder that goes away at the end.
-        expect(yield* fs.readDirectory(tmpdir())).toContainEqual(
-          expect.stringContaining("suco-browser-"),
-        );
-        const png = yield* read("page.png");
-        expect(png.subarray(1, 4).toString()).toBe("PNG");
-        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
-          640, 480,
-        ]);
-        yield* capture("/never", "new/never.png");
-        expect((yield* read("new/never.png")).equals(png)).toBe(false);
-        yield* capture("/picture", "picture.png");
-        expect((yield* read("picture.png")).length).toBeGreaterThan(0);
+          const early = yield* Effect.flip(capture("/", "page.png", ready));
+          expect(early._tag).toBe("PageNotCaptured");
+          process.env["TMPDIR"] = place;
+          expect(yield* capture("/", "page.png", ready)).toEqual({
+            path: `${folder}/page.png`,
+            title: "Shop",
+          });
+          // Its profile is in a folder that goes away at the end.
+          expect(yield* fs.readDirectory(tmpdir())).toContainEqual(
+            expect.stringContaining("suco-browser-"),
+          );
+          const png = yield* read("page.png");
+          expect(png.subarray(1, 4).toString()).toBe("PNG");
+          expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
+            640, 480,
+          ]);
+          yield* capture("/never", "new/never.png");
+          expect((yield* read("new/never.png")).equals(png)).toBe(false);
+          yield* capture("/picture", "picture.png");
+          expect((yield* read("picture.png")).length).toBeGreaterThan(0);
 
-        // One process, such as the MCP server, takes many, also at the same time.
-        const names = ["1.png", "2.png", "3.png"];
-        yield* Effect.forEach(names, (name) => capture("/", name, ready), {
-          concurrency: "unbounded",
-        });
-        const copies = yield* Effect.forEach(names, read);
-        expect(copies.every((copy) => copy.equals(png))).toBe(true);
+          // One process, such as the MCP server, takes many, also at the same time.
+          const names = ["1.png", "2.png", "3.png"];
+          yield* Effect.forEach(names, (name) => capture("/", name, ready), {
+            concurrency: "unbounded",
+          });
+          const copies = yield* Effect.forEach(names, read);
+          expect(copies.every((copy) => copy.equals(png))).toBe(true);
 
-        const again = yield* Effect.flip(capture("/never", "page.png"));
-        expect(again._tag).toBe("FileExists");
-        expect((yield* read("page.png")).equals(png)).toBe(true);
-        const inFile = yield* Effect.flip(capture("/never", "page.png/a.png"));
-        expect(inFile._tag).toBe("PageNotCaptured");
-        const nobody = capturePage({
-          url: "http://127.0.0.1:9",
-          path: `${folder}/nobody.png`,
-        });
-        expect((yield* Effect.flip(nobody))._tag).toBe("PageNotCaptured");
-        expect(yield* fs.exists(`${folder}/nobody.png`)).toBe(false);
-      }).pipe(
-        Effect.scoped,
-        Effect.provide(
-          CapturePageImplementation.layer.pipe(
-            Layer.provide(RunLog.layerNoop),
-            Layer.provideMerge(BunServices.layer),
+          const again = yield* Effect.flip(capture("/never", "page.png"));
+          expect(again._tag).toBe("FileExists");
+          expect((yield* read("page.png")).equals(png)).toBe(true);
+          const inFile = yield* Effect.flip(
+            capture("/never", "page.png/a.png"),
+          );
+          expect(inFile._tag).toBe("PageNotCaptured");
+          const nobody = capturePage({
+            url: "http://127.0.0.1:9",
+            path: `${folder}/nobody.png`,
+          });
+          expect((yield* Effect.flip(nobody))._tag).toBe("PageNotCaptured");
+          expect(yield* fs.exists(`${folder}/nobody.png`)).toBe(false);
+        }).pipe(
+          Effect.scoped,
+          Effect.provide(
+            CapturePageImplementation.layer.pipe(
+              Layer.provide(RunLog.layerNoop),
+              Layer.provideMerge(BunServices.layer),
+            ),
           ),
         ),
-      ),
-    );
-    if (before === undefined) {
-      delete process.env["TMPDIR"];
-    } else {
-      process.env["TMPDIR"] = before;
+      );
+      const left = readdirSync(place).filter((name) => /suco|bun/u.test(name));
+      expect(left).toEqual([]);
+    } finally {
+      if (before === undefined) {
+        delete process.env["TMPDIR"];
+      } else {
+        process.env["TMPDIR"] = before;
+      }
+      rmSync(place, { recursive: true, force: true });
     }
-    const left = readdirSync(place).filter((name) => /suco|bun/u.test(name));
-    rmSync(place, { recursive: true, force: true });
-    expect(left).toEqual([]);
   },
   60_000,
 );
