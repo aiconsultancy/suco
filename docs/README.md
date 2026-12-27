@@ -40,6 +40,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
 - [Git](git.md): Find uncommitted work and branches that are already merged.
+- [GitHub](github.md): Ensure issues and wait for pull request checks.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.

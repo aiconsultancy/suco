@@ -20,6 +20,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `docker`        | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`           | [Find uncommitted work and branches that are already merged](git.md)         |
 | `github-pages`  | [Publish a static website](github-pages.md)                                  |
+| `github`        | [Ensure issues and wait for pull request checks](github.md)                  |
 | `gitlab`        | [Ensure issues and read failed pipelines](gitlab.md)                         |
 | `kubernetes`    | [Check workloads, read logs, restart and scale](kubernetes.md)               |
 | `launchd`       | [Start programs at set times on a Mac](launchd.md)                           |
