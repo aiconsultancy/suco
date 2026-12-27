@@ -1,0 +1,34 @@
+description: >-
+  Do these websites answer, how fast, and what is wrong with them? A certificate that ends in less
+  than two weeks is a problem too.
+input:
+  sites: { type: array, items: { type: string } }
+steps:
+  - id: sites
+    each: { $from: input.sites }
+    as: url
+    atOnce: 8
+    steps:
+      - id: site
+        run: check-website
+        with: { url: { $from: url } }
+      - id: problem
+        match: { $from: site }
+        cases:
+          - matches: { problem: { $exists: true } }
+            output: { $from: site.problem }
+          - matches: { certificate: { problem: { $exists: true } } }
+            output: { $from: site.certificate.problem }
+          - matches: { ok: false }
+            output: { $text: ["The status is ", { $from: site.status }] }
+          - matches: { certificate: { daysLeft: { $lt: 14 } } }
+            output: The certificate ends in less than 14 days
+        else: skip
+    output:
+      url: { $from: url }
+      status: { $from: site.status }
+      durationMs: { $from: site.durationMs }
+      certificateDaysLeft: { $from: site.certificate.daysLeft }
+      problem: { $from: problem }
+output:
+  sites: { $from: sites }

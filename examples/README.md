@@ -3,18 +3,21 @@
 A small project with its own abilities, and what an agent does with them. A test runs each
 command here and compares the result, so the examples work.
 
-| Ability                                                      | What it shows                                                         |
-| ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| [`check-env`](.agents/abilities/check-env)                   | Read files, and give an error that the caller can handle              |
-| [`list-changes`](.agents/abilities/list-changes)             | Run a program                                                         |
-| [`check-deploy`](.agents/abilities/check-deploy)             | A bigger ability that uses these two, and `ping-host` of Suco         |
-| [`check-disk-space`](.agents/abilities/check-disk-space)     | Use a function of Node, which is the same on Linux, macOS and Windows |
-| [`find-old-worktrees`](.agents/abilities/find-old-worktrees) | Read what a program prints, and leave out what is not safe            |
-| [`free-disk-space`](.agents/abilities/free-disk-space)       | Delete something, but only what the one above finds                   |
-| [`check-servers`](.agents/abilities/check-servers)           | A workflow in YAML: join others without code                          |
+| Ability                                                        | What it shows                                                             |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [`check-env`](.agents/abilities/check-env)                     | Read files, and give an error that the caller can handle                  |
+| [`list-changes`](.agents/abilities/list-changes)               | Run a program                                                             |
+| [`check-deploy`](.agents/abilities/check-deploy)               | A bigger ability that uses these two, and `ping-host` of Suco             |
+| [`check-disk-space`](.agents/abilities/check-disk-space)       | Use a function of Node, which is the same on Linux, macOS and Windows     |
+| [`find-old-worktrees`](.agents/abilities/find-old-worktrees)   | Read what a program prints, and leave out what is not safe                |
+| [`free-disk-space`](.agents/abilities/free-disk-space)         | Delete something, but only what the one above finds                       |
+| [`check-servers`](.agents/abilities/check-servers)             | A workflow in YAML: join others without code                              |
+| [`check-sites`](.agents/abilities/check-sites)                 | A workflow that uses one ability many times                               |
+| [`check-dns`](.agents/abilities/check-dns)                     | A workflow that compares a file with what is there now                    |
+| [`report-broken-sites`](.agents/abilities/report-broken-sites) | A workflow that writes: an issue for each problem, and never a second one |
 
-All but the last have a `contract.ts`, which says what they take and give, and a `run.ts`, which
-does the work. To make one like these, call `create-ability`, or run
+A workflow has only a `workflow.yaml`. The others have a `contract.ts`, which says what they take and
+give, and a `run.ts`, which does the work. To make one like these, call `create-ability`, or run
 `suco run create-ability --input '{"repository":".","name":"check-env","description":"…"}'`.
 
 ## Small abilities
@@ -69,6 +72,187 @@ suco run check-servers --input '{"servers":["127.0.0.1"]}'
 {
   "changes": ["fix: send mail once", "feat: send mail"],
   "problems": []
+}
+```
+
+## Check real things, and act on them
+
+The next three use the [first-party abilities](../docs/add.md) `network` and `github`. Here they look at
+Suco itself. For your own project, change only the addresses, the file or the name of the repository.
+
+Copy their folders to the `.agents/abilities` of your project, with `config/dns.yaml`, and read them. Then run
+`suco add network --project`, `suco add github --project` and
+`suco trust check-sites check-dns report-broken-sites`. If you have added one of the two for all your
+projects, Suco does not take that of the project. Then copy the three folders to `~/.agents/abilities`.
+
+The first two only look, and give a list. The third one acts on such a list. So you can add another
+reaction, such as a message, and the check stays as it is.
+
+### One check for many websites
+
+These are the documentation of Suco, its repository and its package:
+
+```sh
+suco run check-sites --input '{"sites":[
+  "https://aiconsultancy.github.io/suco/",
+  "https://github.com/aiconsultancy/suco",
+  "https://registry.npmjs.org/@aiconsultancy/suco"
+]}'
+```
+
+```json
+{
+  "sites": [
+    {
+      "url": "https://aiconsultancy.github.io/suco/",
+      "status": 200,
+      "durationMs": 162,
+      "certificateDaysLeft": 61
+    },
+    {
+      "url": "https://github.com/aiconsultancy/suco",
+      "status": 200,
+      "durationMs": 507,
+      "certificateDaysLeft": 31
+    },
+    {
+      "url": "https://registry.npmjs.org/@aiconsultancy/suco",
+      "status": 200,
+      "durationMs": 157,
+      "certificateDaysLeft": 52
+    }
+  ]
+}
+```
+
+A website that is down has a `problem`, which says why. So does one whose certificate is wrong, or ends in
+less than 14 days.
+
+### What should be, and what is
+
+[`config/dns.yaml`](config/dns.yaml) says which addresses the DNS should give for the website of Suco. This
+compares the file with what the DNS says now:
+
+```sh
+suco run check-dns
+```
+
+```json
+{ "changed": [] }
+```
+
+All is as in the file. If somebody changes an address, the result has what should be there and what is there.
+This is for a file with only one address:
+
+```json
+{
+  "changed": [
+    {
+      "domain": "aiconsultancy.github.io",
+      "wanted": [{ "type": "A", "values": ["185.199.108.153"], "more": false }],
+      "found": [{ "type": "A", "values": ["192.0.2.1"], "more": false }]
+    }
+  ]
+}
+```
+
+If no server gave an answer, `found` has a `problem` that says so.
+
+For your own file, ask on a good day, and copy the `records`:
+
+```sh
+suco run lookup-dns --input '{"domain":"aiconsultancy.github.io","types":["A"]}'
+```
+
+```json
+{
+  "records": [
+    {
+      "type": "A",
+      "values": [
+        "185.199.108.153",
+        "185.199.109.153",
+        "185.199.110.153",
+        "185.199.111.153"
+      ],
+      "more": false
+    }
+  ]
+}
+```
+
+### An issue for each broken website
+
+`report-broken-sites` calls `check-sites`, and makes sure that each website with a problem has an open issue.
+**It writes on GitHub**, with your `gh`. To see first what it would report, call `check-sites` with the same
+addresses. That changes nothing.
+
+```sh
+suco run report-broken-sites --input '{"repository":"acme/shop","sites":[
+  "https://aiconsultancy.github.io/suco/",
+  "https://shop.invalid/"
+]}'
+```
+
+```json
+{
+  "issues": [
+    {
+      "site": "https://shop.invalid/",
+      "issue": "https://github.com/acme/shop/issues/1",
+      "isNew": true
+    }
+  ]
+}
+```
+
+The next day, the website is still down. The same command finds that issue, and makes no second one:
+
+```sh
+suco run report-broken-sites --input '{"repository":"acme/shop","sites":["https://shop.invalid/"]}'
+```
+
+```json
+{
+  "issues": [
+    {
+      "site": "https://shop.invalid/",
+      "issue": "https://github.com/acme/shop/issues/1",
+      "isNew": false
+    }
+  ]
+}
+```
+
+### Each day, without an agent
+
+Your computer can do this each day, with a timer and a service as in [Run at set times](../docs/schedule.md).
+The timer has `OnCalendar=daily`, and the service has these two lines:
+
+```ini
+WorkingDirectory=%h/shop
+ExecStart=%h/.bun/bin/suco run report-broken-sites --input '{"repository":"acme/shop","sites":["https://shop.example/"]}'
+```
+
+`WorkingDirectory` is the folder of the project. The [history](../docs/history.md) keeps which abilities each
+run called, so it knows on which days there was a broken website:
+
+```sh
+suco code '
+  const { runs } = await tools["inspect-runs"]({ ability: "report-broken-sites", limit: 30 });
+  return runs.map(({ steps }) => ({
+    day: steps[0].startedAt.slice(0, 10),
+    broken: steps.filter((step) => step.ability === "ensure-github-issue").length,
+  }));
+'
+```
+
+```json
+{
+  "value": [
+    { "day": "2026-12-28", "broken": 1 },
+    { "day": "2026-12-27", "broken": 1 }
+  ]
 }
 ```
 

@@ -1,0 +1,20 @@
+# What the DNS should say. `records` is the answer of `lookup-dns` for these types on a good day.
+domains:
+  # The website of Suco is on GitHub Pages.
+  - domain: aiconsultancy.github.io
+    types: [A, AAAA]
+    records:
+      - type: A
+        values:
+          - 185.199.108.153
+          - 185.199.109.153
+          - 185.199.110.153
+          - 185.199.111.153
+        more: false
+      - type: AAAA
+        values:
+          - 2606:50c0:8000::153
+          - 2606:50c0:8001::153
+          - 2606:50c0:8002::153
+          - 2606:50c0:8003::153
+        more: false

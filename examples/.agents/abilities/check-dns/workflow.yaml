@@ -1,0 +1,33 @@
+description: >-
+  Does the DNS still say what `config/dns.yaml` of this project says? For each domain where it does not,
+  it gives what should be there and what is there. If no server gave an answer, `found` has a `problem`
+  that says so. It changes nothing.
+input: {}
+steps:
+  - id: file
+    run: validate-config
+    with:
+      path: config/dns.yaml
+      jsonSchema: { type: object, required: [domains] }
+  - id: changed
+    each: { $from: file.config.domains }
+    as: wanted
+    atOnce: 4
+    steps:
+      - id: dns
+        run: lookup-dns
+        with:
+          domain: { $from: wanted.domain }
+          types: { $from: wanted.types }
+      - id: difference
+        match: { $from: dns.records }
+        cases:
+          - matches: { $not: { $from: wanted.records } }
+            output:
+              domain: { $from: wanted.domain }
+              wanted: { $from: wanted.records }
+              found: { $from: dns.records }
+        else: skip
+    output: { $from: difference }
+output:
+  changed: { $from: changed }
