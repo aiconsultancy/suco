@@ -44,6 +44,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [GitHub](github.md): Ensure issues and wait for pull request checks.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
+- [Hetzner Cloud](hetzner.md): List, create and delete servers.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
 - [launchd](launchd.md): Start programs at set times on a Mac, and see if they work.
 - [Let's Encrypt](letsencrypt.md): Get and renew TLS certificates.
