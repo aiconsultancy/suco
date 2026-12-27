@@ -4,6 +4,7 @@ import { Effect, Fiber, Schema, Tracer } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
 } from "effect/http";
@@ -81,6 +82,20 @@ test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
     { _tag: "RequestFailed", reason: "HTTP 404" },
   ],
   [
+    "a time that is up between the servers",
+    "write",
+    [[408]],
+    1,
+    { _tag: "RequestUncertain", status: 408 },
+  ],
+  [
+    "an answer without an end",
+    "read",
+    [[200, "x".repeat(11_000_000)]],
+    1,
+    { _tag: "RequestFailed", reason: "The answer is larger than 10 MB" },
+  ],
+  [
     "a mistake of the service",
     "write",
     [[500]],
@@ -139,7 +154,7 @@ test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
       expect<unknown>(result).toMatchObject(expected);
       expect(asked).toHaveLength(times);
       expect(Bun.inspect([result, spans])).not.toContain(KEY);
-      expect(spans.join()).not.toContain("http");
+      expect(spans).toEqual([]);
     }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer)),
   ),
 );
@@ -208,3 +223,26 @@ test.each([
     ),
   ),
 );
+
+test("a request that cannot be written was not sent", () =>
+  run(
+    Effect.gen(function* () {
+      const write = yield* makeWrite;
+      expect(
+        yield* Effect.flip(
+          write(post("https://api.example.com"), Schema.String),
+        ),
+      ).toMatchObject({ _tag: "RequestFailed" });
+    }).pipe(
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make((request) =>
+          Effect.fail(
+            new HttpClientError.HttpClientError({
+              reason: new HttpClientError.EncodeError({ request }),
+            }),
+          ),
+        ),
+      ),
+    ),
+  ));

@@ -1,9 +1,11 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-import { Effect, identity, Schedule, Schema } from "effect";
+import { ByteSize, Effect, identity, Schedule, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
+  type HttpClientError,
   type HttpClientRequest,
+  type HttpClientResponse,
 } from "effect/http";
 
 const Why = Schema.Struct({
@@ -37,6 +39,23 @@ const isNotSent = Schema.is(
   }),
 );
 
+/** Of an answer. A server can send without an end. */
+const MOST = ByteSize.megabytes(10);
+class TooLarge extends Schema.TaggedError<TooLarge>()("TooLarge", {}) {}
+
+const textOf = ({ stream }: HttpClientResponse.HttpClientResponse) =>
+  stream.pipe(
+    Stream.limitBytes<HttpClientError.HttpClientError | TooLarge, never>(
+      MOST,
+      () => Stream.fail(TooLarge.make()),
+    ),
+    Stream.decodeText,
+    Stream.mkString,
+    Effect.catchReason("HttpClientError", "EmptyBodyError", () =>
+      Effect.succeed(""),
+    ),
+  );
+
 const makeSend = <E>(
   prepare: (http: HttpClient.HttpClient) => HttpClient.HttpClient,
   uncertain: (why: Why) => E,
@@ -52,8 +71,14 @@ const makeSend = <E>(
       // The rest of the address can have a key.
       const host = URL.parse(request.url)?.host ?? "no valid address";
       const { status, headers, text } = yield* client.execute(request).pipe(
-        Effect.flatMap(({ status, headers, text }) =>
-          Effect.map(text, (all) => ({ status, headers, text: all })),
+        Effect.flatMap((response) =>
+          textOf(response).pipe(
+            Effect.map((text) => ({
+              status: response.status,
+              headers: response.headers,
+              text,
+            })),
+          ),
         ),
         Effect.provideService(FetchHttpClient.RequestInit, {
           redirect: "manual",
@@ -63,9 +88,15 @@ const makeSend = <E>(
         Effect.catchTags({
           TimeoutError: () =>
             Effect.fail(uncertain({ host, reason: `No answer in ${TIMEOUT}` })),
+          TooLarge: () =>
+            Effect.fail(
+              uncertain({ host, reason: "The answer is larger than 10 MB" }),
+            ),
           HttpClientError: ({ reason: { _tag, cause } }) =>
             Effect.fail(
-              _tag === "InvalidUrlError" || isNotSent(cause)
+              _tag === "InvalidUrlError" ||
+                _tag === "EncodeError" ||
+                isNotSent(cause)
                 ? failed({ host, reason: "No connection" })
                 : uncertain({ host, reason: "The connection was lost" }),
             ),
@@ -91,8 +122,10 @@ const makeSend = <E>(
       ]
         .filter(Boolean)
         .join(": ");
+      // A server in between gives 408 also if the service is at work.
+      const isRefused = status >= 400 && status < 500 && status !== 408;
       return yield* Effect.fail(
-        (status >= 400 && status < 500 ? failed : uncertain)({
+        (isRefused ? failed : uncertain)({
           host,
           status,
           reason,
