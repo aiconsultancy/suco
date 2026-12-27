@@ -10,7 +10,6 @@ const AROUND = /^(?:aside|banner|complementary|contentinfo|footer|header)$/u;
 const HIDDEN = /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)/iu;
 const LANGUAGE =
   /(?:^|\s)(?:lang(?:uage)?-|brush:\s*|(?:mw-)?highlight-(?:source-|text-|lang-)?)(?!none|default)([\w+#]+)/u;
-const BASE = /<base\s[^<>]*?href\s*=\s*["']?([^"'\s>]+)/iu;
 const ASKS_FOR_SCRIPTS =
   /\b(?:enable|needs?|requires?|turn on)\b.{0,40}\bjavascript|\bjavascript\b.{0,40}\b(?:disabled|enabled?|required)\b/isu;
 /** Real pages have at most 40 elements in each other. More would take too long. */
@@ -29,7 +28,7 @@ interface Page {
 }
 
 /** Markdown has the same names for characters as HTML. */
-const decode = (text: string) =>
+export const decode = (text: string) =>
   text.replaceAll(/&(?:#\d+|#x[\da-f]+|[a-z][\da-z]*);/giu, (name) =>
     Bun.markdown.render(name),
   );
@@ -37,7 +36,7 @@ const decode = (text: string) =>
 /** What would start HTML, code or a link in Markdown. The next text can go on with the end of this one. */
 const SIGNS = /`|\](?=\()|<(?=[a-z/!?]|$)/giu;
 const SIGNS_IN_LABEL = /[`[\]]|<(?=[a-z/!?]|$)/giu;
-const inText = (text: string, isLabel: boolean) =>
+export const inText = (text: string, isLabel: boolean) =>
   text
     .replaceAll(/\s+/gu, " ")
     .replaceAll(/(?<!\\)\\+(?=[`<[\]]| ?$)/gu, "$&$&")
@@ -306,10 +305,25 @@ const add = (to: Open, [text, before = 0, after = before]: Piece) => {
   to.after = after;
 };
 
+/** The addresses in these elements. What is in a comment or a script is no element. */
+export const hrefsOf = (html: string, selector: string) => {
+  const found: Array<string> = [];
+  new HTMLRewriter()
+    .on(selector, {
+      element(one) {
+        found.push(decode(one.getAttribute("href") ?? ""));
+      },
+    })
+    .transform(html);
+  return found;
+};
+/** What the addresses in a page start from. */
+export const baseOf = (html: string, address: string) =>
+  URL.parse(hrefsOf(html, "base[href]")[0] ?? "", address)?.href ?? address;
+
 /** The main content of a page as Markdown, or all of it. Suco runs no scripts, so `noscript` is in it. */
 export const toMarkdown = (html: string, address: string, all = false) => {
-  const base = URL.parse(BASE.exec(html)?.[1] ?? "", address)?.href ?? address;
-  const page = { address, base, left: MOST };
+  const page = { address, base: baseOf(html, address), left: MOST };
   const mains: Array<string> = [];
   const root = new Open();
   const opened = [root];

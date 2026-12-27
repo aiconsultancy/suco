@@ -60,11 +60,12 @@ const textOf = (bytes: Uint8Array, type: string) => {
 /** Make a function that gets a text from a public address. It follows redirects and sends no cookie. */
 export const makeGetText = Effect.map(HttpClient.HttpClient, (http) =>
   Effect.fnUntraced(
-    function* (address: string, accept: string) {
+    /** `start` is what the caller gave, if a page gave the address. */
+    function* (address: string, accept: string, start = address) {
       const client = http.pipe(
         // Before each request, so also after a redirect.
         HttpClient.transform((answer, { url }) =>
-          Effect.andThen(check(url, address), answer),
+          Effect.andThen(check(url, start), answer),
         ),
         HttpClient.followRedirects(MOST_REDIRECTS),
         HttpClient.withScope,
