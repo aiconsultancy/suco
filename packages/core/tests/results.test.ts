@@ -1,16 +1,24 @@
 import { expect, test } from "bun:test";
 import {
   ConfigProvider,
+  Deferred,
   Effect,
+  Fiber,
   Layer,
   Option,
   Predicate,
+  Ref,
   Schema,
 } from "effect";
+import { TestClock } from "effect/testing";
 import { ReadResults, ReadResultsImplementation } from "suco/history";
 import { Ability } from "../src/ability/index.ts";
 import { RunLog } from "../src/runs/index.ts";
-import { AbilityStates, memoryStatesLayer } from "../src/state/index.ts";
+import {
+  AbilityStates,
+  memoryStatesLayer,
+  optimisticSlot,
+} from "../src/state/index.ts";
 
 const TIME = "2026-12-24T07:00:00.000Z";
 
@@ -134,4 +142,56 @@ test("non-JSON output and corrupt result slots do not fail the ability", () =>
         ),
       );
     }),
+  ));
+
+test("a change that others always outrun ends after 100 tries, in one place", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const places = yield* Ref.make(0);
+      const tries = yield* Ref.make(0);
+      const { modify } = optimisticSlot(
+        "busy",
+        Ref.update(places, (n) => n + 1).pipe(
+          Effect.as({
+            read: Effect.succeed({ text: Option.none() }),
+            swap: () => Ref.update(tries, (n) => n + 1).pipe(Effect.as(false)),
+          }),
+        ),
+      );
+      const change = yield* modify(() =>
+        Effect.succeed([undefined, Option.some(1)] as const),
+      ).pipe(Effect.flip, Effect.forkChild({ startImmediately: true }));
+      yield* TestClock.adjust("3 seconds");
+      expect(yield* Fiber.join(change)).toMatchObject({
+        _tag: "StateUnavailable",
+        ability: "busy",
+        reason: "Too many other calls change it at this time",
+      });
+      expect(yield* Ref.get(tries)).toBe(100);
+      expect(yield* Ref.get(places)).toBe(1);
+    }).pipe(Effect.provide(TestClock.layer())),
+  ));
+
+test("a slow change in memory stops no other one, and none is lost", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const { slot } = yield* AbilityStates;
+      const go = yield* Deferred.make<void>();
+      const addOne = (ability: string, wait: Effect.Effect<void>) =>
+        slot(ability, "project").modify((stored) => {
+          const next = Number(Option.getOrElse(stored, () => 0)) + 1;
+          return Effect.as(wait, [next, Option.some(next)] as const);
+        });
+      const slow = yield* Effect.forEach(
+        ["a", "a", "a"],
+        (ability) => addOne(ability, Deferred.await(go)),
+        { concurrency: "unbounded" },
+      ).pipe(Effect.forkChild({ startImmediately: true }));
+      expect(yield* addOne("b", Effect.void)).toBe(1);
+      expect(yield* addOne("a", Effect.void)).toBe(1);
+      yield* Deferred.succeed(go, undefined);
+      const totals = yield* Fiber.join(slow);
+      expect(totals.toSorted((a, b) => a - b)).toEqual([2, 3, 4]);
+      expect(yield* slot("a", "project").read).toEqual(Option.some(4));
+    }).pipe(Effect.provide(memoryStatesLayer)),
   ));

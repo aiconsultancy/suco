@@ -47,8 +47,15 @@ export const CountCallsImplementation = CountCalls.implement(
 );
 ```
 
-`state.modify` locks the file, so do the slow work first, and call `modify` last. If Suco cannot read or
-write the state, the ability fails with `StateUnavailable`.
+**`state.modify` can run your function again, so do nothing else in it.** Nothing locks the state while an ability works. If
+another call changes it in the meantime, Suco calls your function again with the new state. Only this function runs again, not
+the ability. Do the slow work first, and call `modify` last.
+
+Make the new state from the one that your function gets, and not from an earlier `state.get`. Only then no change of another
+call is lost.
+
+If Suco cannot read or write the state, or if others change it 100 times in between, the ability fails with
+`StateUnavailable`.
 
 State is plain text in the file `state.sqlite`, in the folder that
 [`SUCO_DATA`](history.md#where-suco-keeps-the-history) sets. Only your user can read the file. Do not put

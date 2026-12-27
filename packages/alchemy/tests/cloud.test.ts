@@ -244,7 +244,7 @@ test("sqlHistory handles partial chunk failure, column transforms, and unwritabl
     }),
   ));
 
-test("sqlState serializes concurrent writes, clears, and bounds CAS retries", () =>
+test("sqlState serializes concurrent writes, and clears only what it has read", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const { slot } = yield* AbilityStates;
@@ -272,29 +272,22 @@ test("sqlState serializes concurrent writes, clears, and bounds CAS retries", ()
       expect(yield* countRows("suco_state")).toBe(1);
       expect(yield* count({})).toEqual({ total: 1 });
 
+      // It does not remove what it has not read.
       const sql = yield* SqlClient;
       const tries = yield* Ref.make(0);
-      const error = yield* slot("busy", "project")
-        .modify(() =>
-          Ref.updateAndGet(tries, (n) => n + 1).pipe(
-            Effect.tap(
-              (now) =>
-                sql`INSERT INTO suco_state ${sql.insert({ scope: "project", ability: "busy", value: String(now) })}
-                  ON CONFLICT (scope, ability) DO UPDATE SET value = excluded.value`,
-            ),
-            Effect.orDie,
-            Effect.map(
-              (now) =>
-                [now, Schema.decodeOption(Schema.Unknown)(-now)] as const,
-            ),
+      yield* modify(() =>
+        Ref.updateAndGet(tries, (n) => n + 1).pipe(
+          Effect.tap((n) =>
+            n === 1
+              ? sql`UPDATE suco_state SET value = '7' WHERE ability = 'shared'`
+              : Effect.void,
           ),
-        )
-        .pipe(Effect.flip);
-      expect(error).toMatchObject({
-        _tag: "StateUnavailable",
-        reason: "Too many other calls change it at this time",
-      });
-      expect(yield* Ref.get(tries)).toBe(20);
+          Effect.orDie,
+          Effect.as([undefined, Option.none()] as const),
+        ),
+      );
+      expect(yield* Ref.get(tries)).toBe(2);
+      expect(yield* countRows("suco_state")).toBe(1);
     }).pipe(
       Effect.provide(
         CountImplementation.layer.pipe(
