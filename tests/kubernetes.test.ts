@@ -57,6 +57,7 @@ case "$1" in
     cat logs ;;
   scale)
     [ "$4" = --resource-version=17 ] || exit 23
+    [ ! -f crash ] || kill -KILL $$
     [ ! -f change-error ] || error change-error
     touch changed
     echo "$2 scaled" ;;
@@ -95,13 +96,17 @@ const put = (name: string, text: string) =>
 const fixture = (name: string, value: unknown) =>
   put(name, JSON.stringify(value));
 const calls = () => readFileSync(join(cwd, "calls"), "utf8");
-const run = (ability: string, input: Readonly<Record<string, unknown>>) => {
+const run = (
+  ability: string,
+  input: Readonly<Record<string, unknown>>,
+  path = `${home}:${process.env["PATH"] ?? ""}`,
+) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(
     [process.execPath, MAIN, "run", ability, "--input", "-"],
     {
       cwd,
       env: {
-        PATH: `${home}:${process.env["PATH"] ?? ""}`,
+        PATH: path,
         HOME: home,
         SUCO_DATA: "memory",
       },
@@ -565,6 +570,19 @@ test("a transport error during a change does not claim nothing happened", () => 
   fixture("workload", workload("Deployment", 1));
   put("change-error", `Unable to connect to the server: ${PRIVATE}`);
   fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesUncertain");
+});
+
+test("a crash of kubectl during a change does not claim nothing happened", () => {
+  fixture("workload", workload("Deployment", 1));
+  put("crash", "");
+  const text = fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesUncertain");
+  expect(text).toContain("Stopped by SIGKILL");
+});
+
+test("without kubectl, nothing has changed", () => {
+  const { text } = run(SCALE, { ...WEB, replicas: 2 }, join(home, "none"));
+  expect(text).toContain('"_tag": "KubernetesFailed"');
+  expect(text).toContain("Could not run kubectl. Check PATH.");
 });
 
 test("restart verifies native rollouts for all three supported kinds", () => {

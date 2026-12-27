@@ -26,7 +26,12 @@ const makeKubectl = <E>(uncertain: (reason: string) => E) =>
           [`--context=${context}`, `--namespace=${namespace}`, ...args],
           { env: { KUBECTL_KUBERC: "false" } },
         ).pipe(
-          Effect.mapError(() => failed("Could not run kubectl. Check PATH.")),
+          // After a crash, it can have happened.
+          Effect.mapError(({ reason }) =>
+            reason.startsWith("NotFound")
+              ? failed("Could not run kubectl. Check PATH.")
+              : uncertain(reason),
+          ),
           Effect.timeoutOrElse({
             duration: `${seconds} seconds`,
             orElse: () =>
