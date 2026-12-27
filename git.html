@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Git · Suco</title>
-    <meta name="description" content="Find uncommitted work and merged branches, and compare command output." />
+    <meta name="description" content="Find uncommitted work and merged branches, run pre-commit checks, and compare command output." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -163,6 +163,36 @@ example <code>[&quot;bun&quot;,&quot;install&quot;]</code> or <code>[&quot;git&q
 <li>It does not work in a clone with <code>--filter</code> that does not have the old files, or if a shallow clone does not have the commit.</li>
 <li>It needs <code>sh</code>. Colours are taken out, and there is no terminal and no input.</li>
 </ul>
+<h2 id="check-before-you-commit">Check before you commit<a class="anchor" href="#check-before-you-commit" aria-label="Link to this part">#</a></h2>
+<p><code>run-pre-commit-checks</code> says if a commit would pass the pre-commit checks, and commits nothing. Stage your files first:</p>
+<div class="code"><pre><code><span class="word">suco</span> run run-pre-commit-checks --input <span class="text">'{&quot;folder&quot;:&quot;.&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong><code>passed</code></strong> is true only if all passed, and no file was changed or staged. If a formatter changed one, look at it, stage it, and run this
+again, because the checks before it saw the old text. A tool can also stage its changes itself, as in a commit.</li>
+<li><strong><code>checks</code></strong> has the time of each check, and the output of those that failed. For lefthook and for a Git hook it is one check
+with the whole text, in which lefthook gives the time of each job. An output has at most its last 3000 characters.</li>
+<li><strong><code>changedFiles</code></strong> also has a file that a check only staged, or that you or your editor changed during the run.</li>
+<li><code>allFiles</code> checks each file in Git, and not only what is staged. A Git hook cannot do this.</li>
+<li><code>timeoutSeconds</code> is for all checks together. The default is 180. The first run of prek or pre-commit can need more, because it
+installs the checks.</li>
+</ul>
+<p>It takes the first of these that your repository has a file for, and that is installed: <code>prek</code>, <code>pre-commit</code>, <code>lefthook</code>, and then
+the pre-commit hook of Git, such as of husky. That needs Git 2.36. If nothing is staged, the tool has no check for a commit, or the
+time is over, you get the error <code>ChecksNotRun</code>. If no check is for your files, each is <code>skipped</code>, and <code>passed</code> is true, because the
+commit passes too.</p>
+<p><strong>During the run, prek and pre-commit take changes that are not staged out of your files.</strong> If the time is over or you break the
+call off, they put them back, which can take 15 seconds. If a file is not as before after the time limit, the error names it, and
+the <code>git apply</code> that brings your changes back. If Suco or the tool was stopped by force, look for the patch in
+<code>~/.cache/prek/patches</code> or <code>~/.cache/pre-commit</code>.</p>
+<p><strong>The checks are programs of the repository, and run with your rights</strong>, also if nobody installed them as a hook yet. In a
+repository that you do not know, read its configuration first.</p>
+<h3 id="make-the-checks-faster">Make the checks faster<a class="anchor" href="#make-the-checks-faster" aria-label="Link to this part">#</a></h3>
+<ul>
+<li><strong>Use <a href="https://prek.j178.dev">prek</a> in place of pre-commit.</strong> It reads the same file, and this ability takes it if it is installed.</li>
+<li><strong>Let slow checks run at the same time.</strong> In prek, give them the same <code>priority</code>. In lefthook, set <code>parallel: true</code>.</li>
+<li>Look at <code>seconds</code>: a check that needs most of the time is often better in the checks of a pull request.</li>
+</ul>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="docker.html"><span>Previous</span>Docker</a><a rel="next" href="github.html"><span>Next</span>GitHub</a></nav>
@@ -177,7 +207,7 @@ example <code>[&quot;bun&quot;,&quot;install&quot;]</code> or <code>[&quot;git&q
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-what-would-be-lost">Find what would be lost</a></li><li><a href="#find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch</a></li><li><a href="#show-what-is-different-before-and-after">Show what is different, before and after</a></li><li><a class="deep" href="#what-the-older-copy-has">What the older copy has</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-what-would-be-lost">Find what would be lost</a></li><li><a href="#find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch</a></li><li><a href="#show-what-is-different-before-and-after">Show what is different, before and after</a></li><li><a class="deep" href="#what-the-older-copy-has">What the older copy has</a></li><li><a href="#check-before-you-commit">Check before you commit</a></li><li><a class="deep" href="#make-the-checks-faster">Make the checks faster</a></li></ul></nav>
     </div>
   </body>
 </html>
