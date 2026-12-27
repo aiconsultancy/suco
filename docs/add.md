@@ -17,6 +17,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | Name             | What you get                                                                 |
 | ---------------- | ---------------------------------------------------------------------------- |
 | `aws`            | [Find workloads, read log errors and compare costs](aws.md)                  |
+| `browser`        | [Read a web page in a real browser, with errors and pictures](browser.md)    |
 | `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`  | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
 | `databases`      | [Inspect SQL schemas, read data and explain queries](databases.md)           |

@@ -18,7 +18,7 @@ export class CompareAwsCosts extends Ability("compare-aws-costs", {
     region: Literal("all"),
     thisMonth: Period.annotate({
       description:
-        "Until two days ago, because the costs of a day come late. On the first two days of a month, this is the month before",
+        "Until two days ago, because the costs of a day come late, or earlier if the month before was shorter. On the first two days of a month, this is the month before",
     }),
     lastMonth: Period,
     services: Array(

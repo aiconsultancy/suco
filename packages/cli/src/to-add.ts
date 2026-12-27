@@ -4,6 +4,7 @@
  */
 export const TO_ADD: ReadonlyArray<string> = [
   "aws",
+  "browser",
   "cloudflare",
   "coding-agents",
   "databases",

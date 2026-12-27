@@ -48,8 +48,8 @@ suco run read-aws-log-errors --input \
   '{"profile":"staging","region":"eu-west-1","logGroup":"/aws/lambda/orders","minutes":30}'
 ```
 
-- You get at most 25 errors, newest first. If `more` is true, use the last event's `time` as `to` to read older events.
-  The cutoff is inclusive, so events at that time can repeat but are not skipped. `to` defaults to now.
+- You get at most 25 errors, and the newest comes first. If `more` is true, give the `time` of the last one as `to` to read
+  older ones. Some come again then, and none is lost. If all 25 have the same time, you cannot go on from there.
 - **An error is a line with a word such as `ERROR`, `Exception` or `timed out`.** So an empty list does not say that all is
   well. For other lines, give a `pattern` in the
   [syntax of CloudWatch](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/FilterAndPatternSyntax.html), such as
@@ -68,7 +68,8 @@ suco run compare-aws-costs --input '{"profile":"staging"}'
 - It compares this month with the same days of last month, and the largest change comes first. The amounts are in US dollars,
   rounded to cents.
 - The costs of a day come late, so it leaves out the last two days. On the first two days of a month, it compares the two
-  months before.
+  months before. Both times have the same number of days, so after a shorter month, a few more days are missing. `to` says
+  where it ends.
 - The costs cover all regions in the account of your profile. They include credits and refunds, so a service can cost 0 or
   less. AWS can change this month's estimates until the bill is there.
 - **AWS takes 0.01 US dollars for each request**, so the ability has the effect `writes`. One call needs one request, and

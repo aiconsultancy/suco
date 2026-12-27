@@ -28,7 +28,7 @@ export class ReadAwsLogErrors extends Ability("read-aws-log-errors", {
       Schema.DateTimeUtcFromString.pipe(
         Schema.annotateEncoded({
           description:
-            "Inclusive. Default: now. Reuse the last event's time to continue; some events may repeat, but none are skipped.",
+            "This moment is in it. Default: now. To go on, give the time of the last event: some events come again, and none is lost. If all that you got have this one time, you cannot go on",
         }),
       ),
     ),

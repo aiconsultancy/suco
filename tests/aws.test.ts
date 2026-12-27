@@ -217,8 +217,7 @@ test("the logs contract explains the older results and inclusive continuation", 
   expect(shown).toContain(
     "older events between `from` and the last event returned",
   );
-  expect(shown).toContain("Inclusive");
-  expect(shown).toContain("some events may repeat, but none are skipped");
+  expect(shown).toContain("some events come again, and none is lost");
 });
 
 test("a text of the input cannot be a flag, a file or an address", () => {
