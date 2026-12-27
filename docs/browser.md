@@ -30,8 +30,9 @@ suco run read-browser-page --input '{"url":"http://localhost:3000","widths":[128
   page, so it also has text that is there with `opacity: 0`, and all options of a list. It does not have what somebody
   typed into a form, or the text of a web component that is closed for scripts.
 - **A PDF, a picture, a sound or a video is an error**, because it has no text that this can read.
-- **`frames`** has the parts that come from another website, such as a video. Their text and their errors are not in the
-  answer. Open their address to read them. You get at most 50 of them, and `more` is `true` if there were more.
+- **`frames`** has the parts that come from another website, such as a video. Their text is not in the answer, and only some
+  of their errors are in `log`. Open their address to read them. You get at most 50 of them, and `more` is `true` if there
+  were more.
 - **If the page asks something in a dialog**, such as "Are you sure?", the answer is no.
 
 ### When a page is ready

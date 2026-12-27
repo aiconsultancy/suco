@@ -6,6 +6,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "browser",
   "cloudflare",
   "coding-agents",
+  "databases",
   "digitalocean",
   "docker",
   "git",
