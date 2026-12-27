@@ -26,7 +26,7 @@ export type AbilitySecrets<Declared extends SecretDeclarations> = {
 /** The secret, or none if the user did not set it. It fails if Suco cannot read what is set. */
 export const ifSet = (
   secret: Effect.Effect<Redacted.Redacted, SecretMissing>,
-): Effect.Effect<Option.Option<Redacted.Redacted>, SecretMissing> =>
+) =>
   Effect.asSome(secret).pipe(
     Effect.catchIf(
       ({ isSet }) => !isSet,
@@ -78,22 +78,16 @@ const readSecret = Effect.fnUntraced(function* (
   secret: string,
   description: string,
 ) {
-  const unreadable = (reason: string) =>
-    SecretMissing.make({
-      secret,
-      isSet: true,
-      reason: `${secret} cannot be read${reason}`,
-    });
+  const missing = (isSet: boolean, reason: string) =>
+    SecretMissing.make({ secret, isSet, reason });
   const given = yield* Config.Redacted(secret).pipe(
     Config.option,
-    Effect.mapError(({ message }) => unreadable(`: ${message}`)),
+    Effect.mapError(({ message }) =>
+      missing(true, `${secret} cannot be read: ${message}`),
+    ),
     Effect.flatMap((value) =>
       Effect.fromOption(value, () =>
-        SecretMissing.make({
-          secret,
-          isSet: false,
-          reason: `${secret} is not set. It is ${description}`,
-        }),
+        missing(false, `${secret} is not set. It is ${description}`),
       ),
     ),
     Effect.result,
@@ -106,7 +100,10 @@ const readSecret = Effect.fnUntraced(function* (
       find(address).pipe(
         Option.map(({ read, known: seen }): DeclaredSecret => ({
           use: Effect.mapError(read, ({ reason }) =>
-            unreadable(` from ${address}: ${reason}`),
+            missing(
+              true,
+              `${secret} cannot be read from ${address}: ${reason}`,
+            ),
           ),
           known: seen,
         })),
