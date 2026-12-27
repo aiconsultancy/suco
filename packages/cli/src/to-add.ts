@@ -28,6 +28,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "pdf",
   "prometheus",
   "proxmox",
+  "sentry",
   "ssh",
   "system",
   "tailscale",

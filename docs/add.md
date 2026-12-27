@@ -41,6 +41,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `pdf`            | [Read text, render page images, and combine or rotate PDFs](pdf.md)          |
 | `prometheus`     | [Ask for values, and see what is down and which alerts fire](prometheus.md)  |
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
+| `sentry`         | [Find errors, inspect events and update issues](sentry.md)                   |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `system`         | [See how full and how busy computers are](system.md)                         |
 | `tailscale`      | [List devices, check a connection and read settings](tailscale.md)           |
