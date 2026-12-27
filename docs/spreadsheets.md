@@ -6,7 +6,7 @@ Suco does not have these abilities built in. Add them first:
 suco add spreadsheets
 ```
 
-Two abilities read `.xlsx` and `.xlsm` files on this computer. They change no file, and need no other program:
+Two abilities read `.xlsx`, `.xlsm`, `.csv` and `.tsv` files on this computer. They change no file, and need no other program:
 
 | Ability             | What it does                                                                  |
 | ------------------- | ----------------------------------------------------------------------------- |
@@ -67,9 +67,40 @@ suco run query-spreadsheet --input '{"files":[{"file":"orders.xlsx"}],"sql":"SEL
 before the sum. And `Paid > 100` is true for a text. Both give no error. The `notes` in the answer say if a column has
 one, and an agent must tell you about them.
 
+## Numbers and dates in a CSV
+
+A CSV has only texts. Suco makes a number or a date of one only if there is one way to read it:
+
+| The column has             | What it is                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `1.234,56`, `12.50`        | Numbers                                                                                 |
+| `1,234`                    | **Not sure.** Set `decimal` to `.` if this is more than a thousand, or to `,`           |
+| `25/10/2026`, `2026-10-05` | Dates                                                                                   |
+| `05.10.2026`               | A date in October, because with dots the day is first. With `dates` `mdy`, it is in May |
+| `05/10/2026`               | **Not sure.** Set `dates` to `dmy` or `mdy`                                             |
+| `01067`, `80331`           | Text, because of the zero in front. So is a number with 16 digits or more               |
+| `€ 5.00`, `25%`, `5/10/26` | Text, and `notes` says it                                                               |
+
+If Suco is not sure, the column stays text, and `notes` says why. The row with the names, and what is above it, does not count. If it is
+not row 1, give `header`. A query of this table fails until you say it, also if it does not use the column:
+
+```sh
+suco run query-spreadsheet --input '{"files":[{"file":"paid.csv","decimal":".","dates":"dmy"}],"sql":"SELECT SUM(Paid) FROM paid"}'
+```
+
+What does not fit then, such as `12.50` with `,`, stays a text. A sum of it fails, and `notes` says it.
+
+A CSV is one table with the name of its file. Suco finds the separator itself (tab, `;`, `|` or `,`), and reads UTF-8 and UTF-16. A file
+with something else is taken for Windows-1252.
+
+**A comma can also be a part of a number or a text.** If the row with the names has no comma, or one with a space after it as in
+`Paid, EUR`, but a row below has one, a query fails until you set `separator`. Without names (`"header":0`), the same is true if
+the first row has no comma, or if each row can be one number, such as `1,23`. For a file with only one column, write `;`. If there
+is only a title above the names, give `header`.
+
 ## Limits
 
-- **All work together has two minutes.** A workbook with a million rows took 8 seconds.
+- **All work together has two minutes.** A workbook with a million rows took 8 seconds, and a CSV of 136 MB took 20.
 - A file can have 500 MB, and each part of an `.xlsx` 1 GB after it is unpacked. Then there is an error, and no part of an answer.
 - Suco reads the first 1000 columns of a sheet, up to `ALL`. If a row has more, `notes` says it.
 - An old `.xls`, an `.ods` and a file with a password give an error that says what to do.

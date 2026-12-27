@@ -754,6 +754,262 @@ test("a query without an end is stopped", async () => {
   );
 });
 
+/** What the second row of a CSV has, and why Suco is not sure of the others. */
+const expectRow = async (
+  content: string,
+  expected: ReadonlyArray<unknown>,
+  more: object = {},
+  unsure: ReadonlyArray<string> = [],
+) => {
+  expect(await read(put("one.csv", content), more)).toMatchObject({
+    tables: [
+      {
+        first: { 1: { cells: expected } },
+        notes: unsure.length > 0 ? unsure : expect.anything(),
+      },
+    ],
+  });
+};
+
+test("a CSV has a number or a date only if there is one way to read it", async () => {
+  await expectRow(
+    `a;b;c;d;e;f;g;h
+1.234,56;31.10.2026;007;1234567890123456;-1.234.567;12,50;1,5;5
+7;;8;5;2;6;x;9`,
+    [
+      1234.56,
+      "2026-10-31",
+      "007",
+      "1234567890123456",
+      -1_234_567,
+      12.5,
+      1.5,
+      5,
+    ],
+  );
+  await expectRow(
+    `a|b|c|d|e|f|g|h
+1,234.5|10/25/2026|0.1250|1e+3|1,234,567|2026/10/05|12E5|2026-10-06T9:05
+5||1.5|2|3||25%|`,
+    [
+      1234.5,
+      "2026-10-25",
+      0.125,
+      1000,
+      1_234_567,
+      "2026-10-05",
+      "12E5",
+      "2026-10-06 09:05",
+    ],
+  );
+  // One code makes all of them codes.
+  const codes = put("codes.csv", 'Zip\n01067\n80331\n"1,234"\n');
+  expect(await ask("SELECT Zip FROM codes", codes)).toEqual(
+    rows(["01067"], ["80331"], ["1,234"]),
+  );
+});
+
+test("if a CSV can mean two things, a query fails until somebody says which", async () => {
+  const doubt = `Paid,Date\n" 1,234",05/10/2026\n"12,345",6/1/26\n"5",2026-10-32`;
+  await expectRow(doubt, [" 1,234", "05/10/2026"], {}, [
+    'A2 1,234 is 1234 with `decimal` ".", or 1.234 with ","',
+    'B2 05/10/2026 is 2026-10-05 with `dates` "dmy", or 2026-05-10 with "mdy"',
+    expect.anything(),
+    expect.anything(),
+  ]);
+  await expectRow(doubt, [1234, "2026-05-10"], { decimal: ".", dates: "mdy" });
+  await expectRow(doubt, [1.234, "2026-10-05"], { decimal: ",", dates: "dmy" });
+  const other = put("other.csv", "Paid\n5\n");
+  expect(
+    await ask("SELECT COUNT(*) FROM one, other", other, "one.csv"),
+  ).toMatchObject(failure("or ask the user: one.csv: A2 1,234 is 1234 with"));
+  expect(await ask("SELECT Paid FROM other", other, "one.csv")).toEqual(
+    rows([5]),
+  );
+  expect(
+    await ask("SELECT Date FROM one", {
+      file: "one.csv",
+      decimal: ".",
+      dates: "dmy",
+    }),
+  ).toMatchObject({
+    // A year with two digits and the 32nd are no dates here.
+    rows: [["2026-10-05"], ["6/1/26"], ["2026-10-32"]],
+    tables: [{ notes: [expect.stringContaining("Date is mostly ")] }],
+  });
+  // What does not fit stays a text, so a sum fails.
+  const file = {
+    file: put("wrong.csv", 'Paid\n"1,234"\n12.50\n'),
+    decimal: ",",
+  };
+  expect(await ask("SELECT SUM(Paid) FROM wrong", file)).toMatchObject(
+    failure('This adds up the text "12.50"'),
+  );
+});
+
+test("with dots, the day is first, but the caller can say it is not", async () => {
+  const content = "Day;x\n05.10.2026;1\n";
+  await expectRow(content, ["2026-10-05", 1]);
+  await expectRow(content, ["2026-05-10", 1], { dates: "mdy" });
+});
+
+test("if a comma can also be a part of a number, a query fails until somebody says what it is", async () => {
+  const sum = "SELECT SUM(Paid) FROM comma";
+  const paidOnly = put("comma.csv", "Paid\n5\n1,23\n2,34\n");
+  for (const more of [{}, { header: 1 }]) {
+    expect(await ask(sum, { file: paidOnly, ...more })).toMatchObject(
+      failure(
+        'comma.csv: Row 3 1,23 is 2 cells with `separator` ",", or one with ";"',
+      ),
+    );
+  }
+  expect(await ask(sum, { file: paidOnly, separator: ";" })).toEqual(
+    rows([8.57]),
+  );
+  for (const [content, header] of [
+    ["1,23\n\n2,34\n", 0],
+    ["5,00 €\n6,50 €\n", 0],
+    ["5\n1,23\n", 0],
+    ["5\n1,23\n7,50 EUR\n", 0],
+    ["Name\nMüller, Hans\n", 1],
+    ["Paid, EUR\n1,23\n2,34\n", 1],
+    // There are no names, but nobody said so.
+    ["1,23\n2,34\n", 1],
+    // The names are not at the start of the file, and only the end has a comma.
+    [`Report, 2026\nPaid\n${"5\n".repeat(50_000)}1,23\n`, 2],
+  ] as const) {
+    const file = put("comma.csv", content);
+    expect(
+      await ask("SELECT COUNT(*) FROM comma", { file, header }),
+    ).toMatchObject(failure("cells with `separator`"));
+  }
+  // Here, the comma can only be a separator.
+  for (const [content, more] of [
+    ["Id,Paid\n1,23\n2,34\n", {}],
+    ["\nId,Paid\n1,57\n", {}],
+    ["Id,Paid\n1, 57\n", {}],
+    ["2026,Paid\n1,57\n", {}],
+    ["Report\nId;Paid\n1;57\n", {}],
+    ["Report\n\nId,Paid\n1,57\n", { header: 3 }],
+    ["Report\nId,Paid\n1,57\n", { separator: "," }],
+    ["x;Id\tPaid\n1;2\t57\n", { separator: "tab" }],
+  ] as const) {
+    const file = put("comma.csv", content);
+    expect(await ask(sum, { file, ...more })).toEqual(rows([57]));
+  }
+  const spaces = { file: put("comma.csv", "Id, Name\n1, Ada\n2,\n") };
+  expect(await ask("SELECT COUNT(*) FROM comma", spaces)).toEqual(rows([2]));
+  const three = { file: put("comma.csv", "1,2,3\n4,5,6\n"), header: 0 };
+  expect(await ask("SELECT SUM(B) FROM comma", three)).toEqual(rows([7]));
+});
+
+test("a doubt is an error in each form in which a name can stand", async () => {
+  const file = put('it\'s "5" `x`.csv', "Paid;x\n1,234;1\n");
+  const sure = put("sure.csv", "Paid\n5\n");
+  for (const name of [
+    '"IT\'S ""5"" `x`"',
+    '[it\'s "5" `x`]',
+    '`it\'s "5" ``x```',
+    "'it''s \"5\" `x`'",
+  ]) {
+    const sql = `SELECT SUM(a.Paid), SUM(b.Paid) FROM sure a, ${name} b`;
+    expect(await ask(sql, sure, file)).toMatchObject(
+      failure("1,234 is 1234 with"),
+    );
+    expect(await ask(sql, sure, { file, decimal: "." })).toEqual(
+      rows([5, 1234]),
+    );
+  }
+  // If Suco finds no table in the query, it can be about each one.
+  expect(await ask("SELECT 1", file)).toMatchObject(
+    failure("1,234 is 1234 with"),
+  );
+});
+
+test("the names and a title say nothing about the values below them", async () => {
+  const months = put("months.csv", "Who;01;05/10/2026;1.10\nA;5;6;7,5\n");
+  expect(
+    await ask(
+      'SELECT SUM("01"), SUM("05/10/2026"), "1.10" FROM months',
+      months,
+    ),
+  ).toEqual(rows([5, 6, 7.5]));
+  const file = put("title.csv", "Report;007;05/10/2026\nWho;Paid;01\nA;5;6\n");
+  expect(
+    await ask('SELECT Paid, "01" FROM title', { file, header: 2 }),
+  ).toEqual(rows([5, 6]));
+  const none = put("none.csv", "007;1,5\n8;2\n");
+  expect(await ask("SELECT A, B FROM none", { file: none, header: 0 })).toEqual(
+    rows(["007", 1.5], ["8", 2]),
+  );
+});
+
+test("the notes say if a whole column has numbers or dates that Suco does not read", async () => {
+  const file = put(
+    "short.csv",
+    "Day;Paid;Part;Phone;At\n05.10.26;5,00 €;25%;0171-12-34567;08:30\n",
+  );
+  const notes = ["Day", "Paid", "Part"].map((name): unknown =>
+    expect.stringContaining(`${name} has numbers or dates that are only text`),
+  );
+  expect(
+    await ask("SELECT COUNT(*) FROM short WHERE Day > '2026-10-01'", file),
+  ).toMatchObject({ rows: [[0]], tables: [{ notes }] });
+});
+
+test("a CSV can have each separator and each encoding", async () => {
+  const content = 'Name\tNote\nMüller\t"Two ""big""\nlines; 1,5"\n';
+  const note = 'Two "big"\nlines; 1,5';
+  const utf16 = Buffer.from(`\uFEFF${content}`, "utf16le");
+  const files = {
+    "tab.tsv": content,
+    "mark.csv": `\uFEFF${content}`,
+    "little.csv": utf16,
+    "big.csv": Buffer.from(utf16).swap16(),
+    "windows.csv": Buffer.from(content, "latin1"),
+    "comma.csv": content.replaceAll("\t", ",").replaceAll("\n", "\r\n"),
+    "semicolon.csv": content.replaceAll("\t", ";"),
+  };
+  for (const [name, bytes] of Object.entries(files)) {
+    const text = name === "comma.csv" ? note.replace("\n", "\r\n") : note;
+    expect(await read(put(name, bytes))).toMatchObject({
+      tables: [
+        {
+          columns: [{ name: "Name" }, { name: "Note" }],
+          last: { 1: { cells: ["Müller", text] } },
+        },
+      ],
+    });
+  }
+  const quoted = put("quoted.csv", 'Name,"a; b"\nX,"c; d"\nY,"e; f"\n');
+  expect(await ask("SELECT * FROM quoted", quoted)).toEqual(
+    rows([2, "X", "c; d"], [3, "Y", "e; f"]),
+  );
+  // Each line has one comma too.
+  const both = put("both.csv", "Last, First;Paid\nB, A;5\n");
+  expect(await ask("SELECT Paid FROM both", both)).toEqual(rows([5]));
+  // The first 64 KB are ASCII only.
+  const late = put(
+    "late.csv",
+    Buffer.from(`Name\n${"a\n".repeat(50_000)}Müller\n`, "latin1"),
+  );
+  expect(await ask("SELECT Name FROM late WHERE Name <> 'a'", late)).toEqual(
+    rows(["Müller"]),
+  );
+});
+
+test("a CSV that is none or broken is an error, and an empty one has no rows", async () => {
+  expect(await read(put("bytes.csv", "a\0b"))).toMatchObject(
+    failure("This is no .xlsx, .csv or .tsv file"),
+  );
+  expect(await read(put("quote.csv", 'a,b\n5" pipe,1'))).toMatchObject(
+    failure("Line 2: Unexpected quote"),
+  );
+  expect(await read(put("nothing.csv", ""))).toMatchObject({
+    tables: [{ table: "nothing", rows: 0 }],
+  });
+});
+
 test("as a program, it ends", async () => {
   const input = {
     files: [{ file: await paid() }],
