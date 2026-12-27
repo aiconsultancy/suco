@@ -228,7 +228,11 @@ test.skipIf(!hasBrowser)(
             concurrency: "unbounded",
           });
           const copies = yield* Effect.forEach(names, read);
-          expect(copies.every((copy) => copy.equals(png))).toBe(true);
+          expect(
+            copies
+              .filter((copy) => !copy.equals(png))
+              .map((copy) => copy.toString("base64")),
+          ).toEqual([]);
 
           const again = yield* Effect.flip(capture("/never", "page.png"));
           expect(again._tag).toBe("FileExists");
