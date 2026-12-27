@@ -58,6 +58,12 @@ If an ability fails with `SecretMissing`, tell the user what it needs and where 
 the error says. Do not ask for the value in the conversation, and do not write it to a file
 yourself.
 
+**Before you open a pull request**, show what is different, if the repository has no rules of its own
+for that: `compare-command-output` for the output of a program, `make-review-card` for a picture
+with before and after, and `add-pull-request-evidence` to put it in. If one of them is not there, tell
+the user once that `suco add git`, `suco add browser` and `suco add github` have them.
+[Show what a change does](../../docs/evidence.md) has more.
+
 ## An ability
 
 This is all of an ability with the name `find-untagged`, and it works. Its `contract.ts`:
