@@ -360,9 +360,12 @@ test("Suco changes only services that it made", () => {
   expect(read(FILE)).toBe(before);
   // On a Mac, this is usually the same file as the one of Suco.
   rmSync(join(home, FILE));
-  agent("suco.Backup", label("suco.Backup"));
-  for (const ability of [ensure, remove]) {
-    expect(ability()).toMatchObject(refused("It has another label or name"));
+  for (const name of ["suco.Backup.plist", "suco.backup.PLIST"]) {
+    write(`Library/LaunchAgents/${name}`, plist(label(LABEL)));
+    for (const ability of [ensure, remove]) {
+      expect(ability()).toMatchObject(refused("It has another label or name"));
+    }
+    rmSync(join(AGENTS, name));
   }
   expect(changes()).toEqual([]);
 }, 60_000);

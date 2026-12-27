@@ -62,7 +62,7 @@ export const makeLaunchd = Effect.gen(function* () {
     const isThere = yield* fs.exists(directory);
     const names = isThere ? yield* fs.readDirectory(directory) : [];
     return yield* Effect.forEach(
-      names.filter((name) => name.endsWith(".plist")).toSorted(),
+      names.filter((name) => /\.plist$/iu.test(name)).toSorted(),
       (name) => read(paths.join(directory, name)),
       { concurrency: 4 },
     );
