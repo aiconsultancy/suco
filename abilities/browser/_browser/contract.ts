@@ -32,7 +32,7 @@ export const Page = Struct({
   ...Read.fields,
   ready: Boolean.annotate({
     description:
-      "False if `waitFor` did not come in 15 seconds, or if the page still loaded something after 10 seconds. More can come then",
+      "False if the text to wait for did not come in 15 seconds, or if a page still loaded something after 10 seconds. More can come then",
   }),
   truncated: Boolean,
   log: Array(String).annotate({

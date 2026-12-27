@@ -15,6 +15,7 @@
 | `LOG_LEVEL`                   | The lowest level that Suco logs: `All`, `Trace`, `Debug`, `Info`, `Warn`, `Error`, `Fatal` or `None`. The default is `Warn`. With any other value, Suco does not start |
 | `CI`                          | On a build server without an agent, `suco trust` does [not ask](trust.md#when-suco-asks-you)                                                                           |
 | `GRAFANA_URL`                 | The address of your [Grafana](grafana.md)                                                                                                                              |
+| `BROWSER_PASSWORD_SITE`       | The website where a [browser](browser.md#sign-in) may fill in `BROWSER_PASSWORD`                                                                                       |
 | `CHROME_PATH`                 | The program of the browser for the [browser](browser.md) abilities                                                                                                     |
 | `HOME_ASSISTANT_URL`          | The address of your [Home Assistant](home-assistant.md)                                                                                                                |
 | `LETSENCRYPT_FOLDER`          | Where the certificates and keys of the [Let's Encrypt](letsencrypt.md) abilities are                                                                                   |

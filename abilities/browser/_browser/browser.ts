@@ -23,10 +23,10 @@ const PROGRAMS = [
 ];
 /**
  * A port would be open to each program on this computer, and a pipe is not. Two keep the browser from
- * the keychain of the user.
+ * the keychain of the user, and with the last one a script can ask for the name of an element.
  */
 const FLAGS =
-  "--headless=new --remote-debugging-pipe --no-first-run --disable-extensions --disable-background-networking --disable-component-update --disable-features=Prerender2 --hide-scrollbars --mute-audio --password-store=basic --use-mock-keychain";
+  "--headless=new --remote-debugging-pipe --no-first-run --disable-extensions --disable-background-networking --disable-component-update --disable-features=Prerender2 --hide-scrollbars --mute-audio --password-store=basic --use-mock-keychain --enable-blink-features=ComputedAccessibilityInfo";
 /** All that the browser gets of the variables of Suco. The others can have a key or the desktop in them. */
 const VARIABLES =
   "PATH LANG LC_ALL TZ TMPDIR http_proxy https_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY SystemRoot LOCALAPPDATA";
@@ -190,7 +190,8 @@ export const makeStart = Effect.gen(function* () {
         Effect.catchTag("SchemaError", ({ message }) => failed(message)),
       );
       const page = { url: "about:blank" };
-      const { targetId } = yield* ask("Target.createTarget", page, Target);
+      // On a busy computer, the browser can need long until it is there.
+      const { targetId } = yield* ask("Target.createTarget", page, Target, 30);
       const attach = { targetId, flatten: true };
       const session = yield* ask("Target.attachToTarget", attach, Session);
       // From here on, all commands are for this page.
