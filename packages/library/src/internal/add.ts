@@ -1,6 +1,7 @@
-import { Effect, FileSystem, Option, Path } from "effect";
+import { Array, Effect, FileSystem, Option, Path } from "effect";
 import { AbilitiesNotAdded, type TrustNotConfirmed } from "../errors.ts";
 import { checkOut, parseSource } from "./git.ts";
+import { loadFolders } from "./load.ts";
 import type { Provided } from "./modules.ts";
 import {
   findOffer,
@@ -73,9 +74,9 @@ const choose = Effect.fnUntraced(function* (
   return graph;
 });
 
-/** Fails if Suco must not copy these folders. */
+/** Fails if these folders must not count. It gets the digest of what Suco has copied of each. */
 export type Check = (
-  folders: ReadonlyArray<string>,
+  digests: ReadonlyMap<string, string>,
 ) => Effect.Effect<void, TrustNotConfirmed>;
 
 interface Change {
@@ -89,7 +90,7 @@ const plan = Effect.fnUntraced(function* (
   home: string,
   digests: ReadonlyMap<string, string>,
   repository: string,
-  isSucos: boolean,
+  isTrust: boolean,
   failed: (reason: string) => AbilitiesNotAdded,
 ) {
   const fs = yield* FileSystem.FileSystem;
@@ -98,12 +99,12 @@ const plan = Effect.fnUntraced(function* (
   const affected = new Set<string>();
   for (const [name, digest] of digests) {
     const target = paths.join(home, name);
-    if (!isSucos && (yield* fs.readLink(target).pipe(Effect.isSuccess))) {
+    if (!isTrust && (yield* fs.readLink(target).pipe(Effect.isSuccess))) {
       return yield* failed(`You have your own ability in ${target}`);
     }
     const replace = yield* fs.exists(target);
     changes.push({ name, target, replace });
-    if (isSucos) {
+    if (isTrust) {
       continue;
     }
     let previous: string | undefined;
@@ -224,11 +225,35 @@ export const install = Effect.fnUntraced(function* (
   );
 });
 
+/** Fail with all reasons if one of the abilities `names` in `root` does not load. This runs their code. */
+const checkLoads = Effect.fnUntraced(function* (
+  root: string,
+  names: ReadonlyArray<string>,
+  provided: Provided,
+) {
+  const paths = yield* Path.Path;
+  const abilities = names
+    .filter((name) => !isHelper(name))
+    .map((name) => ({ name, folder: paths.join(root, name) }));
+  const loaded = yield* loadFolders(abilities, provided);
+  const [, mistakes] = Array.separate(loaded.values());
+  if (mistakes.length > 0) {
+    return yield* Effect.fail(
+      mistakes
+        .map(
+          ({ folder, reason }) =>
+            `${paths.basename(folder)} does not work: ${reason}`,
+        )
+        .join("; "),
+    );
+  }
+});
+
 /**
  * Copy abilities of `offer` to `directory`, or to the folder of the `namespace` in
- * it, with those that they use. Without `names`, copy all. This does not run their
- * code. In a folder of the user, it replaces an ability only if it came from the
- * same repository and the user did not change it.
+ * it, with those that they use. Without `names`, copy all. In a folder of the user, it
+ * replaces an ability only if it came from the same repository and the user did not change
+ * it. Only `suco trust` runs their code, after `check`, to see if they work.
  */
 export const copyAbilities = Effect.fnUntraced(function* (options: {
   readonly offer: Offer;
@@ -237,9 +262,9 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
   readonly namespace?: string | undefined;
   readonly provided: Provided;
   readonly origin: { readonly repository: string; readonly commit?: string };
-  /** Whether `directory` has only copies that Suco made. Suco can always replace these. */
-  readonly isSucos: boolean;
-  /** Suco calls this with the folders before it copies them. */
+  /** Whether this is `suco trust`. Its `directory` has only copies that Suco made, and can always replace. */
+  readonly isTrust: boolean;
+  /** Suco calls this after the copy, and before it runs or installs anything. */
   readonly check: Check;
 }) {
   const { directory, namespace, offer, origin } = options;
@@ -257,7 +282,6 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       failed,
     );
     const names = [...graph.keys()].toSorted();
-    yield* options.check(names);
     // On the same disk as the target, so that a rename is enough at the end.
     yield* fs.makeDirectory(directory, { recursive: true });
     const area = yield* stagingArea(directory, origin.repository);
@@ -270,6 +294,15 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
         failed(`${name} has a link, which Suco does not copy`),
       );
       digests.set(name, yield* digestOf(folder, entries));
+    }
+    // After the copy, so that a yes is for exactly the files that run.
+    yield* options.check(digests);
+    if (options.isTrust) {
+      yield* checkLoads(area.path, names, options.provided).pipe(
+        Effect.mapError((reason) =>
+          failed(reason.replaceAll(area.path, offer.root)),
+        ),
+      );
     }
     for (const [name, digest] of digests) {
       // Follow all imports once, including cycles, but omit the folder itself.
@@ -309,7 +342,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       home,
       digests,
       origin.repository,
-      options.isSucos,
+      options.isTrust,
       failed,
     );
     yield* install(changes, area);
@@ -317,7 +350,7 @@ export const copyAbilities = Effect.fnUntraced(function* (options: {
       ...origin,
       // If the user trusts these, show the helpers too, because the user also trusts them.
       abilities: names
-        .filter((name) => options.isSucos || !isHelper(name))
+        .filter((name) => options.isTrust || !isHelper(name))
         .map((name) =>
           namespace === undefined ? name : `${namespace}/${name}`,
         ),
@@ -362,15 +395,24 @@ export const addAbilities = Effect.fnUntraced(function* (options: {
   );
   const failed = (reason: string) =>
     AbilitiesNotAdded.make({ repository, reason });
-  const copy = (offer: Offer, commit?: string) =>
-    copyAbilities({
+  const copy = Effect.fnUntraced(function* (offer: Offer, commit?: string) {
+    const other = options.names.find(
+      (one) => options.ofSuco.names.includes(one) && !offer.names.includes(one),
+    );
+    if (name !== undefined && other !== undefined) {
+      return yield* failed(
+        `${other} is no ability of ${name}. Add them one after the other: suco add ${name}, and then suco add ${other}`,
+      );
+    }
+    return yield* copyAbilities({
       ...options,
       namespace: options.hasNamespaces ? namespace : undefined,
       offer,
       origin: { repository, ...(commit === undefined ? {} : { commit }) },
-      isSucos: false,
+      isTrust: false,
       check: () => Effect.void,
     });
+  });
 
   return yield* Effect.gen(function* () {
     const { ofSuco } = options;

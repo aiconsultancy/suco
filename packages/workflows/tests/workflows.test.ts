@@ -79,25 +79,32 @@ const Tree: Schema.Codec<Tree> = Schema.Struct({
   under: Schema.Array(Schema.suspend(() => Tree)),
 });
 const Numbered = Schema.Struct({ id: Schema.Number });
+const Size = Schema.Struct({
+  // A text is good for the first, and never for the second.
+  wide: Schema.Union([Numbered, Schema.Struct({ id: Schema.String })]),
+  high: Numbered,
+});
 class Grow extends Ability("grow", {
   description: "Put a tree below a new one.",
   effect: "reads",
   input: {
     tree: Schema.optionalKey(Tree),
     names: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
-    size: Schema.optionalKey(
-      Schema.Struct({
-        // A text is good for the first, and never for the second.
-        wide: Schema.Union([Numbered, Schema.Struct({ id: Schema.String })]),
-        high: Numbered,
-      }),
-    ),
+    size: Schema.optionalKey(Size),
   },
   output: {
     tree: Tree,
     sizes: Schema.Array(Schema.String),
     label: Schema.Struct({ id: Schema.String }),
     counts: Schema.Record(Schema.String, Schema.Number),
+    size: Schema.optionalKey(Size),
+    pair: Schema.optionalKey(Schema.Tuple([Schema.String, Schema.Number])),
+    numbers: Schema.Number.pipe(Schema.Array, Schema.optionalKey),
+    // Any number of texts, and then one number.
+    ending: Schema.TupleWithRest(Schema.Tuple([]), [
+      Schema.String,
+      Schema.Number,
+    ]).pipe(Schema.optionalKey),
   },
 }) {}
 const GrowImplementation = Grow.implement(
@@ -110,7 +117,27 @@ const GrowImplementation = Grow.implement(
     }),
   ),
 );
+class Look extends Ability("look", {
+  description: "Look at a website.",
+  effect: "reads",
+  input: { days: Schema.optionalKey(Schema.Int) },
+  output: {
+    certificate: Schema.NullOr(Schema.Struct({ days: Schema.Int })),
+    problem: Schema.optionalKey(Schema.String),
+    page: Schema.optionalKey(Schema.Struct({ title: Schema.String })),
+  },
+}) {}
+const LookImplementation = Look.implement(
+  Effect.succeed(({ days }) =>
+    Effect.succeed(
+      days === undefined
+        ? { certificate: null, problem: "refused" }
+        : { certificate: { days } },
+    ),
+  ),
+);
 const ABILITIES = [
+  LookImplementation,
   PingImplementation,
   ReportImplementation,
   ReadAnyImplementation,
@@ -231,6 +258,7 @@ input:
   host: { type: string }
   hosts: { type: array, items: { type: string } }
   count: { type: integer, default: 3 }
+  odd: { type: object, properties: { value: { type: integer }, note: { type: integer }, "a.b": { type: string }, a: { type: object, properties: { b: { type: string } } } }, required: [value], default: { value: 1 } }
 steps: ${steps}
 output: ${output}
 `;
@@ -430,6 +458,10 @@ test.each([
 const PING = "{ id: ping, run: ping, with: { host: { $from: input.host } } }";
 const matching = (matches: string, of = "ping") =>
   `[${PING}, { id: m, match: { $from: ${of} }, cases: [{ matches: ${matches}, output: yes }], else: { output: no } }]`;
+/** The case is in the fifth step, and its text needs the value of `used`. */
+const inCase = (of: string, matches: string, used = "a.label.id") =>
+  `[{ id: a, run: grow }, { id: b, run: read-any, with: { json: 1 } }, { id: c, run: grow }, { id: look, run: look },
+    { id: m, match: { $from: ${of} }, cases: [{ matches: ${matches}, output: { text: { $text: [{ $from: ${used} }] } } }], else: skip }]`;
 
 test.each([
   ["[{ id: a, run: nope }]", "{}", 'steps[0].run: there is no ability "nope"'],
@@ -583,6 +615,113 @@ test.each([
   [matching("{ delay: { $in: [] } }"), "{}", "$in needs a list"],
   [matching("{ delay: { $exists: 1 } }"), "{}", "$exists needs true or false"],
   [matching("{ $lt: 1, delay: 1 }"), "{}", "$lt cannot be beside a field"],
+  // The list can be the same, though each type is wider than the other in one field.
+  [
+    inCase("a.tree.under", "[{ name: { $from: b.value.x }, under: [] }]"),
+    "{}",
+    "",
+  ],
+  [inCase("a.tree", "{ $from: c.tree }"), "{}", ""],
+  [inCase("a.tree.under", "[]"), "{}", ""],
+  // The note can be a number here, and missing there, so they are equal without it.
+  [inCase("b", "{ $from: input.odd }"), "{}", ""],
+  [
+    inCase("a.sizes", "[1]"),
+    "{}",
+    "steps[4].cases[0].matches: it is never like this: 1 is not a text",
+  ],
+  [
+    inCase("a.tree.under", "[{ name: 1, under: [] }]"),
+    "{}",
+    'steps[4].cases[0].matches: it is never like this: "name": 1 is not a text',
+  ],
+  [
+    inCase("a.tree.under", "[{ name: a }]"),
+    "{}",
+    'steps[4].cases[0].matches: it is never like this: "under" is or can be missing',
+  ],
+  // Each item has its place.
+  [
+    inCase("a.sizes", "[a, 1]"),
+    "{}",
+    "steps[4].cases[0].matches: it is never like this: 1 is not a text",
+  ],
+  [inCase("a.sizes", "[a, b]"), "{}", ""],
+  [
+    inCase("a.pair", "[a]"),
+    "{}",
+    "steps[4].cases[0].matches: it is never like this: an item of a list is never in this place",
+  ],
+  [inCase("a.pair", "[a, 1]"), "{}", ""],
+  [inCase("a.ending", "[1]"), "{}", ""],
+  [inCase("a.ending", "[a, 1]"), "{}", ""],
+  // A list of texts and one of numbers can both be empty.
+  [inCase("a.sizes", "{ $from: a.numbers }"), "{}", ""],
+  // The label has no number, also if Suco compares it with the same type for the second time.
+  [
+    "[{ id: a, run: grow }, { id: b, match: { $from: a.label }, cases: [{ matches: { id: a }, output: { wide: { $from: a.label }, high: { $from: a.label } } }], else: skip }, { id: m, match: { $from: a.size }, cases: [{ matches: { $from: b }, output: yes }], else: skip }]",
+    "{}",
+    'steps[2].cases[0].matches: it is never like this: "high": "id": a text is not a number',
+  ],
+  // In a path, this is the field b of a.
+  [
+    inCase("input.odd", '{ "a.b": c }', "input.odd.a.b"),
+    "{}",
+    "steps[4].cases[0].output.text.$text[0]: it can be missing",
+  ],
+  // The error inside is another one, and has no team.
+  [
+    `[{ id: r, run: report, with: { team: ENG, title: a }, catch: { Unavailable: { output: no }, Denied: { steps: [
+      { id: m, match: { $from: error }, cases: [{ matches: { team: ENG }, steps: [
+        { id: p, run: ping, with: { host: a }, catch: { Unavailable: { output: { $from: error.team } } } }
+      ] }], else: skip }] } } }]`,
+    "{}",
+    'steps[0].catch.Denied.steps[0].cases[0].steps[0].catch.Unavailable.output: an object has no field "team"',
+  ],
+  // In a case, all that it asks for is there.
+  ...[
+    ["look", "{ problem: { $exists: true } }"],
+    ["look", "{ problem: refused, certificate: null }"],
+    ["look", "{ problem: { $in: [a, b] } }"],
+    ["look", "{ problem: { $gt: a, $not: b } }"],
+    ["look.problem", "{ $from: b.value }"],
+  ].map(
+    ([from = "", matches = ""]) =>
+      [inCase(from, matches, "look.problem"), "{}", ""] as const,
+  ),
+  [
+    inCase(
+      "look",
+      "{ certificate: { days: { $lt: 14 } } }",
+      "look.certificate.days",
+    ),
+    "{}",
+    "",
+  ],
+  [
+    "[{ id: look, run: look }, { id: m, match: { $from: look }, cases: [{ matches: { page: { title: a } }, steps: [{ id: b, run: read-any, with: { json: { $from: look.page } } }] }], else: skip }]",
+    "{}",
+    "",
+  ],
+  // The answer of a case keeps this.
+  [
+    "[{ id: look, run: look }, { id: m, match: { $from: look.problem }, cases: [{ matches: a, output: { is: { $from: look.problem } } }], else: { output: { is: b } } }, { id: d, run: ping, with: { host: { $from: m.is } } }]",
+    "{}",
+    "",
+  ],
+  ...[
+    "{ problem: { $exists: false } }",
+    "{ problem: { $not: a } }",
+    "{ problem: { $in: [a, { $exists: false }] } }",
+    "{ certificate: { days: { $lt: 14 } } }",
+  ].map(
+    (matches) =>
+      [
+        inCase("look", matches, "look.problem"),
+        "{}",
+        "steps[4].cases[0].output.text.$text[0]: it can be missing",
+      ] as const,
+  ),
 ])("Suco refuses %s with %s", (steps, output, problem) =>
   Effect.gen(function* () {
     const problems = yield* made(flowOf(steps, output)).pipe(
@@ -599,6 +738,35 @@ test.each([
     }
   }).pipe(Effect.runPromise),
 );
+
+test("a mistake in a case names only the steps before it", () =>
+  Effect.gen(function* () {
+    const steps = inCase("look", "{ problem: a }", "nope");
+    const { problems } = yield* Effect.flip(made(flowOf(steps)));
+    expect(problems).toEqual([
+      'steps[4].cases[0].output.text.$text[0]: there is no "nope" before this, only input, a, b, c, look',
+    ]);
+  }).pipe(Effect.runPromise));
+
+test("a case can use what it asks for", () =>
+  Effect.gen(function* () {
+    const text = `
+description: a
+input: { days: { type: integer } }
+steps:
+  - { id: site, run: look, with: { days: { $from: input.days } } }
+  - id: problem
+    match: { $from: site }
+    cases:
+      - matches: { certificate: { days: { $lt: 14 } } }
+        output: { $text: ["ends in ", { $from: site.certificate.days }, " days"] }
+    else: { output: good }
+output: { problem: { $from: problem } }`;
+    expect(yield* run(text, { days: 3 })).toEqual({
+      problem: "ends in 3 days",
+    });
+    expect(yield* run(text, { days: 30 })).toEqual({ problem: "good" });
+  }).pipe(Effect.runPromise));
 
 test.each([
   ["{ up: true }", true],

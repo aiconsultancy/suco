@@ -37,6 +37,9 @@ scenario(
       expect(suco("add", "github-pages", "gone").stderr).toContain(
         `It has no ability gone. It has ${NAME}`,
       );
+      expect(suco("add", "github-pages", "git").stderr).toContain(
+        "git is no ability of github-pages. Add them one after the other: suco add github-pages, and then suco add git",
+      );
 
       // The names are the folders in the repository, and nothing else.
       for (const name of ["github-page", "core"]) {

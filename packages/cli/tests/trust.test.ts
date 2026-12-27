@@ -51,7 +51,7 @@ beforeAll(async () => {
   git(home, "init", "--quiet", "--initial-branch=main", project);
   git(project, "config", "user.email", "me@a.invalid");
   git(project, "config", "log.follow", "true");
-  await ability("of-kim");
+  await ability("of-kim", `await Bun.write("${home}/ran", "");`);
   await ability("changed");
   await Bun.write(`${project}/${FOLDER}/_words/en.ts`, "export const a = 1;\n");
   commitAs("kim@a.invalid");
@@ -84,9 +84,13 @@ const envOf = (state: string, more: Readonly<Record<string, string>>) => ({
 });
 const newState = () => mkdtempSync(join(home, "state-"));
 
+/** What is in the folder of each project. Such a folder itself can be empty. */
 const filesIn = (folder: string) =>
   existsSync(folder)
-    ? readdirSync(folder, { recursive: true }).map(String).toSorted()
+    ? readdirSync(folder, { recursive: true })
+        .map(String)
+        .filter((path) => /[\\/]/u.test(path))
+        .toSorted()
     : [];
 
 const trustIn = (
@@ -106,7 +110,7 @@ const trustIn = (
     expect(after).not.toEqual([]);
     return "trusted";
   }
-  // It fails before it copies.
+  // The copy that the question was about is gone.
   expect(after).toEqual(before);
   const refusal: unknown = JSON.parse(error.slice(error.indexOf("{")));
   return refusal;
@@ -127,6 +131,8 @@ test.each([
   ["from-branch", refused("from-branch")],
 ])("without a person, trust of `%s`", (name, expected) => {
   expect(trustIn(project, name)).toEqual(expected);
+  // Nobody has said yes to the code of Kim, so it did not run.
+  expect(existsSync(join(home, "ran"))).toBe(false);
 });
 
 test("trust finds the commits in each folder and environment", () => {
@@ -261,7 +267,7 @@ test.skipIf(process.platform === "win32").each([
     const code = await suco.exited;
     const isTrusted = expected === "trusted";
     expect(shown.includes(QUESTION)).toBe(key !== "");
-    expect(existsSync(join(state, "suco/trusted"))).toBe(isTrusted);
+    expect(filesIn(join(state, "suco/trusted")).length > 0).toBe(isTrusted);
     if (!isTrusted) {
       expect(shown.replaceAll(/\s+/gu, " ")).toContain(expected);
     }

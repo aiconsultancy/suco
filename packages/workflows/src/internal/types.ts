@@ -16,12 +16,13 @@ export const typed = (ast: AST, maybe: Typed["maybe"] = false): Typed => ({
 });
 export const NEVER = typed(SchemaAST.never, true);
 
-/** The codec of a value. As a field, it can be missing if the value can. */
+/** The codec of a value. As a field, it can be missing only if the value can. */
 export const codecOf = ({ ast, maybe }: Typed): JsonCodec => {
   const codec = Schema.make<JsonCodec>(ast);
-  return maybe !== false && !SchemaAST.isOptional(ast)
-    ? Schema.optionalKey(codec)
-    : codec;
+  if (SchemaAST.isOptional(ast) === (maybe !== false)) {
+    return codec;
+  }
+  return maybe === false ? Schema.Union([codec]) : Schema.optionalKey(codec);
 };
 
 /**
@@ -233,3 +234,60 @@ export const misfitOf = (
   }
   return undefined;
 };
+
+/** How many items a list has at least. */
+const sizeOf = ({ elements }: SchemaAST.Arrays) =>
+  elements.filter((one) => !SchemaAST.isOptional(one)).length;
+/** After its first items, a list can have any number of others, and then a fixed end. So each can be there. */
+const itemAt = ({ elements, rest }: SchemaAST.Arrays, at: number) =>
+  elements[at] ?? unionOf(rest);
+
+const canPartsMeet = (one: AST, other: AST, begun: Begun): boolean => {
+  if (SchemaAST.isArrays(one) && SchemaAST.isArrays(other)) {
+    // Two lists without a fixed length can both be empty.
+    const size = Math.max(sizeOf(one), sizeOf(other));
+    return Array.from({ length: size }, (_, at) => at).every((at) =>
+      canMeet(itemAt(one, at), itemAt(other, at), begun),
+    );
+  }
+  if (!SchemaAST.isObjects(one) || !SchemaAST.isObjects(other)) {
+    return true;
+  }
+  return [one, other].flatMap(fieldsOf).every(({ name }) => {
+    const a = fieldIn(one, name) ?? NEVER;
+    const b = fieldIn(other, name) ?? NEVER;
+    const canBothMiss = a.maybe !== false && b.maybe !== false;
+    return canBothMiss || canMeet(a.ast, b.ast, begun);
+  });
+};
+
+const canMeetOne = (one: AST, other: AST, begun: Begun): boolean => {
+  const others = begun.get(one) ?? new Set();
+  if (isOpen(one) || isOpen(other) || others.has(other)) {
+    return true;
+  }
+  const kindOf = (ast: AST, beside: AST) =>
+    SchemaAST.isLiteral(ast) && !SchemaAST.isLiteral(beside) ? wide(ast) : ast;
+  if (nameOfOne(kindOf(one, other)) !== nameOfOne(kindOf(other, one))) {
+    return false;
+  }
+  begun.set(one, others.add(other));
+  const canMeetHere = canPartsMeet(one, other, begun);
+  if (!canMeetHere) {
+    others.delete(other);
+  }
+  return canMeetHere;
+};
+
+/**
+ * Whether a value can have both types, so that a value of one can equal a value of the other. Neither type
+ * has to fit the other: each can be the wider one in another field.
+ */
+export const canMeet = (
+  one: AST,
+  other: AST,
+  begun: Begun = new Map(),
+): boolean =>
+  choicesOf(one).some((a) =>
+    choicesOf(other).some((b) => canMeetOne(a, b, begun)),
+  );

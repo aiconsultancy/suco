@@ -4,6 +4,7 @@ import { collectionPaths } from "../src/internal/git.ts";
 import { PLACES } from "../src/internal/offer.ts";
 import {
   commit,
+  contract,
   inFolder,
   sayHello,
   scenario,
@@ -141,6 +142,67 @@ scenario(
       expect(suco("trust", "not-yaml").stderr).toContain(
         "not-yaml is not a correct workflow",
       );
+    }),
+);
+
+scenario(
+  "trust says what is wrong, and trusts nothing of it",
+  (_, home, __, sucoIn) =>
+    Effect.gen(function* () {
+      const project = `${home}/shop`;
+      const place = `${project}/${FOLDER}`;
+      const files = {
+        ...workflows,
+        "wrong/workflow.yaml": calling("say-hello"),
+        "uses-wrong/workflow.yaml": calling("wrong"),
+        "loop/workflow.yaml": calling("loop"),
+        "throws/contract.ts": contract("Throws", "throws"),
+        "throws/run.ts":
+          'throw new Error(`no ${"file"} in ${import.meta.dir}`);',
+        "empty/contract.ts": contract("Empty", "empty"),
+        "empty/run.ts": "export {};",
+      };
+      yield* commit(project, inFolder(FOLDER, files));
+      const suco = (...args: ReadonlyArray<string>) => sucoIn(project, ...args);
+      const needs =
+        'wrong does not work: steps[0].with: say-hello needs "subject"';
+      for (const [names, reasons] of [
+        [["wrong"], [needs]],
+        [["greet-hosts", "wrong"], [needs]],
+        [["uses-wrong"], [needs, "uses-wrong does not work: steps[0].run"]],
+        [["loop"], ["loop does not work: It calls a workflow that calls it"]],
+        // It names the file of the project, and not the copy that is gone.
+        [
+          ["throws"],
+          [`throws does not work: Error: no file in ${place}/throws`],
+        ],
+        [["empty"], ["empty does not work: run.ts must export one ability"]],
+      ] as const) {
+        const refused = suco("trust", ...names);
+        expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
+        const error = yield* decode(refused.stderr);
+        expect(error).toMatchObject({ _tag: "AbilitiesNotAdded" });
+        for (const reason of reasons) {
+          expect(error).toMatchObject({
+            reason: expect.stringContaining(reason),
+          });
+        }
+      }
+      const { stdout, stderr } = suco("list", "made", "for", "a", "test");
+      expect(yield* decode(stdout)).toEqual([]);
+      expect(stderr).toContain("that you do not trust");
+
+      // The one that works stays, until somebody puts the file back or repairs it.
+      expect(suco("trust", "greet-hosts").exitCode).toBe(0);
+      yield* write(place, {
+        "greet-hosts/workflow.yaml": calling("say-hello"),
+      });
+      expect(suco("trust", "greet-hosts").exitCode).toBe(1);
+      yield* write(place, { "greet-hosts/workflow.yaml": GREET_HOSTS });
+      expect(suco("run", "greet-hosts", ...TWO)).toMatchObject({
+        stderr: expect.not.stringContaining("greet-hosts"),
+        exitCode: 0,
+      });
     }),
 );
 

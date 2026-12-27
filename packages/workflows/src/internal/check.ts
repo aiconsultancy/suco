@@ -1,7 +1,7 @@
 import { Option, Schema, SchemaAST } from "effect";
 import type { AbilityContract } from "suco";
 import type { Block, Each, Match, Run, Step, Workflow } from "../schemas.ts";
-import { problemOf } from "./conditions.ts";
+import { pathsIn, problemOf } from "./conditions.ts";
 import { checkInput } from "./inputs.ts";
 import {
   choicesOf,
@@ -21,7 +21,7 @@ import {
   unionOf,
 } from "./types.ts";
 import { makeTypeOf, quoted, type Report, type Scope } from "./typing.ts";
-import { isData, valueOf } from "./values.ts";
+import { formOf, isData, valueOf } from "./values.ts";
 
 type Json = Schema.Json;
 type Failure = AbilityContract["errors"][number];
@@ -48,6 +48,9 @@ export const checkWorkflow = (
   const uses = new Set<AbilityContract>();
   const errors = new Map<string, Failure>();
   const { typeOf, typeOfPresent } = makeTypeOf(report);
+  const { typeOf: typeInCondition } = makeTypeOf(report, true);
+  // For what an earlier check has reported already.
+  const quiet = makeTypeOf(() => undefined);
 
   const add = (scope: Scope, name: string, type: Typed, place: string) => {
     report(
@@ -149,7 +152,9 @@ export const checkWorkflow = (
           : undefined,
       );
       const type = typed(error ? jsonOf(error) : Schema.Json.ast);
-      const inside = new Map(scope).set("error", type);
+      // What a case knows of the error outside is not true for this one.
+      const others = [...scope].filter(([key]) => !key.startsWith("error."));
+      const inside = new Map(others).set("error", type);
       return typeOfBlock(block, inside, `${here}.`);
     });
     const output = oneOf([contract.output.pipe(jsonOf, typed), ...instead]);
@@ -172,7 +177,7 @@ export const checkWorkflow = (
       report(
         condition,
         problemOf(output, until.matches, (value) =>
-          typeOf(value, scope, condition),
+          typeInCondition(value, scope, condition),
         ),
       );
     }
@@ -200,6 +205,20 @@ export const checkWorkflow = (
     return typed(Schema.Array(codecOf(typed(ast))).ast);
   };
 
+  /** In a case, all that `matches` asks for is there. */
+  const scopeOfCase = (match: Json, matches: Json, scope: Scope): Scope => {
+    const form = formOf(match);
+    const paths =
+      form._tag === "From" ? pathsIn(matches, form.path.join(".")) : [];
+    return new Map([
+      ...scope,
+      ...paths.map((path) => {
+        const { ast } = quiet.typeOf({ $from: path }, scope, "");
+        return [path, typed(ast)] as const;
+      }),
+    ]);
+  };
+
   const typeOfMatch = (
     { match, cases, else: other }: Match,
     scope: Scope,
@@ -209,10 +228,11 @@ export const checkWorkflow = (
     const types = cases.map(({ matches, ...block }, i) => {
       const here = `${place}.cases[${i}]`;
       const problem = problemOf(it, matches, (value) =>
-        typeOf(value, scope, `${here}.matches`),
+        typeInCondition(value, scope, `${here}.matches`),
       );
       report(`${here}.matches`, problem);
-      return typeOfBlock(block, scope, `${here}.`);
+      const inside = scopeOfCase(match, matches, scope);
+      return typeOfBlock(block, inside, `${here}.`);
     });
     return oneOf([
       ...types,
