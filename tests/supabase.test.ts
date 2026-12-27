@@ -606,7 +606,7 @@ test("read-supabase-logs hides keys, tokens and passwords, also inside of a line
     ["with bearer abc.def-123/4==", "with bearer <token>"],
     [
       `Go to https://a.io/x?token=${HEX}&type=magiclink#access_token=abc now`,
-      "Go to https://a.io/x?token=<hidden> now",
+      "Go to https://a.io/x?token=<hidden>&type=<hidden>#access_token=<hidden> now",
     ],
     [
       "postgresql://postgres:hun@ter/2@db.a.io:5432/postgres",

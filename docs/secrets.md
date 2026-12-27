@@ -90,6 +90,8 @@ ability that declares it. This has limits:
 - The value must have eight characters or more.
 - Suco cannot find a value that the ability has changed, for example to Base64 or to a number.
 - Suco does not look in logs, or in the message of a crash.
+- Suco cannot know a secret that another program prints. An ability can
+  [hide what looks like one](write.md#hide-what-is-private-in-a-text).
 - An ability has all your permissions. It can also read a secret that it does not declare. The list of
   secrets tells you what the ability needs, and does not protect you from its code.
 

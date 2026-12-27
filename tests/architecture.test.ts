@@ -7,7 +7,7 @@ import { Schema } from "effect";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS, HTTP] = [
+const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS, HTTP, HIDE] = [
   "packages/core/src/runs",
   "packages/core/src/state",
   "packages/core/src/ability",
@@ -15,6 +15,7 @@ const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS, HTTP] = [
   "packages/core/src/sharing",
   "packages/core/src/commands",
   "packages/core/src/http",
+  "packages/core/src/hide",
 ] as const;
 const LOCAL = "packages/local/src";
 const LIBRARY = "packages/library/src";
@@ -30,6 +31,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [SHARING]: [ABILITY],
   [COMMANDS]: [],
   [HTTP]: [],
+  [HIDE]: [],
   [LOCAL]: [RUNS, STATE],
   [LIBRARY]: [ABILITY, SHARING, WORKFLOWS],
   "packages/alchemy/src": [ABILITY, RUNS, STATE],
@@ -38,6 +40,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
     ABILITY,
     CATALOGUE,
     COMMANDS,
+    HIDE,
     HTTP,
     RUNS,
     STATE,
