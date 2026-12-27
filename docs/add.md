@@ -45,6 +45,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `sentry`         | [Find errors, inspect events and update issues](sentry.md)                   |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
+| `supabase`       | [Check projects, advisors and logs](supabase.md)                             |
 | `system`         | [See how full and how busy computers are](system.md)                         |
 | `tailscale`      | [List devices, check a connection and read settings](tailscale.md)           |
 | `web-pages`      | [Read a web page as Markdown, or a feed, without a browser](web-pages.md)    |
