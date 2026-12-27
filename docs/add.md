@@ -16,13 +16,14 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 
 | Name             | What you get                                                                 |
 | ---------------- | ---------------------------------------------------------------------------- |
+| `aws`            | [Find workloads, read log errors and compare costs](aws.md)                  |
 | `browser`        | [Read web pages, make pictures and test steps in a browser](browser.md)      |
 | `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`  | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
 | `databases`      | [Inspect SQL schemas, read data and explain queries](databases.md)           |
 | `digitalocean`   | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`         | [Check containers, read logs and update Compose projects](docker.md)         |
-| `git`            | [Find uncommitted work and branches that are already merged](git.md)         |
+| `git`            | [Find work and merged branches, and compare command output](git.md)          |
 | `github-pages`   | [Publish a static website](github-pages.md)                                  |
 | `github`         | [Ensure issues and wait for pull request checks](github.md)                  |
 | `gitlab`         | [Ensure issues and read failed pipelines](gitlab.md)                         |
@@ -37,6 +38,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `messages`       | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `network`        | [Look up DNS, check TCP ports and check websites](network.md)                |
 | `nix`            | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
+| `pdf`            | [Read text, render page images, and combine or rotate PDFs](pdf.md)          |
 | `prometheus`     | [Ask for values, and see what is down and which alerts fire](prometheus.md)  |
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
