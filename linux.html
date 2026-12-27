@@ -130,8 +130,9 @@ call. If systemd refuses a change, <code>failed</code> has its error.</p>
 </code></pre></div>
 <p>This gives up to 5 failed services of each host, and the last 20 lines of the log of each since the last start
 of the computer, 4000 characters at most. <code>truncated</code> is true if the log has more. If <code>journalctl</code> fails,
-<code>log</code> includes its exit code. Logs can contain secrets that Suco cannot hide. Read them only when needed, and
-do not share them.</p>
+<code>log</code> includes its exit code.</p>
+<p>Suco hides the passwords, tokens and keys that it finds in the logs. <a href="write.html#hide-what-is-private-in-a-text">It cannot find all</a>,
+so do not share the logs.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="linear.html"><span>Previous</span>Linear</a><a rel="next" href="messages.html"><span>Next</span>Messages</a></nav>

@@ -101,7 +101,9 @@
 <ul>
 <li><strong><code>log</code></strong> has the errors in the console, the requests that failed, the dialogs, and each new window or download that the
 page wanted. Errors of a worker are not there. So an empty list says that the browser told Suco of nothing that went
-wrong in the time that it looked.</li>
+wrong in the time that it looked. Suco hides the passwords, tokens and keys that it finds.
+<a href="write.html#hide-what-is-private-in-a-text">It cannot find all</a>. In an address, it hides the values after the <code>?</code>, because the address
+of a download can give access to the file.</li>
 <li><strong><code>widths</code></strong> makes a picture for each width, here for a computer and for a phone. The pictures are files in the temporary
 folder, and Suco does not delete them. With <code>&quot;wholePage&quot;: true</code>, a picture also has what is below the screen, to a height
 of 8000 pixels. If <code>pageWidth</code> is more than <code>width</code>, the page does not fit on the screen.</li>

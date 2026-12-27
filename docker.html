@@ -95,9 +95,9 @@ Docker has no health status for it. The disk summary covers the whole Docker Eng
 <div class="code"><pre><code><span class="word">suco</span> run read-docker-logs --input <span class="text">'{&quot;container&quot;:&quot;web&quot;,&quot;lines&quot;:20}'</span>
 </code></pre></div>
 <p>Give the exact container name. The result includes both output streams, with at most 100 lines and
-8000 bytes from each host. <code>truncated</code> means the result leaves out older output. Logs can contain secrets
-that Suco cannot hide. Only read them when needed and do not share them. These abilities do not read
-container environment variables.</p>
+8000 characters from each host. <code>truncated</code> means the result leaves out older output.</p>
+<p>Suco hides the passwords, tokens and keys that it finds in the logs. <a href="write.html#hide-what-is-private-in-a-text">It cannot find all</a>,
+so do not share the logs. These abilities do not read container environment variables.</p>
 <h2 id="restart-a-container">Restart a container<a class="anchor" href="#restart-a-container" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run restart-docker-container --input <span class="text">'{&quot;container&quot;:&quot;web&quot;,&quot;observeSeconds&quot;:10}'</span>
 </code></pre></div>

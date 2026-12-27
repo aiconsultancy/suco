@@ -122,6 +122,8 @@ time, ask for the highest between them too, such as <code>max_over_time(node_loa
 <li><strong>Look at <code>brokenRules</code> too.</strong> If Prometheus cannot calculate a rule with the <code>type</code> <code>alerting</code>, its alert never fires.
 One with the type <code>recording</code> makes values that an alert can need. If <code>alertRules</code> is 0, there are no alerts at all.</li>
 <li>Each list has at most the first 50. <code>found</code> says how many there are.</li>
+<li>Suco hides the passwords, tokens and keys that it finds in <code>lastError</code>, such as those in the address of a target.
+<a href="write.html#hide-what-is-private-in-a-text">It cannot find all</a>.</li>
 </ul>
 <p>If Prometheus does not give the targets or the rules, the ability fails, and does not say that all is well.</p>
 </article>
