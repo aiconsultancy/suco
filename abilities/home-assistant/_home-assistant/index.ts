@@ -125,10 +125,11 @@ export const findIn = (states: ReadonlyArray<State>) => (id: string) =>
   );
 
 export const domainOf = (id: string) => id.split(".")[0] ?? "";
-/** Where somebody is. Only a caller who names one of these domains gets them. */
-export const isPlace = (id: string) =>
-  ["person", "device_tracker", "zone"].includes(domainOf(id));
+const PLACE = /^(?:person|device_tracker|zone)\b|_geocoded_location/iu;
+/** If an entity or a domain says where somebody is. The app of a phone also has a sensor for that. */
+export const isPlace = (text: string) => PLACE.test(text);
 
+export const Text = Schema.NullOr(Schema.String);
 export const textOf = (value: unknown) =>
   typeof value === "string" ? value : null;
 

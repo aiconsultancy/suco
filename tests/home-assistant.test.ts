@@ -332,6 +332,11 @@ beforeEach(() => {
       entity("person.ana", "not_home", { ...PLACE, user_id: "user-of-ana" }),
       entity("device_tracker.phone", "unavailable", PLACE),
       entity("zone.home", "1", { ...PLACE, radius: 100 }),
+      // The app of a phone makes this one.
+      entity("sensor.phone_geocoded_location", "Damrak 1", {
+        Location: [52.37, 4.89],
+      }),
+      entity("sensor.renamed", "x", { location: [52.37, 4.89] }),
     ],
     history: [],
     asked: [],
@@ -443,10 +448,13 @@ test("where people are is only for who asks, and never on a map", async () => {
     await find({ attributes: true }),
     await find({ words: "home" }),
     await find({ state: "not_home" }),
+    await find({ domain: "sensor", attributes: true }),
     await run("check-home-assistant", {}),
   ]);
   expect(all).toContain("weather.home");
-  expect(all).not.toMatch(/person|device_tracker|zone|52\.37|user-of/u);
+  expect(all).not.toMatch(
+    /person|device_tracker|zone|geocoded|Damrak|52\.37|user-of/u,
+  );
   for (const [domain, id, attributes] of [
     ["person", "person.ana", { source: "phone" }],
     ["Device_tracker", "device_tracker.phone", { source: "phone" }],
@@ -463,29 +471,23 @@ test("where people are is only for who asks, and never on a map", async () => {
 }, 60_000);
 
 test("a version without some commands still tells the rest", async () => {
-  world.unknown = ["config/device_registry/list"];
-  expect(await find({ area: "living room" })).toEqual({
-    ...ids("light.sofa"),
-    areasKnown: false,
-  });
-  world.unknown = ["config/entity_registry/list_for_display"];
-  expect(await find({ domain: "light", state: "on" })).toMatchObject({
-    entities: [{ id: "light.lamp", state: "on", area: null }],
-    found: 1,
-    areasKnown: false,
-  });
-  // An empty list would say that nothing is there.
-  expect(await find({ area: "kitchen" })).toMatchObject(
-    failure("The areas are not known"),
-  );
-  world.unknown = ["config/area_registry/list", "config_entries/get"];
-  expect(await find({ domain: "light" })).toMatchObject({
-    entities: [{}, { id: "light.lamp", area: null }, {}],
-    areasKnown: false,
-  });
-  expect(await find({ area: "kitchen" })).toMatchObject(
-    failure("The areas are not known"),
-  );
+  for (const list of [
+    "config/area_registry/list",
+    "config/device_registry/list",
+    "config/entity_registry/list_for_display",
+  ]) {
+    world.unknown = [list];
+    expect(await find({ domain: "light", state: "on" })).toMatchObject({
+      entities: [{ id: "light.lamp", state: "on", area: null }],
+      found: 1,
+      areasKnown: false,
+    });
+    // An empty list would say that nothing is there.
+    expect(await find({ area: "kitchen" })).toMatchObject(
+      failure("The areas are not known"),
+    );
+  }
+  world.unknown = ["config_entries/get"];
   expect(await run("check-home-assistant", {})).toMatchObject({
     version: "2026.12.3",
     integrations: null,
@@ -512,8 +514,8 @@ test("a page has 100 entities, and next leads to the others", async () => {
     entity(`sensor.s${String(index + 100)}`, "1"),
   ).toReversed();
   const first = await find({});
-  expect(first).toMatchObject({ found: 150, next: "sensor.s199" });
-  const last = await find({ after: "sensor.s199" });
+  expect(first).toMatchObject({ found: 150, next: "sensor.s200" });
+  const last = await find({ from: "sensor.s200" });
   expect(last).toMatchObject({ found: 150, next: null });
   const page = Schema.decodeUnknownSync(
     Schema.Struct({
@@ -691,7 +693,7 @@ test("an action without entities works, and so does one with an answer", async (
   expect(calls()[0]).not.toHaveProperty("target");
   expect(
     await act({ action: "weather.get_forecasts", entities: ["weather.home"] }),
-  ).toMatchObject({ answer: { forecast: ["rainy"] } });
+  ).toMatchObject({ response: { forecast: ["rainy"] } });
 }, 60_000);
 
 test("nothing is done if it is not clear what to do", async () => {
@@ -719,7 +721,7 @@ test("nothing is done if it is not clear what to do", async () => {
     [{ ...light, entities: ["light.downstairs"] }, inIt],
     [
       { ...off, entities: ["group.empty"] },
-      /is not for the group group\.empty, and nothing is in it$/u,
+      "group group.empty, but you can give what is in it: nothing",
     ],
     [{ action: "light.turn_on" }, "light.turn_on needs `entities`"],
     [off, "needs `entities`"],
@@ -788,6 +790,13 @@ test("an error says if something can have happened, and has no token", async () 
   expect(await act(two)).toMatchObject(uncertain("No: <redacted>"));
   refuse("home_assistant_error");
   expect(await act(one)).toMatchObject(uncertain("No: <redacted>"));
+
+  // The first steps of a script can be done before one is not valid.
+  const script = { action: "script.movie" };
+  for (const code of ["invalid_format", "service_validation_error"]) {
+    refuse(code);
+    expect(await act(script)).toMatchObject(uncertain("No: <redacted>"));
+  }
 
   // Its user is no administrator. Home Assistant looks at that first.
   world.refusal = { code: "home_assistant_error", message: "Unauthorized" };

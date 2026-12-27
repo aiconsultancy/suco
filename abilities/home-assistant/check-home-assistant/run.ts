@@ -1,12 +1,12 @@
 import { Effect, Schema } from "effect";
 import * as Home from "../_home-assistant/index.ts";
-import { CheckHomeAssistant, Entry, Issue, Status, Text } from "./contract.ts";
+import { CheckHomeAssistant, Entry, Issue, Status } from "./contract.ts";
 
 /** An integration is in the last two for a moment, also if all is well. */
 const FINE = ["loaded", "setup_in_progress", "unload_in_progress"];
 
 const { Struct } = Schema;
-const OwnEntry = Struct({ ...Entry.fields, disabled_by: Text });
+const OwnEntry = Struct({ ...Entry.fields, disabled_by: Home.Text });
 const Entries = Schema.Array(OwnEntry);
 const isBroken = ({ disabled_by, state }: typeof OwnEntry.Type) =>
   disabled_by === null && !FINE.includes(state);
@@ -46,8 +46,7 @@ export const CheckHomeAssistantImplementation = CheckHomeAssistant.implement(
         repairs,
         updates: cut(
           updates.map((one) => ({
-            id: one.entity_id,
-            name: Home.describe(one).name,
+            ...Home.describe(one),
             installed: Home.textOf(one.attributes["installed_version"]),
             latest: Home.textOf(one.attributes["latest_version"]),
           })),

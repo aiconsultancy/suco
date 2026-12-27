@@ -1,9 +1,8 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
-import { HOME_ASSISTANT } from "../_home-assistant/index.ts";
+import { HOME_ASSISTANT, Text } from "../_home-assistant/index.ts";
 
 const { Int, JsonObject, NullOr, Struct } = Schema;
-export const Text = NullOr(Schema.String);
 
 /** All of these have the names of Home Assistant. */
 export const Status = Struct({

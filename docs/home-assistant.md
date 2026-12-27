@@ -49,9 +49,9 @@ the input has one of these names as `domain`. The answer never has their place o
 if somebody is at home:
 
 - A group of people is a `group`, and its state says if one of them is at home.
-- `read-home-assistant-history` also reads a `person` or a `device_tracker`, if the input has its ID.
-- A phone can have a sensor with its address. If your agent must not see it, turn that sensor off in the app of the
-  phone.
+- `read-home-assistant-history` also reads a `person`, a `device_tracker` or the address of a phone, if the input has its ID.
+- The app of a phone has a sensor for its address. It is not in the answer, but it is if you gave it an ID without
+  `geocoded_location`. If your agent must not see it, turn that sensor off in the app.
 
 ## See what is wrong
 
@@ -93,9 +93,9 @@ your agent can ask you first.
 - To start an automation, use `automation.trigger`. To load your changed files again, use `automation.reload`
   without `entities`.
 - The error `HomeAssistantFailed` says that nothing has changed. After `ActionUncertain`, the action can have
-  happened, so look at the entities before you try again.
+  happened, or some steps of a script, so look at the entities before you try again.
 - `after` is the state at most three seconds later. A garage door can need more time, so look again.
 - Suco keeps the input in its [run history](history.md). Do not put the code of an alarm or a lock in
   `data`: set a default code in Home Assistant.
-- An action that gives something has it in `answer`, such as `weather.get_forecasts`, `calendar.get_events` and
+- An action that gives something has it in `response`, such as `weather.get_forecasts`, `calendar.get_events` and
   `todo.get_items`.
