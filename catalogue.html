@@ -73,7 +73,7 @@
 <h2>Use abilities</h2><ul><li><a href="catalogue.html" aria-current="page">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
-<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
 <h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
@@ -415,6 +415,43 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
 
 
 </details></section>
+<section><h2 id="add-tailscale">Add <code>tailscale</code><a class="anchor" href="#add-tailscale" aria-label="Link to this part">#</a></h2>
+<details class="ability" data-effect="reads">
+<summary><h3 id="check-tailscale-connection" data-ability>check-tailscale-connection <span class="effect reads">reads</span></h3>
+<span class="about">Does this computer reach one device in its tailnet, directly or through a relay, and how fast? It changes nothing.</span></summary>
+<p><b>Get it:</b> <code>suco add tailscale</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>host</code></td><td>text</td><td>The name or Tailscale address of the device, as in the result of <code>read-tailscale-devices</code></td></tr><tr><td><code>pings</code></td><td>number (optional)</td><td>The most pings to send. Default: 3</td></tr><tr><td><code>timeoutSeconds</code></td><td>number (optional)</td><td>The most time to wait for each ping. Default: 5</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>reachable</code></td><td>yes or no</td><td></td></tr><tr><td><code>direct</code></td><td>yes or no</td><td>True if the last answer came directly, not through a relay</td></tr><tr><td><code>relay</code></td><td>text, or nothing</td><td>How it relays when not direct, such as <code>DERP(nyc)</code>. Null when direct or unreachable</td></tr><tr><td><code>latencyMs</code></td><td>number, or nothing</td><td>Round-trip time of the last answer in milliseconds. Null if there was none</td></tr><tr><td><code>replies</code></td><td>number</td><td>How many pings got an answer</td></tr><tr><td><code>reason</code></td><td>text, or nothing</td><td>The text of Tailscale when the device did not answer. Null if it answered</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>TailscaleUnavailable</code>, <code>TailscaleDeviceNotFound</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="reads">
+<summary><h3 id="read-tailscale-devices" data-ability>read-tailscale-devices <span class="effect reads">reads</span></h3>
+<span class="about">Which devices are in the tailnet of this computer, with their Tailscale addresses, system, whether they are online, when Tailscale last saw them, and whether their node key has ended or ends soon? It changes nothing.</span></summary>
+<p><b>Get it:</b> <code>suco add tailscale</code></p>
+<div class="table"><table><thead><tr><th>Input</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>expiringWithinDays</code></td><td>number (optional)</td><td>A node key that ends within this many days has <code>keyExpiringSoon</code> true. Default: 14</td></tr><tr><td><code>limit</code></td><td>number (optional)</td><td>The most devices to give. Default: 100</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>devices</code></td><td>list of { name, dnsName, addresses, system, online, lastSeen, keyExpiresAt, keyExpired, keyExpiringSoon, thisComputer }</td><td></td></tr><tr><td><code>found</code></td><td>number</td><td>How many devices are in the tailnet</td></tr><tr><td><code>more</code></td><td>yes or no</td><td>True if <code>devices</code> leaves some out</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>TailscaleUnavailable</code></p>
+
+
+
+
+</details>
+<details class="ability" data-effect="reads">
+<summary><h3 id="read-tailscale-settings" data-ability>read-tailscale-settings <span class="effect reads">reads</span></h3>
+<span class="about">What are the exit node, the approved routes, the DNS settings and the Health warnings of this computer? It changes nothing.</span></summary>
+<p><b>Get it:</b> <code>suco add tailscale</code></p>
+<p><b>Input:</b> nothing</p>
+<div class="table"><table><thead><tr><th>Output</th><th>Type</th><th>What it is</th></tr></thead><tbody><tr><td><code>exitNode</code></td><td>{ name, online }, or nothing</td><td>The exit node in use. Null if this computer does not use one</td></tr><tr><td><code>routes</code></td><td>list of text</td><td>Subnet routes that an admin has approved for this computer, such as <code>192.0.2.0/24</code></td></tr><tr><td><code>dns</code></td><td>{ magicDnsEnabled, magicDnsSuffix, tailscaleDns, searchDomains, splitDns, systemError }</td><td></td></tr><tr><td><code>warnings</code></td><td>list of text</td><td>The warnings in Health. Empty if there are none</td></tr></tbody></table></div>
+<p><b>Errors:</b> <code>TailscaleUnavailable</code></p>
+
+
+
+
+</details></section>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="concepts.html"><span>Previous</span>Concepts</a><a rel="next" href="code.html"><span>Next</span>Combine abilities in code</a></nav>
@@ -429,7 +466,7 @@ import { StateUnavailable } from &quot;suco&quot;;</code></pre></div>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#built-in">Built in</a></li><li><a class="deep" href="#check-hosts">check-hosts</a></li><li><a class="deep" href="#create-ability">create-ability</a></li><li><a class="deep" href="#find-repeated-work">find-repeated-work</a></li><li><a class="deep" href="#find-shared-abilities">find-shared-abilities</a></li><li><a class="deep" href="#inspect-runs">inspect-runs</a></li><li><a class="deep" href="#ping-host">ping-host</a></li><li><a class="deep" href="#read-results">read-results</a></li><li><a class="deep" href="#replace-file">replace-file</a></li><li><a class="deep" href="#validate-config">validate-config</a></li><li><a class="deep" href="#watch-hosts">watch-hosts</a></li><li><a class="deep" href="#write-file">write-file</a></li><li><a href="#add-github-pages">Add github-pages</a></li><li><a class="deep" href="#publish-github-pages">publish-github-pages</a></li><li><a href="#add-linear">Add linear</a></li><li><a class="deep" href="#create-linear-issue">create-linear-issue</a></li><li><a class="deep" href="#ensure-linear-issue">ensure-linear-issue</a></li><li><a class="deep" href="#find-linear-issues">find-linear-issues</a></li><li><a href="#add-proxmox">Add proxmox</a></li><li><a class="deep" href="#create-proxmox-snapshot">create-proxmox-snapshot</a></li><li><a class="deep" href="#delete-proxmox-snapshot">delete-proxmox-snapshot</a></li><li><a class="deep" href="#read-proxmox-inventory">read-proxmox-inventory</a></li><li><a class="deep" href="#read-proxmox-snapshots">read-proxmox-snapshots</a></li><li><a class="deep" href="#restore-proxmox-snapshot">restore-proxmox-snapshot</a></li><li><a class="deep" href="#start-proxmox-guest">start-proxmox-guest</a></li><li><a class="deep" href="#stop-proxmox-guest">stop-proxmox-guest</a></li><li><a href="#add-ssh">Add ssh</a></li><li><a class="deep" href="#run-on-hosts">run-on-hosts</a></li><li><a href="#add-system">Add system</a></li><li><a class="deep" href="#find-processes">find-processes</a></li><li><a class="deep" href="#read-open-ports">read-open-ports</a></li><li><a class="deep" href="#read-system-usage">read-system-usage</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#built-in">Built in</a></li><li><a class="deep" href="#check-hosts">check-hosts</a></li><li><a class="deep" href="#create-ability">create-ability</a></li><li><a class="deep" href="#find-repeated-work">find-repeated-work</a></li><li><a class="deep" href="#find-shared-abilities">find-shared-abilities</a></li><li><a class="deep" href="#inspect-runs">inspect-runs</a></li><li><a class="deep" href="#ping-host">ping-host</a></li><li><a class="deep" href="#read-results">read-results</a></li><li><a class="deep" href="#replace-file">replace-file</a></li><li><a class="deep" href="#validate-config">validate-config</a></li><li><a class="deep" href="#watch-hosts">watch-hosts</a></li><li><a class="deep" href="#write-file">write-file</a></li><li><a href="#add-github-pages">Add github-pages</a></li><li><a class="deep" href="#publish-github-pages">publish-github-pages</a></li><li><a href="#add-linear">Add linear</a></li><li><a class="deep" href="#create-linear-issue">create-linear-issue</a></li><li><a class="deep" href="#ensure-linear-issue">ensure-linear-issue</a></li><li><a class="deep" href="#find-linear-issues">find-linear-issues</a></li><li><a href="#add-proxmox">Add proxmox</a></li><li><a class="deep" href="#create-proxmox-snapshot">create-proxmox-snapshot</a></li><li><a class="deep" href="#delete-proxmox-snapshot">delete-proxmox-snapshot</a></li><li><a class="deep" href="#read-proxmox-inventory">read-proxmox-inventory</a></li><li><a class="deep" href="#read-proxmox-snapshots">read-proxmox-snapshots</a></li><li><a class="deep" href="#restore-proxmox-snapshot">restore-proxmox-snapshot</a></li><li><a class="deep" href="#start-proxmox-guest">start-proxmox-guest</a></li><li><a class="deep" href="#stop-proxmox-guest">stop-proxmox-guest</a></li><li><a href="#add-ssh">Add ssh</a></li><li><a class="deep" href="#run-on-hosts">run-on-hosts</a></li><li><a href="#add-system">Add system</a></li><li><a class="deep" href="#find-processes">find-processes</a></li><li><a class="deep" href="#read-open-ports">read-open-ports</a></li><li><a class="deep" href="#read-system-usage">read-system-usage</a></li><li><a href="#add-tailscale">Add tailscale</a></li><li><a class="deep" href="#check-tailscale-connection">check-tailscale-connection</a></li><li><a class="deep" href="#read-tailscale-devices">read-tailscale-devices</a></li><li><a class="deep" href="#read-tailscale-settings">read-tailscale-settings</a></li></ul></nav>
     </div>
   </body>
 </html>
