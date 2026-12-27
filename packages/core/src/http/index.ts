@@ -59,6 +59,7 @@ const textOf = ({ stream }: HttpClientResponse.HttpClientResponse) =>
 const makeSend = <E>(
   prepare: (http: HttpClient.HttpClient) => HttpClient.HttpClient,
   uncertain: (why: Why) => E,
+  options: RequestInit = {},
 ) =>
   Effect.map(HttpClient.HttpClient, (http) => {
     const client = prepare(http);
@@ -82,6 +83,7 @@ const makeSend = <E>(
         ),
         Effect.provideService(FetchHttpClient.RequestInit, {
           redirect: "manual",
+          ...options,
         }),
         Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
         Effect.timeout(TIMEOUT),
@@ -151,9 +153,13 @@ export const makeRead = makeSend(
 );
 
 /** The same for a request that can change something. It goes out one time only. */
-export const makeWrite = makeSend(identity, ({ reason, ...why }) =>
-  RequestUncertain.make({
-    ...why,
-    reason: `${reason}. It can have happened, so look there before you try again`,
-  }),
+export const makeWrite = makeSend(
+  identity,
+  ({ reason, ...why }) =>
+    RequestUncertain.make({
+      ...why,
+      reason: `${reason}. It can have happened, so look there before you try again`,
+    }),
+  // If a connection that was used before ends without an answer, Bun sends a PUT or a DELETE again.
+  { keepalive: false },
 );
