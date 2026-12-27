@@ -1,4 +1,4 @@
-import { Cause, Effect, Layer, Schema } from "effect";
+import { Cause, Effect, Layer, Schema, Sink, Stdio } from "effect";
 import { McpProtocol, McpSchema, McpServer } from "effect/ai";
 import { type AbilityContract, labelOf, toolNameOf } from "suco";
 import { Catalogue } from "suco/catalogue";
@@ -16,6 +16,7 @@ import {
   isOfSuco,
   shortSchemaOf,
 } from "./describe.ts";
+import { withoutHalves } from "./json.ts";
 import { TO_ADD } from "./to-add.ts";
 
 const INSTRUCTIONS = `Suco runs abilities: capabilities with checked inputs, outputs and errors.
@@ -118,7 +119,8 @@ const resultOf = (json: Schema.Json, isError: boolean) =>
     Effect.map((text) =>
       McpSchema.CallToolResult.make({
         isError,
-        content: [{ type: "text", text }],
+        // It is a JSON inside of the message, so the look at the message does not find its halves.
+        content: [{ type: "text", text: withoutHalves(text) }],
         ...(isError ? {} : { structuredContent: json }),
       }),
     ),
@@ -204,4 +206,13 @@ export const mcpServer = Catalogue.pipe(
     }),
   ),
   Effect.provide(McpServer.McpServer.layer),
+  // Each message goes out here, as one text.
+  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- the MCP server of Effect writes to it, and the Effect version is pinned
+  Effect.updateService(Stdio.Stdio, (stdio) => ({
+    ...stdio,
+    stdout: (options) =>
+      Sink.mapInput(stdio.stdout(options), (message) =>
+        typeof message === "string" ? withoutHalves(message) : message,
+      ),
+  })),
 );

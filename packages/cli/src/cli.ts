@@ -8,16 +8,18 @@ import { add, shareProjectAbilities } from "./abilities.ts";
 import { type Call, CallId, makeCalledBy, takeCall } from "./call.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
+import { withoutHalves } from "./json.ts";
 import { appLayer } from "./layer.ts";
 import { TO_ADD } from "./to-add.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
 
-const print = (value: unknown) =>
+const encode = (value: unknown) =>
   Schema.encodeEffect(Printable)(value).pipe(
     Effect.orDie,
-    Effect.flatMap(Console.log),
+    Effect.map(withoutHalves),
   );
+const print = (value: unknown) => Effect.flatMap(encode(value), Console.log);
 
 /** The failure is already on stderr, so the runtime only sets the exit code. */
 class CommandFailed extends Schema.TaggedError<CommandFailed>()(
@@ -33,8 +35,7 @@ class AbilityHasNoState extends Schema.TaggedError<AbilityHasNoState>()(
 ) {}
 
 const reportFailure = (failure: { readonly _tag: string }) =>
-  Schema.encodeEffect(Printable)(failure).pipe(
-    Effect.orDie,
+  encode(failure).pipe(
     Effect.flatMap(Console.error),
     Effect.andThen(Effect.fail(CommandFailed.make())),
   );
