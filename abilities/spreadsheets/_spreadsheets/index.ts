@@ -97,5 +97,7 @@ export interface Sheet {
   readonly isHidden: boolean;
   /** Why the numbers or dates of a column are still text. */
   readonly unsure: ReadonlyArray<string>;
+  /** What the notes say about the currencies of a column. */
+  readonly currencies: ReadonlyMap<number, string>;
   readonly rows: Stream.Stream<Row, SpreadsheetFailed>;
 }

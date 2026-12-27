@@ -71,15 +71,26 @@ one, and an agent must tell you about them.
 
 A CSV has only texts. Suco makes a number or a date of one only if there is one way to read it:
 
-| The column has             | What it is                                                                              |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| `1.234,56`, `12.50`        | Numbers                                                                                 |
-| `1,234`                    | **Not sure.** Set `decimal` to `.` if this is more than a thousand, or to `,`           |
-| `25/10/2026`, `2026-10-05` | Dates                                                                                   |
-| `05.10.2026`               | A date in October, because with dots the day is first. With `dates` `mdy`, it is in May |
-| `05/10/2026`               | **Not sure.** Set `dates` to `dmy` or `mdy`                                             |
-| `01067`, `80331`           | Text, because of the zero in front. So is a number with 16 digits or more               |
-| `€ 5.00`, `25%`, `5/10/26` | Text, and `notes` says it                                                               |
+| The column has              | What it is                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `1.234,56`, `12.50`         | Numbers                                                                                 |
+| `1,234`                     | **Not sure.** Set `decimal` to `.` if this is more than a thousand, or to `,`           |
+| `25/10/2026`, `2026-10-05`  | Dates                                                                                   |
+| `05.10.2026`                | A date in October, because with dots the day is first. With `dates` `mdy`, it is in May |
+| `05/10/2026`                | **Not sure.** Set `dates` to `dmy` or `mdy`                                             |
+| `01067`, `80331`            | Text, because of the zero in front. So is a number with 16 digits or more               |
+| `5,00 €`, `$5`, `CHF 12.50` | Numbers, if all have the same currency                                                  |
+| `25%`                       | A number, `0.25`                                                                        |
+| `5/10/26`, `5-6 €`          | Text, and `notes` says it                                                               |
+
+**Never two currencies in one sum without a word.** `notes` says which currency a column has:
+
+- If all amounts have the same one, they are numbers. A few cells without a currency are numbers too, because somebody has typed them.
+- If there are two, or if most cells have none, an amount with a currency stays a text. A sum of the column fails.
+- `₹12,34,567` is a number. `12,34,567` without a currency stays a text, because it can be a list.
+- `PEN 12` stays a text, because it can be a product. `PEN 12.00` is a number.
+- If another column says the currency, such as `USD` or `CAD`, `notes` does not name it. Group by that column then.
+- `($5.00)` is minus 5, as in English accounting. `(5.00)` without a currency stays a text.
 
 If Suco is not sure, the column stays text, and `notes` says why. The row with the names, and what is above it, does not count. If it is
 not row 1, give `header`. A query of this table fails until you say it, also if it does not use the column:
@@ -104,6 +115,7 @@ is only a title above the names, give `header`.
 - A file can have 500 MB, and each part of an `.xlsx` 1 GB after it is unpacked. Then there is an error, and no part of an answer.
 - Suco reads the first 1000 columns of a sheet, up to `ALL`. If a row has more, `notes` says it.
 - An old `.xls`, an `.ods` and a file with a password give an error that says what to do.
+- **Suco does not see the currency of a cell in an `.xlsx`.** If a column has € and $, a sum has both, and `notes` does not say it.
 - Suco does not show charts, images, comments, colours, or that a filter hides rows. Those rows are in each sum.
 - While it works, a copy of the tables is in a temporary folder that only you can read.
 

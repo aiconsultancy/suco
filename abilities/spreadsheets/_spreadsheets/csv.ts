@@ -2,6 +2,12 @@ import { isUtf8 } from "node:buffer";
 import { Effect, Stream } from "effect";
 import { Csv } from "effect/encoding";
 import {
+  amountOf,
+  isOneCurrency,
+  sayCurrencies,
+  type Signs,
+} from "./currency.ts";
+import {
   bytesOf,
   failed,
   lettersOf,
@@ -17,15 +23,18 @@ const NUMBERS = {
 };
 const DATE =
   /^(\d{1,4})([./-])(\d{1,2})\2(\d{1,4})(?:[T ]((?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?))?$/u;
-/** `1,23` or `5,00 €`: one number, or two cells with a comma between them. */
-const PAIR = /^[^\p{L}\d,]*[\d.]+,\d[\d.]*[^\p{L}\d,]*$/u;
+/** `1,23` or `- 1,23`: one number, or two cells with a comma between them. */
+const PAIR =
+  /^(?:[^\p{L}\d,]*[^\p{L}\d,.])?[\d.]+,\d[\d.]*(?:[^\p{L}\d,.][^\p{L}\d,]*)?$/u;
 const DAY = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
 
-const numberIn = (text: string, decimal: "." | ",") => {
+const numberIn = (text: string, decimal: "." | ",", sign: string) => {
+  if (!NUMBERS[decimal].test(text)) {
+    return [];
+  }
   const others = decimal === "." ? "," : ".";
-  return NUMBERS[decimal].test(text)
-    ? [Number(text.replaceAll(others, "").replace(",", "."))]
-    : [];
+  const number = text.replaceAll(others, "").replace(",", ".");
+  return [Number(sign === "%" ? `${number}e-2` : number)];
 };
 const dateIn = (text: string, order: "dmy" | "mdy") => {
   const [, one = "", , two = "", three = "", clock] = DATE.exec(text) ?? [];
@@ -40,16 +49,27 @@ const dateIn = (text: string, order: "dmy" | "mdy") => {
   return [clock ? `${date} ${clock.padStart(5, "0")}` : date];
 };
 /** What a text is in each way to read it, or nothing. If the caller says the way, both are the same. */
-const waysOf = (text: string, { decimal, dates }: Source) =>
-  /^-?\d/u.test(text)
-    ? [
-        ...numberIn(text, decimal ?? "."),
-        ...numberIn(text, decimal ?? ","),
+const waysOf = (
+  { sign, number: text }: ReturnType<typeof amountOf>,
+  { decimal, dates }: Source,
+) => {
+  if (!/^-?\d/u.test(text)) {
+    return [];
+  }
+  const numbers = [
+    ...numberIn(text, decimal ?? ".", sign),
+    ...numberIn(text, decimal ?? ",", sign),
+  ];
+  // With a currency, it is no date, but a version such as R12.1.2026.
+  return sign
+    ? numbers
+    : [
+        ...numbers,
         ...dateIn(text, dates ?? "dmy"),
         // Nobody writes the month first with dots.
         ...dateIn(text, dates ?? (text.includes(".") ? "dmy" : "mdy")),
-      ]
-    : [];
+      ];
+};
 
 /** The one that cuts the most lines into the same number of parts. */
 const separatorOf = (text: string) => {
@@ -114,7 +134,8 @@ export const openCsv = Effect.fnUntraced(function* (
     const isSpaced = others.every(
       (cell) => cell === "" || cell.startsWith(" "),
     );
-    areNumbers &&= others.length === 0 || PAIR.test(cells.join(","));
+    areNumbers &&=
+      others.length === 0 || PAIR.test(amountOf(cells.join(",")).number);
     if (isOneName === undefined) {
       hasSpaces = header > 0 && others.length > 0 && isSpaced;
       isOneName = others.length === 0 || hasSpaces;
@@ -129,10 +150,21 @@ export const openCsv = Effect.fnUntraced(function* (
   /** The columns with a code. All of such a column stays text. */
   const codes = new Set<number>();
   const doubts = new Map<number, string>();
+  const columns = new Map<number, Signs>();
   const look = (cell: string, at: number, row: number) => {
     const text = cell.trim();
-    const [one, other = one] = waysOf(text, source);
-    if (CODE.test(text)) {
+    const amount = amountOf(text);
+    const { sign, number } = amount;
+    const [one, other = one] = waysOf(amount, source);
+    const place = () => `${lettersOf(at + 1)}${row} ${text}`;
+    if (typeof one === "number") {
+      const signs: Signs = columns.get(at) ?? new Map();
+      const found = signs.get(sign) ?? { count: 0, first: place() };
+      found.count++;
+      columns.set(at, signs.set(sign, found));
+    }
+    // One 05% makes no codes of the others.
+    if (sign !== "%" && CODE.test(number)) {
       codes.add(at);
     } else if (one !== other && !doubts.has(at)) {
       const [first, second] =
@@ -141,7 +173,7 @@ export const openCsv = Effect.fnUntraced(function* (
           : ['`dates` "dmy"', '"mdy"'];
       doubts.set(
         at,
-        `${lettersOf(at + 1)}${row} ${text} is ${one} with ${first}, or ${other} with ${second}`,
+        `${place()} is ${one} with ${first}, or ${other} with ${second}`,
       );
     }
   };
@@ -160,6 +192,16 @@ export const openCsv = Effect.fnUntraced(function* (
     }),
   );
   const isText = (at: number) => codes.has(at) || doubts.has(at);
+  /** In these columns, an amount stays text. */
+  const mixed = new Set(
+    [...columns].flatMap(([at, signs]) => (isOneCurrency(signs) ? [] : at)),
+  );
+  const valueOf = (cell: string, at: number) => {
+    const amount = amountOf(cell.trim());
+    return isText(at) || (amount.sign && mixed.has(at))
+      ? cell
+      : (waysOf(amount, source)[0] ?? cell);
+  };
   const sheet: Sheet = {
     sheet: null,
     isHidden: false,
@@ -167,13 +209,15 @@ export const openCsv = Effect.fnUntraced(function* (
       cut !== undefined && (isOneName || areNumbers)
         ? [cut]
         : [...doubts].flatMap(([at, doubt]) => (codes.has(at) ? [] : doubt)),
+    currencies: new Map(
+      [...columns].map(([at, signs]) => [
+        at,
+        isText(at) ? "" : sayCurrencies(signs),
+      ]),
+    ),
     rows: Stream.map(rows, ({ row, cells }) => ({
       row,
-      cells: cells.map((cell, at) =>
-        row <= header || isText(at)
-          ? cell
-          : (waysOf(cell.trim(), source)[0] ?? cell),
-      ),
+      cells: row > header ? cells.map(valueOf) : cells,
     })),
   };
   return [sheet];
