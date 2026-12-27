@@ -1,0 +1,491 @@
+// oxlint-disable effecttsgo/experimental-api-usage -- it makes ZIP files with effect/encoding, and the Effect version is pinned
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Effect, Stream } from "effect";
+import { Zip } from "effect/encoding";
+import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
+
+const home = mkdtempSync(join(tmpdir(), "suco-spreadsheets-test-"));
+const temporary = join(home, "tmp");
+beforeAll(() => {
+  mkdirSync(temporary);
+  addFor(home, "spreadsheets");
+});
+afterAll(() => {
+  rmSync(home, { recursive: true, force: true });
+});
+
+const run = async (
+  name: string,
+  input: object,
+  more: { speed?: number; suco?: typeof asProgram } = {},
+): Promise<unknown> => {
+  const { suco, ...around } = more;
+  const { output } = await runAbility(
+    name,
+    input,
+    { folder: home, env: { TMPDIR: temporary }, ...around },
+    suco,
+  );
+  // Nothing of the files stays behind.
+  expect(readdirSync(temporary)).toEqual([]);
+  return output;
+};
+const read = (file: string, more = {}) =>
+  run("read-spreadsheet", { files: [{ file, ...more }] });
+const failure = (reason: string) => ({
+  error: { _tag: "SpreadsheetFailed", reason: expect.stringContaining(reason) },
+});
+const put = (name: string, content: string | Uint8Array) => {
+  writeFileSync(join(home, name), content);
+  return name;
+};
+
+const ZIP = (parts: Readonly<Record<string, string>>) =>
+  Stream.fromIterable(
+    Object.entries(parts).map(([path, text]) => Zip.file(path, text)),
+  ).pipe(
+    Stream.pipeThroughChannel(Zip.encode()),
+    Stream.runCollect,
+    Effect.map((chunks) => Buffer.concat(chunks)),
+    Effect.runPromise,
+  );
+const RELATION =
+  "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+interface Sheet {
+  readonly name: string;
+  readonly rows: string;
+  readonly after?: string;
+  readonly state?: string;
+}
+/** A workbook as Excel writes it: the sheets come before the texts and the formats that they need. */
+const workbook = async (
+  name: string,
+  sheets: ReadonlyArray<Sheet>,
+  {
+    strings = [],
+    formats = [],
+    is1904 = false,
+  }: {
+    strings?: ReadonlyArray<string>;
+    formats?: ReadonlyArray<number | string>;
+    is1904?: boolean;
+  } = {},
+) => {
+  const codes = formats.map((format, at) =>
+    typeof format === "string"
+      ? [
+          `<numFmt numFmtId="${164 + at}" formatCode="${format.replaceAll('"', "&quot;")}"/>`,
+          164 + at,
+        ]
+      : ["", format],
+  );
+  const parts = {
+    "[Content_Types].xml": "<Types/>",
+    "xl/workbook.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="urn:main" xmlns:r="${RELATION}"><workbookPr${is1904 ? ' date1904="1"' : ""}/><sheets>${sheets
+      .map(
+        ({ name: sheet, state }, at) =>
+          `<sheet name="${sheet}" sheetId="${at + 1}"${state ? ` state="${state}"` : ""} r:id="rId${at + 1}"/>`,
+      )
+      .join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships>${sheets.map((_, at) => `<Relationship Id="rId${at + 1}" Target="${at % 2 ? "/xl/" : ""}worksheets/sheet${at + 1}.xml"/>`).join("")}</Relationships>`,
+    ...Object.fromEntries(
+      sheets.map((sheet, at) => [
+        `xl/worksheets/sheet${at + 1}.xml`,
+        `<worksheet xmlns="urn:main"><sheetViews><sheetView/></sheetViews><cols><col min="1" max="2"/></cols><sheetData>${sheet.rows}</sheetData>${sheet.after ?? ""}</worksheet>`,
+      ]),
+    ),
+    "xl/styles.xml": `<styleSheet><numFmts>${codes.map(([code]) => code).join("")}</numFmts><cellStyleXfs><xf numFmtId="9"/></cellStyleXfs><cellXfs><xf numFmtId="0"/>${codes.map(([, id]) => `<xf numFmtId="${id}"/>`).join("")}</cellXfs></styleSheet>`,
+    "xl/sharedStrings.xml": `<sst>${strings.map((one) => `<si>${one}</si>`).join("")}</sst>`,
+  };
+  writeFileSync(join(home, name), await ZIP(parts));
+  return name;
+};
+const text = (value: string) => `<c t="inlineStr"><is><t>${value}</t></is></c>`;
+const number = (value: number | string, format = 0) =>
+  `<c s="${format}"><v>${value}</v></c>`;
+/** The cells have no place, so each comes after the last one. */
+const row = (...cells: ReadonlyArray<string>) => `<row>${cells.join("")}</row>`;
+
+type Expected = readonly [cell: string, value: unknown, kind: string];
+/** Each cell is in a column of its own. */
+const expectCells = async (
+  cells: ReadonlyArray<Expected>,
+  more: Parameters<typeof workbook>[2],
+) => {
+  const names = row(...cells.map((_, at) => text(`c${at}`)));
+  const values = row(...cells.map(([cell]) => cell));
+  await workbook("cells.xlsx", [{ name: "All", rows: names + values }], more);
+  expect(await read("cells.xlsx")).toMatchObject({
+    tables: [
+      {
+        columns: cells.map(([, , kind]) => ({ kinds: [{ kind }] })),
+        last: [{ row: 1 }, { row: 2, cells: cells.map(([, value]) => value) }],
+      },
+    ],
+  });
+};
+
+test("each kind of cell is what people see in Excel, and not how the file has it", async () => {
+  const formats = [
+    14,
+    'dd".Day "mm\\.yyyy',
+    "[$-409]h:mm:ss",
+    "[h]:mm",
+    10,
+    "00000",
+    "#,##0.00 [$€-407];[Red]-#,##0.00",
+    "0.00E+00",
+    "[Red]0",
+    46,
+    22,
+    "ss.00",
+    49,
+    'General" days"',
+    "yyyy\\-mm\\-dd hh:mm",
+    20,
+  ];
+  const strings = [
+    "<t>One</t>",
+    '<r><t>Two </t></r><r><rPr><b/></rPr><t xml:space="preserve">parts</t></r><rPh sb="0" eb="1"><t>NO</t></rPh>',
+  ];
+  await expectCells(
+    [
+      [number(46_300, 1), "2026-10-05", "date"],
+      [number(46_300.604166666664, 2), "2026-10-05 14:30:00", "date"],
+      [number(0.35416666666666669, 3), "08:30:00", "text"],
+      // LibreOffice writes 36:30 with so many digits.
+      [number("1.52083333333333", 4), 36.5, "number"],
+      [number(0.25, 5), 0.25, "number"],
+      [number(1067, 6), "01067", "text"],
+      [number(-1234.5, 7), -1234.5, "number"],
+      [number(12, 8), 12, "number"],
+      [number(7, 9), 7, "number"],
+      [number(2, 10), 48, "number"],
+      [number(59, 1), "1900-02-28", "date"],
+      [number(61, 1), "1900-03-01", "date"],
+      [number(46_300, 11), "2026-10-05", "date"],
+      [number(46_300 + 0.5 / 86_400, 11), "2026-10-05 00:00:00.500", "date"],
+      [number(0.0001, 12), "00:00:08.640", "text"],
+      [number(5, 13), 5, "number"],
+      [number(3, 14), 3, "number"],
+      [number(-1, 1), -1, "number"],
+      [number(0.5, 1), "1899-12-31 12:00:00", "date"],
+      [number(0.5, 15), "1899-12-31 12:00:00", "date"],
+      [number(0.5, 16), "12:00:00", "text"],
+      [number(46_300.5, 16), "2026-10-05 12:00:00", "date"],
+      ['<c t="s"><v>0</v></c>', "One", "text"],
+      ['<c t="s"><v>1</v></c>', "Two parts", "text"],
+      ['<c t="b"><v>1</v></c>', 1, "number"],
+      ['<c t="e"><f>1/0</f><v>#DIV/0!</v></c>', "#DIV/0!", "text"],
+      ['<c t="str"><f>A1&amp;"x"</f><v>007</v></c>', "007", "text"],
+      ["<c><f>A1</f></c>", "#NOT CALCULATED", "uncalculated formula"],
+      // This is what openpyxl writes.
+      ["<c><f>A1</f><v/></c>", "#NOT CALCULATED", "uncalculated formula"],
+      ['<c t="str"><f>IF(A1,"","x")</f><v></v></c>', null, "empty"],
+      ['<c t="s"><v/></c>', null, "empty"],
+      [number("1.5E+19"), 1.5e19, "number"],
+      [number("0.30000000000000004"), 0.30000000000000004, "number"],
+      [number("x"), "x", "text"],
+      ['<c t="s"><v>9</v></c>', "#NOT FOUND", "text"],
+    ],
+    { formats, strings },
+  );
+  await expectCells(
+    [
+      [number(44_838, 1), "2026-10-05", "date"],
+      [number(0, 1), "1904-01-01", "date"],
+      [number(0, 2), "00:00:00", "text"],
+    ],
+    { formats: [14, "hh:mm"], is1904: true },
+  );
+});
+
+test("it finds the names under a title, and says what can make a sum wrong", async () => {
+  const file = await workbook("report.xlsx", [
+    {
+      name: "Sales",
+      rows: `<row r="1"><c r="B1" t="inlineStr"><is><t>Report</t></is></c></row><row r="2"/>
+          <row r="3"><c r="B3" t="inlineStr"><is><t>Total</t></is></c><c r="C3" t="inlineStr"><is><t>Paid
+ on time</t></is></c><c r="AB3" t="inlineStr"><is><t>TOTAL</t></is></c></row>
+          <row r="4"><c r="B4" t="inlineStr"><is><t>Ada</t></is></c><c r="C4"><v>5</v></c><c r="AB4"><v>1</v></c></row>
+          <row r="7"><c r="B7"><v></v></c><c r="C7" t="inlineStr"><is><t>n/a</t></is></c><c r="AB7"><v>2</v></c></row>
+          <row r="8"><c r="B8" t="inlineStr"><is><t>Subtotal</t></is></c><c r="C8"><f>SUM(C4:C7)</f><v>5</v></c><c r="D8" t="inlineStr"><is><t> </t></is></c></row>`,
+      after:
+        '<mergeCells count="3"><mergeCell ref="B1:AB2"/><mergeCell ref="C4:D4"/><mergeCell ref="B4:B7"/></mergeCells>',
+    },
+    { name: "Old", rows: row(text("x")), state: "veryHidden" },
+    { name: "Nothing", rows: "" },
+  ]);
+  const gap = Array.from({ length: 24 }, () => null);
+  expect(await read(file)).toEqual({
+    tables: [
+      {
+        table: "Sales",
+        file,
+        isHidden: false,
+        header: 3,
+        rows: 3,
+        columns: [
+          {
+            name: "Total",
+            kinds: [
+              { kind: "text", found: 2, first: "B4 Ada" },
+              { kind: "empty", found: 1, first: "B7" },
+            ],
+          },
+          {
+            name: "Paid on time",
+            kinds: [
+              { kind: "number", found: 2, first: "C4 5.0" },
+              { kind: "text", found: 1, first: "C7 n/a" },
+            ],
+          },
+          {
+            // SQLite takes `Total` and `TOTAL` for the same.
+            name: "TOTAL AB",
+            kinds: [
+              { kind: "number", found: 2, first: "AB4 1.0" },
+              { kind: "empty", found: 1, first: "AB8" },
+            ],
+          },
+        ],
+        first: [
+          { row: 1, cells: [null, "Report"] },
+          { row: 3, cells: [null, "Total", "Paid\n on time", ...gap, "TOTAL"] },
+          { row: 4, cells: [null, "Ada", 5, ...gap, 1] },
+          { row: 7, cells: [null, null, "n/a", ...gap, 2] },
+          { row: 8, cells: [null, "Subtotal", 5] },
+        ],
+        last: [
+          { row: 4, cells: [null, "Ada", 5, ...gap, 1] },
+          { row: 7, cells: [null, null, "n/a", ...gap, 2] },
+          { row: 8, cells: [null, "Subtotal", 5] },
+        ],
+        notes: [
+          "Paid on time is mostly number. Cells with text: 1, first C7 n/a",
+          "Rows that can be the sum of others, so a sum of all has them twice: 1, first row 8 Subtotal",
+          "Only the first cell of merged rows has the value: 1, first B4:B7",
+        ],
+      },
+      expect.objectContaining({ table: "Old", isHidden: true, rows: 0 }),
+      expect.objectContaining({ table: "Nothing", rows: 0, columns: [] }),
+    ],
+  });
+  expect(await read(file, { sheet: "Sales", header: 0 })).toMatchObject({
+    tables: [
+      {
+        header: 0,
+        rows: 5,
+        columns: [{ name: "B" }, { name: "C" }, { name: "AB" }],
+      },
+    ],
+  });
+  expect(await read(file, { sheet: "Sales", header: 5 })).toMatchObject(
+    failure("Row 5 is empty, or after the first 100 rows"),
+  );
+  expect(await read(file, { sheet: "sales" })).toMatchObject(
+    failure("No such sheet. It has Sales, Old, Nothing"),
+  );
+});
+
+test("no two columns get the same name, and one of the file stays where it is", async () => {
+  const file = await workbook("names.xlsx", [
+    {
+      name: "A",
+      rows:
+        row(...["B", "", "Paid", "paid", "Paid D", "_row"].map(text)) +
+        row(...[1, 2, 3, 4, 5, 6].map((value) => number(value))),
+    },
+  ]);
+  const nameAnd = (name: string, first: string) => ({
+    name,
+    kinds: [{ kind: "number", found: 1, first }],
+  });
+  expect(await read(file)).toMatchObject({
+    tables: [
+      {
+        columns: [
+          nameAnd("B", "A2 1.0"),
+          nameAnd("B B", "B2 2.0"),
+          nameAnd("Paid", "C2 3.0"),
+          nameAnd("paid D D", "D2 4.0"),
+          nameAnd("Paid D", "E2 5.0"),
+          nameAnd("_row F", "F2 6.0"),
+        ],
+      },
+    ],
+  });
+});
+
+test("a column named Kind or Found does not hide the kinds of another one", async () => {
+  const file = await workbook("kind.xlsx", [
+    {
+      name: "A",
+      rows:
+        row(text("Kind"), text("Found"), text("Paid")) +
+        row(text("order"), number(1), number(5)) +
+        row(text("order"), number(1), text("n/a")) +
+        row(text("order"), number(1), number(7)),
+    },
+  ]);
+  expect(await read(file)).toMatchObject({
+    tables: [
+      {
+        columns: [
+          { name: "Kind", kinds: [{ kind: "text", found: 3 }] },
+          { name: "Found", kinds: [{ kind: "number", found: 3 }] },
+          {
+            name: "Paid",
+            kinds: [
+              { kind: "number", found: 2, first: "C2 5.0" },
+              { kind: "text", found: 1, first: "C3 n/a" },
+            ],
+          },
+        ],
+        notes: ["Paid is mostly number. Cells with text: 1, first C3 n/a"],
+      },
+    ],
+  });
+});
+
+test("a sheet can go up to the last column", async () => {
+  const cell = (place: string, value: string) =>
+    `<c r="${place}"><v>${value}</v></c>`;
+  const file = await workbook("columns.xlsx", [
+    {
+      // Only the format goes so far.
+      name: "Format",
+      rows: `<row r="1">${cell("A1", "5")}${cell("XFD1", "")}</row>`,
+    },
+    {
+      name: "Values",
+      rows:
+        row(...Array.from({ length: 16_384 }, (_, at) => text(`c${at}`))) +
+        row(...Array.from({ length: 16_384 }, (_, at) => number(at))),
+    },
+    {
+      name: "Names",
+      rows:
+        row(...Array.from({ length: 1001 }, (_, at) => text(`c${at}`))) +
+        row(number(1)),
+    },
+  ]);
+  expect(await read(file)).toMatchObject({
+    tables: [
+      { first: [{ row: 1, cells: [5] }], notes: [] },
+      {
+        rows: 1,
+        columns: { length: 1000, 999: { name: "c999" } },
+        notes: [
+          "Suco reads only the first 1000 columns. Rows with more: 2, first XFD1",
+        ],
+      },
+      {
+        notes: [
+          "Suco reads only the first 1000 columns. Rows with more: 1, first ALM1",
+        ],
+      },
+    ],
+  });
+});
+
+test("a row that is wider than the first 100 is not lost", async () => {
+  const file = await workbook("wide.xlsx", [
+    {
+      name: "A",
+      rows:
+        row(text("Id")) +
+        row(number(5)).repeat(150) +
+        row(number(6), number(7)),
+    },
+  ]);
+  expect(await read(file)).toMatchObject({
+    tables: [
+      {
+        rows: 151,
+        columns: [
+          { name: "Id" },
+          { name: "B", kinds: [{ kind: "empty" }, { first: "B152 7.0" }] },
+        ],
+        first: { length: 8 },
+      },
+    ],
+  });
+});
+
+test("a file of another program works too, with a prefix before each name", async () => {
+  const file = "prefix.xlsx";
+  const parts = {
+    "xl/worksheets/a.xml":
+      '<x:worksheet xmlns:x="urn:main"><x:sheetData><x:row r="1"><x:c r="A1" t="s"><x:v>0</x:v></x:c></x:row><x:row r="2"><x:c r="A2"><x:v>5</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+    "xl/sharedStrings.xml":
+      '<x:sst xmlns:x="urn:main"><x:si><x:t>Paid &amp; done</x:t></x:si></x:sst>',
+    "xl/_rels/workbook.xml.rels":
+      '<Relationships><Relationship Id="R1" Target="/xl/worksheets/a.xml"/><Relationship Id="R2" Target="gone.xml"/></Relationships>',
+    "xl/workbook.xml": `<x:workbook xmlns:x="urn:main" xmlns:q="${RELATION}"><x:sheets><x:sheet name="A" q:id="R1"/></x:sheets></x:workbook>`,
+  };
+  put(file, await ZIP(parts));
+  expect(await read(file)).toMatchObject({
+    tables: [{ rows: 1, columns: [{ name: "Paid & done" }] }],
+  });
+  const more = '<x:sheet name="Gone" q:id="R2"/></x:sheets>';
+  const other = parts["xl/workbook.xml"].replace("</x:sheets>", more);
+  put(file, await ZIP({ ...parts, "xl/workbook.xml": other }));
+  expect(await read(file)).toMatchObject(failure("It has no xl/gone.xml"));
+  expect(await read(file, { sheet: "A" })).toMatchObject({
+    tables: [{ rows: 1 }],
+  });
+});
+
+test("many files can have the same sheet", async () => {
+  const sheets = [{ name: "Sheet1", rows: row(text("Paid")) + row(number(5)) }];
+  const files = await Promise.all(
+    ["may.xlsx", "june.xlsx"].map((name) => workbook(name, sheets)),
+  );
+  const all = files.map((file) => ({ file }));
+  expect(await run("read-spreadsheet", { files: all })).toMatchObject({
+    tables: [{ table: "may Sheet1" }, { table: "june Sheet1" }],
+  });
+  expect(
+    await run("read-spreadsheet", { files: [...all, ...all] }),
+  ).toMatchObject(failure('table "may Sheet1" already exists'));
+});
+
+test("another file says what to do", async () => {
+  const ole = Buffer.from("d0cf11e0a1b11ae1", "hex");
+  expect(await read(put("old.xls", ole))).toMatchObject(
+    failure("old.xls: This is an old .xls, or it has a password"),
+  );
+  const ods = { mimetype: "application/x", "content.xml": "<a/>" };
+  expect(await read(put("a.ods", await ZIP(ods)))).toMatchObject(
+    failure("--convert-to xlsx"),
+  );
+  expect(await read(put("page.xls", "\n<html><table>"))).toMatchObject(
+    failure("This is no .xlsx"),
+  );
+  expect(await read("gone.xlsx")).toMatchObject(failure("gone.xlsx: NotFound"));
+  const broken = await workbook("broken.xlsx", [{ name: "A", rows: "<row>" }]);
+  expect(await read(broken)).toMatchObject(failure("broken.xlsx: "));
+  const cut = Buffer.from(
+    await ZIP({ "xl/workbook.xml": "<workbook><sheets/>".padEnd(5000) }),
+  ).subarray(0, 40);
+  expect(await read(put("cut.xlsx", cut))).toMatchObject(failure("cut.xlsx: "));
+});
+
+test("as a program, it ends", async () => {
+  const file = await workbook("a.xlsx", [{ name: "A", rows: row(text("x")) }]);
+  const input = { files: [{ file }] };
+  expect(
+    await run("read-spreadsheet", input, { suco: asProgram }),
+  ).toMatchObject({ tables: [{ table: "A" }] });
+});

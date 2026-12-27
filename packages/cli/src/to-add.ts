@@ -34,6 +34,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "prometheus",
   "proxmox",
   "sentry",
+  "spreadsheets",
   "ssh",
   "supabase",
   "system",

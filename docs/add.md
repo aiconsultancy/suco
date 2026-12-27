@@ -47,6 +47,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `prometheus`     | [Ask for values, and see what is down and which alerts fire](prometheus.md)  |
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `sentry`         | [Find errors, inspect events and update issues](sentry.md)                   |
+| `spreadsheets`   | [See what is in Excel files](spreadsheets.md)                                |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `supabase`       | [Check projects, advisors and logs](supabase.md)                             |
 | `system`         | [See how full and how busy computers are](system.md)                         |
