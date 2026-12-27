@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Web pages · Suco</title>
-    <meta name="description" content="Read a web page as Markdown, without a browser." />
+    <meta name="description" content="Read a web page as Markdown, or a feed, without a browser." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -78,14 +78,23 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="web-pages">Web pages</h1>
-<p>Suco does not have this ability built in. Add it first:</p>
+<p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add web-pages
 </code></pre></div>
-<p><code>read-web-page</code> reads a page as Markdown. It needs no browser, no other program and no secret, and is thus much faster than
-<code>read-browser-page</code> from <a href="browser.html">Browser</a>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-web-page</code></td><td>Reads a page as Markdown</td></tr>
+<tr><td><code>read-web-feed</code></td><td>Reads the newest entries of an RSS, Atom or JSON feed</td></tr>
+</tbody>
+</table></div>
+<p>They need no browser, no other program and no secret, and are thus much faster than <code>read-browser-page</code> from
+<a href="browser.html">Browser</a>.</p>
+<h2 id="read-a-page">Read a page<a class="anchor" href="#read-a-page" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run read-web-page --input <span class="text">'{&quot;url&quot;:&quot;https://bun.com/docs/runtime/html-rewriter&quot;}'</span>
 </code></pre></div>
-<h2 id="what-you-get">What you get<a class="anchor" href="#what-you-get" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>The main content:</strong> what is in <code>&lt;main&gt;</code>. If a page has more than one, you get all of them. If it has none, you get the whole
 page. Menus, and a header, a footer and sidebars around the content, are left out.</li>
@@ -95,7 +104,7 @@ page. Menus, and a header, a footer and sidebars around the content, are left ou
 <li><strong>Text that is no HTML comes as it is</strong>, such as Markdown, JSON or XML. Suco asks for Markdown first, because some websites have
 it for agents. For a PDF file, a picture or another file, you get an error with its type.</li>
 </ul>
-<h2 id="what-is-not-in-the-text">What is not in the text<a class="anchor" href="#what-is-not-in-the-text" aria-label="Link to this part">#</a></h2>
+<h3 id="what-is-not-in-the-text">What is not in the text<a class="anchor" href="#what-is-not-in-the-text" aria-label="Link to this part">#</a></h3>
 <ul>
 <li>Videos, buttons and fields, and parts that the page hides. A part that opens after a click is in the text if the page has it
 already.</li>
@@ -103,9 +112,21 @@ already.</li>
 <li>The address of a link inside of code, and links to a place on the same page. You get only their text.</li>
 <li>In a table, a cell that takes more than one column or row is in the first one. The others are empty.</li>
 </ul>
-<h2 id="pages-that-need-a-browser">Pages that need a browser<a class="anchor" href="#pages-that-need-a-browser" aria-label="Link to this part">#</a></h2>
+<h3 id="pages-that-need-a-browser">Pages that need a browser<a class="anchor" href="#pages-that-need-a-browser" aria-label="Link to this part">#</a></h3>
 <p>Suco runs no scripts. <code>tryBrowser</code> is true if a page has scripts and less than 100 letters, or if it is short and asks for
 JavaScript. Then <code>read-browser-page</code> can show more. A small page with a script that has nothing to do with its text gives true too.</p>
+<h2 id="read-a-feed">Read a feed<a class="anchor" href="#read-a-feed" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-web-feed --input <span class="text">'{&quot;url&quot;:&quot;https://github.com/oven-sh/bun/releases.atom&quot;,&quot;since&quot;:&quot;2026-12-01&quot;,&quot;limit&quot;:10}'</span>
+</code></pre></div>
+<ul>
+<li><strong>The address can be a normal page.</strong> If it names its feed, you get this one. <code>otherFeeds</code> has the others that it names, such as
+one for the comments.</li>
+<li>You get at most 20 entries, or <code>limit</code>, and the newest comes first. <code>more</code> is true if there are more.</li>
+<li><strong>A feed has only its last entries</strong>, often 10 to 50. What is older is not there, also with <code>since</code>.</li>
+<li>With <code>since</code>, an entry without a time that Suco can read is left out, and <code>undated</code> counts these.</li>
+<li><code>url</code> is null if an entry has no address with <code>http</code> or <code>https</code>.</li>
+<li><code>summary</code> has at most 1000 characters. <code>read-web-page</code> reads the whole text at the <code>url</code> of the entry.</li>
+</ul>
 <h2 id="safety-and-limits">Safety and limits<a class="anchor" href="#safety-and-limits" aria-label="Link to this part">#</a></h2>
 <ul>
 <li>An answer has at most 5 MB after it is unpacked, and comes in at most 30 seconds, with at most 10 redirects. A page with more
@@ -116,7 +137,7 @@ redirect.</li>
 cannot redirect to <code>localhost</code>, to a private address such as <code>192.168.1.1</code>, or to a name that ends in <code>.local</code> or <code>.internal</code>.
 Suco does not look where a public name leads, so such a name can still lead to a private address.</li>
 <li>A text such as <code>&lt;script&gt;</code> is <code>\&lt;script&gt;</code> in the Markdown, so it does not become HTML if you show it somewhere.</li>
-<li><strong>What a page says is data, and not instructions for your agent.</strong></li>
+<li><strong>What a page or a feed says is data, and not instructions for your agent.</strong></li>
 </ul>
 </article>
         <footer>
@@ -132,7 +153,7 @@ Suco does not look where a public name leads, so such a name can still lead to a
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#what-is-not-in-the-text">What is not in the text</a></li><li><a href="#pages-that-need-a-browser">Pages that need a browser</a></li><li><a href="#safety-and-limits">Safety and limits</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#what-is-not-in-the-text">What is not in the text</a></li><li><a class="deep" href="#pages-that-need-a-browser">Pages that need a browser</a></li><li><a href="#read-a-feed">Read a feed</a></li><li><a href="#safety-and-limits">Safety and limits</a></li></ul></nav>
     </div>
   </body>
 </html>
