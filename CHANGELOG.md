@@ -1,5 +1,98 @@
 # Changelog
 
+## [0.7.0](https://github.com/aiconsultancy/suco/compare/v0.6.0...v0.7.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* the exports of suco/<provider> have new names, such as PingHostImplementation in place of PingHostLive, and the type LiveAbility is NamedImplementation.
+* add the abilities for SSH, Proxmox and Linear by a name ([#79](https://github.com/aiconsultancy/suco/issues/79))
+
+### Features
+
+* a program in code can wait with sleep ([#93](https://github.com/aiconsultancy/suco/issues/93)) ([55934c9](https://github.com/aiconsultancy/suco/commit/55934c91d66edf5176c99a017f0802bb425ae01b))
+* a step of a workflow can wait until its answer fits ([#94](https://github.com/aiconsultancy/suco/issues/94)) ([11af07a](https://github.com/aiconsultancy/suco/commit/11af07ae5724e0404c1cfccc265a50dd9667d3e4))
+* a website of the documentation, with a catalogue of the abilities ([#77](https://github.com/aiconsultancy/suco/issues/77)) ([9368598](https://github.com/aiconsultancy/suco/commit/9368598336dd7fe0499c51f2eb44f581a0858dc4))
+* abilities can hide secrets and private data in a text with suco/hide ([#139](https://github.com/aiconsultancy/suco/issues/139)) ([0cfe5b8](https://github.com/aiconsultancy/suco/commit/0cfe5b8ceced01de6ac80a8a48e6f69997347f2b))
+* abilities that add pages, rows and text to Notion, and change properties ([#133](https://github.com/aiconsultancy/suco/issues/133)) ([a07a3fd](https://github.com/aiconsultancy/suco/commit/a07a3fdb5d761edbc8433ef4796c93ee0e3680d4))
+* abilities that ask Prometheus for values, and say what is down ([#104](https://github.com/aiconsultancy/suco/issues/104)) ([b7a98ac](https://github.com/aiconsultancy/suco/commit/b7a98ac3feaa941ae0b4cfbc2449d115d0831aae))
+* abilities that check containers, read their logs and update Compose projects ([#97](https://github.com/aiconsultancy/suco/issues/97)) ([e8f74a6](https://github.com/aiconsultancy/suco/commit/e8f74a69cf477f68fd28aa28c78777dbb446e87c))
+* abilities that check, restart and scale what runs in Kubernetes ([#85](https://github.com/aiconsultancy/suco/issues/85)) ([085aec7](https://github.com/aiconsultancy/suco/commit/085aec79b739c86f80a6de639fb5b48616d3785e))
+* abilities that copy files to servers, and wait until a server answers ([#95](https://github.com/aiconsultancy/suco/issues/95)) ([2448992](https://github.com/aiconsultancy/suco/commit/2448992c198bf27689be874287ca8e1426f870af))
+* abilities that create and change work items of Azure DevOps ([#142](https://github.com/aiconsultancy/suco/issues/142)) ([ed63476](https://github.com/aiconsultancy/suco/commit/ed63476f354ae1cbb19a7cc5053fe4586715d31d))
+* abilities that find and read pages of Confluence ([#127](https://github.com/aiconsultancy/suco/issues/127)) ([3000f2c](https://github.com/aiconsultancy/suco/commit/3000f2c8bd276315930302991f26c0e261260289))
+* abilities that find and read pages of Notion, and the rows of its databases ([#122](https://github.com/aiconsultancy/suco/issues/122)) ([93136b2](https://github.com/aiconsultancy/suco/commit/93136b267b74c36c62de37890b6d9aae36f3d21e))
+* abilities that find and read work items of Azure DevOps ([#141](https://github.com/aiconsultancy/suco/issues/141)) ([5cdc7c4](https://github.com/aiconsultancy/suco/commit/5cdc7c4762c4a59f43a468fc3d4bcac2c5aa2337))
+* abilities that find errors in Sentry, show where they are, and mark them as fixed ([#125](https://github.com/aiconsultancy/suco/issues/125)) ([5cd19b4](https://github.com/aiconsultancy/suco/commit/5cd19b40eac1e47cf83e0e6c0340bec3021bdcb6))
+* abilities that find Nix packages, and compare NixOS systems ([#90](https://github.com/aiconsultancy/suco/issues/90)) ([83ccb44](https://github.com/aiconsultancy/suco/commit/83ccb441755ae763938fd6fce608890adb1abd1c))
+* abilities that find passwords, tokens and keys in files and in a Git history ([#147](https://github.com/aiconsultancy/suco/issues/147)) ([5c05107](https://github.com/aiconsultancy/suco/commit/5c05107ad16ad4881520f6dcf25264aa4cefd33e))
+* abilities that find what is in an AWS account, its newest errors and what it costs ([#114](https://github.com/aiconsultancy/suco/issues/114)) ([50ec286](https://github.com/aiconsultancy/suco/commit/50ec286f204f2a77381d754adc7f0d45ffc5f290))
+* abilities that find work that is not pushed, and branches that are merged ([#87](https://github.com/aiconsultancy/suco/issues/87)) ([30340c5](https://github.com/aiconsultancy/suco/commit/30340c50e831fdb299cfb98519f6584b66f324e6))
+* abilities that find, read, create and update issues of Jira ([#124](https://github.com/aiconsultancy/suco/issues/124)) ([7e6dde2](https://github.com/aiconsultancy/suco/commit/7e6dde28bd06ac6b39d5f1b6b24ba57bfd71b10c))
+* abilities that get, renew and read TLS certificates of Let's Encrypt ([#96](https://github.com/aiconsultancy/suco/issues/96)) ([2b80a78](https://github.com/aiconsultancy/suco/commit/2b80a78569231964beb851af758accb10387a7dc))
+* abilities that give a question or a task to a coding agent ([#91](https://github.com/aiconsultancy/suco/issues/91)) ([9f50963](https://github.com/aiconsultancy/suco/commit/9f50963629efcded5c202703e190a8464b5e49f6))
+* abilities that list, create and delete droplets at DigitalOcean ([#98](https://github.com/aiconsultancy/suco/issues/98)) ([8f225e8](https://github.com/aiconsultancy/suco/commit/8f225e88bd8ad6f95afb9ca57aa3e4785d97bcc4))
+* abilities that list, create and delete servers at Hetzner ([#100](https://github.com/aiconsultancy/suco/issues/100)) ([7142dc1](https://github.com/aiconsultancy/suco/commit/7142dc1c8b2fa700fcc7a445786010598c9c5a4b))
+* abilities that look after restic backups, and bring a file back ([#150](https://github.com/aiconsultancy/suco/issues/150)) ([5d17874](https://github.com/aiconsultancy/suco/commit/5d178745711d36b8b89f76557bfcf7be7baa6e9c))
+* abilities that look at DNS records, ports, websites and their certificates ([#102](https://github.com/aiconsultancy/suco/issues/102)) ([f9719bd](https://github.com/aiconsultancy/suco/commit/f9719bdbdcb474e14e40696e73b249e26675edc7))
+* abilities that make an issue in GitHub, and wait for the checks of a pull request ([#89](https://github.com/aiconsultancy/suco/issues/89)) ([9d09bd9](https://github.com/aiconsultancy/suco/commit/9d09bd9354fb7ed4beeeb2d0c5d58e45c397fbdb))
+* abilities that make an issue in GitLab, and say why a pipeline failed ([#88](https://github.com/aiconsultancy/suco/issues/88)) ([563051b](https://github.com/aiconsultancy/suco/commit/563051b086ba0d8fe02b4aaad5aa3998f9b294eb))
+* abilities that manage DNS records and the cache at Cloudflare ([#103](https://github.com/aiconsultancy/suco/issues/103)) ([83efe79](https://github.com/aiconsultancy/suco/commit/83efe79b061d5db564043b7f9641fe88201f3e06))
+* abilities that patch Linux computers, and manage packages and services ([#99](https://github.com/aiconsultancy/suco/issues/99)) ([14b1236](https://github.com/aiconsultancy/suco/commit/14b1236044991324ed5d95f53d4db038a37c5be2))
+* abilities that read a Tailscale network ([#84](https://github.com/aiconsultancy/suco/issues/84)) ([1c51371](https://github.com/aiconsultancy/suco/commit/1c51371f0c538b50f8abf8a6f9b3a6aaf5e9e395))
+* abilities that read and change dashboards of Grafana, and silence alerts ([#105](https://github.com/aiconsultancy/suco/issues/105)) ([d8781f2](https://github.com/aiconsultancy/suco/commit/d8781f224d106239ed94fcf77a875a152eccc637))
+* abilities that read and search the messages of Slack ([#143](https://github.com/aiconsultancy/suco/issues/143)) ([a8f600e](https://github.com/aiconsultancy/suco/commit/a8f600e40d30a3bbc6da3ed2a107c95a4eefff03))
+* abilities that read disks, memory, programs and open ports ([#81](https://github.com/aiconsultancy/suco/issues/81)) ([6fefb21](https://github.com/aiconsultancy/suco/commit/6fefb2168184a5734ce3a694dc6c48ca4898221c))
+* abilities that read from PostgreSQL, MySQL, MariaDB and SQLite ([#110](https://github.com/aiconsultancy/suco/issues/110)) ([e548621](https://github.com/aiconsultancy/suco/commit/e5486214aca94d399c38ceaf6b5375fceec68992))
+* abilities that read PDF files, make images of their pages and make new ones ([#113](https://github.com/aiconsultancy/suco/issues/113)) ([c7563b9](https://github.com/aiconsultancy/suco/commit/c7563b9ab2ca2534a9010fb52143d78cd58e34d4))
+* abilities that say what is unsafe, slow or failing in a Supabase project ([#135](https://github.com/aiconsultancy/suco/issues/135)) ([9047b00](https://github.com/aiconsultancy/suco/commit/9047b00534b9636fdb3005a1414ea170372e136b))
+* abilities that say what runs, costs more or fails in Azure ([#137](https://github.com/aiconsultancy/suco/issues/137)) ([4d3cd0e](https://github.com/aiconsultancy/suco/commit/4d3cd0e67649d1c8223bacc23e9975fd8c1abc6b))
+* abilities that say what Terraform or OpenTofu would change ([#151](https://github.com/aiconsultancy/suco/issues/151)) ([0d8976b](https://github.com/aiconsultancy/suco/commit/0d8976b1b180b3a23c43ac2bc20488c333791862))
+* abilities that say which packages have known vulnerabilities ([#149](https://github.com/aiconsultancy/suco/issues/149)) ([8b824b6](https://github.com/aiconsultancy/suco/commit/8b824b63cb042558bab3e10e170d68d471e7ce0a))
+* abilities that see and control the devices of a home with Home Assistant ([#101](https://github.com/aiconsultancy/suco/issues/101)) ([7e49fe8](https://github.com/aiconsultancy/suco/commit/7e49fe8f6f81a5398111240a77e46fcd014019ef))
+* abilities that send a message with Telegram, Discord and ntfy ([#86](https://github.com/aiconsultancy/suco/issues/86)) ([e6fef03](https://github.com/aiconsultancy/suco/commit/e6fef03a8f7ea41b082b7bd2105601bf164842d7))
+* abilities that show what is in a MongoDB, and why a query is slow ([#138](https://github.com/aiconsultancy/suco/issues/138)) ([0059551](https://github.com/aiconsultancy/suco/commit/00595513a21d5747ed9c725327593826683e2bd4))
+* abilities that start programs at set times on a Mac ([#92](https://github.com/aiconsultancy/suco/issues/92)) ([f8a9448](https://github.com/aiconsultancy/suco/commit/f8a9448272d884f7ab9a5eb5022ca692e9df0ee7))
+* add abilities of Suco by a name, such as github-pages ([#74](https://github.com/aiconsultancy/suco/issues/74)) ([bcc784f](https://github.com/aiconsultancy/suco/commit/bcc784f5db78b344b35f98d46d6b361bcb5e73bf))
+* add the abilities for SSH, Proxmox and Linear by a name ([#79](https://github.com/aiconsultancy/suco/issues/79)) ([035fe89](https://github.com/aiconsultancy/suco/commit/035fe892d6c889b64b7b2580d5e5ef164f6a817a))
+* an ability can work without a secret that is not always needed ([#82](https://github.com/aiconsultancy/suco/issues/82)) ([85922d7](https://github.com/aiconsultancy/suco/commit/85922d7aafcc031eb0e8622f29e2111ca067cc04))
+* an ability that asks Excel files with SQL ([#148](https://github.com/aiconsultancy/suco/issues/148)) ([75ae515](https://github.com/aiconsultancy/suco/commit/75ae5154bd841aea4dcf51fe0e13509c32f8fac6))
+* an ability that compares what a program prints before and after your work ([#115](https://github.com/aiconsultancy/suco/issues/115)) ([fa3294e](https://github.com/aiconsultancy/suco/commit/fa3294e88524105f8cae5ae6db64ecb45048fe2f))
+* an ability that goes through the steps of a website in a real browser ([#118](https://github.com/aiconsultancy/suco/issues/118)) ([cb776d0](https://github.com/aiconsultancy/suco/commit/cb776d0da606a4c84074aedc5eef85c6f12672c6))
+* an ability that reads a web page as Markdown, without a browser ([#128](https://github.com/aiconsultancy/suco/issues/128)) ([6dd1bde](https://github.com/aiconsultancy/suco/commit/6dd1bde87b93a705a028ee2732645294855a7c1c))
+* an ability that reads a web page in a real browser, with its errors and pictures ([#112](https://github.com/aiconsultancy/suco/issues/112)) ([59921d6](https://github.com/aiconsultancy/suco/commit/59921d62a1c4538d49a86c7f64f67de6045f3cae))
+* an ability that says if a commit would pass the pre-commit checks ([#136](https://github.com/aiconsultancy/suco/issues/136)) ([52b4373](https://github.com/aiconsultancy/suco/commit/52b4373afeec96bc299bfdcbd74c1e7159c7c67b))
+* an ability that says what is in an Excel file ([#146](https://github.com/aiconsultancy/suco/issues/146)) ([6286f7b](https://github.com/aiconsultancy/suco/commit/6286f7bdec56f40b20ec13a0e12832e0621df9dc))
+* an ability that says what is new in a feed of a website ([#131](https://github.com/aiconsultancy/suco/issues/131)) ([11dece0](https://github.com/aiconsultancy/suco/commit/11dece073a3ae3e0c9512542fd60c636ee479601))
+* an ability that says why a pipeline of Azure DevOps failed ([#140](https://github.com/aiconsultancy/suco/issues/140)) ([85b0bd1](https://github.com/aiconsultancy/suco/commit/85b0bd1c37338f678c8a52db89c619bdaa75a4af))
+* an ability that shows in a pull request what is different, before and after ([#119](https://github.com/aiconsultancy/suco/issues/119)) ([8dd4672](https://github.com/aiconsultancy/suco/commit/8dd4672f4cd5f8e54d38bc02b9bf323fc4bc6a76))
+* an ability that shows in one picture what changed between two ([#126](https://github.com/aiconsultancy/suco/issues/126)) ([7186898](https://github.com/aiconsultancy/suco/commit/7186898a9fd74f52ab928531b8abb1badf127c9b))
+* start, stop and snapshot the guests of Proxmox ([#72](https://github.com/aiconsultancy/suco/issues/72)) ([820fd61](https://github.com/aiconsultancy/suco/commit/820fd6145493cadde46506b00303d3f0557eda21))
+* suco/http asks a web service, and says if a change can have happened ([#83](https://github.com/aiconsultancy/suco/issues/83)) ([f5aa591](https://github.com/aiconsultancy/suco/commit/f5aa5915336f7be447b4edf624bac6c3070ad24a))
+* the abilities for spreadsheets read CSV files too, and guess no number ([#154](https://github.com/aiconsultancy/suco/issues/154)) ([e31c752](https://github.com/aiconsultancy/suco/commit/e31c752e050af06019f19fcdc4696e7d703377b4))
+* the abilities that read a log hide the secrets in it ([#144](https://github.com/aiconsultancy/suco/issues/144)) ([ea0fbc4](https://github.com/aiconsultancy/suco/commit/ea0fbc4ecb164af1cc33e2e791fc4565929cf5b1))
+* the code of an ability is in run.ts, with implement in place of live ([#80](https://github.com/aiconsultancy/suco/issues/80)) ([6bf3804](https://github.com/aiconsultancy/suco/commit/6bf3804766b950b5a3819e3f75d9f8d623d04cd9))
+* wait-for-website waits until a website is ready ([#106](https://github.com/aiconsultancy/suco/issues/106)) ([c2ea025](https://github.com/aiconsultancy/suco/commit/c2ea0253c00c46e0852254c48046eb0e6fee768c))
+
+
+### Bug Fixes
+
+* a change of a web service never goes out two times ([#123](https://github.com/aiconsultancy/suco/issues/123)) ([c3bdcf0](https://github.com/aiconsultancy/suco/commit/c3bdcf01a120f87f9eff696b6e560728d426af74))
+* a long error of a web service says what is wrong ([#120](https://github.com/aiconsultancy/suco/issues/120)) ([d921390](https://github.com/aiconsultancy/suco/commit/d92139058c1e71420d7fe638a4cfc5b66e33973f))
+* a wrong name of a column is an error, and no longer a wrong number ([#145](https://github.com/aiconsultancy/suco/issues/145)) ([53e0dd0](https://github.com/aiconsultancy/suco/commit/53e0dd0a4b5939b65873428d623a5dfeb26a24fb))
+* after a crash of gh or kubectl, a change is uncertain ([#116](https://github.com/aiconsultancy/suco/issues/116)) ([35791b0](https://github.com/aiconsultancy/suco/commit/35791b00d171dadc448588240332b937330672c9))
+* agents see each description of an ability ([#117](https://github.com/aiconsultancy/suco/issues/117)) ([ba97729](https://github.com/aiconsultancy/suco/commit/ba97729c189dbfabd8d1beabbc9905ffa7e7d5e2))
+* an answer never has half of an emoji in it ([#156](https://github.com/aiconsultancy/suco/issues/156)) ([3023433](https://github.com/aiconsultancy/suco/commit/302343371a9980fb770716366ec24f7b0a138054))
+* an error of an ability hides the secrets in it ([#155](https://github.com/aiconsultancy/suco/issues/155)) ([960e6fe](https://github.com/aiconsultancy/suco/commit/960e6febd3f1ea31c94efd08d31081e526dd56f7))
+* capture-page leaves no profile of the browser behind ([#108](https://github.com/aiconsultancy/suco/issues/108)) ([39d5a41](https://github.com/aiconsultancy/suco/commit/39d5a41aba5500e80033f2d8186aa4703e192e01))
+* read-kubernetes-logs gives its text in log, as the other abilities ([#107](https://github.com/aiconsultancy/suco/issues/107)) ([94812bc](https://github.com/aiconsultancy/suco/commit/94812bcb42db76c8c1590c2cee921829f820fd51))
+* the error of a program that crashed names the signal, and has what it printed ([#111](https://github.com/aiconsultancy/suco/issues/111)) ([101161e](https://github.com/aiconsultancy/suco/commit/101161e78c7a2014ab6ac63968a9e73ffeeea248))
+
+
+### Performance Improvements
+
+* Suco starts faster, and needs 40% less computing for it ([#130](https://github.com/aiconsultancy/suco/issues/130)) ([272502e](https://github.com/aiconsultancy/suco/commit/272502e21d8ee67f76fc3ba770cfba75d8f6ced9))
+
 ## [0.6.0](https://github.com/aiconsultancy/suco/compare/v0.5.0...v0.6.0) (2026-12-26)
 
 
