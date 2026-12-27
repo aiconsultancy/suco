@@ -180,9 +180,24 @@ hidePrivate(line); // PGPASSWORD=<hidden>: no such user <email>
   in an address, if they are not a small number such as `page=2`.
 - **`hidePrivate` hides the same, and also email addresses, IP addresses and phone numbers.**
 - **Hide first, and then cut the text.** A part of a key does not look like a key.
+- Both also take the colours of a terminal out of the text, because they can be in the middle of a secret.
 - The reason of an error stays, such as "invalid token: signature is invalid". So do the IDs of commits, containers, images and
   traces, and what is only about a secret, such as `secretName` and `PASSWORD_FILE`.
 - What it finds can change with each version of Suco, so do not build on the exact result.
+
+To show the end of a log, use `endOfLog`. A key can start before the part that you show, and its rest does not look like a key. So get
+as much as `ask` says, and give all of it to `read`:
+
+```ts
+import { endOfLog } from "suco/hide";
+
+const end = endOfLog({ lines: 20, characters: 4000 });
+const script = `journalctl -n ${end.ask.lines} -u web | tail -c ${end.ask.bytes}`;
+// `text` is all that this script printed.
+const { log, truncated } = end.read(text);
+```
+
+`log` has at most these 20 lines and 4000 characters, and `truncated` says if there is more before them.
 
 **This is never complete, so print no secret in the first place.** Suco finds a secret only by its form, or by a name before it,
 such as `password=`. It does not find:

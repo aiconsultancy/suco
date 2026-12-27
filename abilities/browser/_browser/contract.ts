@@ -37,7 +37,7 @@ export const Page = Struct({
   truncated: Boolean,
   log: Array(String).annotate({
     description:
-      "Errors in the console, requests that failed, dialogs, and each new window or download that the page wanted. At most 50",
+      "Errors in the console, requests that failed, dialogs, and each new window or download that the page wanted. At most 50. Suco hides the passwords, tokens and keys that it finds, but a secret can still be there",
   }),
   more: Boolean.annotate({ description: "If `log` or `frames` had more" }),
 });

@@ -76,5 +76,7 @@ suco run read-linux-failed-services --input '{"hosts":[{"name":"server","address
 
 This gives up to 5 failed services of each host, and the last 20 lines of the log of each since the last start
 of the computer, 4000 characters at most. `truncated` is true if the log has more. If `journalctl` fails,
-`log` includes its exit code. Logs can contain secrets that Suco cannot hide. Read them only when needed, and
-do not share them.
+`log` includes its exit code.
+
+Suco hides the passwords, tokens and keys that it finds in the logs. [It cannot find all](write.md#hide-what-is-private-in-a-text),
+so do not share the logs.

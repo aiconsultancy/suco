@@ -180,7 +180,9 @@ const handleRequest = async (req: Request): Promise<Response> => {
       // Place the token right across the 4000-character cut boundary.
       return new Response(`prefix ${TOKEN}${"A".repeat(3992)}END`);
     }
-    return new Response(`${"A".repeat(4500)}END-OF-LOG`);
+    return new Response(
+      `PASSWORD=n0body\n${"A".repeat(4500)}\nDB_PASSWORD=n0body 10.0.0.5 refused\n`,
+    );
   }
   if (route === "jobs/502/trace") {
     return Response.json({ message: "403 Forbidden" }, { status: 403 });
@@ -300,7 +302,10 @@ test("read-gitlab-pipeline-failure omits logs by default, caps logs at 4000 char
     }),
   )(withLogs.output);
   expect(decoded.failedJobs).toEqual([
-    { log: `${"A".repeat(3990)}END-OF-LOG`, truncated: true },
+    {
+      log: "\nDB_PASSWORD=<hidden> 10.0.0.5 refused\n".padStart(4000, "A"),
+      truncated: true,
+    },
     { problem: expect.stringContaining("HTTP 403") },
   ]);
 

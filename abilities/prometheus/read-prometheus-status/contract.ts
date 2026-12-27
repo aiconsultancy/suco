@@ -15,7 +15,7 @@ export const Alert = Struct({
 
 export class ReadPrometheusStatus extends Ability("read-prometheus-status", {
   description:
-    "Which targets of Prometheus are down and why, which alerts are firing or pending, and which rules does it fail to calculate? Gives at most the first 50 of each.",
+    "Which targets of Prometheus are down and why, which alerts are firing or pending, and which rules does it fail to calculate? Gives at most the first 50 of each. Suco hides the passwords, tokens and keys that it finds in `lastError`, but a secret can still be there.",
   effect: "reads",
   input: {},
   output: {

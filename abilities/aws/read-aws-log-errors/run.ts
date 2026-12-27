@@ -1,4 +1,5 @@
 import { DateTime, Effect, Schema } from "effect";
+import { hideSecrets } from "suco/hide";
 import { inTime, makeConnect } from "../_aws/index.ts";
 import { ERRORS, LONGEST, MOST, ReadAwsLogErrors } from "./contract.ts";
 
@@ -34,12 +35,15 @@ export const ReadAwsLogErrorsImplementation = ReadAwsLogErrors.implement(
         region,
         from: DateTime.formatIso(from),
         to: DateTime.formatIso(to),
-        events: events.slice(0, MOST).map(({ time, stream, message }) => ({
-          time: DateTime.formatIso(time),
-          stream,
-          message: message.slice(0, LONGEST),
-          truncated: message.length > LONGEST,
-        })),
+        events: events.slice(0, MOST).map(({ time, stream, message }) => {
+          const text = hideSecrets(message);
+          return {
+            time: DateTime.formatIso(time),
+            stream,
+            message: text.slice(0, LONGEST),
+            truncated: text.length > LONGEST,
+          };
+        }),
         more: events.length > MOST,
       };
     }, inTime),
