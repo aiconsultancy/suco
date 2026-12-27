@@ -6,14 +6,16 @@ Suco does not have these abilities built in. Add them first:
 suco add atlassian
 ```
 
-Four abilities work with [Jira Cloud](https://www.atlassian.com/software/jira):
+Six abilities work with [Jira Cloud](https://www.atlassian.com/software/jira) and Confluence Cloud:
 
-| Ability             | What it does                                                      |
-| ------------------- | ----------------------------------------------------------------- |
-| `find-jira-issues`  | Finds issues with a JQL query                                     |
-| `read-jira-issue`   | Reads an issue with its description, links and newest comments    |
-| `ensure-jira-issue` | Finds the open issue with a summary, or creates it if none exists |
-| `update-jira-issue` | Moves an issue to another status, adds a comment, or both         |
+| Ability                 | What it does                                                      |
+| ----------------------- | ----------------------------------------------------------------- |
+| `find-jira-issues`      | Finds issues with a JQL query                                     |
+| `read-jira-issue`       | Reads an issue with its description, links and newest comments    |
+| `ensure-jira-issue`     | Finds the open issue with a summary, or creates it if none exists |
+| `update-jira-issue`     | Moves an issue to another status, adds a comment, or both         |
+| `find-confluence-pages` | Finds pages with a CQL query                                      |
+| `read-confluence-page`  | Reads a page                                                      |
 
 ## What they need
 
@@ -26,9 +28,10 @@ Create an API token at `id.atlassian.com`, under **Security**. Then set:
 
 **For a token with scopes, also set `ATLASSIAN_CLOUD_ID`.** It works only at another address of Atlassian. You see the id at
 `https://example.atlassian.net/_edge/tenant_info`. The token needs the scopes `read:jira-user`, `read:jira-work` and, to change
-something, `write:jira-work`. A service account can have only such a token.
+something, `write:jira-work`. For Confluence, it needs `read:confluence-user`, `search:confluence` and `read:page:confluence`. Such
+a token is only for one of the two. A service account can have no other.
 
-Each call looks first if Jira knows the token. With a wrong one, Jira answers a search with an empty list and not with an error.
+Each call looks first if the token is right. With a wrong one, Jira answers a search with an empty list and not with an error.
 
 ## Find and read issues
 
@@ -75,5 +78,20 @@ suco run update-jira-issue --input '{"key":"ENG-42","status":"In Review","commen
 - **Write in the wiki format, and not in Markdown.** Jira would show Markdown as it is, so a text with a Markdown link or a block
   between ` ``` ` is an error.
 - In a service project, the customer can read the comment. `[~accountid:…]` tells that person.
+
+## Find and read pages of Confluence
+
+```sh
+suco run find-confluence-pages --input '{"cql":"type = page AND space = OPS AND text ~ \"backup\""}'
+suco run read-confluence-page --input '{"id":"33653083"}'
+```
+
+- Without `type = page`, you also get blog posts, attachments and spaces.
+- **The text of a page is what Confluence stores**, which is XHTML. So nothing is left out, but a macro is there only with its name
+  and its settings. What it shows, such as a list of issues, is on the page itself.
+- A text has at most 30000 characters. If there is more, give `next` as `from` to read on. A part can end inside of a tag.
+- A page in the trash is there too, with the `status` `trashed`.
+
+## After an error
 
 After `RequestFailed` and `JiraConflict`, nothing has changed. After `RequestUncertain`, look at Jira before you try again.

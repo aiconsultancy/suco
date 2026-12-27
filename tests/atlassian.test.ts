@@ -78,6 +78,59 @@ const Sent = Schema.Struct({
   body: Schema.optionalKey(Schema.String),
 });
 
+const STORED = `${'<h2>Plan</h2><ac:structured-macro ac:name="toc" />'.padEnd(29_999, "a")}😀 the end`;
+const confluence = (
+  path: string,
+  params: URLSearchParams,
+  isKnown: boolean,
+) => {
+  if (path === "/wiki/rest/api/user/current") {
+    return Response.json(
+      isKnown
+        ? { type: "known", accountId: "u1" }
+        : { type: "anonymous", accountId: "" },
+    );
+  }
+  if (path === "/wiki/rest/api/search") {
+    world.asked.push(params.get("cql") ?? "");
+    const all = [
+      {
+        content: { id: "33", type: "page", title: "Backup" },
+        entityType: "content",
+        title: "Backup",
+        excerpt: params.get("excerpt") ?? "",
+        url: "/spaces/OPS/pages/33/Backup",
+      },
+      { entityType: "space", title: "Ops", excerpt: "", url: "/spaces/OPS" },
+    ];
+    // It gives at most two, and says where the next ones are.
+    return Response.json({
+      results: all.slice(0, Number(params.get("limit"))),
+      _links: params.get("cql")?.includes("many")
+        ? { next: "/rest/api/search?cursor=x" }
+        : {},
+    });
+  }
+  return path === "/wiki/api/v2/pages/33" &&
+    params.get("body-format") === "storage"
+    ? Response.json({
+        id: "33",
+        title: "Backup",
+        status: "current",
+        version: { number: 7 },
+        body: { storage: { representation: "storage", value: STORED } },
+        _links: { webui: "/spaces/OPS/pages/33/Backup" },
+      })
+    : Response.json(
+        {
+          errors: [
+            { status: 404, code: "NOT_FOUND", title: "Cannot find a page" },
+          ],
+        },
+        { status: 404 },
+      );
+};
+
 /** All that a server can know of who asks. */
 const sentBy = (request: Request) => {
   const header = request.headers.get("authorization")?.slice(6) ?? "";
@@ -99,6 +152,9 @@ const server = Bun.serve({
             `Client must be authenticated to access this resource. ${sentBy(request)}`,
             { status: 401 },
           );
+    }
+    if (pathname.startsWith("/wiki/")) {
+      return confluence(pathname, searchParams, isKnown);
     }
     const [, key = "", part = ""] =
       /^\/rest\/api\/2\/issue\/([^/]+)(.*)$/u.exec(pathname) ?? [];
@@ -220,6 +276,8 @@ const FIND = "find-jira-issues";
 const READ = "read-jira-issue";
 const ENSURE = "ensure-jira-issue";
 const UPDATE = "update-jira-issue";
+const PAGES = "find-confluence-pages";
+const PAGE = "read-confluence-page";
 
 test("find gives the issues of all pages, and says if there are more", async () => {
   expect(await run(FIND, { jql: "project = ENG", limit: 2 })).toEqual({
@@ -261,10 +319,15 @@ test("a wrong token is an error, and not an empty list, and no form of it is in 
   for (const [ability, input] of [
     [FIND, { jql: "project = ENG" }],
     [ENSURE, { project: "ENG", summary: "New" }],
+    [PAGES, { cql: "type = page" }],
   ] as const) {
     const answer = await run(ability, input, wrong);
     expect(answer).toMatchObject(
-      failure("RequestFailed", "HTTP 401", "must be authenticated", "redacted"),
+      failure(
+        "RequestFailed",
+        "The sign-in did not work: ",
+        ability === PAGES ? "accountId" : "401: Client must be .* <redacted>",
+      ),
     );
     for (const text of [wrong, btoa(wrong), btoa(`${EMAIL}:${wrong}`), EMAIL]) {
       expect(JSON.stringify(answer)).not.toContain(text.replace(/=+$/u, ""));
@@ -494,6 +557,58 @@ test("after a change of the status, no error says that nothing happened", async 
     failure("RequestUncertain", "The status was changed", "You cannot comment"),
   );
   expect(world.issues[0]).toMatchObject({ status: "In Review" });
+});
+
+test("Confluence gives what it finds, also if it is no page, and says if there is more", async () => {
+  const page = {
+    id: "33",
+    type: "page",
+    title: "Backup",
+    excerpt: "indexed_unescaped",
+    url: `${SITE}/wiki/spaces/OPS/pages/33/Backup`,
+  };
+  expect(await run(PAGES, { cql: "text ~ backup" })).toEqual({
+    results: [
+      page,
+      {
+        id: null,
+        type: "space",
+        title: "Ops",
+        excerpt: "",
+        url: `${SITE}/wiki/spaces/OPS`,
+      },
+    ],
+    more: false,
+  });
+  expect(await run(PAGES, { cql: "text ~ backup", limit: 1 })).toEqual({
+    results: [page],
+    more: true,
+  });
+  expect(await run(PAGES, { cql: "text ~ many" })).toMatchObject({
+    more: true,
+  });
+});
+
+test("a page has its stored text with all its macros, in parts if it is long", async () => {
+  // The limit is inside of the emoji.
+  expect(STORED.slice(29_999, 30_001)).toBe("😀");
+  const first = {
+    title: "Backup",
+    status: "current",
+    version: 7,
+    url: `${SITE}/wiki/spaces/OPS/pages/33/Backup`,
+    text: STORED.slice(0, 29_999),
+    next: 29_999,
+  };
+  expect(await run(PAGE, { id: "33" })).toEqual(first);
+  expect(await run(PAGE, { id: "33", from: first.next })).toEqual({
+    ...first,
+    text: STORED.slice(29_999),
+    next: null,
+  });
+  expect(await run(PAGE, { id: "34" })).toMatchObject(
+    failure("RequestFailed", "HTTP 404", "Cannot find a page"),
+  );
 });
 
 /** In this process, with a clock and a `fetch` of the test, so that no request goes out. */

@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
-import { ATLASSIAN, Issue } from "../_atlassian/index.ts";
+import { ATLASSIAN, Issue, Limit } from "../_atlassian/index.ts";
 
 export class FindJiraIssues extends Ability("find-jira-issues", {
   description:
@@ -8,11 +8,7 @@ export class FindJiraIssues extends Ability("find-jira-issues", {
   effect: "reads",
   input: {
     jql: Schema.NonEmptyString,
-    limit: Schema.optionalKey(
-      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })).annotate(
-        { description: "Default: 25" },
-      ),
-    ),
+    limit: Limit,
   },
   output: { issues: Schema.Array(Issue), more: Schema.Boolean },
   ...ATLASSIAN,

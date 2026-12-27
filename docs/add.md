@@ -16,7 +16,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 
 | Name             | What you get                                                                 |
 | ---------------- | ---------------------------------------------------------------------------- |
-| `atlassian`      | [Find, read, create and update issues of Jira](atlassian.md)                 |
+| `atlassian`      | [Work with issues of Jira, and read pages of Confluence](atlassian.md)       |
 | `aws`            | [Find workloads, read log errors and compare costs](aws.md)                  |
 | `browser`        | [Read web pages, test steps, and show what changed](browser.md)              |
 | `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
