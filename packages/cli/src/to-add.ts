@@ -12,6 +12,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "github-pages",
   "gitlab",
   "hetzner",
+  "home-assistant",
   "kubernetes",
   "launchd",
   "letsencrypt",
