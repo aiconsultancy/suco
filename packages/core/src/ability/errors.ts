@@ -31,5 +31,10 @@ export class SecretNotRead extends Schema.TaggedError<SecretNotRead>()(
 /** The user did not set a secret that an ability needs, or Suco cannot read it. */
 export class SecretMissing extends Schema.TaggedError<SecretMissing>()(
   "SecretMissing",
-  { secret: Schema.String, reason: Schema.String },
+  {
+    secret: Schema.String,
+    /** The user set it, but Suco cannot read it. */
+    isSet: Schema.Boolean,
+    reason: Schema.String,
+  },
 ) {}

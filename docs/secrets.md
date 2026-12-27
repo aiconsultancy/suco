@@ -65,6 +65,21 @@ export const SendTextImplementation = SendText.implement(
 );
 ```
 
+If the ability also works without the secret, for example with a server that asks for no key, use `ifSet`, and
+say in the text when the secret is needed:
+
+```ts
+import { Effect } from "effect";
+import { ifSet } from "suco";
+
+const handler = Effect.fn(function* ({ text }, { secrets }) {
+  // It is an `Option`, with nothing in it if the user did not set the secret.
+  const token = yield* ifSet(secrets.TEXT_TOKEN);
+});
+```
+
+It still fails with `SecretMissing` if the secret is set, but Suco cannot read it.
+
 In [Alchemy](alchemy.md), a secret comes from the `secrets` of your stack.
 
 ## What Suco hides, and what it does not
