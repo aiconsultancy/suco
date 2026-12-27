@@ -7,6 +7,8 @@ import { Effect, Fiber, Layer, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
 import { RunLog } from "suco/runs";
+import { ReadWebFeed } from "../abilities/web-pages/read-web-feed/contract.ts";
+import { ReadWebFeedImplementation } from "../abilities/web-pages/read-web-feed/run.ts";
 import { ReadWebPage } from "../abilities/web-pages/read-web-page/contract.ts";
 import { ReadWebPageImplementation } from "../abilities/web-pages/read-web-page/run.ts";
 import { addFor } from "./fixtures/add.ts";
@@ -64,6 +66,7 @@ const run = async (ability: string, input: object) => {
 };
 const READ = "read-web-page";
 const PAGE = `${SITE}/docs/page`;
+const FEED = "read-web-feed";
 /** What Suco gives for a page with this HTML. */
 const read = (html: string, input: object = {}) => {
   world.answers["/docs/page"] = () => new Response(html, { headers: HTML });
@@ -197,7 +200,7 @@ b</pre><td><pre>c</pre></table><table><tr><td><table><tr><td>In<td>it</table></t
 
 test("links, pictures and signs in a text keep what they say", async () => {
   expect(
-    await textOf(`<base href="/v2/"><p>caf&eacute; &frac12;&nbsp;m, 10<sup>6</sup><b> bold </b>and <em></em>none
+    await textOf(`<!-- <base href="/v1/"> --><base href="/v2/"><p>caf&eacute; &frac12;&nbsp;m, 10<sup>6</sup><b> bold </b>and <em></em>none
 <a href="mailto:a@example.com">Write</a> <a href="javascript:go()">Go</a> <a href="z?$&amp;=1"><svg><title>No</title></svg></a>
 <a href="z" aria-label="Icon"><svg></svg></a> <code>a \`b\`
 c</code></p><a href="card"><h3>Card</h3><p>Its text</p></a>
@@ -433,12 +436,200 @@ $\`x<b>\`$`;
   expect(html.match(/<(?:a|img) [^>]*/gu)).toHaveLength(4);
 });
 
+test("RSS, Atom and JSON give the newest entries first, with their texts", async () => {
+  const url = `${SITE}/blog/feed`;
+  const serve = (body: string) => {
+    // Many servers name a wrong type.
+    world.answers["/blog/feed"] = () => new Response(body, { headers: HTML });
+  };
+  serve(`<?xml version="1.0"?>
+<!-- A comment --><rss version="2.0" xmlns:content="c" xmlns:media="m"><channel><title>News &amp;amp; more</title>
+<atom:link rel="self" href="/blog/feed"/><image><title>Logo</title></image>
+<item><media:title>No</media:title><title>Old: List&lt;String&gt;</title><link>https://example.com/old</link>
+<pubDate>Mon, 01 Dec 2025 00:00:00 GMT</pubDate><description/><content:encoded><![CDATA[<p>${"a".repeat(1001)}</p>]]></content:encoded></item>
+<item><title>Undated</title><pubDate>soon</pubDate></item>
+<item><title><![CDATA[New &amp; good]]></title><link>/new</link><pubDate>Sun, 27 Dec 2026 10:00:00 +0100</pubDate>
+<description>&lt;p&gt;Big &lt;a href="x"&gt;changes&lt;/a&gt;&lt;/p&gt;</description></item></channel></rss>`);
+  const newest = {
+    title: "New & good",
+    url: `${SITE}/new`,
+    published: "2026-12-27T09:00:00.000Z",
+    summary: `Big [changes](${SITE}/blog/x)`,
+    truncated: false,
+  };
+  const rest = { url, title: "News & more", otherFeeds: [] };
+  expect(await run(FEED, { url })).toEqual({
+    ...rest,
+    entries: [
+      newest,
+      {
+        title: "Old: List<String>",
+        url: "https://example.com/old",
+        published: "2025-12-01T00:00:00.000Z",
+        summary: "a".repeat(1000),
+        truncated: true,
+      },
+      {
+        title: "Undated",
+        url: null,
+        published: null,
+        summary: "",
+        truncated: false,
+      },
+    ],
+    more: false,
+    undated: 0,
+  });
+  expect(await run(FEED, { url, limit: 1 })).toMatchObject({
+    entries: [newest],
+    more: true,
+  });
+  expect(await run(FEED, { url, since: "2026-12-27T09:00:00Z" })).toEqual({
+    ...rest,
+    entries: [newest],
+    more: false,
+    undated: 1,
+  });
+
+  serve(`<feed xmlns="http://www.w3.org/2005/Atom"><title>Releases</title><entry><title>v2</title>
+<link rel="self" href="/no"/><link href="/v2"/><updated>2026-12-20T12:30:00+02:00</updated>
+<content type="html">&lt;b&gt;Fast&lt;/b&gt;</content></entry><entry><title>v1</title><summary>For List&lt;String&gt;</summary></entry></feed>`);
+  expect(await run(FEED, { url })).toMatchObject({
+    title: "Releases",
+    entries: [
+      {
+        url: `${SITE}/v2`,
+        published: "2026-12-20T10:30:00.000Z",
+        summary: "**Fast**",
+      },
+      { title: "v1", url: null, summary: "For List\\<String>" },
+    ],
+  });
+
+  serve(
+    `<rdf:RDF><channel><title>One</title></channel><item><title>Beside</title><dc:date>2026-01-01</dc:date></item></rdf:RDF>`,
+  );
+  expect(await run(FEED, { url })).toMatchObject({
+    title: "One",
+    entries: [{ title: "Beside", published: "2026-01-01T00:00:00.000Z" }],
+  });
+
+  serve(
+    `{"title":"J","items":[{"id":"1","url":"/1","date_published":"2026-12-26T08:00:00Z","content_html":"<i>Hi</i>"},{"content_text":"<i>"}]}`,
+  );
+  expect(await run(FEED, { url })).toMatchObject({
+    title: "J",
+    entries: [
+      { title: "", url: `${SITE}/1`, summary: "*Hi*" },
+      { url: null, published: null, summary: "\\<i>" },
+    ],
+  });
+});
+
+test("the namespaces of a feed count, and not its prefixes", async () => {
+  const url = `${SITE}/feed`;
+  const serve = (body: string) => {
+    world.answers["/feed"] = () => new Response(body);
+  };
+  serve(`<!-- <rss> --><a:feed xmlns:a="http://www.w3.org/2005/Atom" xml:base="blog/"><a:title>A</a:title><a:entry xml:base="one/"><a:title>B</a:title>
+<a:link href="b"/><a:updated>2026-12-01T00:00:00Z</a:updated><a:content type="xhtml" xml:base="files/"><x:div xmlns:x="http://www.w3.org/1999/xhtml">
+<x:script src="a.js"/><x:p title="a:b">See <x:a href="c?d=1&amp;e=2">it</x:a> &lt;b&gt;</x:p></x:div></a:content></a:entry></a:feed>`);
+  expect(await run(FEED, { url })).toMatchObject({
+    title: "A",
+    entries: [
+      {
+        title: "B",
+        url: `${SITE}/blog/one/b`,
+        published: "2026-12-01T00:00:00.000Z",
+        summary: `See [it](${SITE}/blog/one/files/c?d=1&e=2) \\<b>`,
+        truncated: false,
+      },
+    ],
+  });
+  serve(`<r:RDF xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:s="http://purl.org/rss/1.0/" xmlns:d="http://purl.org/dc/elements/1.1/">
+<s:channel xml:base="/of-the-channel/"><s:title>C</s:title></s:channel><s:item><s:title>D</s:title><s:link>d</s:link><d:date>2026-01-01</d:date>
+<e:encoded xmlns:e="http://purl.org/rss/1.0/modules/content/">&lt;i&gt;E&lt;/i&gt;</e:encoded></s:item></r:RDF>`);
+  expect(await run(FEED, { url })).toMatchObject({
+    title: "C",
+    entries: [
+      {
+        title: "D",
+        url: `${SITE}/d`,
+        published: "2026-01-01T00:00:00.000Z",
+        summary: "*E*",
+      },
+    ],
+  });
+  serve(
+    `<a:feed xmlns:a="https://example.com/other"><a:title>A</a:title></a:feed>`,
+  );
+  expect(await run(FEED, { url })).toMatchObject(failure("no RSS and no Atom"));
+});
+
+test("the address of an entry is a page, or null", async () => {
+  const url = `${SITE}/feed`;
+  const links = [
+    "javascript:alert(1)",
+    "data:text/html,a",
+    "mailto:a@example.com",
+    "/a",
+  ];
+  world.answers["/feed"] = () =>
+    new Response(
+      `<rss><channel>${links.map((link) => `<item><link>${link}</link></item>`).join("")}</channel></rss>`,
+    );
+  expect(await run(FEED, { url })).toMatchObject({
+    entries: [
+      { url: null },
+      { url: null },
+      { url: null },
+      { url: `${SITE}/a` },
+    ],
+  });
+});
+
+test("a page gives the feed that it names, and the others that it has", async () => {
+  const page = { url: `${SITE}/blog` };
+  world.answers["/blog"] = () =>
+    new Response(
+      `<!doctype html><!-- <base href="/no/"><link rel="alternate" type="application/rss+xml" href="/no"> --><base href="/a/">
+<link rel="alternate" type="application/json" href="/wp-json/1"><link rel="alternate" type="application/rss+xml" href="javascript:a()">
+<link rel="alternate" type="application/rss+xml" href="feed?a=1&amp;b=2"><link rel="alternate" type="application/atom+xml" href="/comments">`,
+      { headers: HTML },
+    );
+  world.answers["/a/feed"] = () =>
+    new Response("<rss><channel><title>Posts</title></channel></rss>");
+  expect(await run(FEED, page)).toEqual({
+    url: `${SITE}/a/feed?a=1&b=2`,
+    title: "Posts",
+    entries: [],
+    more: false,
+    undated: 0,
+    otherFeeds: [`${SITE}/comments`],
+  });
+  world.answers["/a/feed"] = () => new Response("<rss><channel>");
+  expect(await run(FEED, page)).toMatchObject(failure("cannot read the feed"));
+  world.answers["/blog"] = () => new Response(`{"a":1}`);
+  expect(await run(FEED, page)).toMatchObject(failure("cannot read", "title"));
+  world.answers["/blog"] = () => new Response("<p>No", { headers: HTML });
+  expect(await run(FEED, page)).toMatchObject(failure("no page that names"));
+});
+
 /** In this process, with a network of the test, so that no request goes out. */
 const readWith = (url: string, answer: (url: string) => Response | undefined) =>
-  ReadWebPage.pipe(
-    Effect.flatMap((ability) => ability({ url })),
+  Effect.gen(function* () {
+    return { page: yield* ReadWebPage, feed: yield* ReadWebFeed };
+  }).pipe(
+    Effect.flatMap(({ page, feed }) =>
+      url.endsWith("/feed")
+        ? Effect.map(feed({ url }), ({ title }) => ({ text: title }))
+        : page({ url }),
+    ),
     Effect.provide(
-      ReadWebPageImplementation.layer.pipe(
+      Layer.merge(
+        ReadWebPageImplementation.layer,
+        ReadWebFeedImplementation.layer,
+      ).pipe(
         Layer.provide([
           RunLog.layerNoop,
           Layer.succeed(
@@ -511,6 +702,19 @@ test("a public page does not send Suco to an address that is not public", async 
       reason: "Here",
     });
   }
+});
+
+test("a public page does not send Suco to a feed that is not public", async () => {
+  const asked: Array<string> = [];
+  const error = await readWith("https://example.com/feed", (url) => {
+    asked.push(url);
+    return new Response(
+      '<link rel="alternate" type="application/rss+xml" href="http://10.0.0.1/rss">',
+      { headers: HTML },
+    );
+  }).pipe(Effect.flip, Effect.runPromise);
+  expect(error.reason).toEndWith("sent it to http://10.0.0.1/rss");
+  expect(asked).toHaveLength(1);
 });
 
 test("a server that says nothing is an error after 30 seconds", () =>
