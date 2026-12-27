@@ -1,13 +1,11 @@
 import {
-  Cache,
   Duration,
   Effect,
-  Exit,
   FileSystem,
   Path,
+  RcRef,
   Schedule,
   Schema,
-  Scope,
 } from "effect";
 import { FileExists } from "suco/files";
 import { CapturePage, PageNotCaptured } from "./contract.ts";
@@ -21,31 +19,28 @@ export const CapturePageImplementation = CapturePage.implement(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
-    const scope = yield* Effect.scope;
     // Bun has one browser for all pages, and leaves its profile behind. So this makes the folder for it
     // with the first page, and removes it when Suco stops.
-    const makeProfile = Effect.acquireRelease(
-      fs.makeTempDirectory({ prefix: "suco-browser-" }),
-      (directory) =>
-        Effect.sync(() => {
-          Bun.WebView.closeAll();
-        }).pipe(
-          // The browser still writes while it ends, and then the folder is there again.
-          Effect.andThen(
-            fs.remove(directory, { recursive: true, force: true }).pipe(
-              Effect.ignore,
-              Effect.repeat({
-                times: 5,
-                schedule: Schedule.spaced("100 millis"),
-              }),
+    const profile = yield* RcRef.make({
+      idleTimeToLive: Duration.infinity,
+      acquire: Effect.acquireRelease(
+        fs.makeTempDirectory({ prefix: "suco-browser-" }),
+        (directory) =>
+          Effect.sync(() => {
+            Bun.WebView.closeAll();
+          }).pipe(
+            // The browser still writes while it ends, and then the folder is there again.
+            Effect.andThen(
+              fs.remove(directory, { recursive: true, force: true }).pipe(
+                Effect.ignore,
+                Effect.repeat({
+                  times: 5,
+                  schedule: Schedule.spaced("100 millis"),
+                }),
+              ),
             ),
           ),
-        ),
-    ).pipe(Scope.provide(scope));
-    const profiles = yield* Cache.makeWith(() => makeProfile, {
-      capacity: 1,
-      // After an error, the next page tries again.
-      timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : 0),
+      ),
     });
 
     return Effect.fn(
@@ -55,7 +50,7 @@ export const CapturePageImplementation = CapturePage.implement(
         // oxlint-disable-next-line typescript/no-restricted-types -- Bun.WebView gives promises
         const ask = <A>(work: () => PromiseLike<A>) =>
           Effect.tryPromise({ try: work, catch: (e) => failed(String(e)) });
-        const directory = yield* Cache.get(profiles, "all").pipe(
+        const directory = yield* RcRef.get(profile).pipe(
           Effect.mapError(({ message }) => failed(message)),
         );
         const view = yield* Effect.acquireRelease(
