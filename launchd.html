@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>launchd · Suco</title>
+    <meta name="description" content="Start programs at set times on a Mac, and see if they work." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html" aria-current="page">launchd</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="launchd">launchd</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add launchd
+</code></pre></div>
+<p>These abilities work with the services of the user of a Mac.
+<a href="https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html">launchd</a>
+is the part of macOS that starts programs at set times, at the login or always.</p>
+<p><strong>Nobody has tested them on a real Mac yet.</strong> They follow the manual pages of Apple, and their tests use
+imitations of <code>launchctl</code> and <code>plutil</code>. Try them first with a service that is not important. If something is
+wrong, <a href="https://github.com/aiconsultancy/suco/issues">open an issue</a>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-launchd-services</code></td><td>Lists the services of the user, if they run, and their last exit code</td></tr>
+<tr><td><code>read-launchd-log</code></td><td>Reads the end of the log of a service</td></tr>
+<tr><td><code>ensure-launchd-service</code></td><td>Makes sure that a service of Suco is there and is loaded</td></tr>
+<tr><td><code>remove-launchd-service</code></td><td>Stops a service of Suco, and deletes its definition</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Suco reads only <code>~/Library/LaunchAgents</code>.</strong> It does not see the services of the system, of all users or of an app.</li>
+<li><strong>Suco changes only services that it made.</strong> Their label is <code>suco.</code> and then small letters, digits, <code>.</code> or <code>-</code>.
+The names that start with <code>suco.</code> belong to Suco, so do not use them for your own files.</li>
+<li><strong>Do not change the same service with two calls at the same time.</strong> Suco does not stop the second one.</li>
+<li><strong>Run Suco in the session of the user at the screen</strong>, for example in Terminal or from an app. Over SSH and on
+another system than macOS, each ability fails with <code>LaunchdFailed</code>.</li>
+</ul>
+<h2 id="see-what-is-there">See what is there<a class="anchor" href="#see-what-is-there" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-launchd-services
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;services&quot;</span>: [
+    {
+      <span class="word">&quot;label&quot;</span>: <span class="text">&quot;suco.backup&quot;</span>,
+      <span class="word">&quot;file&quot;</span>: <span class="text">&quot;/Users/ana/Library/LaunchAgents/suco.backup.plist&quot;</span>,
+      <span class="word">&quot;command&quot;</span>: [<span class="text">&quot;/Users/ana/bin/backup&quot;</span>, <span class="text">&quot;--quiet&quot;</span>],
+      <span class="word">&quot;loaded&quot;</span>: true,
+      <span class="word">&quot;lastExitCode&quot;</span>: 78
+    }
+  ]
+}
+</code></pre></div>
+<ul>
+<li>A service that runs now has a <code>pid</code>. One that waits for its time has none.</li>
+<li><code>lastExitCode</code> is negative if a signal stopped the program, such as <code>-15</code>. It is also 0 if the service has
+not run yet.</li>
+<li>A service that is not <code>loaded</code> does not start.</li>
+<li><code>command</code> is null if the definition names no program, or if Suco cannot read it. Then <code>problem</code> says why.</li>
+</ul>
+<h2 id="run-a-program-at-set-times">Run a program at set times<a class="anchor" href="#run-a-program-at-set-times" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-launchd-service --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;label&quot;</span>: <span class="text">&quot;suco.backup&quot;</span>,
+  <span class="text">&quot;command&quot;</span>: [<span class="text">&quot;/Users/ana/bin/backup&quot;</span>, <span class="text">&quot;--quiet&quot;</span>],
+  <span class="text">&quot;at&quot;</span>: [{ <span class="text">&quot;Hour&quot;</span>: 3, <span class="text">&quot;Minute&quot;</span>: 30 }]
+}
+JSON
+</code></pre></div>
+<p>Say when the program starts with one or more of these:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Input</th><th>When it starts</th></tr>
+</thead>
+<tbody>
+<tr><td><code>at</code></td><td>At these times. The names are those of <code>StartCalendarInterval</code> in launchd</td></tr>
+<tr><td><code>everySeconds</code></td><td>Again and again, with this time between two starts</td></tr>
+<tr><td><code>atLogin</code></td><td>Now, and at each login</td></tr>
+<tr><td><code>keepRunning</code></td><td>Now, and each time that it ends. Launchd starts it not more than once in 10 seconds</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>A part of <code>at</code> that is not there means each one.</strong> <code>{ &quot;Minute&quot;: 0 }</code> is each hour. With both <code>Day</code> and <code>Weekday</code>, the
+program starts if one of the two is right: <code>{ &quot;Minute&quot;: 0, &quot;Hour&quot;: 9, &quot;Day&quot;: 1, &quot;Weekday&quot;: 1 }</code> is the first day of the
+month, and also each Monday.</li>
+<li><strong>If the Mac sleeps</strong> at a time of <code>at</code>, launchd starts the program when the Mac wakes up. It does that only once, also if
+the Mac missed more than one time.</li>
+<li><strong><code>everySeconds</code> leaves out a start</strong> while the Mac sleeps, or while the program still runs.</li>
+<li>There is no shell, and <code>PATH</code> is short. For another one, start the program with <code>env</code>:
+<code>[&quot;/usr/bin/env&quot;, &quot;PATH=/opt/homebrew/bin:/usr/bin:/bin&quot;, &quot;backup&quot;]</code>.</li>
+<li><strong>Never put a key in <code>command</code>.</strong> Other users can see the arguments of a program. Let the program read the key from the
+keychain, or from a file that only you can read.</li>
+<li>All that the program prints goes to <code>~/Library/Logs/&lt;label&gt;.log</code>. Nothing makes this file shorter.</li>
+</ul>
+<p>The second call with the same input changes nothing, and <code>changed</code> is <code>false</code>. With another input, Suco replaces the
+definition and loads it again, which stops a program that runs. So the effect is <code>destroys</code>, and your agent can ask you
+first.</p>
+<ul>
+<li>If launchd refuses the new definition, Suco puts the old one back, looks at the result, and says both in the error.</li>
+<li>If launchd took the new definition, but Suco cannot see the service then, the new definition stays, and the error is
+<code>LaunchdUncertain</code>.</li>
+<li>After <code>LaunchdFailed</code>, all is as it was. After <code>LaunchdUncertain</code>, look at the service first: a change has started,
+and Suco does not know if launchd did all of it.</li>
+<li>If somebody turned the service off, Suco does not turn it on. The error has the command for that.</li>
+</ul>
+<h2 id="find-out-why-it-fails">Find out why it fails<a class="anchor" href="#find-out-why-it-fails" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-launchd-log --input <span class="text">'{&quot;label&quot;:&quot;suco.backup&quot;,&quot;lines&quot;:20}'</span>
+</code></pre></div>
+<p>This works with each service in <code>~/Library/LaunchAgents</code> whose definition names a file for its output. If it has a file of
+its own for errors, you get that one. Suco reads not more than the last 64 KB. <code>truncated</code> is true if the file has more
+before that.</p>
+<h2 id="remove-a-service">Remove a service<a class="anchor" href="#remove-a-service" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run remove-launchd-service --input <span class="text">'{&quot;label&quot;:&quot;suco.backup&quot;}'</span>
+</code></pre></div>
+<p>The program and its log stay.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="kubernetes.html"><span>Previous</span>Kubernetes</a><a rel="next" href="linear.html"><span>Next</span>Linear</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/launchd.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-there">See what is there</a></li><li><a href="#run-a-program-at-set-times">Run a program at set times</a></li><li><a href="#find-out-why-it-fails">Find out why it fails</a></li><li><a href="#remove-a-service">Remove a service</a></li></ul></nav>
+    </div>
+  </body>
+</html>
