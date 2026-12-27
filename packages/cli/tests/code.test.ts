@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Fiber, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { Ability } from "suco";
 import { Catalogue } from "suco/catalogue";
@@ -135,6 +135,24 @@ test.each([
     message: expect.stringContaining(message),
   });
 });
+
+test("sleep waits in seconds without using the program's own time", () =>
+  Effect.gen(function* () {
+    const run = yield* makeCode;
+    for (const value of ["0", '"5"', "1e100"]) {
+      expect(yield* Effect.flip(run(`await sleep(${value})`))).toMatchObject({
+        kind: "InvalidSleep",
+        message: expect.stringContaining("from 1 to 3600 seconds"),
+      });
+    }
+    const fiber = yield* run("await sleep(7); return true").pipe(
+      Effect.forkChild,
+    );
+    yield* TestClock.adjust("6 seconds");
+    expect(fiber.pollUnsafe()).toBeUndefined();
+    yield* TestClock.adjust("1 second");
+    expect(yield* Fiber.join(fiber)).toEqual({ value: true });
+  }).pipe(Effect.provide(layer), Effect.runPromise));
 
 const fixture = () => {
   const home = mkdtempSync(join(tmpdir(), "suco-code-"));

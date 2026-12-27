@@ -88,6 +88,7 @@ const codeTool = decodeTool({
   name: "code",
   description: `Combine the abilities of Suco in a short JavaScript program, with loops, filters and parallel calls. Return the JSON that you need, and not each answer.
 Call one with its exact name: await tools["ping-host"]({ host }). search("words") gives the contracts that match, and search("") lists all.
+Wait with await sleep(5), in seconds.
 If an ability fails, catch (e) gives e._tag and its fields. There are no files, network, packages or timers. Call an ability that destroys as its own tool.
 Example: const hosts = ["a.example", "b.example"]; const answers = await Promise.all(hosts.map((host) => tools["ping-host"]({ host }))); return hosts.filter((_, i) => !answers[i].reachable);`,
   inputSchema: shortSchemaOf(
