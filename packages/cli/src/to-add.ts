@@ -4,6 +4,7 @@
  */
 export const TO_ADD: ReadonlyArray<string> = [
   "github-pages",
+  "gitlab",
   "kubernetes",
   "linear",
   "messages",
