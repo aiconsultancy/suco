@@ -47,6 +47,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `pdf`             | [Read text, render page images, and combine or rotate PDFs](pdf.md)          |
 | `prometheus`      | [Ask for values, and see what is down and which alerts fire](prometheus.md)  |
 | `proxmox`         | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
+| `restic`          | [Check backups, find a file in snapshots and restore it](restic.md)          |
 | `sentry`          | [Find errors, inspect events and update issues](sentry.md)                   |
 | `spreadsheets`    | [See what is in Excel files, and ask them with SQL](spreadsheets.md)         |
 | `ssh`             | [Run scripts, copy files and wait for servers](ssh.md)                       |
