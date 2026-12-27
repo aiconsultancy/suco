@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coding agents · Suco</title>
+    <meta name="description" content="Give Claude Code, Codex or OpenCode a question or a task." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html" aria-current="page">Coding agents</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="coding-agents">Coding agents</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add coding-agents
+</code></pre></div>
+<p>These abilities start Claude Code, Codex or OpenCode with one task, without a conversation, and give the
+result in one form for all three.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ask-coding-agent</code></td><td>Asks a question about the files in a folder. The tools for writing are off</td></tr>
+<tr><td><code>run-coding-agent</code></td><td>Lets the agent change the files of a Git repository and run commands, without you</td></tr>
+</tbody>
+</table></div>
+<p><strong>Each call uses your subscription or costs money.</strong> So both abilities have the effect <code>destroys</code>, and your
+agent can ask you first.</p>
+<p>They need Linux or macOS, and <code>claude</code>, <code>codex</code> or <code>opencode</code> in the <code>PATH</code>. Suco was made for Claude Code
+2.1.358, Codex 0.180.0 and OpenCode 2.3.0. Sign in to the agent yourself first, or give it a
+<a href="secrets.html">key</a>. <code>suco show ask-coding-agent</code> lists the keys.</p>
+<h2 id="ask-a-question">Ask a question<a class="anchor" href="#ask-a-question" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ask-coding-agent --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;agent&quot;</span>: <span class="text">&quot;codex&quot;</span>,
+  <span class="text">&quot;folder&quot;</span>: <span class="text">&quot;/home/ana/shop&quot;</span>,
+  <span class="text">&quot;task&quot;</span>: <span class="text">&quot;Review the last commit. List only real mistakes, each with its file and line.&quot;</span>
+}
+JSON
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;ok&quot;</span>: true,
+  <span class="word">&quot;answer&quot;</span>: <span class="text">&quot;src/cart.ts:14 adds the discount two times.&quot;</span>,
+  <span class="word">&quot;seconds&quot;</span>: 74,
+  <span class="word">&quot;session&quot;</span>: <span class="text">&quot;0199a213-81c0-7800-8aa1-bbab2a035a53&quot;</span>
+}
+</code></pre></div>
+<ul>
+<li><strong>Use <code>--input -</code>, as here.</strong> A text in <code>--input '…'</code> is in the arguments of the program, which other users of the
+computer can see, and in the history of your shell.</li>
+<li>The agent does not see your conversation, so write all that it must know in <code>task</code>. Do not write a key in it. The
+agent keeps the task and its answer in its own history, and sends them to the company of its model.</li>
+<li><code>ok</code> is <code>true</code> only if the agent said that its turn ended well. It does not say that the answer is right.</li>
+<li>If <code>ok</code> is <code>false</code>, <code>problem</code> has the exit code, and a reason if Suco knows it. It does not have the text of the agent,
+because that can have a key in it.</li>
+<li>To go on by hand, give the <code>session</code> to <code>claude --resume</code>, <code>codex resume</code> or <code>opencode --session</code>.</li>
+</ul>
+<p><strong>This is no sandbox.</strong> Suco turns off what each agent lets it turn off, and this stays on:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Agent</th><th>What is off</th><th>What stays on</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td>All tools but <code>Read</code>, <code>Glob</code> and <code>Grep</code>. Your settings, hooks, MCP servers and skills</td><td>The settings of your organization, with their hooks. The <code>CLAUDE.md</code> files</td></tr>
+<tr><td>Codex</td><td>Your <code>config.toml</code>, rules, hooks, apps and the web search</td><td>Commands, in a sandbox of Codex that cannot write and has no network. They can read all your files. MCP servers, if the project is one that Codex trusts or if your organization sets them. The settings of your organization</td></tr>
+<tr><td>OpenCode</td><td>All tools but <code>read</code>, <code>glob</code> and <code>grep</code>. MCP servers, and the configuration of the project</td><td>Your own configuration, with its providers. Plugins and MCP servers, if a policy of yours or of your organization allows them</td></tr>
+</tbody>
+</table></div>
+<h2 id="let-it-do-a-task">Let it do a task<a class="anchor" href="#let-it-do-a-task" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run run-coding-agent --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;agent&quot;</span>: <span class="text">&quot;claude&quot;</span>,
+  <span class="text">&quot;folder&quot;</span>: <span class="text">&quot;/home/ana/shop&quot;</span>,
+  <span class="text">&quot;task&quot;</span>: <span class="text">&quot;The test of the cart fails. Find out why, and correct the code.&quot;</span>,
+  <span class="text">&quot;timeoutSeconds&quot;</span>: 900
+}
+JSON
+</code></pre></div>
+<p>The result also has what Git says about the files:</p>
+<div class="code"><pre><code>{
+  <span class="word">&quot;ok&quot;</span>: true,
+  <span class="word">&quot;answer&quot;</span>: <span class="text">&quot;The discount was added two times. The test passes now.&quot;</span>,
+  <span class="word">&quot;seconds&quot;</span>: 212,
+  <span class="word">&quot;session&quot;</span>: <span class="text">&quot;550e8400-e29b-41d4-a716-446655440000&quot;</span>,
+  <span class="word">&quot;files&quot;</span>: [
+    { <span class="word">&quot;path&quot;</span>: <span class="text">&quot;notes.txt&quot;</span>, <span class="word">&quot;before&quot;</span>: <span class="text">&quot;??&quot;</span>, <span class="word">&quot;after&quot;</span>: <span class="text">&quot;??&quot;</span> },
+    { <span class="word">&quot;path&quot;</span>: <span class="text">&quot;src/cart.ts&quot;</span>, <span class="word">&quot;before&quot;</span>: null, <span class="word">&quot;after&quot;</span>: <span class="text">&quot; M&quot;</span> }
+  ]
+}
+</code></pre></div>
+<p><strong>Use it only in a folder that you trust.</strong> The plugins and the settings of the project run together with the agent, and
+they can see its key. The agent works without a question to you, can use the network, and can reach files outside of the
+folder. This stays on:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Agent</th><th>What stays on</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td>Hooks, plugins, MCP servers, skills and the web. In its mode <code>auto</code>, a second model checks most actions. That is no sandbox. If your account does not have this mode, Claude Code refuses most changes</td></tr>
+<tr><td>Codex</td><td>Hooks, plugins, apps and MCP servers, which run outside of its sandbox. Its commands run in the sandbox <code>workspace-write</code>. The web search is off</td></tr>
+<tr><td>OpenCode</td><td>Plugins, MCP servers, skills, the web and all commands. It refuses only what your rules would ask you</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>The folder must be in a Git repository, so that you can see and undo the changes. Commit your own work first, or
+give the agent its own worktree.</li>
+<li><code>before</code> and <code>after</code> are the two letters of <code>git status --porcelain</code>. <code>null</code> is a file that is as in the last commit. A
+file that is not <code>null</code> before had changes already, and the agent can have made more.</li>
+<li><code>files</code> does not have what the agent committed, what Git ignores, or what is outside of the repository. If it is <code>null</code>,
+Git could not read the files after the run.</li>
+</ul>
+<h2 id="time-programs-and-variables">Time, programs and variables<a class="anchor" href="#time-programs-and-variables" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>After <code>timeoutSeconds</code>, Suco stops the agent, and the result has what it said until then. The default is 1800.
+Stopping can take some more seconds.</li>
+<li>When the agent ends, Suco also stops the programs that it left behind. <strong>A program that leaves the process group of the
+agent can go on</strong>, such as one that starts with <code>setsid</code>. The commands of an agent can do that.</li>
+<li>An agent that Suco started cannot start another one with Suco. This stops only the direct case. It is no limit for what
+you spend: an agent can also reach Suco in another way, for example through an MCP server that does not get its variables.</li>
+<li>The agent gets only <code>PATH</code>, <code>HOME</code>, <code>USER</code>, <code>TERM</code>, <code>TMPDIR</code>, <code>LANG</code>, <code>LC_*</code>, <code>XDG_*</code> and its own variables and keys, such as
+<code>CODEX_HOME</code>. <code>run-coding-agent</code> also gives it <code>SSH_AUTH_SOCK</code>, so that it can use your SSH keys. The agent can still
+read files with keys in your home folder.</li>
+<li>Suco hides a key of the agent in the result only if all of the key is there, and only if it has 8 characters or more.</li>
+<li>For OpenCode, sign in to a provider with <code>opencode auth login</code>. It does not get the key of a provider from a variable.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="subspace.html"><span>Previous</span>Move to the Subspace collection</a><a rel="next" href="github-pages.html"><span>Next</span>GitHub Pages</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/coding-agents.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#ask-a-question">Ask a question</a></li><li><a href="#let-it-do-a-task">Let it do a task</a></li><li><a href="#time-programs-and-variables">Time, programs and variables</a></li></ul></nav>
+    </div>
+  </body>
+</html>
