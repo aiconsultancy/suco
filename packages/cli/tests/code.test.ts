@@ -67,7 +67,7 @@ const runCode = (program: string) =>
     }).pipe(Effect.provide(layer)),
   );
 
-const DEEP = "let deep = {}; for (let i = 0; i < 45; i++) deep = { deep };";
+const DEEP = "let deep = {}; for (let i = 0; i < 110; i++) deep = { deep };";
 
 test.each([
   ['return await tools["find-item"]({ id: "a" })', { found: "a" }],
