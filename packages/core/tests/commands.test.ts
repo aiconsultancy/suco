@@ -18,6 +18,11 @@ test.each<[string, readonly [string, ...ReadonlyArray<string>], unknown]>([
   ],
   ["its code if it prints nothing", ["false"], failed("false", "Exit code 1")],
   [
+    "the signal that stopped it, and what it said before",
+    ["sh", "-c", "echo bad >&2; kill -SEGV $$"],
+    failed("sh -c echo bad >&2; kill -SEGV $$", "Stopped by SIGSEGV\nbad"),
+  ],
+  [
     "that there is no such program",
     ["no-such-program", "x"],
     failed("no-such-program x", "NotFound"),
