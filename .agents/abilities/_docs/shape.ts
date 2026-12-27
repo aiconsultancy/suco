@@ -11,6 +11,7 @@ export interface Shape {
   readonly required?: ReadonlyArray<string>;
   readonly items?: Shape;
   readonly anyOf?: ReadonlyArray<Shape>;
+  readonly allOf?: ReadonlyArray<Shape>;
   readonly additionalProperties?: Shape | boolean;
 }
 const nested = Schema.suspend((): Schema.Codec<Shape> => Shape);
@@ -22,10 +23,15 @@ export const Shape = Schema.Struct({
   required: Schema.String.pipe(Schema.Array, Schema.optionalKey),
   items: Schema.optionalKey(nested),
   anyOf: nested.pipe(Schema.Array, Schema.optionalKey),
+  allOf: nested.pipe(Schema.Array, Schema.optionalKey),
   additionalProperties: Schema.optionalKey(
     Schema.Union([Schema.Boolean, nested]),
   ),
 });
+
+/** Effect puts some descriptions into `allOf`, such as each one of `annotateKey`. */
+export const aboutOf = ({ description, allOf = [] }: Shape): string =>
+  [description, ...allOf.map(aboutOf)].filter(Boolean).join(". ");
 
 const WORDS: Readonly<Record<string, string>> = {
   string: "text",

@@ -2,7 +2,10 @@ import { Schema } from "effect";
 import { Ability } from "suco";
 import { Labels, PROMETHEUS, Warnings } from "../_prometheus/index.ts";
 
-const { Boolean, DateTimeUtcFromString: Time, optionalKey, String } = Schema;
+const { Boolean, DateTimeUtcFromString, optionalKey, String } = Schema;
+/** `annotate` would describe the time that Suco makes of it, and `suco show` does not have that. */
+const time = (description: string) =>
+  DateTimeUtcFromString.pipe(Schema.annotateEncoded({ description }));
 const Point = Schema.Struct({ time: String, value: String });
 
 export class QueryPrometheus extends Ability("query-prometheus", {
@@ -12,12 +15,11 @@ export class QueryPrometheus extends Ability("query-prometheus", {
   input: {
     query: Schema.NonEmptyString,
     from: optionalKey(
-      Time.annotate({
-        description:
-          "For a time and not only one moment, such as 2026-12-26T20:00:00+01:00",
-      }),
+      time(
+        "For a time and not only one moment, such as 2026-12-26T20:00:00+01:00",
+      ),
     ),
-    to: optionalKey(Time.annotate({ description: "Default: now" })),
+    to: optionalKey(time("Default: now")),
     step: optionalKey(
       Schema.NonEmptyString.annotate({
         description:

@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { CommandFailed, makeExecute } from "suco/commands";
 import { escape, prose } from "../_docs/html.ts";
-import { inWords, Shape } from "../_docs/shape.ts";
+import { aboutOf, inWords, Shape } from "../_docs/shape.ts";
 
 const SUCO = "packages/cli/src/main.ts";
 /** It has a folder for each name that `suco add` takes. */
@@ -121,7 +121,7 @@ export const makeReadCatalogue = Effect.gen(function* () {
 
 const table = (title: string, { properties = {}, required = [] }: Shape) => {
   const fields = Object.entries(properties);
-  const isDescribed = fields.some(([, { description }]) => description);
+  const isDescribed = fields.some(([, shape]) => aboutOf(shape));
   const cells = (tag: string, texts: ReadonlyArray<string>) =>
     `<tr>${texts
       .slice(0, isDescribed ? 3 : 2)
@@ -131,7 +131,7 @@ const table = (title: string, { properties = {}, required = [] }: Shape) => {
     cells("td", [
       `<code>${escape(name)}</code>`,
       escape(inWords(shape)) + (required.includes(name) ? "" : " (optional)"),
-      prose(shape.description ?? ""),
+      prose(aboutOf(shape)),
     ]),
   );
   return rows.length === 0

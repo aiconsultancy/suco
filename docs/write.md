@@ -42,6 +42,10 @@ export class SayHello extends Ability("say-hello", {
 
 Only `description`, `effect`, `input` and `output` are required.
 
+**Describe each field that its name does not explain**, with `.annotate({ description: "…" })`. An agent sees this text, and no
+comment. Write it before a check of your own (`Schema.makeFilter`), because it gets lost after one. `suco show say-hello`
+shows what an agent sees.
+
 ## Write the behaviour
 
 ```ts
