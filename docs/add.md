@@ -16,6 +16,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 
 | Name           | What you get                                                                 |
 | -------------- | ---------------------------------------------------------------------------- |
+| `git`          | [Find uncommitted work and branches that are already merged](git.md)         |
 | `github-pages` | [Publish a static website](github-pages.md)                                  |
 | `linear`       | [Find and create issues](linear.md)                                          |
 | `proxmox`      | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |

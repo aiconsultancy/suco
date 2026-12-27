@@ -37,6 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Git](git.md): Find uncommitted work and branches that are already merged.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [Linear](linear.md): Find and create issues.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
