@@ -33,11 +33,24 @@ jobs:
         run: |
           test_tmp=$(mktemp -d "$RUNNER_TEMP/suco-tests.XXXXXX")
           printf 'TMPDIR=%s\n' "$test_tmp" >> "$GITHUB_ENV"
+      - name: Restore the times of the last runs of main
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/suco-check/history
+          key: test-times-${{ github.run_id }}
+          restore-keys: test-times-
       - name: Run pre-commit hooks (hygiene, gitleaks, workflow-check, typecheck, lint, tests)
         env:
           # This job also runs on main, after a merge.
           PREK_SKIP: no-commit-to-branch
         run: mise run hooks
+      - name: Keep the times of this run of main
+        # Also if a test became slow, because this run counts too.
+        if: always() && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/suco-check/history
+          key: test-times-${{ github.run_id }}
       - name: Verify Go-native TypeScript 7 parity
         run: mise run typecheck-tsc
       - name: Drive real processes in random orders

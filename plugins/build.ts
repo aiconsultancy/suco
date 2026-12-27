@@ -113,9 +113,10 @@ export const startBackgroundBuild = (root: string): void => {
 if (import.meta.main) {
   const root = resolve(import.meta.dir, "..");
   const [outfile, ...flags] = process.argv.slice(2);
-  if (outfile === undefined) {
-    buildBinary(root);
-  } else if (!compile(root, outfile, ...flags)) {
-    process.exitCode = 1;
-  }
+  const isBuilt =
+    outfile === undefined
+      ? // Some systems have none, and there Suco always runs from source.
+        binaryPath(root) === undefined || buildBinary(root) !== undefined
+      : compile(root, outfile, ...flags);
+  process.exitCode = isBuilt ? 0 : 1;
 }
