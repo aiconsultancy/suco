@@ -38,6 +38,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `linear`         | [Find and create issues](linear.md)                                          |
 | `linux`          | [Patch Linux hosts and manage packages and services](linux.md)               |
 | `messages`       | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
+| `mongodb`        | [Inspect collections, sample fields and explain queries](mongodb.md)         |
 | `network`        | [Look up DNS, check TCP ports and check websites](network.md)                |
 | `nix`            | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
 | `notion`         | [Find, read, add and change pages and rows of databases](notion.md)          |
