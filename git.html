@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Git · Suco</title>
+    <meta name="description" content="Find uncommitted work and branches that are already merged." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html" aria-current="page">Git</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="git">Git</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add git
+</code></pre></div>
+<p>These abilities read Git repositories. They change no file, branch or setting, not the index, and
+they do not use the network. <code>merge-tree</code> writes some objects that nobody uses into the repository,
+which Git removes later. They clear the Git variables that a hook sets, so they always read the
+folder that you name.
+Each <code>git</code> call has options that stop a repository from running a program through its settings.
+Filters of a repository can still run on a changed file, so use these abilities for folders with your
+own repositories.</p>
+<h2 id="find-what-would-be-lost">Find what would be lost<a class="anchor" href="#find-what-would-be-lost" aria-label="Link to this part">#</a></h2>
+<p><code>read-git-repositories</code> finds every Git repository below a folder and reports the branch, uncommitted
+changes, commits ahead of the upstream, stashes, and the age of the last commit.</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-git-repositories --input <span class="text">'{&quot;folder&quot;:&quot;.&quot;,&quot;maxDepth&quot;:3,&quot;maxRepositories&quot;:50}'</span>
+</code></pre></div>
+<ul>
+<li><code>maxDepth</code> and <code>maxRepositories</code> limit the search and the result. <code>more</code> says if there are more
+repositories than it gives.</li>
+<li><code>branch</code> is null when HEAD is detached. <code>unpushed</code> is the number of commits ahead of the upstream,
+or null without an upstream. <code>lastCommitDaysAgo</code> is null without a commit.</li>
+<li>It finds a bare repository and does not search inside it. It also finds linked worktrees and
+submodules.</li>
+<li><code>unreadable</code> has each repository or folder that it could not read, with the reason. The ability goes on
+with the others.</li>
+</ul>
+<h2 id="find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch<a class="anchor" href="#find-branches-that-are-already-in-the-main-branch" aria-label="Link to this part">#</a></h2>
+<p><code>find-merged-branches</code> lists local branches whose work is already in the main branch. It gives the
+command to delete each branch, with <code>--</code> before its name. It deletes nothing.</p>
+<div class="code"><pre><code><span class="word">suco</span> run find-merged-branches --input <span class="text">'{&quot;folder&quot;:&quot;.&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><code>main</code> is the name of the main branch. Without it, the ability uses <code>main</code>, or <code>master</code> if there is no
+<code>main</code>.</li>
+<li>A branch is <code>merged</code> when the main branch has its commits. It is <code>squash</code> when a merge now would
+change nothing. This needs Git 2.38. With an older Git, only branches whose commits the main branch
+has are found, and <code>note</code> says so.</li>
+<li><code>commit</code> is the commit at the tip of the branch. To bring a deleted branch back, run
+<code>git branch &lt;name&gt; &lt;commit&gt;</code>.</li>
+<li>A branch that is checked out here or in a linked worktree is left out.</li>
+<li>A branch with only a whitespace change, a cherry-pick that was reverted, an empty commit, an orphan
+branch, and a branch that went on after its squash are not merged branches.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="coding-agents.html"><span>Previous</span>Coding agents</a><a rel="next" href="github-pages.html"><span>Next</span>GitHub Pages</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/git.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-what-would-be-lost">Find what would be lost</a></li><li><a href="#find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch</a></li></ul></nav>
+    </div>
+  </body>
+</html>
