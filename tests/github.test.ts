@@ -37,6 +37,7 @@ if (args[0] === "api") {
   const parts = endpoint.split("/");
   const repo = parts[1] + "/" + parts[2];
   if (!(repo in state.repos)) fail("gh: Not Found (HTTP 404)");
+  if (state.errorText === "crash") process.kill(process.pid, "SIGKILL");
   if (state.errorStatus) {
     fail(state.errorText ?? ("gh: Error (HTTP " + state.errorStatus + ")"));
   }
@@ -328,6 +329,28 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
       error: {
         _tag: "GithubUncertain",
         reason: expect.stringContaining("HTTP 502"),
+      },
+    },
+  });
+  // Also if gh crashed. But if there is no gh, nothing has changed.
+  st.errorText = "crash";
+  writeFileSync(join(folder, "state.json"), JSON.stringify(st));
+  const input = { repository: "acme/api", title: "x" };
+  expect(runAbility("ensure-github-issue", input)).toMatchObject({
+    output: {
+      error: {
+        _tag: "GithubUncertain",
+        reason: expect.stringContaining("Stopped by SIGKILL"),
+      },
+    },
+  });
+  expect(
+    runAbility("ensure-github-issue", input, { PATH: join(folder, "none") }),
+  ).toMatchObject({
+    output: {
+      error: {
+        _tag: "GithubFailed",
+        reason: expect.stringContaining("Get gh from"),
       },
     },
   });

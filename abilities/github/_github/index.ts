@@ -31,8 +31,11 @@ const makeGh = <E>(uncertain: (reason: string) => E) =>
     (execute) =>
       <A>(args: ReadonlyArray<string>, reply: Schema.Codec<A, string>) =>
         execute("gh", args, { env: { GH_HOST: "github.com" } }).pipe(
+          // After a crash, it can have happened.
           Effect.mapError(({ reason }) =>
-            failed(`${reason}. Get gh from https://cli.github.com`),
+            reason.startsWith("NotFound")
+              ? failed(`${reason}. Get gh from https://cli.github.com`)
+              : uncertain(reason),
           ),
           Effect.timeoutOrElse({
             duration: "30 seconds",
