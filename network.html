@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Network · Suco</title>
+    <meta name="description" content="Look up DNS records, check TCP ports and check a website and its certificate." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html" aria-current="page">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="network">Network</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add network
+</code></pre></div>
+<p>These abilities only read, and need no other program and no secret. To ping a host, use <code>ping-host</code> and
+<code>check-hosts</code>, which are built in.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>lookup-dns</code></td><td>Says which DNS records a domain has</td></tr>
+<tr><td><code>check-tcp-ports</code></td><td>Says which of up to 20 TCP ports of a host are open</td></tr>
+<tr><td><code>check-website</code></td><td>Says if a website answers, how fast, and when its certificate ends</td></tr>
+</tbody>
+</table></div>
+<h2 id="look-up-dns-records">Look up DNS records<a class="anchor" href="#look-up-dns-records" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run lookup-dns --input <span class="text">'{&quot;domain&quot;:&quot;example.com&quot;,&quot;types&quot;:[&quot;A&quot;,&quot;MX&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;records&quot;</span>: [
+    { <span class="word">&quot;type&quot;</span>: <span class="text">&quot;A&quot;</span>, <span class="word">&quot;values&quot;</span>: [<span class="text">&quot;192.0.2.10&quot;</span>], <span class="word">&quot;more&quot;</span>: false },
+    { <span class="word">&quot;type&quot;</span>: <span class="text">&quot;MX&quot;</span>, <span class="word">&quot;values&quot;</span>: [<span class="text">&quot;10 mail.example.com&quot;</span>], <span class="word">&quot;more&quot;</span>: false }
+  ]
+}
+</code></pre></div>
+<ul>
+<li>Without <code>types</code>, it asks for <code>A</code>, <code>AAAA</code>, <code>CNAME</code>, <code>MX</code>, <code>TXT</code>, <code>NS</code> and <code>CAA</code>.</li>
+<li><strong>An empty list means that a server said so:</strong> there is no such record, or no such name. If nobody gave an
+answer, <code>values</code> is null, and <code>problem</code> says why. One type does not change the others.</li>
+<li>It gives at most 50 values of a type. <code>more</code> is true if there are more.</li>
+<li>To ask another server, give its IP address in <code>server</code>, such as <code>1.1.1.1</code>. For the name of a server, look up its
+address first. It must be a server that looks up names for others. One that only knows its own domains answers for
+another domain as if there were no records.</li>
+</ul>
+<h2 id="check-tcp-ports">Check TCP ports<a class="anchor" href="#check-tcp-ports" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run check-tcp-ports --input <span class="text">'{&quot;host&quot;:&quot;example.com&quot;,&quot;ports&quot;:[80,443]}'</span>
+</code></pre></div>
+<p>A port is <code>open</code>, or <code>closed</code> if the host refused the connection. In <code>noAnswer</code> are those that nobody can say,
+for example because of a firewall. If the host has no address, the error is <code>HostNotFound</code>.</p>
+<h2 id="check-a-website-and-its-certificate">Check a website and its certificate<a class="anchor" href="#check-a-website-and-its-certificate" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run check-website --input <span class="text">'{&quot;url&quot;:&quot;https://example.com&quot;}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;ok&quot;</span>: true,
+  <span class="word">&quot;status&quot;</span>: 200,
+  <span class="word">&quot;redirects&quot;</span>: [],
+  <span class="word">&quot;durationMs&quot;</span>: 48,
+  <span class="word">&quot;certificate&quot;</span>: {
+    <span class="word">&quot;names&quot;</span>: [<span class="text">&quot;example.com&quot;</span>, <span class="text">&quot;www.example.com&quot;</span>],
+    <span class="word">&quot;issuer&quot;</span>: <span class="text">&quot;C=US, O=Let's Encrypt, CN=E7&quot;</span>,
+    <span class="word">&quot;ends&quot;</span>: <span class="text">&quot;2027-02-20T10:15:00.000Z&quot;</span>,
+    <span class="word">&quot;daysLeft&quot;</span>: 55
+  }
+}
+</code></pre></div>
+<ul>
+<li><strong><code>ok</code> says that the status is 200 to 299, and that a browser accepts the certificate.</strong> A page to log in can have
+such a status too, and a page that is protected can answer with 401. Without a status, <code>problem</code> says why.</li>
+<li>It follows at most 10 redirects, and reads no page. It takes 30 seconds at most.</li>
+<li><strong><code>certificate.problem</code> says why a browser refuses the certificate</strong>, for example because it has ended or is for
+another name. A server at home can have a certificate that you made. Then <code>ok</code> is false, and <code>status</code> says if it
+answers.</li>
+<li><code>certificate</code> is that of the last address. But if a browser refuses the one of an address before it, it is that one,
+for example if <code>example.com</code> leads to <code>www.example.com</code>, and the certificate is only for <code>www.example.com</code>.</li>
+<li><code>certificate</code> is null for <code>http</code>, or if Suco could not get it. That does not change <code>ok</code>.</li>
+<li><strong>It also works for a port with TLS that is no website</strong>, such as <code>https://mail.example.com:465</code>. Then <code>ok</code> is false,
+and <code>certificate</code> is there. A port that starts without TLS (STARTTLS) does not work.</li>
+<li>It can also ask sites in your own network. It refuses an address with a user or a password. Do not give it an
+address with a key in it, because the address is in the answer.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="messages.html"><span>Previous</span>Messages</a><a rel="next" href="nix.html"><span>Next</span>Nix</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/network.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#look-up-dns-records">Look up DNS records</a></li><li><a href="#check-tcp-ports">Check TCP ports</a></li><li><a href="#check-a-website-and-its-certificate">Check a website and its certificate</a></li></ul></nav>
+    </div>
+  </body>
+</html>
