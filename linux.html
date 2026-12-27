@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Linux · Suco</title>
+    <meta name="description" content="Patch Linux hosts and manage packages and services." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html" aria-current="page">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="linux">Linux</h1>
+<p>Add the Linux first-party abilities:</p>
+<div class="code"><pre><code><span class="word">suco</span> add linux
+</code></pre></div>
+<p>Leave out <code>hosts</code> to use this computer. For SSH, give each host a <code>name</code> for the result and an
+<code>address</code> or SSH alias. Package changes need root. Set <code>&quot;sudo&quot;:true</code> if your account can use
+<code>sudo -n sh</code> without a password. Package abilities support APT, DNF and APK. Service abilities
+need systemd. Pacman and OpenRC are not supported.</p>
+<h2 id="check-for-updates">Check for updates<a class="anchor" href="#check-for-updates" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-linux-updates --input <span class="text">'{&quot;hosts&quot;:[{&quot;name&quot;:&quot;server&quot;,&quot;address&quot;:&quot;server&quot;}]}'</span>
+</code></pre></div>
+<p>APT and APK use the list of packages that is on the computer, and <code>indexAgeSeconds</code> says how old it is.
+Run <code>apt update</code> or <code>apk update</code> first if it is too old. For APT, it is the time when the list came to
+this computer, not the time of the repository. DNF can get a new list itself.</p>
+<ul>
+<li><code>security</code> is true for an update that repairs a security problem. APT knows this from the name of the
+repository, such as <code>trixie-security</code>. DNF knows it from the advisories of the repository. It is null if
+nobody can say it, as on Alpine.</li>
+<li>The list also has updates that will not be installed: packages that are on hold, and pinned packages
+on Alpine.</li>
+<li><code>more</code> is true if there are more than 100 updates.</li>
+<li><code>rebootNeeded</code> comes from <code>/run/reboot-required</code> or from <code>dnf needs-restarting</code>. It is null on a system
+that has neither, such as Debian without <code>needrestart</code>, and Alpine.</li>
+</ul>
+<h2 id="install-updates">Install updates<a class="anchor" href="#install-updates" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run install-linux-updates --input <span class="text">'{&quot;hosts&quot;:[{&quot;name&quot;:&quot;server&quot;,&quot;address&quot;:&quot;server&quot;}],&quot;mode&quot;:&quot;security&quot;,&quot;sudo&quot;:true}'</span>
+</code></pre></div>
+<p>The ability gets a new list of packages first. <code>all</code> is a normal upgrade. <code>security</code> installs only updates
+that repair a security problem, and what they need. It fails on Alpine, and with APT if there is no
+repository for security updates, because nobody can say there which updates these are.</p>
+<p>It never removes a package with APT, does not go to a new release of the distribution, and does not restart
+the computer. APT keeps your own configuration files, waits up to 60 seconds for its lock, and does not
+restart services through <code>needrestart</code>. A package itself can still restart its service, so choose a good time.</p>
+<p><code>changes</code> has up to 100 packages, with all versions that were there before and after. If the package manager
+did not do all, <code>problem</code> has what it said and its exit code, and <code>changes</code> has what it did until then. After <code>connection lost</code>
+or <code>time is up</code>, the work can go on there, so look at the host before you try again.</p>
+<h2 id="install-missing-packages">Install missing packages<a class="anchor" href="#install-missing-packages" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-linux-packages --input <span class="text">'{&quot;packages&quot;:[&quot;rsync&quot;,&quot;curl&quot;],&quot;sudo&quot;:true}'</span>
+</code></pre></div>
+<p>Give exact names, not patterns or versions. If a missing package has no installable version, the ability installs none. If all
+are there, it changes nothing and <code>changed</code> is false.</p>
+<h2 id="set-a-service-state">Set a service state<a class="anchor" href="#set-a-service-state" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-linux-service --input <span class="text">'{&quot;service&quot;:&quot;nginx.service&quot;,&quot;enabled&quot;:true,&quot;running&quot;:true,&quot;sudo&quot;:true}'</span>
+</code></pre></div>
+<p>Use the real name of the unit with <code>.service</code>. The ability refuses aliases and masked units.
+<code>running</code> means the unit is active. <code>enabled</code> means that it starts with the computer, so the states
+<code>enabled-runtime</code>, <code>static</code>, <code>indirect</code> and <code>generated</code> do not count as enabled. <code>matched</code> says if both settings match after the
+call. If systemd refuses a change, <code>failed</code> has its error.</p>
+<h2 id="read-failed-services">Read failed services<a class="anchor" href="#read-failed-services" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-linux-failed-services --input <span class="text">'{&quot;hosts&quot;:[{&quot;name&quot;:&quot;server&quot;,&quot;address&quot;:&quot;server&quot;}],&quot;sudo&quot;:true}'</span>
+</code></pre></div>
+<p>This gives up to 5 failed services of each host, and the last 20 lines of the log of each since the last start
+of the computer, 4000 characters at most. <code>truncated</code> is true if the log has more. If <code>journalctl</code> fails,
+<code>log</code> includes its exit code. Logs can contain secrets that Suco cannot hide. Read them only when needed, and
+do not share them.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="linear.html"><span>Previous</span>Linear</a><a rel="next" href="messages.html"><span>Next</span>Messages</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/linux.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#check-for-updates">Check for updates</a></li><li><a href="#install-updates">Install updates</a></li><li><a href="#install-missing-packages">Install missing packages</a></li><li><a href="#set-a-service-state">Set a service state</a></li><li><a href="#read-failed-services">Read failed services</a></li></ul></nav>
+    </div>
+  </body>
+</html>
