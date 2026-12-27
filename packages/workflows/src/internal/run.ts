@@ -1,4 +1,4 @@
-import { Effect, Option, Predicate, Schema } from "effect";
+import { Effect, Option, Predicate, Ref, Schedule, Schema } from "effect";
 import { type AbilityContract, type BoundAbility, checkedBefore } from "suco";
 import { StepRefused } from "../errors.ts";
 import type { Block, Each, Match, Run, Step } from "../schemas.ts";
@@ -8,6 +8,7 @@ import { isList, type Known, valueOf } from "./values.ts";
 /** An error that an ability declares. */
 type Failure = AbilityContract["errors"][number]["Type"];
 type Output = Effect.Effect<Option.Option<Schema.Json>, Failure | StepRefused>;
+const textOf = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 /** The abilities that a workflow uses, by the names in its file. */
 export type Abilities = ReadonlyMap<
@@ -40,7 +41,7 @@ const blockFor = (error: Schema.Json, caught: Run["catch"] = {}) =>
 export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
   /** All calls of abilities go through this. */
   const runAbility = Effect.fnUntraced(function* (
-    { id, run, with: given = {}, catch: caught }: Run,
+    { id, run, with: given = {}, catch: caught, until }: Run,
     known: Known,
     path: string,
   ) {
@@ -54,18 +55,53 @@ export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
     const call = invoke(Option.getOrNull(valueOf(given, known))).pipe(
       Effect.annotateSpans({ "suco.step": step }),
     );
-    const mustEnd = isBesideOthers && contract.effect !== "reads";
-    return yield* (mustEnd ? Effect.uninterruptible(call) : call).pipe(
-      Effect.asSome,
-      Effect.catchTags({
-        InvalidAbilityInput: ({ ability, issue }) =>
-          StepRefused.make({ step, reason: `${ability}: ${issue}` }),
-        AbilityFailed: ({ error }): Output => {
-          const block = blockFor(error, caught);
-          return block === undefined
-            ? failAs(contract, error)
-            : runBlock(block, { ...known, error }, `${step}/`);
-        },
+    const recover = (attempt: typeof call) =>
+      attempt.pipe(
+        Effect.asSome,
+        Effect.catchTags({
+          InvalidAbilityInput: ({ ability, issue }) =>
+            StepRefused.make({ step, reason: `${ability}: ${issue}` }),
+          AbilityFailed: ({ error }): Output => {
+            const block = blockFor(error, caught);
+            return block === undefined
+              ? failAs(contract, error)
+              : runBlock(block, { ...known, error }, `${step}/`);
+          },
+        }),
+      );
+    if (until === undefined) {
+      const mustEnd = isBesideOthers && contract.effect !== "reads";
+      return yield* recover(mustEnd ? Effect.uninterruptible(call) : call);
+    }
+    // What the ability itself said, also an error that the step catches. Its secrets are hidden.
+    const last = yield* Ref.make("gave no answer");
+    const note = (said: Schema.Json) =>
+      textOf(said).pipe(
+        Effect.orDie,
+        Effect.flatMap((text) =>
+          Ref.set(last, `still says ${text.slice(0, 2000)}`),
+        ),
+      );
+    const { matches, seconds, every = 5 } = until;
+    return yield* call.pipe(
+      Effect.tap(note),
+      Effect.tapErrorTag("AbilityFailed", ({ error }) => note(error)),
+      recover,
+      Effect.repeat({
+        until: (output) => holds(output, matches, known),
+        schedule: Schedule.spaced(`${every} seconds`),
+      }),
+      Effect.timeoutOrElse({
+        duration: `${seconds} seconds`,
+        orElse: () =>
+          Ref.get(last).pipe(
+            Effect.flatMap((said) =>
+              StepRefused.make({
+                step,
+                reason: `After ${seconds} seconds, ${run} ${said}`,
+              }),
+            ),
+          ),
       }),
     );
   });

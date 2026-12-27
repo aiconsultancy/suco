@@ -297,6 +297,8 @@ Each is a pull request of its own, and useful without the next one.
 ## Left out
 
 - **Parallel branches.** `each` has `atOnce`. More can come when a real workflow needs it.
-- **Retries and timeouts in the file.** They need `repeatable` first, so they come with step 6.
+- **Retries and timeouts for steps that write.** They need `repeatable` first, so they come with
+  step 6. A step with `reads` can already use [`until`](../workflows.md#wait-for-an-answer).
+  Repeating it is safe because it does not write.
 - **Jumps to another step, and `while`.** Without them, each workflow ends.
 - **Undo.** An ability that takes something back is one more ability.

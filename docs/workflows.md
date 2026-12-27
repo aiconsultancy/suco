@@ -49,7 +49,7 @@ There are three kinds of step:
 
 | Step    | Its keys                          | What it does                                                                                                                        |
 | ------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `run`   | `with`, `catch`                   | Calls an ability                                                                                                                    |
+| `run`   | `with`, `catch`, `until`          | Calls an ability                                                                                                                    |
 | `each`  | `as`, `atOnce`, `steps`, `output` | Does its steps for each item of a list, one after the other. With `atOnce`, from 1 to 100, it does up to that many at the same time |
 | `match` | `cases`, `else`                   | Takes the first case that fits. `else` is required: it has `steps`, an `output` or both, or it is `skip`                            |
 
@@ -69,6 +69,30 @@ If your data has a key that starts with `$`, write two of them, as in `$$from`.
 cases:
   - matches: { state: { $in: [open, new] }, age: { $gt: 30 } }
 ```
+
+## Wait for an answer
+
+Use `until` to repeat a step until its answer matches a condition. It uses the same `matches`
+as `match`. Only an ability with the effect `reads` can repeat. This step waits for a host to
+answer a ping:
+
+```yaml
+steps:
+  - id: ping
+    run: ping-host
+    with: { host: { $from: input.host } }
+    until: { matches: { reachable: true }, seconds: 300, every: 10 }
+```
+
+Suco calls the ability at once, then waits `every` seconds between calls. Each call is a run in
+the [history](history.md). `every` is from 1 to 600, not more than `seconds`, and defaults to 5. `seconds` is required and
+is from 1 to 3600. It limits the whole step, even if a call does not finish. At that limit,
+Suco stops polling and returns `StepRefused`. It shows up to 2000 characters of what the ability
+said last, with secrets hidden. That can also be an error that a `catch` handles. If the ability
+gave no answer, it says so. The next step does not run. An agent can have a shorter limit for one call, and then it stops the workflow.
+
+An error ends the workflow unless a `catch` handles it. With `until`, a `catch` can only have
+an `output`. Suco checks that output against `matches` too.
 
 ## Errors
 
