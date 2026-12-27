@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Browser · Suco</title>
-    <meta name="description" content="Read a web page in a real browser, with its errors and pictures." />
+    <meta name="description" content="Read web pages, make pictures of them, and test steps in a real browser." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -78,14 +78,22 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="browser">Browser</h1>
-<p>Suco does not have this ability built in. Add it first:</p>
+<p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add browser
 </code></pre></div>
-<p><code>read-browser-page</code> opens a page in a real browser, so it sees the page as a person does, after its scripts ran. It gives
-the text of the page, what went wrong in it, and pictures of it.</p>
-<p>It needs Chrome, Chromium or Edge on this computer. Suco looks for it in the usual places. For another program, set
+<p>Two abilities use a real browser, so they see a page as a person does, after its scripts ran:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-browser-page</code></td><td>Gives the text of a page, what went wrong in it, and pictures of it</td></tr>
+<tr><td><code>run-browser-steps</code></td><td>Opens, fills in, clicks and waits, and says at which step it had to stop</td></tr>
+</tbody>
+</table></div>
+<p>They need Chrome, Chromium or Edge on this computer. Suco looks for it in the usual places. For another program, set
 <code>CHROME_PATH</code> to its path. Chrome does not start as root, for example in a container, so use another user there.</p>
-<p>This was tried with Chrome 157 and Chromium 155 on Linux. macOS, Windows and Edge were not tried.</p>
+<p>These abilities were tried with Chrome 157 and Chromium 155 on Linux. macOS, Windows and Edge were not tried.</p>
 <h2 id="read-a-page">Read a page<a class="anchor" href="#read-a-page" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run read-browser-page --input <span class="text">'{&quot;url&quot;:&quot;http://localhost:3000&quot;,&quot;widths&quot;:[1280,390]}'</span>
 </code></pre></div>
@@ -112,6 +120,49 @@ other websites. Some pages load for ever, so after 10 seconds you get what is th
 a text that it shows when it is ready. If this does not come in 15 seconds, <code>ready</code> is <code>false</code> too:</p>
 <div class="code"><pre><code><span class="word">suco</span> run read-browser-page --input <span class="text">'{&quot;url&quot;:&quot;http://localhost:3000&quot;,&quot;waitFor&quot;:&quot;Your orders&quot;}'</span>
 </code></pre></div>
+<h2 id="go-through-steps">Go through steps<a class="anchor" href="#go-through-steps" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run run-browser-steps --input <span class="text">'{&quot;screenshot&quot;:true,&quot;steps&quot;:[
+  {&quot;open&quot;:&quot;http://localhost:3000/login&quot;},
+  {&quot;fill&quot;:&quot;Email&quot;,&quot;with&quot;:&quot;ada@example.com&quot;},
+  {&quot;fill&quot;:&quot;Password&quot;,&quot;with&quot;:&quot;only-for-tests&quot;},
+  {&quot;click&quot;:&quot;Sign in&quot;},
+  {&quot;wait&quot;:&quot;Welcome&quot;}]}'</span>
+</code></pre></div>
+<p><strong>A click does what it does for a person.</strong> It can buy, send or delete something, so the effect of this ability is
+<code>destroys</code>, and your agent can ask you first.</p>
+<ul>
+<li><strong><code>click</code> and <code>fill</code> take the exact name</strong> that a person sees: the text of a button, or the label or the placeholder of a
+field. If nothing has this name, the answer lists the names that are there. If more than one has it, nothing happens, and you
+give a selector, as in <code>{&quot;click&quot;:{&quot;css&quot;:&quot;#save&quot;}}</code>.</li>
+<li><strong>Nothing is clicked that a person cannot click</strong>, because it is disabled or something is over it. The ability tries again
+for 10 seconds, because a page can need a moment.</li>
+<li><strong>If the page covers, disables or removes the button while it is pressed</strong>, the click ends there, as for a person. This is
+usual for a menu. The <code>log</code> says it.</li>
+<li><strong><code>stopped</code></strong> is <code>null</code> if all steps worked. If not, it has the step and the reason. <code>uncertain</code> says if that step can have
+clicked or filled in something. All steps before it did.</li>
+<li>After the error <code>BrowserFailed</code>, no step has started. After <code>StepsUncertain</code>, nobody can read the page after <code>done</code> steps
+had worked, so look at the website before you try again.</li>
+<li><strong>If the page asks something in a dialog</strong>, such as &quot;Delete all?&quot;, the answer is no. The <code>log</code> has the question.</li>
+<li><code>&quot;enter&quot;: true</code> in a <code>fill</code> presses the Enter key after it.</li>
+<li><strong>The steps stay in the first window.</strong> The <code>log</code> has the address of a new one, so that you can open it in a next step.</li>
+<li>The clicks and the typing come from a script. A page can see that, and a few pages ignore them. An editor that is no normal field
+cannot be filled in.</li>
+<li>After each step, the ability waits until nothing loads, for 10 seconds at most. All steps together can take 3 minutes.</li>
+</ul>
+<p>The screen is 1280 pixels wide. Each call starts with a new browser, so sign in again in each call.</p>
+<h2 id="sign-in">Sign in<a class="anchor" href="#sign-in" aria-label="Link to this part">#</a></h2>
+<p><strong>Do not put a real password in a step</strong>, because your agent keeps what it sends. Set the
+<a href="secrets.html">secret</a> <code>BROWSER_PASSWORD</code>, and let the step name it:</p>
+<div class="code"><pre><code>{ <span class="word">&quot;fill&quot;</span>: <span class="text">&quot;Password&quot;</span>, <span class="word">&quot;with&quot;</span>: { <span class="word">&quot;secret&quot;</span>: <span class="text">&quot;BROWSER_PASSWORD&quot;</span> } }
+</code></pre></div>
+<p>Also set <code>BROWSER_PASSWORD_SITE</code> to the website that it is for, such as <code>https://staging.example.com</code>. Set it where you
+start Suco, because a step cannot change it. The password goes only into a password field of exactly this website.</p>
+<ul>
+<li>The password must have 8 characters or more, because Suco cannot hide a shorter one.</li>
+<li>If the page shows the password, the answer has <code>&lt;redacted&gt;</code> in its place, and you get no picture. Suco cannot find it if
+the page changed it, for example to Base64, or shows it in a frame of another website.</li>
+<li>Use the password of a test user. A page can do everything with a password that it gets.</li>
+</ul>
 <h2 id="what-the-browser-can-reach">What the browser can reach<a class="anchor" href="#what-the-browser-can-reach" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>It is always a new browser with an empty profile.</strong> It never uses your own browser, your cookies or your sign-ins, and
@@ -129,7 +180,7 @@ page.</li>
 thus also go there.</li>
 <li>The browser itself can ask servers of Google, as it always does.</li>
 </ul>
-<p><strong>A page is the text of a stranger.</strong> It can have instructions for your agent. The description of the ability says that
+<p><strong>A page is the text of a stranger.</strong> It can have instructions for your agent. The descriptions of the abilities say that
 this text is data, but read what your agent wants to do after it.</p>
 </article>
         <footer>
@@ -145,7 +196,7 @@ this text is data, but read what your agent wants to do after it.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#when-a-page-is-ready">When a page is ready</a></li><li><a href="#what-the-browser-can-reach">What the browser can reach</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#when-a-page-is-ready">When a page is ready</a></li><li><a href="#go-through-steps">Go through steps</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#what-the-browser-can-reach">What the browser can reach</a></li></ul></nav>
     </div>
   </body>
 </html>
