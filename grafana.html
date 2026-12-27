@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Grafana · Suco</title>
+    <meta name="description" content="Find and update dashboards, read alerts and silence alerts." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html" aria-current="page">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="grafana">Grafana</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add grafana
+</code></pre></div>
+<p>Five abilities work with a <a href="https://grafana.com">Grafana</a> server:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-grafana-dashboards</code></td><td>Finds dashboards by the words of their title or by a tag</td></tr>
+<tr><td><code>read-grafana-dashboard</code></td><td>Reads a dashboard by its <code>uid</code>, with its JSON, <code>version</code> and folder</td></tr>
+<tr><td><code>read-grafana-alerts</code></td><td>Says which alerts fire now, and which of them are silenced</td></tr>
+<tr><td><code>ensure-grafana-dashboard</code></td><td>Makes sure that a dashboard is there, or changes it</td></tr>
+<tr><td><code>silence-grafana-alert</code></td><td>Sends no messages for alerts with exact labels for some time</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>The address of your Grafana.</strong> Set <code>GRAFANA_URL</code>, such as <code>https://grafana.example.com</code>. It can have a path. Only you
+can set it, and not an agent, because the token goes there.</li>
+<li><strong>The <a href="secrets.html">secret</a> <code>GRAFANA_TOKEN</code>.</strong> Make it in Grafana under <strong>Administration &gt; Users and access &gt; Service
+accounts</strong>. To read, the role <code>Viewer</code> is enough. To save a dashboard or to silence an alert, it must be <code>Editor</code>.</li>
+</ul>
+<h2 id="find-dashboards">Find dashboards<a class="anchor" href="#find-dashboards" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-grafana-dashboards --input <span class="text">'{&quot;query&quot;:&quot;latency&quot;}'</span>
+</code></pre></div>
+<p>It gives at most 25, and <code>more</code> is true if there are more. <strong>It finds only what the token can see.</strong> If the token has no
+rights, Grafana gives an empty list and no error.</p>
+<h2 id="see-what-fires">See what fires<a class="anchor" href="#see-what-fires" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-grafana-alerts
+</code></pre></div>
+<ul>
+<li>It gives at most 50 alerts. Those with the <code>state</code> <code>active</code> come first.</li>
+<li>An alert that is <code>suppressed</code> fires too, but nobody gets a message, because somebody silenced it or another alert
+hides it.</li>
+<li><strong>It has only the alerts of the Alertmanager in Grafana.</strong> If your alerts are in Prometheus or in another
+Alertmanager, they are not here.</li>
+</ul>
+<h2 id="save-a-dashboard">Save a dashboard<a class="anchor" href="#save-a-dashboard" aria-label="Link to this part">#</a></h2>
+<p>Make a new dashboard:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-grafana-dashboard --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;dashboard&quot;</span>: { <span class="text">&quot;uid&quot;</span>: <span class="text">&quot;api-health&quot;</span>, <span class="text">&quot;title&quot;</span>: <span class="text">&quot;API Health&quot;</span>, <span class="text">&quot;schemaVersion&quot;</span>: 39, <span class="text">&quot;panels&quot;</span>: [] },
+  <span class="text">&quot;message&quot;</span>: <span class="text">&quot;First version&quot;</span>
+}
+JSON
+</code></pre></div>
+<p>To change a dashboard that is already there, read it first, change the JSON that you got, and save it with its
+<code>version</code>:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-grafana-dashboard --input <span class="text">'{&quot;uid&quot;:&quot;api-health&quot;}'</span>
+<span class="word">suco</span> run ensure-grafana-dashboard --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;dashboard&quot;</span>: { <span class="text">&quot;uid&quot;</span>: <span class="text">&quot;api-health&quot;</span>, <span class="text">&quot;title&quot;</span>: <span class="text">&quot;API Health&quot;</span>, <span class="text">&quot;schemaVersion&quot;</span>: 39, <span class="text">&quot;panels&quot;</span>: [], <span class="text">&quot;tags&quot;</span>: [<span class="text">&quot;api&quot;</span>] },
+  <span class="text">&quot;version&quot;</span>: 1,
+  <span class="text">&quot;message&quot;</span>: <span class="text">&quot;Add tag&quot;</span>
+}
+JSON
+</code></pre></div>
+<ul>
+<li>If the same dashboard is there, it changes nothing, and <code>changed</code> is false. A key that you left out counts as a
+change. The keys <code>id</code>, <code>version</code> and <code>iteration</code> mean nothing, because Grafana sets them.</li>
+<li><strong>It never replaces a dashboard that you did not read.</strong> If there is another one with this <code>uid</code>, the error
+<code>DashboardConflict</code> changes nothing and tells you to read it with <code>read-grafana-dashboard</code>, make the change in that
+one, and give its <code>version</code>.</li>
+<li>If somebody changed it in between, Grafana refuses it. If somebody deleted it, it does not come back. The old versions
+stay in Grafana.</li>
+<li>It stays in its folder, but <code>folderUid</code> moves it to another one.</li>
+<li><strong>If <code>provisioned</code> is true, the dashboard comes from a file, and only the file can change it.</strong> It is false for one
+from a file with <code>allowUiUpdates</code>, because Grafana lets you change that one.</li>
+</ul>
+<h2 id="silence-an-alert">Silence an alert<a class="anchor" href="#silence-an-alert" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run silence-grafana-alert --input \
+  <span class="text">'{&quot;labels&quot;:{&quot;alertname&quot;:&quot;HighLatency&quot;,&quot;env&quot;:&quot;prod&quot;},&quot;durationMinutes&quot;:30,&quot;comment&quot;:&quot;Planned deploy&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Nobody gets a message for these alerts then</strong>, so the effect of this ability is <code>destroys</code>, and your agent can ask
+you first.</li>
+<li>The labels are exact, and <code>alertname</code> must be one of them. With more labels, it silences fewer alerts.</li>
+<li><code>silencesAlerts</code> says how many alerts that fire now have these labels. If it is 0, look if the labels are right.</li>
+<li>It takes 7 days at most. If there is a silence with the same labels that lasts long enough, also from a person, it
+changes nothing. If not, it makes one more, and leaves the others as they are.</li>
+</ul>
+<h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this part">#</a></h2>
+<p>After <code>RequestFailed</code> and <code>DashboardConflict</code>, nothing has changed. After <code>RequestUncertain</code>, nobody knows that, so look
+in Grafana before you try again.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="gitlab.html"><span>Previous</span>GitLab</a><a rel="next" href="hetzner.html"><span>Next</span>Hetzner Cloud</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/grafana.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-dashboards">Find dashboards</a></li><li><a href="#see-what-fires">See what fires</a></li><li><a href="#save-a-dashboard">Save a dashboard</a></li><li><a href="#silence-an-alert">Silence an alert</a></li><li><a href="#errors">Errors</a></li></ul></nav>
+    </div>
+  </body>
+</html>
