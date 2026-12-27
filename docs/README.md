@@ -38,6 +38,7 @@ install Suco first, and then read the concepts.
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
+- [DigitalOcean](digitalocean.md): List, create and delete droplets.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
 - [Git](git.md): Find uncommitted work and branches that are already merged.
 - [GitHub](github.md): Ensure issues and wait for pull request checks.

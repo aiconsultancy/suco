@@ -17,6 +17,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | Name            | What you get                                                                 |
 | --------------- | ---------------------------------------------------------------------------- |
 | `coding-agents` | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
+| `digitalocean`  | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`        | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`           | [Find uncommitted work and branches that are already merged](git.md)         |
 | `github-pages`  | [Publish a static website](github-pages.md)                                  |
