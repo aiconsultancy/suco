@@ -18,20 +18,8 @@ export const Repository = Schema.String.check(
 ).annotate({ description: "Its owner and its name, such as acme/api" });
 
 const failed = (reason: string) => GithubFailed.make({ reason });
-/** HTTP status from `gh api --include` stdout or `(HTTP NNN)` at the end of stderr. */
-const statusOf = (stdout: string, stderr: string): number | undefined => {
-  const code =
-    /^HTTP\/[\d.]+ (\d{3})\b/u.exec(stdout)?.[1] ??
-    /\(HTTP (\d{3})\)\s*$/u.exec(stderr.trim())?.[1];
-  return code === undefined ? undefined : Number(code);
-};
-/** 4xx except 408 means GitHub refused the request and changed nothing. */
-const isRefused = (stdout: string, stderr: string) => {
-  const status = statusOf(stdout, stderr);
-  return (
-    status !== undefined && status >= 400 && status < 500 && status !== 408
-  );
-};
+/** GitHub refused it, so nothing has changed. After 408 it can have happened. */
+const REFUSED = /\(HTTP 4(?!08)\d\d\)$/mu;
 
 const makeGh = <E>(uncertain: (reason: string) => E) =>
   Effect.map(
@@ -48,8 +36,8 @@ const makeGh = <E>(uncertain: (reason: string) => E) =>
           }),
           Effect.filterOrFail(
             ({ exitCode }) => exitCode === 0,
-            ({ stdout, stderr }) =>
-              (isRefused(stdout, stderr) ? failed : uncertain)(stderr.trim()),
+            ({ stderr }) =>
+              (REFUSED.test(stderr) ? failed : uncertain)(stderr.trim()),
           ),
           Effect.flatMap(({ stdout }) =>
             Effect.mapError(Schema.decodeEffect(reply)(stdout), ({ message }) =>

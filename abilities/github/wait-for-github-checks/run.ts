@@ -91,8 +91,11 @@ const summaryOf = (pull: typeof Pull.Type, expected: ReadonlyArray<string>) => {
 
 type Summary = Effect.Success<ReturnType<typeof summaryOf>>;
 
+/** Without a commit before the first answer. */
+type Seen = Omit<Summary, "commit"> & { readonly commit: string | null };
+
 const format = (
-  summary: Summary,
+  summary: Seen,
   status: "passed" | "failed" | "timed out" | "no checks" | "new commit",
 ) => ({
   commit: summary.commit,
@@ -116,8 +119,8 @@ export const waitForChecks = Effect.fnUntraced(function* <E>(
   const deadline = started + timeoutSeconds * 1000;
   const graceAt = Math.min(deadline, started + PATIENCE_SECONDS * 1000);
   let initial: string | undefined;
-  let last: Summary = {
-    commit: "",
+  let last: Seen = {
+    commit: null,
     checks: expected.map((name) => ({
       name,
       state: "WAITING",

@@ -28,7 +28,9 @@ export class WaitForGithubChecks extends Ability("wait-for-github-checks", {
     pollSeconds: seconds(120, "Default: 15"),
   },
   output: {
-    commit: Schema.String,
+    commit: Schema.NullOr(Schema.String).annotate({
+      description: "Null if the time was up before the first answer",
+    }),
     status: Schema.Literals([
       "passed",
       "failed",

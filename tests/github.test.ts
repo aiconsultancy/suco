@@ -38,9 +38,6 @@ if (args[0] === "api") {
   const repo = parts[1] + "/" + parts[2];
   if (!(repo in state.repos)) fail("gh: Not Found (HTTP 404)");
   if (state.errorStatus) {
-    if (args.includes("--include")) {
-      console.log("HTTP/2.0 " + state.errorStatus + " Error\\n\\n{}");
-    }
     fail(state.errorText ?? ("gh: Error (HTTP " + state.errorStatus + ")"));
   }
   if (state.breaks) fail("gh: Server Error (HTTP 502)");
@@ -338,6 +335,15 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   st.breaks = false;
   st.errorStatus = 422;
   st.errorText = "gh: Validation Failed (HTTP 422)";
+  writeFileSync(join(folder, "state.json"), JSON.stringify(st));
+  expect(
+    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+  ).toMatchObject({ output: { error: { _tag: "GithubFailed" } } });
+
+  // gh can say more after the status.
+  st.errorStatus = 403;
+  st.errorText =
+    'gh: Forbidden (HTTP 403)\ngh: This API operation needs the "repo" scope.';
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
     runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
@@ -681,5 +687,21 @@ test("waitForChecks handles expected checks, grace period, new commits, unstarte
     commit: "sha-1",
     status: "timed out",
     checks: [{ name: "ci", state: "in_progress" }],
+  });
+
+  // 12. Without a first answer, the commit is not known.
+  const noAnswer = await Effect.runPromise(
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        waitForChecks(Effect.never, ["ci"], 1, 1),
+      );
+      yield* TestClock.adjust("1 second");
+      return yield* Fiber.join(fiber);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+  expect(noAnswer).toEqual({
+    commit: null,
+    status: "timed out",
+    checks: [{ name: "ci", state: "waiting" }],
   });
 });
