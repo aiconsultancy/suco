@@ -1,13 +1,7 @@
-import { Effect, Layer, Option, Ref, Schedule, Schema } from "effect";
+import { Effect, Layer, Option, Ref, Schema } from "effect";
 import { SqlClient } from "effect/sql/SqlClient";
-import { AbilityStates, StateUnavailable } from "suco/state";
+import { AbilityStates, optimisticSlot } from "suco/state";
 
-/** How often a call tries if other calls change the state at the same time. */
-const TRIES = 20;
-
-const Json = Schema.fromJsonString(Schema.Unknown);
-const decodeJson = Schema.decodeEffect(Json);
-const encodeJson = Schema.encodeEffect(Json);
 const Rows = Schema.Array(Schema.Struct({ value: Schema.String }));
 const decodeRows = Schema.decodeUnknownEffect(Rows);
 
@@ -39,88 +33,40 @@ export const sqlState = Layer.effect(
 
     return {
       slot: (ability, scope) => {
-        const unavailable = Effect.mapError(
-          (cause: { readonly message: string }) =>
-            StateUnavailable.make({ ability, reason: cause.message }),
-        );
         const isSlot = sql.and([
           sql`${sql("scope")} = ${scope}`,
           sql`${sql("ability")} = ${ability}`,
         ]);
+        const returning = sql`RETURNING ${sql("value")}`;
 
-        const readText = prepare.pipe(
-          Effect.andThen(
-            sql`SELECT ${sql("value")} FROM ${table} WHERE ${isSlot}`,
-          ),
-          Effect.flatMap(decodeRows),
-          Effect.map(([row]) => Option.fromUndefinedOr(row?.value)),
-          unavailable,
-        );
-        const parse = (text: Option.Option<string>) =>
-          text.pipe(
-            Option.map(decodeJson),
-            Effect.transposeOption,
-            unavailable,
-          );
-
-        /** Put `after` in place of `before`. False if that is not there now. */
-        const swap = Effect.fnUntraced(function* (
-          before: Option.Option<string>,
-          after: Option.Option<string>,
-        ) {
-          const from = Option.getOrNull(before);
-          const to = Option.getOrNull(after);
-          if (from === to) {
-            return true;
-          }
-          const isBefore = sql`${isSlot} AND ${sql("value")} = ${from}`;
-          const returning = sql`RETURNING ${sql("value")}`;
-          if (to === null) {
-            const removed =
-              yield* sql`DELETE FROM ${table} WHERE ${isBefore} ${returning}`;
-            return removed.length > 0;
-          }
-          const changed =
-            from === null
-              ? sql`INSERT INTO ${table} ${sql.insert({ scope, ability, value: to })}
-                  ON CONFLICT DO NOTHING ${returning}`
-              : sql`UPDATE ${table} SET ${sql("value")} = ${to}
-                  WHERE ${isBefore} ${returning}`;
-          return (yield* changed).length > 0;
-        }, unavailable);
-
-        return {
-          read: readText.pipe(Effect.flatMap(parse)),
-          modify: (change) =>
-            Effect.gen(function* () {
-              const before = yield* readText;
-              const [result, next] = yield* change(yield* parse(before));
-              const after = yield* next.pipe(
-                Option.map(encodeJson),
-                Effect.transposeOption,
-                unavailable,
-              );
-              return (yield* swap(before, after))
-                ? Option.some(result)
-                : Option.none();
-            }).pipe(
-              Effect.repeat({
-                until: Option.isSome,
-                schedule: Schedule.spaced("20 millis").pipe(
-                  Schedule.jittered,
-                  Schedule.upTo({ times: TRIES - 1 }),
-                ),
-              }),
-              Effect.flatMap((result) =>
-                Effect.fromOption(result, () =>
-                  StateUnavailable.make({
-                    ability,
-                    reason: "Too many other calls change it at this time",
-                  }),
-                ),
-              ),
+        return optimisticSlot(
+          ability,
+          Effect.as(prepare, {
+            read: sql`SELECT ${sql("value")} FROM ${table} WHERE ${isSlot}`.pipe(
+              Effect.flatMap(decodeRows),
+              Effect.map(([row]) => ({
+                text: Option.fromUndefinedOr(row?.value),
+              })),
             ),
-        };
+            swap: Effect.fnUntraced(function* ({ text }, after) {
+              const from = Option.getOrNull(text);
+              const to = Option.getOrNull(after);
+              const isBefore = sql`${isSlot} AND ${sql("value")} = ${from}`;
+              if (to === null) {
+                const removed =
+                  yield* sql`DELETE FROM ${table} WHERE ${isBefore} ${returning}`;
+                return removed.length > 0;
+              }
+              const changed =
+                from === null
+                  ? sql`INSERT INTO ${table} ${sql.insert({ scope, ability, value: to })}
+                    ON CONFLICT DO NOTHING ${returning}`
+                  : sql`UPDATE ${table} SET ${sql("value")} = ${to}
+                    WHERE ${isBefore} ${returning}`;
+              return (yield* changed).length > 0;
+            }),
+          }),
+        );
       },
     };
   }),

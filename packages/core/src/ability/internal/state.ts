@@ -11,7 +11,8 @@ export interface AbilityState<S> {
   readonly get: Effect.Effect<S, StateUnavailable>;
   /**
    * Change the state as one step, also for other processes. `change` returns a
-   * result and the new state. It must not wait for anything.
+   * result and the new state. If another call was faster, it runs again with the
+   * state of now, so it must do nothing else.
    */
   readonly modify: <A>(
     change: (state: S) => readonly [A, S],

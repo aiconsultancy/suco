@@ -2,11 +2,12 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
 import { BunServices } from "@effect/platform-bun";
-import { Effect, FileSystem, Layer, Option, Schema } from "effect";
+import { Effect, FileSystem, Layer, Option, Ref, Schema } from "effect";
 import { Ability, StateUnavailable } from "suco";
 import { RunLog } from "suco/runs";
 import { AbilityStates } from "suco/state";
 import { localStatesLayer } from "../src/index.ts";
+import { countInProcess } from "./fixtures/states.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const total = { total: Schema.Int };
@@ -113,6 +114,137 @@ test("worktrees, bare repos, and symlinked .git share project state while user s
         expect(yield* run(from)).toEqual([...expected]);
       }
     }),
+  ));
+
+/** A process that counts. It ends with the scope, also if it still waits. */
+const counting = (...args: Parameters<typeof countInProcess>) =>
+  Effect.acquireRelease(
+    Effect.sync(() => countInProcess(...args)),
+    (child) => Effect.sync(() => child.kill()),
+  ).pipe(
+    Effect.map((child) => {
+      const reader = child.stdout.getReader();
+      const decoder = new TextDecoder();
+      let text = "";
+      const read = Effect.promise(() => reader.read()).pipe(
+        Effect.map(({ done, value }) => {
+          text += decoder.decode(value);
+          return done;
+        }),
+      );
+      return {
+        /** Its first change has read the state. */
+        started: read,
+        /** All lines that it prints until it ends. */
+        ended: read.pipe(
+          Effect.repeat({ until: (done) => done }),
+          Effect.map(() => text.trim().split("\n")),
+        ),
+      };
+    }),
+  );
+const totalOf = (dir: string, ability: string) =>
+  AbilityStates.pipe(
+    Effect.flatMap(({ slot }) => slot(ability, "project").read),
+    Effect.provide(countersIn(dir, dir)),
+  );
+
+test("a slow change of one ability stops no other one", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const go = `${dir}/go`;
+      const slow = yield* counting(dir, "slow", 1, go);
+      yield* slow.started;
+      const others = yield* Effect.forEach(
+        ["other", "slow.results"],
+        (ability) =>
+          counting(dir, ability, 3).pipe(Effect.flatMap(({ ended }) => ended)),
+        { concurrency: "unbounded" },
+      );
+      expect(others.map((lines) => lines.at(-1))).toEqual(["done", "done"]);
+      expect(yield* totalOf(dir, "other")).toEqual(Option.some(3));
+      expect(yield* totalOf(dir, "slow")).toEqual(Option.none());
+
+      // This one is faster with the same state, so the slow one runs its change again.
+      const fast = yield* counting(dir, "slow", 1);
+      expect(yield* fast.ended).toEqual(["change", "done"]);
+      yield* fs.writeFileString(go, "");
+      expect(yield* slow.ended).toEqual(["change", "change", "done"]);
+      expect(yield* totalOf(dir, "slow")).toEqual(Option.some(2));
+    }).pipe(Effect.scoped),
+  ));
+
+test("all tries of a change use the project and the folder of the first one", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const shop = `${dir}/shop`;
+      yield* fs.makeDirectory(shop);
+      const folders = yield* Ref.make(0);
+      const folder = Ref.updateAndGet(folders, (n) => n + 1).pipe(
+        Effect.map((n) => `${dir}/data${n > 2 ? "-moved" : ""}`),
+      );
+      const { slot } = yield* AbilityStates.pipe(
+        Effect.provide(
+          localStatesLayer(folder, shop).pipe(Layer.provide(BunServices.layer)),
+        ),
+      );
+      const { modify } = slot("a", "project");
+      const set = (value: string) =>
+        modify(() => Effect.succeed([undefined, Option.some(value)] as const));
+      yield* set("first");
+
+      const seen = yield* Ref.make<ReadonlyArray<unknown>>([]);
+      yield* modify(
+        Effect.fnUntraced(function* (stored) {
+          const all = yield* Ref.updateAndGet(seen, (before) => [
+            ...before,
+            Option.getOrNull(stored),
+          ]);
+          if (all.length === 1) {
+            const db = new Database(`${dir}/data/state.sqlite`);
+            db.run("UPDATE entries SET value = '\"other\"'");
+            db.close();
+            // This is what `git init` does. The folder is another project now.
+            yield* Effect.orDie(fs.makeDirectory(`${shop}/.git`));
+          }
+          return [undefined, Option.none()] as const;
+        }),
+      );
+      // It does not remove what it has not read.
+      expect(yield* Ref.get(seen)).toEqual(["first", "other"]);
+      expect(yield* Ref.get(folders)).toBe(2);
+      const db = new Database(`${dir}/data/state.sqlite`);
+      expect(db.query("SELECT * FROM entries").all()).toEqual([]);
+      db.close();
+    }),
+  ));
+
+test("many processes change the same state at once, and no change is lost", () =>
+  inDir((dir) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const go = `${dir}/go`;
+      const [processes, times] = [6, 10];
+      const all = yield* Effect.forEach(
+        Array.from({ length: processes }, () => "shared"),
+        (ability) => counting(dir, ability, times, go),
+      );
+      // All of them have read the same state, and only one can be the first.
+      yield* Effect.forEach(all, ({ started }) => started);
+      yield* fs.writeFileString(go, "");
+      const lines = (yield* Effect.forEach(all, ({ ended }) => ended)).flat();
+      const count = (line: string) =>
+        lines.filter((one) => one === line).length;
+      expect(count("done")).toBe(processes);
+      expect(count("change")).toBeGreaterThanOrEqual(
+        processes * times + processes - 1,
+      );
+      expect(yield* totalOf(dir, "shared")).toEqual(
+        Option.some(processes * times),
+      );
+    }).pipe(Effect.scoped),
   ));
 
 test.each([

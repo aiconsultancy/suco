@@ -1,34 +1,11 @@
-import {
-  Context,
-  Effect,
-  Layer,
-  Option,
-  SynchronizedRef,
-  HashMap,
-} from "effect";
+import { Context, Effect, Equal, HashMap, Layer, Ref } from "effect";
 import { StateUnavailable } from "./errors.ts";
+import { optimisticSlot, type StateSlot } from "./internal/slot.ts";
 
-export { StateUnavailable };
+export { optimisticSlot, type StateSlot, StateUnavailable };
 
 /** Who shares the state of an ability: one project, or all projects of a user. */
 export type StateScope = "project" | "user";
-
-/** Gets the stored JSON, and returns a result with the JSON to store. */
-type Change<A, E> = (
-  stored: Option.Option<unknown>,
-) => Effect.Effect<readonly [A, Option.Option<unknown>], E>;
-
-/** What one ability remembers, as JSON. */
-export interface StateSlot {
-  readonly read: Effect.Effect<Option.Option<unknown>, StateUnavailable>;
-  /**
-   * Store what `change` returns, if nothing else changed the state in the meantime. A store without
-   * locks runs `change` again if something did.
-   */
-  readonly modify: <A, E>(
-    change: Change<A, E>,
-  ) => Effect.Effect<A, E | StateUnavailable>;
-}
 
 interface AbilityStatesContract {
   readonly slot: (ability: string, scope: StateScope) => StateSlot;
@@ -54,24 +31,23 @@ export const AbilityStates = Context.Reference<AbilityStatesContract>(
 export const memoryStatesLayer = Layer.effect(
   AbilityStates,
   Effect.gen(function* () {
-    const states = yield* SynchronizedRef.make(
-      HashMap.empty<string, unknown>(),
-    );
+    const states = yield* Ref.make(HashMap.empty<string, string>());
     return {
-      slot: (ability) => ({
-        read: SynchronizedRef.get(states).pipe(
-          Effect.map(HashMap.get(ability)),
-        ),
-        modify: (change) =>
-          SynchronizedRef.modifyEffect(states, (all) =>
-            change(HashMap.get(all, ability)).pipe(
-              Effect.map(
-                ([result, next]) =>
-                  [result, HashMap.modifyAt(all, ability, () => next)] as const,
-              ),
+      slot: (ability) =>
+        optimisticSlot(
+          ability,
+          Effect.succeed({
+            read: Ref.get(states).pipe(
+              Effect.map((all) => ({ text: HashMap.get(all, ability) })),
             ),
-          ),
-      }),
+            swap: ({ text }, after) =>
+              Ref.modify(states, (all) =>
+                Equal.equals(HashMap.get(all, ability), text)
+                  ? [true, HashMap.modifyAt(all, ability, () => after)]
+                  : [false, all],
+              ),
+          }),
+        ),
     };
   }),
 );

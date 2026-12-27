@@ -24,11 +24,12 @@ import {
   type RunQuery,
   type StoredRun,
 } from "suco/runs";
+import { AbilityStates } from "suco/state";
 import { DatabaseFailed } from "../src/errors.ts";
 import { openDatabase } from "../src/internal/database.ts";
-import { localValues } from "../src/internal/files.ts";
 import { recorderLayer } from "../src/internal/recorder.ts";
 import { localRunsLayer } from "../src/internal/runs.ts";
+import { localStatesLayer } from "../src/internal/states.ts";
 import { RunStore } from "../src/internal/store.ts";
 import { historyIn, recordInProcess } from "./fixtures/history.ts";
 
@@ -386,7 +387,7 @@ test("a non-lock store failure loses only the batch that failed", () =>
   ));
 
 test(
-  "exit waits 1s for locked history, stops on second SIGINT, and interrupts release state locks",
+  "exit waits 1s for locked history, stops on second SIGINT, and a change of state has no lock",
   () =>
     inDir((dir) =>
       Effect.gen(function* () {
@@ -442,40 +443,38 @@ test(
           yield* Effect.promise(() => new Response(child.stderr).text()),
         ).toContain("history writes are lost");
 
-        // Interrupting localValues while waiting or holding SQLite lock cleans up immediately.
-        const { read, modify } = localValues({
-          directory: dir,
-          name: "data",
-          group: "mine",
-          unavailable: (reason) => reason,
-        });
+        // A change waits only for a write of another process, and a slow one has no lock.
+        const { slot } = yield* AbilityStates.pipe(
+          Effect.provide(localStatesLayer(Effect.succeed(dir), dir)),
+        );
+        const { read, modify } = slot("a", "project");
         const set = (v: number) =>
-          modify("a", () => Effect.succeed(["set", Option.some(v)] as const));
+          modify(() => Effect.succeed(["set", Option.some(v)] as const));
         yield* set(1);
-        const holder = new Database(`${dir}/data.sqlite`);
+        const holder = new Database(`${dir}/state.sqlite`);
         holder.exec("BEGIN IMMEDIATE");
         const waits = yield* Effect.forkChild(set(2), {
           startImmediately: true,
         });
         yield* Effect.sleep("50 millis");
         expect(waits.pollUnsafe()).toBeUndefined();
+        expect(yield* read).toEqual(Option.some(1));
         const [interruptMs] = yield* Fiber.interrupt(waits).pipe(Effect.timed);
         expect(Duration.toMillis(interruptMs)).toBeLessThan(500);
         holder.exec("COMMIT");
 
         const inside = yield* Deferred.make<undefined>();
-        const slow = yield* modify("a", () =>
+        const slow = yield* modify(() =>
           inside.pipe(
             Deferred.succeed(undefined),
             Effect.andThen(Effect.never),
           ),
         ).pipe(Effect.forkChild);
         yield* Deferred.await(inside);
-        expect(() => holder.exec("BEGIN IMMEDIATE")).toThrow("locked");
-        yield* Fiber.interrupt(slow);
         holder.exec("BEGIN IMMEDIATE; COMMIT");
+        yield* Fiber.interrupt(slow);
         holder.close();
-        expect(yield* read("a")).toEqual(Option.some(1));
+        expect(yield* read).toEqual(Option.some(1));
       }).pipe(Effect.scoped),
     ),
   25_000,

@@ -90,6 +90,5 @@ const abilities = Layer.mergeAll(
 
 - All programs that use the same database share the state, also in different stages. So give each stage its own
   database.
-- Two calls at the same time do not lose a change, but `modify` can run its function again. So do nothing else in
-  that function.
+- Two calls at the same time [do not lose a change](state.md#give-your-ability-a-state).
 - Without `sqlState`, an ability that has state fails with `StateUnavailable`.
