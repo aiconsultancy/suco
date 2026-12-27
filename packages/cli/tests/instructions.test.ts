@@ -10,6 +10,7 @@ import {
 import { contractOf, shortSchemaOf } from "../src/describe.ts";
 import { instructionsFor } from "../src/mcp.ts";
 import { providers } from "../src/providers.ts";
+import { TO_ADD } from "../src/to-add.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const READY = "These abilities are ready in this project";
@@ -62,7 +63,7 @@ test("the instructions have all that a call of an own ability needs", () => {
   expect(text).toContain("ask the user before you call it");
   const alone = instructionsFor([PingHost.contract]);
   expect(alone).not.toContain(READY);
-  expect(alone).toContain("not here: github-pages, linear, proxmox, ssh.");
+  expect(alone).toContain(`not here: ${TO_ADD.join(", ")}.`);
 });
 
 const twelveWith = (length: number) =>

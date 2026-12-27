@@ -1,2 +1,9 @@
-export { Host, HostResult, ScriptOptions, SshHost } from "./schemas.ts";
-export { makeRunOnHost } from "./service.ts";
+export {
+  Host,
+  HostResult,
+  hostsOutput,
+  ScriptOptions,
+  SshHost,
+  SshHosts,
+} from "./schemas.ts";
+export { makeAskHosts, makeRunOnHost } from "./service.ts";

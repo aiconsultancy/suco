@@ -102,7 +102,9 @@ while [ "$1" != -- ]; do shift; done
 shift 2
 # The connection breaks off in the middle of a change, which goes on.
 if [ -e "$FAKES/cut" ]; then
-  sh -c "$*" >"$FAKES/out"; [ "$(head -c 1 "$FAKES/out" | wc -l)" = 1 ] && { echo >&2 "Connection reset by peer"; echo; exit 255; }
+  cat >"$FAKES/in"
+  sh -c "$*" <"$FAKES/in" >"$FAKES/out"
+  grep -q "read_status()" "$FAKES/in" && { echo >&2 "Connection reset by peer"; echo suco-started; exit 255; }
   cat "$FAKES/out"; exit
 fi
 exec sh -c "$*"

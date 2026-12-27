@@ -78,7 +78,8 @@ test(
         }
         // Agents do not see the readers of secrets, and neither do people here.
         expect(catalogue).not.toContain("read-fnox-secret");
-        const [, builtIn = "", toAdd = ""] = catalogue.split("<section>");
+        const [, builtIn = "", ...others] = catalogue.split("<section>");
+        const toAdd = others.join("");
         expect(builtIn).toContain('<h2 id="built-in">');
         expect(builtIn).toContain('id="ping-host"');
         expect(builtIn).toContain("PingUnavailable");

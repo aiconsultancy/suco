@@ -77,7 +77,27 @@ export const HostResult = Schema.Struct({
   stdout: Schema.String,
   stderr: Schema.String,
   problem: about(
-    Schema.Literals(["not reached", "time is up"]),
-    "Why the script did not end. After the time is up, it can still run on the host. A script that itself ends with 255 also looks like `not reached`, because `ssh` ends so then",
+    Schema.Literals(["not reached", "connection lost", "time is up"]),
+    "Why it is not known how the script ended. After `not reached`, it did not start. After the others, it can still run on the host. A script that itself ends with 255 also looks like `connection lost`, because `ssh` ends so then",
   ),
+});
+
+/** An input for the computers to ask. Without it, an ability asks this computer. */
+export const SshHosts = Schema.optionalKey(
+  // With `NonEmptyArray`, the tool would describe a host two times.
+  Schema.Array(SshHost).check(Schema.isMinLength(1)).annotate({
+    description: "Do it on these over SSH, and not on this computer",
+  }),
+);
+
+/** The output of an ability that asks hosts: `fields` of each host that gave an answer, and the others. */
+export const hostsOutput = <F extends Schema.Struct.Fields>(fields: F) => ({
+  hosts: Schema.Array(Schema.Struct({ name: Schema.String, ...fields })),
+  failed: Schema.Array(
+    Schema.Struct({
+      name: Schema.String,
+      reason: Schema.String,
+      problem: HostResult.fields.problem,
+    }),
+  ).annotate({ description: "The hosts that gave no answer, and why" }),
 });

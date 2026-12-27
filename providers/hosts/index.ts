@@ -6,9 +6,12 @@ import { WatchHostsImplementation } from "./src/watch-hosts/run.ts";
 export {
   Host,
   HostResult,
+  hostsOutput,
+  makeAskHosts,
   makeRunOnHost,
   ScriptOptions,
   SshHost,
+  SshHosts,
 } from "./client/index.ts";
 export * from "./src/check-hosts/contract.ts";
 export * from "./src/ping-host/contract.ts";
@@ -19,7 +22,7 @@ export {
   WatchHostsImplementation,
 };
 
-/** Abilities that check if hosts answer. `makeRunOnHost` is for abilities that work over SSH. */
+/** Abilities that check if hosts answer. The rest is for abilities that work over SSH. */
 export const provider = Provider("hosts", {
   abilities: [
     PingHostImplementation,

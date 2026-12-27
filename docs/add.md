@@ -20,6 +20,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `linear`       | [Find and create issues](linear.md)                                          |
 | `proxmox`      | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `ssh`          | [Run a script on one or more servers](ssh.md)                                |
+| `system`       | [See how full and how busy computers are](system.md)                         |
 
 ## Abilities of other people
 
