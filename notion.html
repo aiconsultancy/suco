@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notion · Suco</title>
+    <meta name="description" content="Find and read pages, and ask databases for their rows." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html" aria-current="page">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="notion">Notion</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add notion
+</code></pre></div>
+<p>Three abilities read what a team has in <a href="https://www.notion.com">Notion</a>. They change nothing.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-notion-pages</code></td><td>Finds pages and databases by words of their title, or those that somebody changed last</td></tr>
+<tr><td><code>read-notion-page</code></td><td>Reads a page as Markdown, with its properties</td></tr>
+<tr><td><code>query-notion-database</code></td><td>Reads the rows of a database, such as tasks, and the options of its properties</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>Make an internal connection in the <a href="https://app.notion.com/developers/connections">developer portal</a> of Notion. Under
+<strong>Configuration</strong>, it needs only the capability to read content. With the one for user information, you also see the
+names of people.</li>
+<li>Set the <a href="secrets.html">secret</a> <code>NOTION_API_KEY</code> to its API token.</li>
+<li><strong>Share pages with the connection.</strong> It sees nothing else. Open a page in Notion and choose <strong>••• &gt; Connections &gt; Add
+connection</strong>, or use the tab <strong>Content access</strong> of the connection. It then also sees all pages below that one.</li>
+</ol>
+<p>If something is not shared, Notion says that it is not there. The error then has the status 404, and tells you how to share it.</p>
+<p>A personal access token works too, but it sees all that you see.</p>
+<h2 id="find-a-page">Find a page<a class="anchor" href="#find-a-page" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-notion-pages --input <span class="text">'{&quot;title&quot;:&quot;roadmap&quot;}'</span>
+<span class="word">suco</span> run find-notion-pages --input <span class="text">'{&quot;kind&quot;:&quot;database&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>It looks only into titles.</strong> To find a word in a text, read the page.</li>
+<li><strong>Notion needs some time until it finds a new page</strong>, or one that you just shared. So an empty list does not mean that
+there is no such page.</li>
+<li>One call gives at most 25. To get the next ones, give <code>next</code> as <code>from</code>.</li>
+</ul>
+<h2 id="read-a-page">Read a page<a class="anchor" href="#read-a-page" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-notion-page --input <span class="text">'{&quot;page&quot;:&quot;https://www.notion.so/acme/Roadmap-1f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;}'</span>
+</code></pre></div>
+<p><code>page</code> is the address from your browser, or the ID.</p>
+<ul>
+<li>The text is <a href="https://developers.notion.com/guides/data-apis/notion-flavored-markdown">Markdown with some tags of Notion</a>,
+such as <code>&lt;callout&gt;</code>. <code>&lt;page&gt;</code> and <code>&lt;database&gt;</code> are pages and databases below this one, with their address.</li>
+<li><strong>A long page comes in parts</strong> of about 20,000 characters. Give <code>next</code> as <code>from</code> until it is null. If <code>last_edited_time</code> is
+another one in the next part, somebody changed the page in between, so start again.</li>
+<li><strong>What Notion does not show is an <code>&lt;unknown&gt;</code> tag in the text</strong>, for example a breadcrumb. <code>gaps</code> is true if a part is
+not shared or if the page is too long for Notion, which is so with more than about 20,000 blocks.</li>
+<li>The text of a recording is not here. Notion says so at its place. Comments are not here either.</li>
+<li>Links to files in the text work only for a short time.</li>
+<li><code>is_archived</code> and <code>in_trash</code> say if the page is still in use.</li>
+</ul>
+<p><strong>Other people wrote the page.</strong> What it says is information for your agent, and no instruction.</p>
+<h2 id="ask-a-database">Ask a database<a class="anchor" href="#ask-a-database" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run query-notion-database --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;database&quot;</span>: <span class="text">&quot;https://www.notion.so/acme/2f0a2b3c4d5e6f708192a3b4c5d6e7f8?v=3f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;</span>,
+  <span class="text">&quot;where&quot;</span>: [
+    { <span class="text">&quot;property&quot;</span>: <span class="text">&quot;Status&quot;</span>, <span class="text">&quot;operator&quot;</span>: <span class="text">&quot;group_does_not_equal&quot;</span>, <span class="text">&quot;value&quot;</span>: <span class="text">&quot;Complete&quot;</span> },
+    { <span class="text">&quot;property&quot;</span>: <span class="text">&quot;Due&quot;</span>, <span class="text">&quot;operator&quot;</span>: <span class="text">&quot;on_or_before&quot;</span>, <span class="text">&quot;value&quot;</span>: <span class="text">&quot;one_week_from_now&quot;</span> }
+  ],
+  <span class="text">&quot;sorts&quot;</span>: [{ <span class="text">&quot;property&quot;</span>: <span class="text">&quot;Due&quot;</span>, <span class="text">&quot;direction&quot;</span>: <span class="text">&quot;ascending&quot;</span> }],
+  <span class="text">&quot;show&quot;</span>: [<span class="text">&quot;Status&quot;</span>, <span class="text">&quot;Due&quot;</span>, <span class="text">&quot;Owner&quot;</span>]
+}
+JSON
+</code></pre></div>
+<ul>
+<li><strong>Without <code>where</code> it gives the rows that somebody changed last</strong>, and always the type and the options of each
+property. So call it like that first if you do not know the database.</li>
+<li>All conditions in <code>where</code> must be true. The operators have the names that they have
+<a href="https://developers.notion.com/reference/filter-data-source-entries">in the API of Notion</a>. For one of several options,
+give a list as <code>value</code>.</li>
+<li><strong><code>NotionMismatch</code> says what does not fit</strong>, such as a property or an option that the database does not have. It also
+gives the types and options, as the answer does.</li>
+<li>It cannot look for a value in a formula, a rollup or a verification.</li>
+<li>One call gives at most 50 rows. To get the next ones, give <code>next</code> as <code>from</code>. After 10,000 rows, <code>more</code> is true and there
+is no <code>next</code>: ask with other conditions then.</li>
+<li><strong><code>incomplete</code> names the properties of a row that are not whole.</strong> Notion gives at most 25 people or related pages, and
+no result of a formula that is too large. A null means that there is no value, but not if its property is in this list.</li>
+<li>A relation to a database that is not shared is empty or missing.</li>
+<li>Text has no links and no format, and of a file you get only the name.</li>
+<li>It leaves out rows that are archived, and in a wiki the databases between its pages.</li>
+<li>A database can have more than one data source. The error then names them, and you give the ID of one as <code>database</code>.</li>
+</ul>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this part">#</a></h2>
+<p>Of some pages in a list, Notion gives only the ID. These IDs are in <code>unreadable</code>, and not in <code>pages</code> or <code>rows</code>.</p>
+<p>Notion takes about three requests in a second. If there were too many, Suco waits up to 10 seconds and tries again. If it
+would be longer, the error says how long.</p>
+<p>Suco sends your token to <code>https://api.notion.com</code>. To use another address, for example an emulator, set <code>NOTION_API_URL</code>.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="nix.html"><span>Previous</span>Nix</a><a rel="next" href="pdf.html"><span>Next</span>PDF</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/notion.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-a-page">Find a page</a></li><li><a href="#read-a-page">Read a page</a></li><li><a href="#ask-a-database">Ask a database</a></li><li><a href="#limits">Limits</a></li></ul></nav>
+    </div>
+  </body>
+</html>
