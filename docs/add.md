@@ -18,6 +18,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | ---------------- | ---------------------------------------------------------------------------- |
 | `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`  | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
+| `databases`      | [Inspect SQL schemas, read data and explain queries](databases.md)           |
 | `digitalocean`   | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`         | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`            | [Find uncommitted work and branches that are already merged](git.md)         |
