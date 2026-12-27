@@ -18,8 +18,8 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | ----------------- | ---------------------------------------------------------------------------- |
 | `atlassian`       | [Work with issues of Jira, and read pages of Confluence](atlassian.md)       |
 | `aws`             | [Find workloads, read log errors and compare costs](aws.md)                  |
-| `azure-devops`    | [Say why a pipeline failed, and work with work items](azure-devops.md)       |
 | `azure`           | [Find what runs or is unused, read log errors and compare costs](azure.md)   |
+| `azure-devops`    | [Say why a pipeline failed, and work with work items](azure-devops.md)       |
 | `browser`         | [Read web pages, test steps, and show what changed](browser.md)              |
 | `cloudflare`      | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`   | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
@@ -27,8 +27,8 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `digitalocean`    | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`          | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`             | [Find work, run pre-commit checks, and compare command output](git.md)       |
-| `github-pages`    | [Publish a static website](github-pages.md)                                  |
 | `github`          | [Ensure issues, wait for checks and add PR evidence](github.md)              |
+| `github-pages`    | [Publish a static website](github-pages.md)                                  |
 | `gitlab`          | [Ensure issues and read failed pipelines](gitlab.md)                         |
 | `grafana`         | [Find and update dashboards, read alerts and silence alerts](grafana.md)     |
 | `hetzner`         | [List, create and delete servers](hetzner.md)                                |

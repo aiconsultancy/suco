@@ -7,6 +7,7 @@
 - [ ] The title and commits are conventional (`type(scope)!: summary`)
 - [ ] `make check` passes on this head
 - [ ] I did an Effect AF code review before the push, or this PR has no code
+- [ ] The section `Evidence` shows what is different, before and after, or which checks ran if nobody sees a difference ([how](../docs/evidence.md))
 - [ ] A breaking change has `!` and a `BREAKING CHANGE:` footer
 
 ## Thermo-nuclear review

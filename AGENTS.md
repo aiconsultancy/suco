@@ -175,6 +175,21 @@ the history of agents.
   it. Do not rebase, squash or amend it. The exception is a secret: remove it
   from the branch history, then review the branch again.
 
+## Evidence in Pull Requests
+
+**Each PR shows what it changes, before and after**, in its section `## Evidence`, so that a
+reviewer sees it without running anything. [Show what a change does](docs/evidence.md) says
+which ability to use and what makes it good.
+
+- **A command prints something else:** `compare-command-output`.
+- **People see something else:** `make-review-card`, with pictures from `read-browser-page`.
+- **The parts work together in another way:** one Mermaid diagram with what is new and what is gone.
+- **Nobody sees a difference**, as after a change inside of a function: name the checks that
+  ran and what they would have found. Do not make a picture only to have one.
+- Take it from the head of the PR, and make it again if a later commit changes what it shows.
+- This repository is public, and an uploaded picture stays. Use only made-up data, and look at
+  each picture and each output before you upload it.
+
 ## Pull Request Reviews
 
 **Before each push of a PR with code, the author does an Effect AF code review** of the whole

@@ -33,7 +33,7 @@ run = "bun run format"
 
 [tasks.test]
 description = "Run the Bun test suite"
-run = "bun test"
+run = "bun test --parallel"
 
 [tasks.e2e]
 description = "Drive real suco processes in random orders with tear"
@@ -41,11 +41,11 @@ run = "bun x --bun --no-install tear test tests/e2e/*.tear.ts --runs 20"
 
 [tasks.check]
 description = "Run typecheck, lint, format check, and tests"
-run = "bun run check"
+run = "bun tools/check/main.ts"
 
 [tasks.check-affected]
-description = "Run typecheck, lint, and tests (swap to affected-tests.ts as the repo grows)"
-run = "bun run typecheck && bun run lint && bun test"
+description = "The same for a commit: only the tests that your changes can break"
+run = "bun tools/check/main.ts --affected"
 
 [tasks.effect-source]
 description = "Clone Effect-TS/effect at the installed effect version into .local/effect"
