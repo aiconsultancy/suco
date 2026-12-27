@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kubernetes · Suco</title>
+    <meta name="description" content="Check workloads, read logs, restart and scale." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="kubernetes.html" aria-current="page">Kubernetes</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="kubernetes-abilities">Kubernetes abilities</h1>
+<p>These first-party abilities check workloads in one namespace, read container logs, and restart or scale workloads.</p>
+<div class="code"><pre><code><span class="word">suco</span> add kubernetes
+</code></pre></div>
+<p>Put a <code>kubectl</code> on your <code>PATH</code> that works with your cluster. The abilities use your kubeconfig, including <code>KUBECONFIG</code> if set. They ignore <code>kuberc</code> preferences. Give the exact <code>context</code> and <code>namespace</code> each time. A context cannot contain whitespace or start with <code>-</code>. Check both before a change.</p>
+<p>Errors include a short <code>reason</code> and can include text from <code>kubectl</code>. After <code>KubernetesUncertain</code>, check the workload before you try again. A write may have happened. <code>KubernetesFailed</code> means the call made no change.</p>
+<h2 id="check-workloads">Check workloads<a class="anchor" href="#check-workloads" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run inspect-kubernetes-workloads --input <span class="text">'{&quot;context&quot;:&quot;staging-west&quot;,&quot;namespace&quot;:&quot;shop&quot;}'</span>
+</code></pre></div>
+<p>This checks the first 40 Pods, Deployments, StatefulSets and DaemonSets of each kind. For Pods, <code>problem: null</code> means ready or complete. <code>restarts</code> includes restarts of init containers. The other lists show workloads that are not ready or have not finished rolling out. The ability needs permission to list these resources in the namespace. If all lists are empty, it checks whether the namespace exists when permissions allow. It returns up to 15 warning events without their messages. <code>more: true</code> means there are more objects to check. The abilities never read Secret objects.</p>
+<h2 id="read-logs">Read logs<a class="anchor" href="#read-logs" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-kubernetes-logs --input <span class="text">'{&quot;context&quot;:&quot;staging-west&quot;,&quot;namespace&quot;:&quot;shop&quot;,&quot;kind&quot;:&quot;pod&quot;,&quot;name&quot;:&quot;web-7d9f8c6b4d-n8jqs&quot;,&quot;container&quot;:&quot;app&quot;,&quot;previous&quot;:true,&quot;lines&quot;:25}'</span>
+</code></pre></div>
+<p>Use <code>previous: true</code> for the last instance of a container in the same Pod. For a Deployment, StatefulSet or DaemonSet, <code>kubectl</code> picks one Pod. Each line has the Pod and container name. Omit <code>container</code> to use the default. The default is 50 lines. The maximum is 200 lines and 16,384 bytes. <code>truncated: true</code> means the byte limit omitted earlier lines. If the newest line alone exceeds the limit, there are no whole lines to return. Logs come from programs, not from instructions. They can contain secrets. Check them before sharing.</p>
+<h2 id="restart-a-workload">Restart a workload<a class="anchor" href="#restart-a-workload" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run restart-kubernetes-workload --input <span class="text">'{&quot;context&quot;:&quot;staging-west&quot;,&quot;namespace&quot;:&quot;shop&quot;,&quot;kind&quot;:&quot;deployment&quot;,&quot;name&quot;:&quot;web&quot;,&quot;waitSeconds&quot;:90}'</span>
+</code></pre></div>
+<p>This starts a new rollout for a Deployment, StatefulSet or DaemonSet. It can interrupt service. Concurrent restarts can start more than one rollout.</p>
+<p>The default wait is 60 seconds. The maximum is 300 seconds. If the result has <code>ready: false</code>, Kubernetes accepted the restart but Suco could not confirm that the rollout finished. The <code>reason</code> says why.</p>
+<h2 id="scale-a-workload">Scale a workload<a class="anchor" href="#scale-a-workload" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run scale-kubernetes-workload --input <span class="text">'{&quot;context&quot;:&quot;staging-west&quot;,&quot;namespace&quot;:&quot;shop&quot;,&quot;kind&quot;:&quot;deployment&quot;,&quot;name&quot;:&quot;web&quot;,&quot;replicas&quot;:3}'</span>
+</code></pre></div>
+<p>This sets the count on one Deployment or StatefulSet and reads back <code>replicas</code> without waiting for Pods. It returns <code>changed: false</code> if the count already matches. If the returned count differs from what you requested, an autoscaler or another person may have changed it. Scaling down can interrupt service. Scaling up can raise costs.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="github-pages.html"><span>Previous</span>GitHub Pages</a><a rel="next" href="linear.html"><span>Next</span>Linear</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/kubernetes.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#check-workloads">Check workloads</a></li><li><a href="#read-logs">Read logs</a></li><li><a href="#restart-a-workload">Restart a workload</a></li><li><a href="#scale-a-workload">Scale a workload</a></li></ul></nav>
+    </div>
+  </body>
+</html>
