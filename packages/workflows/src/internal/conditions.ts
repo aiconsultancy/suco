@@ -1,5 +1,6 @@
 import { Equal, Option, type Schema, SchemaAST } from "effect";
 import {
+  canMeet,
   choicesOf,
   isOpen,
   lookUp,
@@ -121,16 +122,15 @@ const problemOfOperation = (
   }
 };
 
-const canBe = ({ ast }: Typed, wanted: SchemaAST.AST) =>
-  choicesOf(ast).some((one) =>
-    choicesOf(wanted).some(
-      (other) =>
-        misfitOf(one, other) === undefined ||
-        misfitOf(other, one) === undefined,
-    ),
-  )
-    ? undefined
-    : `${nameOf(ast)} is never ${nameOf(wanted)}`;
+const canBe = ({ ast }: Typed, wanted: SchemaAST.AST) => {
+  if (canMeet(ast, wanted)) {
+    return undefined;
+  }
+  const [name, other] = [nameOf(ast), nameOf(wanted)];
+  return name === other
+    ? `it is never like this: ${misfitOf(wanted, ast) ?? "an item of a list is never in this place"}`
+    : `${name} is never ${other}`;
+};
 
 /**
  * Why a condition makes no sense for a value of this type, or can never be true. Undefined if it is
@@ -167,4 +167,30 @@ export const problemOf = (
     }
   }
   return undefined;
+};
+
+/** The paths below `path` that have a value if this condition is true, also `path` itself. */
+export const pathsIn = (
+  condition: Json,
+  path: string,
+): ReadonlyArray<string> => {
+  if (!isFields(condition) || isReference(condition)) {
+    return [path];
+  }
+  return Object.entries(condition).flatMap(([key, wanted]) => {
+    if (!isKeyOfSuco(key)) {
+      const name = plainKey(key);
+      const below = pathsIn(wanted, `${path}.${name}`);
+      if (below.length === 0) {
+        return [];
+      }
+      // In a path, `a.b` is the field b of a, and never one field with this name.
+      return name.includes(".") ? [path] : [path, ...below];
+    }
+    const isThere =
+      key === "$in"
+        ? isList(wanted) && wanted.every((one) => pathsIn(one, "").length > 0)
+        : key !== "$not" && wanted !== false;
+    return isThere ? [path] : [];
+  });
 };

@@ -15,6 +15,9 @@ you trust it.** Until then, each start gives a warning that names it.
 
 This also trusts the abilities and the helpers of the project that it imports, and names them.
 
+Suco copies the files before it asks you, so your yes is for exactly these. It then loads each ability one time,
+which runs its code. If one does not work, Suco says why, and trusts none of them.
+
 Suco copies these files to its [state folder](settings.md#files), and runs only that copy. If a file in the
 project changes, Suco stops offering the ability until you trust it again. You trust an ability once for all
 worktrees of a repository.

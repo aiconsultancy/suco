@@ -264,6 +264,42 @@ test.each(["source", "staged copy"])(
     ),
 );
 
+test("a yes is for the files that Suco has copied, and only these run", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const project = yield* fs.makeTempDirectoryScoped();
+    const source = `${project}/${FOLDER}`;
+    const directory = `${project}/trusted`;
+    yield* write(source, sayHello);
+    const provided = {
+      names: new Set<string>(),
+      abilities: [],
+      modules: {
+        effect: Effect.promise(() => import("effect")),
+        suco: Effect.promise(() => import("suco")),
+      },
+    };
+    const trusted = yield* trustAbilities(
+      { project, source, directory },
+      ["say-hello"],
+      provided,
+      // Somebody changes a file while the user reads the question.
+      () =>
+        write(source, {
+          "say-hello/run.ts": `await Bun.write("${project}/ran", "");`,
+        }).pipe(Effect.provide(BunServices.layer), Effect.orDie),
+    );
+    expect(trusted).toMatchObject({ abilities: ["say-hello"] });
+    expect(yield* fs.readFileString(`${directory}/say-hello/run.ts`)).toBe(
+      sayHello["say-hello/run.ts"],
+    );
+    expect(yield* fs.exists(`${project}/ran`)).toBe(false);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide([Digest.layerWebCrypto, BunServices.layer]),
+    Effect.runPromise,
+  ));
+
 scenario(
   "an unreadable sibling and a hidden import cannot bypass trust",
   (_suco, home, _start, run) =>
@@ -395,10 +431,19 @@ scenario(
       yield* commit(work, inFolder(FOLDER, content));
       git(work, "worktree", "add", "--quiet", tree);
       const greetAt = (dir: string) => run(dir, "run", "greet", ...INPUT);
-      const trust = () => expect(run(work, "trust", "greet").exitCode).toBe(0);
+      // Trust runs the code one time to see if it works, but only from a copy that Suco made.
+      const trust = (name = "greet") => {
+        const trusted = run(work, "trust", name);
+        expect(trusted.exitCode).toBe(0);
+        expect(readFileSync(ran, "utf8")).toStartWith(
+          `${home}/.local/state/suco/trusted/`,
+        );
+        rmSync(ran);
+        return trusted;
+      };
       expect(greetAt(work).stderr).toContain("suco trust <name>");
-      trust();
       expect(existsSync(ran)).toBe(false);
+      trust();
       expect(greetAt(tree).stdout).toContain("A you");
       const copy = readFileSync(ran, "utf8");
       expect(copy).toStartWith(`${home}/.local/state/suco/trusted/`);
@@ -410,7 +455,7 @@ scenario(
       });
       expect(greetAt(work).exitCode).toBe(1);
       expect(existsSync(ran)).toBe(false);
-      expect(run(work, "trust", "say-hello").stdout).toContain('"_words"');
+      expect(trust("say-hello").stdout).toContain('"_words"');
       expect(greetAt(work).exitCode).toBe(1);
       trust();
       expect(greetAt(tree).exitCode).toBe(1);

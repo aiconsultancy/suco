@@ -70,6 +70,9 @@ cases:
   - matches: { state: { $in: [open, new] }, age: { $gt: 30 } }
 ```
 
+In a case, all that `matches` asks for is there. So after `matches: { certificate: { daysLeft: { $lt: 14 } } }`,
+its steps and its `output` can use `certificate.daysLeft`, also if a website can have no certificate.
+
 ## Wait for an answer
 
 Use `until` to repeat a step until its answer matches a condition. It uses the same `matches`

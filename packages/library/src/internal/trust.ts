@@ -1,5 +1,4 @@
 import { Cache, Effect, type FileSystem, Path, Schema } from "effect";
-import type { Digest } from "effect/crypto";
 import { type Check, copyAbilities } from "./add.ts";
 import { OF_SUCO } from "./git.ts";
 import type { Provided } from "./modules.ts";
@@ -38,16 +37,15 @@ export const trustAbilities = Effect.fnUntraced(function* (
   check: CheckTrust,
 ) {
   const paths = yield* Path.Path;
-  const context = yield* Effect.context<
-    Digest.Digest | FileSystem.FileSystem | Path.Path
-  >();
-  const isNew = (name: string) =>
-    Effect.zipWith(
-      readOrigin(paths.join(directory, name)),
-      digestOf(paths.join(source, name)),
-      // Suco does not load a copy without `imports`, which an old version made.
-      ({ digest, imports }, now) => imports === undefined || digest !== now,
-    ).pipe(Effect.orElseSucceed(() => true));
+  const context = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
+  const isNew = ([name, now]: readonly [string, string]) =>
+    readOrigin(paths.join(directory, name)).pipe(
+      Effect.map(
+        // Suco does not load a copy without `imports`, which an old version made.
+        ({ digest, imports }) => imports === undefined || digest !== now,
+      ),
+      Effect.orElseSucceed(() => true),
+    );
   /** Whether `suco add` got it from other people. Without a file that says so, nobody added it. */
   const isAdded = (name: string) =>
     readOrigin(paths.join(source, name)).pipe(
@@ -60,10 +58,11 @@ export const trustAbilities = Effect.fnUntraced(function* (
     directory,
     provided,
     origin: { repository: project },
-    isSucos: true,
-    check: (folders) =>
+    isTrust: true,
+    check: (digests) =>
       Effect.gen(function* () {
-        const changed = yield* Effect.filter(folders, isNew);
+        const all = yield* Effect.filter(digests, isNew);
+        const changed = all.map(([name]) => name);
         yield* check(changed, yield* Effect.filter(changed, isAdded));
       }).pipe(Effect.provideContext(context)),
   });
