@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terraform · Suco</title>
+    <meta name="description" content="See what a change would delete, replace or make, and what is in the state." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="terraform.html" aria-current="page">Terraform</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="terraform">Terraform</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add terraform
+</code></pre></div>
+<p>Two abilities say what <a href="https://developer.hashicorp.com/terraform">Terraform</a> or <a href="https://opentofu.org">OpenTofu</a> would do, and what
+is there:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>preview-terraform-changes</code></td><td>Says what the code would delete, replace, change and make, and what has drifted</td></tr>
+<tr><td><code>read-terraform-state</code></td><td>Lists the resources of the state, or shows the values of one</td></tr>
+</tbody>
+</table></div>
+<p><strong>None of them applies anything, and none changes a state.</strong> They need <code>terraform</code> or <code>tofu</code> and a shell, so they do not work on
+Windows.</p>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Run <code>terraform init</code> in the folder first</strong>, and after each change of a provider, a module or the backend. The abilities do not do
+it, because it downloads programs, and changes <code>.terraform</code> and the lock file.</li>
+<li><strong>The sign-in of your cloud and your backend</strong>, as for <code>terraform plan</code> itself, in the environment of Suco. Values for variables
+come from <code>terraform.tfvars</code>, from <code>TF_VAR_…</code> and from the files in <code>varFiles</code>.</li>
+<li>They take the workspace that is chosen in the folder, or <code>TF_WORKSPACE</code>, and give its name in <code>workspace</code>.</li>
+<li><code>TF_CLI_ARGS_plan</code> counts too, for example with a <code>-var-file</code>. But <code>-refresh=false</code>, <code>-refresh-only</code> and <code>-destroy</code> in it do not,
+because they would hide a change or what has drifted.</li>
+</ul>
+<p><strong>Terraform or OpenTofu?</strong> A wrong one can plan something else. So Suco looks into <code>.terraform.lock.hcl</code>, which <code>init</code> writes. If it
+does not say it, that is an error. Then run <code>terraform init</code> or <code>tofu init</code>, or set <code>program</code>.</p>
+<h2 id="see-what-a-change-would-do">See what a change would do<a class="anchor" href="#see-what-a-change-would-do" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run preview-terraform-changes --input <span class="text">'{&quot;folder&quot;:&quot;infra&quot;,&quot;varFiles&quot;:[&quot;production.tfvars&quot;]}'</span>
+</code></pre></div>
+<ul>
+<li><strong><code>counts</code></strong> has how many there are of each action, and <code>first</code> the first 50, each with the text that Terraform shows. What deletes
+something comes first: <code>delete</code>, <code>replace</code>, <code>forget</code>, <code>update</code>, <code>import</code>, <code>move</code>, and then what is new.</li>
+<li><strong><code>replace</code> deletes the old one, with all that is in it.</strong> The text marks what forces it, such as
+<code>~ engine_version = &quot;15&quot; -&gt; &quot;16&quot; # forces replacement</code>.</li>
+<li><code>(known after apply)</code> is what nobody knows before the change is applied. For something new, Suco leaves these lines out. <code>read</code> is a
+data source that Terraform can only read then, and what depends on it can still change.</li>
+<li><strong><code>drift</code> is what somebody changed by hand</strong> since the last apply. It is a part of each plan, so there is no other call for it.
+<code>first</code> says what the code does about it, and that is often to undo it.</li>
+<li>A text has at most 3000 characters, and says how many more there are. <code>summary</code> has the outputs.</li>
+<li><strong>Read <code>warnings</code> and <code>checks</code> too.</strong> They have what a <code>check</code> block says.</li>
+<li><code>isComplete</code> is false if the plan leaves out a part. <code>notShown</code> names other parts that are not empty, such as the actions of a
+provider that run after the change.</li>
+<li>If the plan fails, this is an error with the words of Terraform, and never a list without changes.</li>
+</ul>
+<p><strong>To apply exactly what a plan says</strong>, a person makes one, reads it, and applies this file:</p>
+<div class="code"><pre><code>terraform plan -out=my.tfplan
+terraform apply my.tfplan
+rm my.tfplan <span class="remark"># It has all secrets in it.</span>
+</code></pre></div>
+<h3 id="what-a-plan-does-by-itself">What a plan does by itself<a class="anchor" href="#what-a-plan-does-by-itself" aria-label="Link to this part">#</a></h3>
+<ul>
+<li><strong>It runs programs.</strong> The providers and the <code>external</code> data sources of the folder run with your rights and with your access to the
+cloud. So read a pull request of a stranger before you plan it. This is why the ability has the effect <code>writes</code>.</li>
+<li><strong>It locks the state</strong>, so nobody else can plan or apply meanwhile. If somebody else has the lock, Suco waits 20 seconds, and then the
+error says who it is. If you stop Suco, Terraform still gives the lock back.</li>
+<li>It asks your cloud about each resource, and can take minutes. After 15 minutes, Suco stops it.</li>
+</ul>
+<h2 id="see-what-is-in-the-state">See what is in the state<a class="anchor" href="#see-what-is-in-the-state" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-terraform-state --input <span class="text">'{&quot;folder&quot;:&quot;infra&quot;}'</span>
+<span class="word">suco</span> run read-terraform-state --input <span class="text">'{&quot;folder&quot;:&quot;infra&quot;,&quot;address&quot;:&quot;module.shop.aws_db_instance.main&quot;}'</span>
+</code></pre></div>
+<p>Without <code>address</code>, you get the first 200 addresses, and the outputs. With it, you get what Terraform shows of this resource. This is
+what was there after the last apply, and not what is there now. It takes no lock, but Terraform starts the providers in <code>.terraform</code>
+to read the values.</p>
+<h2 id="secrets">Secrets<a class="anchor" href="#secrets" aria-label="Link to this part">#</a></h2>
+<p>A state and a plan have each password and key in clear text. Suco hides:</p>
+<ul>
+<li>what a provider or your code marks as sensitive, as <code>(sensitive)</code>, also where the same value has no mark</li>
+<li>what has a name such as <code>password</code>, or looks like a key, as <code>&lt;hidden&gt;</code></li>
+</ul>
+<p>A value of 3 to 5 characters, such as a PIN, or such a line of a longer one, is hidden where it is a word of its own. One or
+two characters, <code>true</code>, <code>false</code> and <code>null</code> are only hidden in their own place, or as a whole text in quotes. Without them, nobody
+could read the answer.</p>
+<p><strong>A secret can still be there</strong>, for example a password that has no mark, in a text of its own or in Base64. So mark it with
+<code>sensitive = true</code>. If a plan fails, nobody knows the marks, and Suco can only hide what looks like a secret in the error. A state
+has the marks of resources and outputs, but not those of variables.</p>
+<p>The file of the plan is in a temporary folder that only you can read. It is deleted at the end, also if Suco crashes.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="tailscale.html"><span>Previous</span>Tailscale</a><a rel="next" href="vulnerabilities.html"><span>Next</span>Vulnerabilities</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/terraform.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#see-what-a-change-would-do">See what a change would do</a></li><li><a class="deep" href="#what-a-plan-does-by-itself">What a plan does by itself</a></li><li><a href="#see-what-is-in-the-state">See what is in the state</a></li><li><a href="#secrets">Secrets</a></li></ul></nav>
+    </div>
+  </body>
+</html>
