@@ -8,12 +8,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
 interface Snapshot {
   readonly name: string;
@@ -168,24 +164,11 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const run = (name: string, input: Readonly<Record<string, unknown>>) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", name, "--input", "-"],
-    {
-      cwd: folder,
-      env: {
-        PATH: `${folder}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
-        FAKES: folder,
-        SUCO_DATA: "memory",
-      },
-      stdin: new TextEncoder().encode(
-        JSON.stringify({ address: "pve1", ...input }),
-      ),
-    },
-  );
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
-  return output;
+const run = async (name: string, input: object, suco?: typeof asProgram) => {
+  const PATH = `${folder}:${process.env["PATH"] ?? ""}`;
+  const around = { folder, env: { PATH, FAKES: folder } };
+  return (await runAbility(name, { address: "pve1", ...input }, around, suco))
+    .output;
 };
 const HOMEBRIDGE = {
   id: 103,
@@ -198,20 +181,22 @@ const failure = (reason: string) => ({
   error: { _tag: "ProxmoxFailed", reason: expect.stringContaining(reason) },
 });
 
-test("a guest starts and stops once, on the node where it is", () => {
-  expect(run("start-proxmox-guest", { guest: "mk8s-node1" })).toEqual({
+test("a guest starts and stops once, on the node where it is", async () => {
+  expect(
+    await run("start-proxmox-guest", { guest: "mk8s-node1" }, asProgram),
+  ).toEqual({
     ...NODE1,
     changed: true,
   });
-  expect(run("start-proxmox-guest", { guest: 201 })).toEqual({
+  expect(await run("start-proxmox-guest", { guest: 201 })).toEqual({
     ...NODE1,
     changed: false,
   });
-  expect(run("stop-proxmox-guest", { guest: "201" })).toEqual({
+  expect(await run("stop-proxmox-guest", { guest: "201" })).toEqual({
     ...NODE1,
     changed: true,
   });
-  expect(run("stop-proxmox-guest", { guest: 201 })).toMatchObject({
+  expect(await run("stop-proxmox-guest", { guest: 201 })).toMatchObject({
     changed: false,
   });
   expect(changes()).toEqual([
@@ -221,10 +206,10 @@ test("a guest starts and stops once, on the node where it is", () => {
   expect(world().status).toEqual(WORLD.status);
 }, 60_000);
 
-test("a guest that does not stop is turned off only with force", () => {
+test("a guest that does not stop is turned off only with force", async () => {
   make({ problem: "deaf" });
   // It was reached, also if `pvesh` ends as `ssh` does without a connection.
-  expect(run("stop-proxmox-guest", { guest: 103 })).toEqual({
+  expect(await run("stop-proxmox-guest", { guest: 103 })).toEqual({
     _tag: "AbilityFailed",
     ability: "stop-proxmox-guest",
     error: {
@@ -234,15 +219,15 @@ test("a guest that does not stop is turned off only with force", () => {
     },
   });
   expect(world().status["103"]).toBe("running");
-  expect(run("stop-proxmox-guest", { guest: 103, force: true })).toEqual({
+  expect(await run("stop-proxmox-guest", { guest: 103, force: true })).toEqual({
     ...HOMEBRIDGE,
     changed: true,
   });
 }, 60_000);
 
-test("no guest is touched if it is not clear which one", () => {
+test("no guest is touched if it is not clear which one", async () => {
   for (const wrong of ["twin", "homebridg", 999]) {
-    expect(run("stop-proxmox-guest", { guest: wrong })).toMatchObject({
+    expect(await run("stop-proxmox-guest", { guest: wrong })).toMatchObject({
       error: {
         _tag: "GuestNotFound",
         guest: String(wrong),
@@ -253,7 +238,7 @@ test("no guest is touched if it is not clear which one", () => {
   expect(changes()).toEqual([]);
 }, 60_000);
 
-test("a snapshot can be made, listed, restored and deleted", () => {
+test("a snapshot can be made, listed, restored and deleted", async () => {
   const first = {
     name: "first",
     time: "2026-12-24T08:13:20.000Z",
@@ -265,7 +250,7 @@ test("a snapshot can be made, listed, restored and deleted", () => {
     time: "2026-12-25T12:00:00.000Z",
     withMemory: false,
   };
-  expect(run("read-proxmox-snapshots", { guest: "homebridge" })).toEqual({
+  expect(await run("read-proxmox-snapshots", { guest: "homebridge" })).toEqual({
     ...HOMEBRIDGE,
     snapshots: [first, second],
   });
@@ -281,17 +266,21 @@ test("a snapshot can be made, listed, restored and deleted", () => {
   };
   const input = { guest: 201, snapshot: "before-upgrade" };
   expect(
-    run("create-proxmox-snapshot", { ...input, description, withMemory: true }),
+    await run("create-proxmox-snapshot", {
+      ...input,
+      description,
+      withMemory: true,
+    }),
   ).toEqual({ ...NODE1, snapshot: made });
-  expect(run("restore-proxmox-snapshot", input)).toEqual({
+  expect(await run("restore-proxmox-snapshot", input)).toEqual({
     ...NODE1,
     snapshot: made,
     status: "stopped",
   });
   expect(
-    run("restore-proxmox-snapshot", { ...input, start: true }),
+    await run("restore-proxmox-snapshot", { ...input, start: true }),
   ).toMatchObject({ status: "running" });
-  expect(run("delete-proxmox-snapshot", input)).toEqual({
+  expect(await run("delete-proxmox-snapshot", input)).toEqual({
     ...NODE1,
     deleted: made,
   });
@@ -304,25 +293,25 @@ test("a snapshot can be made, listed, restored and deleted", () => {
   ]);
 }, 60_000);
 
-test("nothing is lost for a snapshot that is not there", () => {
+test("nothing is lost for a snapshot that is not there", async () => {
   for (const name of ["restore-proxmox-snapshot", "delete-proxmox-snapshot"]) {
-    expect(run(name, { guest: 103, snapshot: "third" })).toMatchObject({
+    expect(await run(name, { guest: 103, snapshot: "third" })).toMatchObject({
       error: { _tag: "SnapshotNotFound", snapshots: ["first", "second"] },
     });
   }
   // The name goes into a script, and Proxmox uses some names itself.
   for (const snapshot of ["a b", "x; reboot", "-x", "current", "Pending"]) {
     expect(
-      run("create-proxmox-snapshot", { guest: 103, snapshot }),
+      await run("create-proxmox-snapshot", { guest: 103, snapshot }),
     ).toMatchObject({ _tag: "InvalidAbilityInput" });
   }
   expect(changes()).toEqual([]);
 }, 60_000);
 
-test("a task that fails, or does nothing, is not a success", () => {
+test("a task that fails, or does nothing, is not a success", async () => {
   const snapshot = { guest: 103, snapshot: "new" };
   const first = { guest: 103, snapshot: "first" };
-  expect(run("create-proxmox-snapshot", first)).toMatchObject(
+  expect(await run("create-proxmox-snapshot", first)).toMatchObject(
     failure("snapshot name 'first' already used"),
   );
   for (const [problem, name, input, reason] of [
@@ -340,46 +329,46 @@ test("a task that fails, or does nothing, is not a success", () => {
     ],
   ] as const) {
     make({ problem });
-    expect(run(name, input)).toMatchObject(failure(reason));
+    expect(await run(name, input)).toMatchObject(failure(reason));
   }
   // It was reached, also if `pvesh` ends as `ssh` does without a connection.
   make({ problem: "paused" });
-  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+  expect(await run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
     error: { reason: "VM is paused - cannot shutdown" },
   });
   make({ slow: 10_000 });
-  expect(run("create-proxmox-snapshot", snapshot)).toMatchObject(
+  expect(await run("create-proxmox-snapshot", snapshot)).toMatchObject(
     failure("still at work"),
   );
 }, 60_000);
 
-test("a guest that HA manages is waited for", () => {
+test("a guest that HA manages is waited for", async () => {
   make({ ha: 3 });
-  expect(run("start-proxmox-guest", { guest: 201 })).toMatchObject({
+  expect(await run("start-proxmox-guest", { guest: 201 })).toMatchObject({
     changed: true,
   });
   make({ ha: 3 });
-  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+  expect(await run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
     changed: true,
   });
   const first = { guest: 103, snapshot: "first", start: true };
   make({ ha: 3, status: { 103: "stopped" } });
-  expect(run("restore-proxmox-snapshot", first)).toMatchObject({
+  expect(await run("restore-proxmox-snapshot", first)).toMatchObject({
     status: "running",
   });
   // Nobody waits for a task that has failed: one look before it, and one after it.
   make({ ha: 3, problem: "deaf" });
   write("log", "");
-  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject(
+  expect(await run("stop-proxmox-guest", { guest: 103 })).toMatchObject(
     failure("got timeout"),
   );
   const log = readFileSync(join(folder, "log"), "utf8");
   expect(log.match(/status\/current/gu)).toHaveLength(2);
 }, 60_000);
 
-test("a container keeps no memory, and a template does not change", () => {
+test("a container keeps no memory, and a template does not change", async () => {
   expect(
-    run("create-proxmox-snapshot", {
+    await run("create-proxmox-snapshot", {
       guest: 103,
       snapshot: "new",
       withMemory: true,
@@ -388,16 +377,16 @@ test("a container keeps no memory, and a template does not change", () => {
   make({
     guests: [{ ...guest("qemu", 201, "base"), template: 1 }],
   });
-  expect(run("start-proxmox-guest", { guest: "base" })).toMatchObject(
+  expect(await run("start-proxmox-guest", { guest: "base" })).toMatchObject(
     failure("base is a template"),
   );
   expect(changes()).toEqual([]);
 }, 60_000);
 
-test("it says so if Proxmox can still be at work without the connection", () => {
+test("it says so if Proxmox can still be at work without the connection", async () => {
   write("cut", "");
   expect(
-    run("restore-proxmox-snapshot", { guest: 103, snapshot: "first" }),
+    await run("restore-proxmox-snapshot", { guest: 103, snapshot: "first" }),
   ).toMatchObject(failure("Proxmox can still be at work"));
   rmSync(join(folder, "cut"));
   // It finds the guest, and then there is no connection for the change.
@@ -412,7 +401,7 @@ grep -q "read_status()" "$FAKES/in" && { echo "No route to host" >&2; exit 255; 
 sh -c "$*" <"$FAKES/in"
 `,
   );
-  expect(run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
+  expect(await run("stop-proxmox-guest", { guest: 103 })).toMatchObject({
     error: { reason: "not reached: No route to host" },
   });
 }, 60_000);

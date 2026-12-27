@@ -2,13 +2,10 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const TOKEN = "glsa_test_service_account_token_12345";
 const AM = "/api/alertmanager/grafana/api/v2";
 
@@ -205,30 +202,13 @@ const run = async (
   name: string,
   input: object,
   env: Readonly<Record<string, string>> = {},
+  suco?: typeof asProgram,
 ) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
-      env: {
-        PATH: process.env["PATH"],
-        HOME: home,
-        SUCO_DATA: "memory",
-        GRAFANA_URL,
-        GRAFANA_TOKEN: TOKEN,
-        ...env,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-  return output;
+  const around = {
+    folder: home,
+    env: { GRAFANA_URL, GRAFANA_TOKEN: TOKEN, ...env },
+  };
+  return (await runAbility(name, input, around, suco)).output;
 };
 const failure = (reason: string, more = {}) => ({
   error: {
@@ -248,7 +228,14 @@ test("find-grafana-dashboards gives the link of each, and says if there are more
     folderTitle: "Operations",
     tags: ["prod"],
   };
-  expect(await find({ query: "api", tag: "prod" })).toEqual({
+  expect(
+    await run(
+      "find-grafana-dashboards",
+      { query: "api", tag: "prod" },
+      {},
+      asProgram,
+    ),
+  ).toEqual({
     dashboards: [api],
     more: false,
   });

@@ -1,6 +1,7 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -35,6 +37,7 @@ if [ -f "$fakes/code" ]; then exit "$(cat "$fakes/code")"; fi
 `;
 
 const home = realpathSync(mkdtempSync(join(tmpdir(), "suco-agents-")));
+const templateShop = join(home, ".template-shop");
 const fakes = join(home, "fakes");
 const shop = join(home, "shop");
 const write = (name: string, text: string) => {
@@ -48,9 +51,9 @@ const env = {
   SUCO_DATA: "memory",
   GIT_CONFIG_NOSYSTEM: "1",
 };
-const git = (...args: ReadonlyArray<string>) => {
+const gitIn = (cwd: string, ...args: ReadonlyArray<string>) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(["git", ...args], {
-    cwd: shop,
+    cwd,
     env,
   });
   if (exitCode !== 0) {
@@ -58,6 +61,7 @@ const git = (...args: ReadonlyArray<string>) => {
   }
   return String(stdout).trim();
 };
+const git = (...args: ReadonlyArray<string>) => gitIn(shop, ...args);
 const command = (ability: string, input: object) => [
   process.execPath,
   MAIN,
@@ -66,23 +70,23 @@ const command = (ability: string, input: object) => [
   "--input",
   JSON.stringify({ agent: "claude", folder: shop, task: "Look", ...input }),
 ];
-const suco = (
-  ability: string,
+const ask = async (
   input: object,
   more: Readonly<Record<string, string>> = {},
+  name = "ask-coding-agent",
 ) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(command(ability, input), {
-    cwd: home,
-    env: { ...env, ...more },
-    timeout: 50_000,
-  });
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
-  return output;
+  const given = { agent: "claude", folder: shop, task: "Look", ...input };
+  // An agent has 2 seconds in one of the tests, and 5 more until Suco ends it.
+  return (
+    await runAbility(name, given, {
+      folder: home,
+      env: { ...env, ...more },
+      speed: 4,
+    })
+  ).output;
 };
-const ask = (input: object, more?: Readonly<Record<string, string>>) =>
-  suco("ask-coding-agent", input, more);
 const change = (input: object, more?: Readonly<Record<string, string>>) =>
-  suco("run-coding-agent", input, more);
+  ask(input, more, "run-coding-agent");
 const refused = (reason: string) => ({
   error: { _tag: "AgentNotStarted", reason: expect.stringContaining(reason) },
 });
@@ -146,43 +150,48 @@ const part = (messageID: string, text: string) =>
     part: { id: "prt_1", sessionID: "ses_1", messageID, type: "text", text },
   });
 
+beforeAll(() => {
+  addFor(home, "coding-agents");
+  write(".template-shop/main.ts", "1");
+  write(".template-shop/docs/a b.md", "a");
+  write(".template-shop/.gitignore", "dist\n");
+  gitIn(templateShop, "init", "-q", "-b", "main");
+  gitIn(templateShop, "config", "user.name", "Ana");
+  gitIn(templateShop, "config", "user.email", "1+ana@users.noreply.github.com");
+  gitIn(templateShop, "add", ".");
+  gitIn(templateShop, "commit", "-qm", "The shop");
+});
 beforeEach(() => {
-  rmSync(home, { recursive: true, force: true });
+  for (const name of ["bin", "fakes", "shop", "notes"]) {
+    rmSync(join(home, name), { recursive: true, force: true });
+  }
   for (const name of ["claude", "codex", "opencode"]) {
     write(`bin/${name}`, AGENT);
     chmodSync(join(home, "bin", name), 0o755);
   }
   mkdirSync(fakes);
   write("fakes/say", claude(says("Hm."), result("It is good.")));
-  write("shop/main.ts", "1");
-  write("shop/docs/a b.md", "a");
-  write("shop/.gitignore", "dist\n");
-  git("init", "-q", "-b", "main");
-  git("config", "user.name", "Ana");
-  git("config", "user.email", "1+ana@users.noreply.github.com");
-  git("add", ".");
-  git("commit", "-qm", "The shop");
-  addFor(home, "coding-agents");
+  cpSync(templateShop, shop, { recursive: true });
 });
 afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const argsOf = (ability: typeof ask, agent: string) => {
-  ability({ agent, task: "--help $(x)\n'é'", model: "a/b#c" });
+const argsOf = async (ability: typeof ask, agent: string) => {
+  await ability({ agent, task: "--help $(x)\n'é'", model: "a/b#c" });
   expect(read("fakes/task")).toBe("--help $(x)\n'é'");
   expect(read("fakes/cwd").trim()).toBe(shop);
   return read("fakes/args").trim().split("\n").join(" ");
 };
 
-test("an agent that only reads has no tools for more, and loads no settings of the project", () => {
-  expect(argsOf(ask, "claude")).toBe(
+test("an agent that only reads has no tools for more, and loads no settings of the project", async () => {
+  expect(await argsOf(ask, "claude")).toBe(
     "claude --print --output-format=stream-json --verbose --no-chrome --restricted --strict-mcp-config --disable-slash-commands --tools=Read,Glob,Grep --disallowedTools=mcp__* --permission-mode=dontAsk --model=a/b#c",
   );
-  expect(argsOf(ask, "codex")).toBe(
+  expect(await argsOf(ask, "codex")).toBe(
     "codex exec --json --skip-git-repo-check --web-search=disabled --sandbox=read-only --ignore-user-config --ignore-rules --disable=hooks --disable=apps --disable=plugins --model=a/b#c",
   );
-  expect(argsOf(ask, "opencode")).toBe(
+  expect(await argsOf(ask, "opencode")).toBe(
     "opencode run --standalone --format=json --agent=suco-reader --model=a/b#c",
   );
   const variables = read("fakes/env");
@@ -200,14 +209,14 @@ test("an agent that only reads has no tools for more, and loads no settings of t
   expect(variables).toContain("OPENCODE_DISABLE_PROJECT_CONFIG=1");
 }, 60_000);
 
-test("an agent that changes files gets no more than it needs", () => {
-  expect(argsOf(change, "claude")).toBe(
+test("an agent that changes files gets no more than it needs", async () => {
+  expect(await argsOf(change, "claude")).toBe(
     "claude --print --output-format=stream-json --verbose --no-chrome --permission-mode=auto --permission-prompts=none --model=a/b#c",
   );
-  expect(argsOf(change, "codex")).toBe(
+  expect(await argsOf(change, "codex")).toBe(
     "codex exec --json --skip-git-repo-check --web-search=disabled --sandbox=workspace-write --model=a/b#c",
   );
-  expect(argsOf(change, "opencode")).toBe(
+  expect(await argsOf(change, "opencode")).toBe(
     "opencode run --standalone --format=json --model=a/b#c",
   );
   expect(read("fakes/env")).not.toContain("OPENCODE_");
@@ -383,12 +392,12 @@ test.each<[string, string, string, string | undefined, object]>([
   ["no output", "codex", "", "7", { ok: false, problem: noEnd("exit code 7") }],
 ])(
   "the result of %s",
-  (_, agent, say, code, expected) => {
+  async (_, agent, say, code, expected) => {
     write("fakes/say", say);
     if (code !== undefined) {
       write("fakes/code", code);
     }
-    const output = ask({ agent });
+    const output = await ask({ agent });
     expect(output).toMatchObject(expected);
     expect(output).toHaveProperty("seconds", expect.any(Number));
     if (!("session" in expected)) {
@@ -401,7 +410,7 @@ test.each<[string, string, string, string | undefined, object]>([
   60_000,
 );
 
-test("what the agent says about an error never comes out", () => {
+test("what the agent says about an error never comes out", async () => {
   const key = "sk-ant-synthetic-1";
   const variables = { ANTHROPIC_API_KEY: key };
   write("fakes/say", "");
@@ -412,7 +421,7 @@ test("what the agent says about an error never comes out", () => {
     [`the key ${key} is private`, SEE_MORE],
   ]) {
     write("fakes/do", `echo "${error}" >&2`);
-    expect(ask({}, variables)).toEqual({
+    expect(await ask({}, variables)).toEqual({
       ok: false,
       answer: "",
       problem: expect.stringContaining(noEnd("exit code 1", reason)),
@@ -422,18 +431,18 @@ test("what the agent says about an error never comes out", () => {
   // The answer can have the key too.
   rmSync(join(fakes, "code"));
   write("fakes/say", claude(result(`Your key is ${key}.`)));
-  expect(ask({}, variables)).toMatchObject({
+  expect(await ask({}, variables)).toMatchObject({
     ok: true,
     answer: "Your key is <redacted>.",
   });
   write("fakes/do", "kill -KILL $$");
-  expect(ask({})).toMatchObject({
+  expect(await ask({})).toMatchObject({
     ok: false,
     problem: `The agent failed (SIGKILL). ${SEE_MORE}`,
   });
 }, 60_000);
 
-test("the files have what Git says before and after the run", () => {
+test("the files have what Git says before and after the run", async () => {
   write("shop/open.ts", "not in Git yet");
   write("shop/main.ts", "changed before");
   write("shop/docs/a b.md", "changed before");
@@ -444,7 +453,7 @@ echo 1 >docs/new.md; echo 1 >-n; echo 1 >"$(printf 'two\\nlines')"; git mv .giti
   );
   // In a Git hook, these are about another repository.
   const hook = { GIT_DIR: join(home, "gone"), GIT_INDEX_FILE: "gone" };
-  expect(change({ folder: join(shop, "docs") }, hook)).toEqual({
+  expect(await change({ folder: join(shop, "docs") }, hook)).toEqual({
     ok: true,
     answer: "It is good.",
     seconds: expect.any(Number),
@@ -463,7 +472,7 @@ echo 1 >docs/new.md; echo 1 >-n; echo 1 >"$(printf 'two\\nlines')"; git mv .giti
   });
 }, 60_000);
 
-test("Git gets no keys, and does not run the program that a repository names", () => {
+test("Git gets no keys, and does not run the program that a repository names", async () => {
   const program = (name: string, text: string) => {
     write(`bin/${name}`, `#!/bin/sh\n${text}\n`);
     chmodSync(join(home, "bin", name), 0o755);
@@ -479,7 +488,7 @@ test("Git gets no keys, and does not run the program that a repository names", (
     `echo "$@" >>"$HOME/fakes/git"; env >>"$HOME/fakes/git-env"; exec "${Bun.which("git") ?? ""}" "$@"`,
   );
   const more = { XDG_CONFIG_HOME: "/x", ANTHROPIC_API_KEY: "sk-synthetic-1" };
-  expect(change({}, more)).toMatchObject({ ok: true, files: [] });
+  expect(await change({}, more)).toMatchObject({ ok: true, files: [] });
   expect(existsSync(join(fakes, "monitor"))).toBe(false);
   const calls = read("fakes/git").trim().split("\n");
   expect(calls).toHaveLength(2);
@@ -514,26 +523,32 @@ test("much output does not fill the memory, and a line that is too long is left 
   expect(resourceUsage.maxRSS).toBeLessThan(500_000_000);
 }, 60_000);
 
-test("an agent can change files only in a Git repository, and can read everywhere", () => {
+test("an agent can change files only in a Git repository, and can read everywhere", async () => {
   write("notes/a.md", "a");
   const folder = join(home, "notes");
-  expect(change({ folder })).toMatchObject(refused("not a git repository"));
+  expect(await change({ folder })).toMatchObject(
+    refused("not a git repository"),
+  );
   expect(existsSync(join(fakes, "args"))).toBe(false);
-  expect(ask({ folder })).toMatchObject({ ok: true });
+  expect(await ask({ folder })).toMatchObject({ ok: true });
   // The agent can break the repository. That is not the same as no change.
   write("fakes/do", "rm -rf .git");
-  expect(change({})).toMatchObject({
+  expect(await change({})).toMatchObject({
     ok: true,
     answer: "It is good.",
     files: null,
   });
 }, 60_000);
 
-test("nothing starts without a folder, a program or a good input", () => {
-  expect(ask({ folder: join(home, "gone") })).toMatchObject(refused("gone"));
-  expect(ask({ folder: join(shop, "main.ts") })).toMatchObject(refused(""));
+test("nothing starts without a folder, a program or a good input", async () => {
+  expect(await ask({ folder: join(home, "gone") })).toMatchObject(
+    refused("gone"),
+  );
+  expect(await ask({ folder: join(shop, "main.ts") })).toMatchObject(
+    refused(""),
+  );
   rmSync(join(home, "bin/claude"));
-  expect(ask({}, { PATH: join(home, "bin") })).toMatchObject(
+  expect(await ask({}, { PATH: join(home, "bin") })).toMatchObject(
     refused("Is claude in the PATH?"),
   );
   for (const wrong of [
@@ -542,12 +557,12 @@ test("nothing starts without a folder, a program or a good input", () => {
     { agent: "sh" },
     { timeoutSeconds: 0 },
   ]) {
-    expect(ask(wrong)).toMatchObject({ _tag: "InvalidAbilityInput" });
+    expect(await ask(wrong)).toMatchObject({ _tag: "InvalidAbilityInput" });
   }
   expect(existsSync(join(fakes, "args"))).toBe(false);
 }, 60_000);
 
-test("the agent gets only the variables that it needs", () => {
+test("the agent gets only the variables that it needs", async () => {
   const more = {
     LC_ALL: "C",
     XDG_CONFIG_HOME: join(home, ".config"),
@@ -560,17 +575,17 @@ test("the agent gets only the variables that it needs", () => {
     GITHUB_TOKEN: "synthetic-3",
     EDITOR: "vi",
   };
-  const namesFor = (ability: typeof ask, agent: string) => {
-    ability({ agent }, more);
+  const namesFor = async (ability: typeof ask, agent: string) => {
+    await ability({ agent }, more);
     return namesIn(read("fakes/env"));
   };
   const all = ["HOME", "LC_ALL", "PATH", "SUCO_CODING_AGENT"];
   const claudeOwn = ["ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR"];
-  expect(namesFor(ask, "claude")).toEqual(
+  expect(await namesFor(ask, "claude")).toEqual(
     [...all, ...claudeOwn, "XDG_CONFIG_HOME"].toSorted(),
   );
   expect(read("fakes/env")).toContain("ANTHROPIC_API_KEY=sk-ant-synthetic-1\n");
-  expect(namesFor(change, "codex")).toEqual(
+  expect(await namesFor(change, "codex")).toEqual(
     [
       ...all,
       "CODEX_API_KEY",
@@ -581,19 +596,19 @@ test("the agent gets only the variables that it needs", () => {
   );
 }, 60_000);
 
-test("no agent starts without a key that is set but cannot be read", () => {
+test("no agent starts without a key that is set but cannot be read", async () => {
   rmSync(join(fakes, "args"), { force: true });
   // An imitation, so that the test never asks the real 1Password.
   writeFileSync(join(home, "bin/op"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  expect(ask({}, { ANTHROPIC_API_KEY: "op://vault/item/field" })).toMatchObject(
-    {
-      error: {
-        _tag: "SecretMissing",
-        secret: "ANTHROPIC_API_KEY",
-        isSet: true,
-      },
+  expect(
+    await ask({}, { ANTHROPIC_API_KEY: "op://vault/item/field" }),
+  ).toMatchObject({
+    error: {
+      _tag: "SecretMissing",
+      secret: "ANTHROPIC_API_KEY",
+      isSet: true,
     },
-  );
+  });
   expect(existsSync(join(fakes, "args"))).toBe(false);
 }, 60_000);
 
@@ -612,13 +627,13 @@ const isAlive = () => {
   }
 };
 
-test("when the time is up, the agent and its programs stop, and what it said stays", () => {
+test("when the time is up, the agent and its programs stop, and what it said stays", async () => {
   write(
     "fakes/say",
     claude(says("I work on it."), says("From a helper.", "t")),
   );
   write("fakes/do", `${STUBBORN}echo 1 >half.ts; ${LOOP}`);
-  expect(change({ timeoutSeconds: 2 })).toMatchObject({
+  expect(await change({ timeoutSeconds: 2 })).toMatchObject({
     ok: false,
     problem: "The time is up",
     answer: "I work on it.",
@@ -629,13 +644,13 @@ test("when the time is up, the agent and its programs stop, and what it said sta
   expect(isAlive()).toBe(false);
 }, 60_000);
 
-test("what an agent leaves behind stops too, and does not keep Suco waiting", () => {
+test("what an agent leaves behind stops too, and does not keep Suco waiting", async () => {
   write("fakes/do", 'sleep 300 & echo $! >"$HOME/fakes/pid"');
-  expect(ask({})).toMatchObject({ ok: true, answer: "It is good." });
+  expect(await ask({})).toMatchObject({ ok: true, answer: "It is good." });
   expect(isAlive()).toBe(false);
   // One that has left the group goes on, as the documentation says.
   write("fakes/do", 'setsid sleep 300 & echo $! >"$HOME/fakes/pid"; sleep 0.2');
-  expect(ask({})).toMatchObject({ ok: true, answer: "It is good." });
+  expect(await ask({})).toMatchObject({ ok: true, answer: "It is good." });
   expect(isAlive()).toBe(true);
   process.kill(pid());
 }, 60_000);
@@ -656,14 +671,14 @@ test("the agent stops if Suco stops", async () => {
   expect(isAlive()).toBe(false);
 }, 60_000);
 
-test("an agent of Suco cannot start another agent", () => {
+test("an agent of Suco cannot start another agent", async () => {
   const input = JSON.stringify({ agent: "codex", folder: shop, task: "More" });
   // Without the first command, a mistake here would start agents without an end.
   write(
     "fakes/do",
     `rm "$HOME/fakes/do"; "${process.execPath}" "${MAIN}" run run-coding-agent --input '${input}' 2>"$HOME/fakes/inner"`,
   );
-  expect(ask({})).toMatchObject({ ok: true });
+  expect(await ask({})).toMatchObject({ ok: true });
   expect(JSON.parse(read("fakes/inner"))).toMatchObject(
     refused("cannot start another agent"),
   );

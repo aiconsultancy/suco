@@ -1,5 +1,6 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,16 +12,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 // Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
 setDefaultTimeout(60_000);
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const ROOT = mkdtempSync(join(tmpdir(), "suco-linux-"));
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
@@ -125,11 +122,19 @@ switch (prog) {
 }
 `;
 
+const ADDED_LINUX = join(ROOT, "added");
+beforeAll(() => {
+  mkdirSync(ADDED_LINUX);
+  addFor(ADDED_LINUX, "linux");
+});
+
 const setup = (pm: "apt" | "apk" | "dnf", mode = "") => {
   const home = mkdtempSync(join(ROOT, "home-"));
   const bin = join(home, "bin");
   mkdirSync(bin);
-  addFor(home, "linux");
+  cpSync(join(ADDED_LINUX, ".agents"), join(home, ".agents"), {
+    recursive: true,
+  });
   const fake = (file: string, script: string) =>
     writeFileSync(join(bin, file), script, { mode: 0o700 });
   for (const file of [
@@ -194,17 +199,13 @@ cat "$HOME/ssh-err" >&2
 exit "$status"
 `,
   );
-  const run = (name: string, input: object = {}) => {
-    const { exitCode, stdout, stderr } = Bun.spawnSync(
-      [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-      {
-        cwd: home,
-        env: { HOME: home, PATH: bin, SUCO_DATA: "memory", FAKE_MODE: mode },
-      },
-    );
-    const text = String(exitCode === 0 ? stdout : stderr);
-    const output = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))(
-      text,
+  const run = async (name: string, input: object = {}, suco = here) => {
+    const env = { PATH: bin, FAKE_MODE: mode };
+    const { output, text } = await runAbility(
+      name,
+      input,
+      { folder: home, env },
+      suco,
     );
     return {
       output,
@@ -223,15 +224,16 @@ exit "$status"
   return { run, calls };
 };
 
-test("lists apt updates without a change, and separates an offline host", () => {
+test("lists apt updates without a change, and separates an offline host", async () => {
   const { run, calls } = setup("apt");
-  const { output } = run("read-linux-updates", {
+  const input = {
     sudo: true,
     hosts: [
       { name: "lab", address: "lab" },
       { name: "shed", address: "offline" },
     ],
-  });
+  };
+  const { output } = await run("read-linux-updates", input, asProgram);
   expect(output).toMatchObject({
     hosts: [
       {
@@ -250,17 +252,17 @@ test("lists apt updates without a change, and separates an offline host", () => 
   expect(calls()).not.toContain("apt-get");
 });
 
-test("gives at most 100 updates, and says if there are more", () => {
-  const { output } = setup("apt", "many").run("read-linux-updates");
+test("gives at most 100 updates, and says if there are more", async () => {
+  const { output } = await setup("apt", "many").run("read-linux-updates");
   expect(output).toMatchObject({
     hosts: [{ more: true, updates: Array(100).fill({ package: "openssl" }) }],
   });
 });
 
-test("installs only security updates of apt, and says what went wrong halfway", () => {
+test("installs only security updates of apt, and says what went wrong halfway", async () => {
   const { run, calls } = setup("apt", "partial");
   expect(
-    run("install-linux-updates", { mode: "security" }).output,
+    (await run("install-linux-updates", { mode: "security" })).output,
   ).toMatchObject({
     hosts: [
       {
@@ -278,13 +280,13 @@ test("installs only security updates of apt, and says what went wrong halfway", 
   expect(calls()).toMatch(/--only-upgrade install openssl\n/u);
 });
 
-test("does not guess which updates are for security if apt has no such repository", () => {
+test("does not guess which updates are for security if apt has no such repository", async () => {
   const { run, calls } = setup("apt", "no-security");
-  expect(run("read-linux-updates").output).toMatchObject({
+  expect((await run("read-linux-updates")).output).toMatchObject({
     hosts: [{ updates: [{ security: null }, { security: null }] }],
   });
   expect(
-    run("install-linux-updates", { mode: "security" }).output,
+    (await run("install-linux-updates", { mode: "security" })).output,
   ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("security updates") }],
@@ -292,9 +294,9 @@ test("does not guess which updates are for security if apt has no such repositor
   expect(calls()).not.toContain("install");
 });
 
-test("uses what DNF says about security and a reboot", () => {
+test("uses what DNF says about security and a reboot", async () => {
   const { run } = setup("dnf");
-  expect(run("read-linux-updates").output).toMatchObject({
+  expect((await run("read-linux-updates")).output).toMatchObject({
     hosts: [
       {
         manager: "dnf",
@@ -312,7 +314,7 @@ test("uses what DNF says about security and a reboot", () => {
     ],
   });
   expect(
-    run("install-linux-updates", { mode: "security" }).output,
+    (await run("install-linux-updates", { mode: "security" })).output,
   ).toMatchObject({
     hosts: [
       {
@@ -335,22 +337,24 @@ test("uses what DNF says about security and a reboot", () => {
   });
 });
 
-test("gives no list of updates if DNF fails or changes its format", () => {
+test("gives no list of updates if DNF fails or changes its format", async () => {
   for (const [mode, reason] of [
     ["dnf-error", "Failed to download metadata"],
     ["dnf-malformed", "cannot read its answer"],
     ["check-killed", "137"],
   ] as const) {
-    expect(setup("dnf", mode).run("read-linux-updates").output).toMatchObject({
+    expect(
+      (await setup("dnf", mode).run("read-linux-updates")).output,
+    ).toMatchObject({
       hosts: [],
       failed: [{ reason: expect.stringContaining(reason) }],
     });
   }
 });
 
-test("does not say that Alpine has no security updates, because it does not know", () => {
+test("does not say that Alpine has no security updates, because it does not know", async () => {
   const { run, calls } = setup("apk");
-  expect(run("read-linux-updates").output).toMatchObject({
+  expect((await run("read-linux-updates")).output).toMatchObject({
     hosts: [
       {
         manager: "apk",
@@ -362,21 +366,23 @@ test("does not say that Alpine has no security updates, because it does not know
     ],
   });
   expect(
-    run("install-linux-updates", { mode: "security" }).output,
+    (await run("install-linux-updates", { mode: "security" })).output,
   ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("Alpine") }],
   });
   expect(calls()).not.toMatch(/apk (?:update|upgrade)/u);
-  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+  expect(
+    (await run("install-linux-updates", { mode: "all" })).output,
+  ).toMatchObject({
     hosts: [{ changed: true, changes: [{ package: "busybox-extras" }] }],
   });
 });
 
-test("does not take a missing list of packages for no updates", () => {
+test("does not take a missing list of packages for no updates", async () => {
   for (const pm of ["apt", "apk"] as const) {
     const { run, calls } = setup(pm, "no-index");
-    expect(run("read-linux-updates").output).toMatchObject({
+    expect((await run("read-linux-updates")).output).toMatchObject({
       hosts: [],
       failed: [{ reason: expect.stringContaining(`Run ${pm} update first`) }],
     });
@@ -384,16 +390,16 @@ test("does not take a missing list of packages for no updates", () => {
   }
 });
 
-test("installs nothing if one name is wrong, and nothing that is there", () => {
+test("installs nothing if one name is wrong, and nothing that is there", async () => {
   const { run, calls } = setup("apt");
-  const ensure = (...packages: ReadonlyArray<string>) =>
-    run("ensure-linux-packages", { packages }).output;
-  expect(ensure("tree", "tre")).toMatchObject({
+  const ensure = async (...packages: ReadonlyArray<string>) =>
+    (await run("ensure-linux-packages", { packages })).output;
+  expect(await ensure("tree", "tre")).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("the name tre") }],
   });
   expect(calls()).not.toContain("install tree");
-  expect(ensure("zlib1g", "tree", "g++")).toMatchObject({
+  expect(await ensure("zlib1g", "tree", "g++")).toMatchObject({
     hosts: [
       {
         changed: true,
@@ -406,13 +412,13 @@ test("installs nothing if one name is wrong, and nothing that is there", () => {
   });
   expect(calls()).toMatch(/install tree g\+\+\n/u);
   const before = calls().match(/^apt-get /gmu)?.length;
-  expect(ensure("zlib1g", "tree", "g++")).toMatchObject({
+  expect(await ensure("zlib1g", "tree", "g++")).toMatchObject({
     hosts: [{ changed: false, changes: [] }],
   });
   expect(calls().match(/^apt-get /gmu)).toHaveLength(before ?? 0);
 });
 
-test("installs packages of DNF and APK, and not two times", () => {
+test("installs packages of DNF and APK, and not two times", async () => {
   for (const [pm, name] of [
     ["dnf", "gcc-c++"],
     ["apk", "tree"],
@@ -420,17 +426,20 @@ test("installs packages of DNF and APK, and not two times", () => {
     const { run, calls } = setup(pm);
     for (const changed of [true, false]) {
       expect(
-        run("ensure-linux-packages", { packages: [name] }).output,
+        (await run("ensure-linux-packages", { packages: [name] })).output,
       ).toMatchObject({ hosts: [{ changed }], failed: [] });
     }
     expect(calls().match(/ (?:install|add) /gu)).toHaveLength(1);
   }
 });
 
-test("gives the words of apt if another program has its lock", () => {
-  const { output } = setup("apt", "apt-lock").run("install-linux-updates", {
-    mode: "all",
-  });
+test("gives the words of apt if another program has its lock", async () => {
+  const { output } = await setup("apt", "apt-lock").run(
+    "install-linux-updates",
+    {
+      mode: "all",
+    },
+  );
   expect(output).toMatchObject({
     hosts: [
       {
@@ -441,22 +450,24 @@ test("gives the words of apt if another program has its lock", () => {
   });
 });
 
-test("installs all updates without the removal of a package", () => {
+test("installs all updates without the removal of a package", async () => {
   const { run, calls } = setup("apt");
-  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+  expect(
+    (await run("install-linux-updates", { mode: "all" })).output,
+  ).toMatchObject({
     hosts: [{ changed: true }],
     failed: [],
   });
   expect(calls()).not.toContain("dist-upgrade");
 });
 
-test("changes no package without root", () => {
+test("changes no package without root", async () => {
   const { run, calls } = setup("apt", "no-root");
   for (const [name, input] of [
     ["install-linux-updates", { mode: "all" }],
     ["ensure-linux-packages", { packages: ["tree"] }],
   ] as const) {
-    expect(run(name, input).output).toMatchObject({
+    expect((await run(name, input)).output).toMatchObject({
       hosts: [],
       failed: [{ reason: expect.stringContaining("Only root") }],
     });
@@ -464,49 +475,59 @@ test("changes no package without root", () => {
   expect(calls()).not.toContain("apt-get");
 });
 
-test("sets if a service runs and starts at boot, and not two times", () => {
+test("sets if a service runs and starts at boot, and not two times", async () => {
   const { run, calls } = setup("apt");
-  const ensure = (enabled: boolean, running: boolean) =>
-    run("ensure-linux-service", { service: "demo.service", enabled, running })
-      .output;
+  const ensure = async (enabled: boolean, running: boolean) =>
+    (
+      await run("ensure-linux-service", {
+        service: "demo.service",
+        enabled,
+        running,
+      })
+    ).output;
   const on = { activeState: "active", unitFileState: "enabled" };
   const off = { activeState: "inactive", unitFileState: "disabled" };
   for (const changed of [true, false]) {
-    expect(ensure(true, true)).toMatchObject({
+    expect(await ensure(true, true)).toMatchObject({
       hosts: [{ matched: true, changed, ...on }],
     });
   }
   expect(calls().match(/ enable -- /gu)).toHaveLength(1);
   expect(calls().match(/ start -- /gu)).toHaveLength(1);
-  expect(ensure(false, false)).toMatchObject({
+  expect(await ensure(false, false)).toMatchObject({
     hosts: [{ matched: true, changed: true, ...off }],
   });
 });
 
-test("refuses another name of a service, and says why a start failed", () => {
+test("refuses another name of a service, and says why a start failed", async () => {
   const given = { service: "demo.service", enabled: true, running: true };
   const alias = setup("apt", "alias");
-  expect(alias.run("ensure-linux-service", given).output).toMatchObject({
-    hosts: [],
-    failed: [{ reason: expect.stringContaining("exactly the name") }],
-  });
+  expect((await alias.run("ensure-linux-service", given)).output).toMatchObject(
+    {
+      hosts: [],
+      failed: [{ reason: expect.stringContaining("exactly the name") }],
+    },
+  );
   expect(alias.calls()).not.toContain(" enable ");
   const killed = setup("apt", "id-killed");
-  expect(killed.run("ensure-linux-service", given).output).toMatchObject({
+  expect(
+    (await killed.run("ensure-linux-service", given)).output,
+  ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("137") }],
   });
   expect(killed.calls()).not.toContain(" enable ");
   expect(
-    setup("apt", "start-error").run("ensure-linux-service", given).output,
+    (await setup("apt", "start-error").run("ensure-linux-service", given))
+      .output,
   ).toMatchObject({
     hosts: [],
     failed: [{ reason: "Job for demo.service failed" }],
   });
 });
 
-test("gives the end of the logs of at most 5 failed services", () => {
-  const { output, text, sshBytes } = setup("apt").run(
+test("gives the end of the logs of at most 5 failed services", async () => {
+  const { output, text, sshBytes } = await setup("apt").run(
     "read-linux-failed-services",
     { hosts: [{ name: "lab", address: "capture" }] },
   );
@@ -541,36 +562,41 @@ test("gives the end of the logs of at most 5 failed services", () => {
   expect(text).not.toContain("discarded");
 });
 
-test("reports a package manager that exits without printing a reason", () => {
+test("reports a package manager that exits without printing a reason", async () => {
   expect(
-    setup("apt", "apt-killed").run("install-linux-updates", { mode: "all" })
-      .output,
+    (
+      await setup("apt", "apt-killed").run("install-linux-updates", {
+        mode: "all",
+      })
+    ).output,
   ).toMatchObject({
     hosts: [{ changed: false, problem: expect.stringContaining("137") }],
     failed: [],
   });
 });
 
-test("does not change packages if APK cannot read the installed package list", () => {
+test("does not change packages if APK cannot read the installed package list", async () => {
   const { run, calls } = setup("apk", "apk-list-killed");
-  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+  expect(
+    (await run("install-linux-updates", { mode: "all" })).output,
+  ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("137") }],
   });
   expect(calls()).not.toContain("apk upgrade");
 });
 
-test("does not treat a failed APT policy query as no security repository", () => {
+test("does not treat a failed APT policy query as no security repository", async () => {
   expect(
-    setup("apt", "policy-killed").run("read-linux-updates").output,
+    (await setup("apt", "policy-killed").run("read-linux-updates")).output,
   ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("137") }],
   });
 });
 
-test("ignores a missing os-release file without printing to SSH stderr", () => {
-  const { output, sshStderr } = setup("apt", "no-os-release").run(
+test("ignores a missing os-release file without printing to SSH stderr", async () => {
+  const { output, sshStderr } = await setup("apt", "no-os-release").run(
     "read-linux-updates",
     { hosts: [{ name: "lab", address: "capture" }] },
   );
@@ -578,47 +604,52 @@ test("ignores a missing os-release file without printing to SSH stderr", () => {
   expect(sshStderr).toBe("");
 });
 
-test("a service that is enabled only until the next start does not count as enabled", () => {
+test("a service that is enabled only until the next start does not count as enabled", async () => {
   const { run, calls } = setup("apt", "runtime");
-  const ensure = (enabled: boolean) =>
-    run("ensure-linux-service", {
-      service: "demo.service",
-      enabled,
-      running: false,
-    }).output;
-  expect(ensure(false)).toMatchObject({
+  const ensure = async (enabled: boolean) =>
+    (
+      await run("ensure-linux-service", {
+        service: "demo.service",
+        enabled,
+        running: false,
+      })
+    ).output;
+  expect(await ensure(false)).toMatchObject({
     hosts: [
       { matched: true, changed: false, unitFileState: "enabled-runtime" },
     ],
   });
   expect(calls()).not.toMatch(/ (?:en|dis)able /u);
-  expect(ensure(true)).toMatchObject({
+  expect(await ensure(true)).toMatchObject({
     hosts: [{ matched: true, changed: true, unitFileState: "enabled" }],
   });
 });
 
-test("reports other unit file states without disabling units that are not enabled", () => {
+test("reports other unit file states without disabling units that are not enabled", async () => {
   const input = { service: "demo.service", enabled: false, running: false };
   for (const state of ["static", "indirect", "generated"]) {
     const { run, calls } = setup("apt", state);
-    expect(run("ensure-linux-service", input).output).toMatchObject({
+    expect((await run("ensure-linux-service", input)).output).toMatchObject({
       hosts: [{ matched: true, changed: false, unitFileState: state }],
       failed: [],
     });
     expect(calls()).not.toContain(" disable ");
   }
   const masked = setup("apt", "masked");
-  expect(masked.run("ensure-linux-service", input).output).toMatchObject({
+  expect(
+    (await masked.run("ensure-linux-service", input)).output,
+  ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("No unit is loaded") }],
   });
   expect(masked.calls()).not.toContain(" disable ");
 });
 
-test("says for each package manager that there is no such package", () => {
+test("says for each package manager that there is no such package", async () => {
   for (const manager of ["apt", "dnf", "apk"] as const) {
     expect(
-      setup(manager).run("ensure-linux-packages", { packages: ["tre"] }).output,
+      (await setup(manager).run("ensure-linux-packages", { packages: ["tre"] }))
+        .output,
     ).toMatchObject({
       hosts: [],
       failed: [{ reason: expect.stringContaining("There is no") }],
@@ -626,10 +657,10 @@ test("says for each package manager that there is no such package", () => {
   }
 });
 
-test("does not install any package if APT has a name but no candidate", () => {
+test("does not install any package if APT has a name but no candidate", async () => {
   const { run, calls } = setup("apt");
   expect(
-    run("ensure-linux-packages", { packages: ["tree", "old"] }).output,
+    (await run("ensure-linux-packages", { packages: ["tree", "old"] })).output,
   ).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("old") }],

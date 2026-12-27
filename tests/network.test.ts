@@ -6,7 +6,6 @@ import { createSecureServer } from "node:http2";
 import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Effect, Fiber, Layer, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import { Catalogue } from "suco/catalogue";
@@ -14,10 +13,7 @@ import { RunLog } from "suco/runs";
 import { readWorkflow, workflowAbility } from "suco/workflows";
 import { CheckWebsite } from "../abilities/network/check-website/contract.ts";
 import { addFor } from "./fixtures/add.ts";
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 const encodeName = (name: string) => {
   const parts = name.replace(/\.$/u, "").split(".").filter(Boolean);
@@ -169,7 +165,8 @@ let home = "";
 let dnsServer = "";
 let closeDns: () => void = () => {};
 let openPort = 0;
-let closedPort = 0;
+/** Only root can listen here. A port that was free can belong to another test now. */
+const closedPort = 1;
 let closeTcp: () => void = () => {};
 let httpPort = 0;
 let stopHttp: () => void = () => {};
@@ -182,34 +179,20 @@ let h2Port = 0;
 let closeH2: () => void = () => {};
 let streamCancelled = false;
 
-const runAbility = (
+const run = async (
   name: string,
-  input: Readonly<Record<string, unknown>>,
-  extraEnv: Readonly<Record<string, string>> = {},
+  input: object,
+  env: Readonly<Record<string, string>> = {},
+  suco = here,
 ) => {
-  const proc = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", "-"],
-    {
-      cwd: home,
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        HOME: home,
-        SUCO_DATA: "memory",
-        ...extraEnv,
-      },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+  // It waits 5 or 10 seconds for who says nothing.
+  const { output, exitCode } = await runAbility(
+    name,
+    input,
+    { folder: home, env, speed: 10 },
+    suco,
   );
-  return Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]).then(([stdout, stderr, exitCode]) => {
-    const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-    return { exitCode, output };
-  });
+  return { output, exitCode };
 };
 
 beforeAll(async () => {
@@ -226,15 +209,6 @@ beforeAll(async () => {
   openPort =
     typeof tcpAddress === "object" && tcpAddress !== null ? tcpAddress.port : 0;
   closeTcp = () => tcp.close();
-
-  const tempTcp = createTcpServer();
-  await new Promise<void>((resolve) => tempTcp.listen(0, "127.0.0.1", resolve));
-  const tempAddress = tempTcp.address();
-  closedPort =
-    typeof tempAddress === "object" && tempAddress !== null
-      ? tempAddress.port
-      : 0;
-  await new Promise<void>((resolve) => tempTcp.close(() => resolve()));
 
   const httpServer = Bun.serve({
     port: 0,
@@ -388,9 +362,9 @@ afterAll(() => {
 });
 
 const lookUp = async (input: Readonly<Record<string, unknown>>) =>
-  (await runAbility("lookup-dns", { server: dnsServer, ...input })).output;
+  (await run("lookup-dns", { server: dnsServer, ...input })).output;
 
-test("lookup-dns gives the records of each type as a text", async () => {
+test.concurrent("lookup-dns gives the records of each type as a text", async () => {
   expect(await lookUp({ domain: "app.example" })).toEqual({
     records: [
       { type: "A", values: ["192.0.2.10"], more: false },
@@ -424,7 +398,7 @@ test("lookup-dns gives the records of each type as a text", async () => {
   });
 }, 60_000);
 
-test("lookup-dns tells no record from no answer", async () => {
+test.concurrent("lookup-dns tells no record from no answer", async () => {
   expect(
     await lookUp({ domain: "partial.example", types: ["A", "AAAA", "TXT"] }),
   ).toEqual({
@@ -471,10 +445,15 @@ test("lookup-dns tells no record from no answer", async () => {
   }
 }, 60_000);
 
-test("check-tcp-ports tells a refused port from one without an answer", async () => {
-  const check = async (host: string, ports: ReadonlyArray<number>) =>
-    (await runAbility("check-tcp-ports", { host, ports })).output;
-  expect(await check("127.0.0.1", [openPort, closedPort, openPort])).toEqual({
+test.concurrent("check-tcp-ports tells a refused port from one without an answer", async () => {
+  const check = async (
+    host: string,
+    ports: ReadonlyArray<number>,
+    suco = here,
+  ) => (await run("check-tcp-ports", { host, ports }, {}, suco)).output;
+  expect(
+    await check("127.0.0.1", [openPort, closedPort, openPort], asProgram),
+  ).toEqual({
     open: [openPort],
     closed: [closedPort],
     noAnswer: [],
@@ -492,14 +471,25 @@ test("check-tcp-ports tells a refused port from one without an answer", async ()
   expect(await check("127.0.0.1", tooMany)).toMatchObject({
     _tag: "InvalidAbilityInput",
   });
-}, 60_000);
+}, 20_000);
 
-const visit = async (url: string, env = {}) =>
-  (await runAbility("check-website", { url }, env)).output;
+/** The certificates that it trusts are a setting for the start of a program. */
+const visit = async (
+  url: string,
+  env?: { readonly NODE_EXTRA_CA_CERTS: string },
+) =>
+  (
+    await run(
+      "check-website",
+      { url },
+      env,
+      env === undefined ? here : asProgram,
+    )
+  ).output;
 
-test("wait-for-website returns the first good answer", async () => {
+test.concurrent("wait-for-website returns the first good answer", async () => {
   const base = `http://127.0.0.1:${String(httpPort)}`;
-  expect(await runAbility("wait-for-website", { url: `${base}/r2` })).toEqual({
+  expect(await run("wait-for-website", { url: `${base}/r2` })).toEqual({
     exitCode: 0,
     output: {
       status: 200,
@@ -510,11 +500,11 @@ test("wait-for-website returns the first good answer", async () => {
   });
 });
 
-test("wait-for-website does not wait for an address that can never be good", async () => {
+test.concurrent("wait-for-website does not wait for an address that can never be good", async () => {
   for (const url of ["https://user:secret@example.com", "https:///path"]) {
-    expect(
-      (await runAbility("wait-for-website", { url })).output,
-    ).toMatchObject({ _tag: "InvalidAbilityInput" });
+    expect((await run("wait-for-website", { url })).output).toMatchObject({
+      _tag: "InvalidAbilityInput",
+    });
   }
 });
 
@@ -565,13 +555,16 @@ test("wait-for-website checks again after ten seconds", () =>
     expect(yield* Fiber.join(fiber)).toMatchObject({ status: 200 });
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
 
-test("check-website follows redirects, reads no body, and sends no user", async () => {
+test.concurrent("check-website follows redirects, reads no body, and sends no user", async () => {
   const base = `http://127.0.0.1:${String(httpPort)}`;
   expect(await visit(`${base}/stream`)).toMatchObject({
     ok: true,
     status: 200,
   });
-  expect(streamCancelled).toBe(true);
+  // The ability ends the stream, and not only the end of a program.
+  while (!streamCancelled) {
+    await Bun.sleep(1);
+  }
   expect(await visit(`${base}/r1`)).toEqual({
     ok: true,
     status: 200,
@@ -599,7 +592,7 @@ test("check-website follows redirects, reads no body, and sends no user", async 
   }
 }, 60_000);
 
-test("check-website gives the certificate, and is not ok if a browser refuses it", async () => {
+test.concurrent("check-website gives the certificate, and is not ok if a browser refuses it", async () => {
   const at = (port: number) => `https://127.0.0.1:${String(port)}/`;
   const trusted = { NODE_EXTRA_CA_CERTS: certPath };
   expect(await visit(at(tlsPort), trusted)).toEqual({
@@ -657,7 +650,7 @@ test("check-website gives the certificate, and is not ok if a browser refuses it
   mail.stop(true);
 }, 60_000);
 
-test("check-website is not ok if a browser refuses the certificate before a redirect", async () => {
+test.concurrent("check-website is not ok if a browser refuses the certificate before a redirect", async () => {
   const wrong = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
@@ -680,12 +673,15 @@ test("check-website is not ok if a browser refuses the certificate before a redi
   await wrong.stop(true);
 }, 60_000);
 
-test("check-website does not wait for ever for a certificate", async () => {
+test.concurrent("check-website does not wait for ever for a certificate", async () => {
   // Only the first connection gets an answer. After that, the server is silent.
   let connections = 0;
+  const closed = Promise.withResolvers<void>();
   const server = createTcpServer((socket) => {
     connections += 1;
-    if (connections === 1) {
+    if (connections > 1) {
+      socket.once("close", closed.resolve).resume();
+    } else {
       const real = connect(tlsPort, "127.0.0.1");
       socket.pipe(real);
       real.pipe(socket);
@@ -705,6 +701,8 @@ test("check-website does not wait for ever for a certificate", async () => {
     status: 200,
     certificate: null,
   });
+  // The ability closes this connection, and not only the end of a program.
+  await closed.promise;
   expect(Date.now() - start).toBeLessThan(20_000);
   server.close();
 }, 40_000);

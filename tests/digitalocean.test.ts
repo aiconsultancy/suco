@@ -2,13 +2,10 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const TOKEN = "digitalocean_test_token_123456";
 
 interface Droplet {
@@ -415,52 +412,18 @@ const handle = async (request: Request): Promise<Response> => {
   return bad(404, "not_found", `no route ${request.method} ${url.pathname}`);
 };
 
-const suco = async (
-  args: ReadonlyArray<string>,
-  env: Readonly<Record<string, string>> = {},
-) => {
-  const child = Bun.spawn([process.execPath, MAIN, ...args], {
-    cwd: home,
-    env: {
-      PATH: process.env["PATH"] ?? "",
-      HOME: home,
-      SUCO_DATA: "memory",
-      DIGITALOCEAN_API_URL: apiUrl,
-      ...env,
-    },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return {
-    stdout,
-    stderr,
-    exitCode,
-    text: exitCode === 0 ? stdout : stderr,
-  };
-};
-
-const run = async (
+/** How many times faster the time goes for the ability. */
+const SPEED = 20;
+const around = (env: Readonly<Record<string, string>> = {}) => ({
+  folder: home,
+  env: { DIGITALOCEAN_API_URL: apiUrl, DIGITALOCEAN_API_TOKEN: TOKEN, ...env },
+  speed: SPEED,
+});
+const run = (
   name: string,
-  input: Readonly<Record<string, unknown>>,
-  env: Readonly<Record<string, string>> = {},
-) => {
-  const result = await suco(["run", name, "--input", JSON.stringify(input)], {
-    DIGITALOCEAN_API_TOKEN: TOKEN,
-    ...env,
-  });
-  let output: unknown;
-  try {
-    output = JSON.parse(result.text);
-  } catch {
-    throw new Error(result.text);
-  }
-  return { ...result, output };
-};
+  input: object,
+  env?: Readonly<Record<string, string>>,
+) => runAbility(name, input, around(env));
 
 const failed = (
   tag: string,
@@ -510,7 +473,12 @@ test("read-digitalocean-droplets reads all pages, prices and addresses", async (
     seed({ id, name: `d-${String(id)}` });
   }
   state.nextId = 1000;
-  const result = await run("read-digitalocean-droplets", {});
+  const result = await runAbility(
+    "read-digitalocean-droplets",
+    {},
+    around(),
+    asProgram,
+  );
   expect(result.exitCode).toBe(0);
   expect(result.output).toMatchObject({ more: false });
   const decoded = Schema.decodeUnknownSync(
@@ -886,7 +854,9 @@ test("delete-digitalocean-droplet needs matching name and id, reports uncertain 
   expect(state.droplets.has(7)).toBe(false);
   expect(state.lookTimes.length).toBeGreaterThanOrEqual(2);
   const [firstLook, secondLook] = state.lookTimes;
-  expect((secondLook ?? 0) - (firstLook ?? 0)).toBeGreaterThanOrEqual(900);
+  expect(((secondLook ?? 0) - (firstLook ?? 0)) * SPEED).toBeGreaterThanOrEqual(
+    900,
+  );
 });
 
 test("delete-digitalocean-droplet reports uncertain with the id after the delete was accepted", async () => {

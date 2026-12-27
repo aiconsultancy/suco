@@ -12,7 +12,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { ConfigProvider, Effect, Fiber, Layer } from "effect";
 import { TestClock } from "effect/testing";
@@ -21,10 +20,8 @@ import { EnsureLetsencryptCertificate } from "../abilities/letsencrypt/ensure-le
 import { EnsureLetsencryptCertificateImplementation } from "../abilities/letsencrypt/ensure-letsencrypt-certificate/run.ts";
 import { addFor } from "./fixtures/add.ts";
 import { CERTIFICATES } from "./fixtures/certificates.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const TOKEN = "a-token-of-the-dns";
 const KEY = "the private key";
 
@@ -106,27 +103,16 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const run = (
+const run = async (
   name: string,
   input: unknown,
   env: Readonly<Record<string, string>> = {},
+  suco?: typeof asProgram,
 ) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      cwd: folder,
-      env: {
-        PATH: `${join(folder, "bin")}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
-        FAKES: folder,
-        SUCO_DATA: "memory",
-        ...env,
-      },
-    },
-  );
-  const all = `${String(stdout)}${String(stderr)}${log()}`;
-  expect(all).not.toContain(KEY);
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
+  const PATH = `${join(folder, "bin")}:${process.env["PATH"] ?? ""}`;
+  const around = { folder, env: { PATH, FAKES: folder, ...env } };
+  const { text, output } = await runAbility(name, input, around, suco);
+  expect(`${text}${log()}`).not.toContain(KEY);
   return output;
 };
 const ensure = (input: unknown, env?: Readonly<Record<string, string>>) =>
@@ -141,7 +127,7 @@ const DNS = {
   LETSENCRYPT_DNS_TOKEN: TOKEN,
 };
 
-test("a certificate is made once, renewed if it ends soon, and its key is only for its owner", () => {
+test("a certificate is made once, renewed if it ends soon, and its key is only for its owner", async () => {
   const place = join(folder, ".letsencrypt/staging");
   const file = join(place, "certificates/shop.example.com");
   const first = {
@@ -154,13 +140,15 @@ test("a certificate is made once, renewed if it ends soon, and its key is only f
     key: `${file}.key`,
     changed: true,
   };
-  expect(ensure(SHOP)).toEqual(first);
+  expect(
+    await run("ensure-letsencrypt-certificate", SHOP, {}, asProgram),
+  ).toEqual(first);
   expect(statSync(`${file}.key`).mode & 0o777).toBe(0o600);
   expect(statSync(place).mode & 0o777).toBe(0o700);
-  expect(ensure(SHOP)).toEqual({ ...first, changed: false });
+  expect(await ensure(SHOP)).toEqual({ ...first, changed: false });
 
   make({ certificate: "second", isDue: true });
-  expect(ensure(SHOP)).toEqual({
+  expect(await ensure(SHOP)).toEqual({
     ...first,
     ends: "2126-01-02T00:00:00.000Z",
     changed: true,
@@ -168,7 +156,7 @@ test("a certificate is made once, renewed if it ends soon, and its key is only f
   make({ certificate: "first" });
   // The folder of the keys was there before, with other rights.
   chmodSync(place, 0o777);
-  expect(ensure({ names: ["shop.example.com"] })).toMatchObject({
+  expect(await ensure({ names: ["shop.example.com"] })).toMatchObject({
     changed: true,
   });
   expect(statSync(place).mode & 0o777).toBe(0o700);
@@ -181,8 +169,8 @@ test("a certificate is made once, renewed if it ends soon, and its key is only f
   }
 }, 60_000);
 
-test("only production asks the real server, and a test never replaces its certificate", () => {
-  expect(ensure({ ...SHOP, production: true })).toMatchObject({
+test("only production asks the real server, and a test never replaces its certificate", async () => {
+  expect(await ensure({ ...SHOP, production: true })).toMatchObject({
     kind: "production",
     file: join(
       folder,
@@ -194,11 +182,11 @@ test("only production asks the real server, and a test never replaces its certif
   );
   write("log", "");
   make({ certificate: "second" });
-  ensure(SHOP);
+  await ensure(SHOP);
   expect(log()).toContain(
     '"--server=https://acme-staging-v02.api.letsencrypt.org/directory"',
   );
-  expect(ensure({ ...SHOP, production: true })).toMatchObject({
+  expect(await ensure({ ...SHOP, production: true })).toMatchObject({
     ends: "2126-01-01T00:00:00.000Z",
     changed: false,
   });
@@ -206,7 +194,7 @@ test("only production asks the real server, and a test never replaces its certif
   // Another server gets a folder of its own, also if it plays production.
   write("log", "");
   const other = { LETSENCRYPT_URL: "https://localhost:14000/dir" };
-  expect(ensure({ ...SHOP, production: true }, other)).toMatchObject({
+  expect(await ensure({ ...SHOP, production: true }, other)).toMatchObject({
     kind: "other",
     file: join(folder, ".letsencrypt/other/certificates/shop.example.com.crt"),
     changed: true,
@@ -214,28 +202,28 @@ test("only production asks the real server, and a test never replaces its certif
   expect(log()).toContain('"--server=https://localhost:14000/dir"');
 }, 60_000);
 
-test("the names are shown with the DNS, a web server or this computer", () => {
+test("the names are shown with the DNS, a web server or this computer", async () => {
   const lastArgs = () => {
     const [line = ""] = log().trim().split("\n").slice(-1);
     const parsed: { args: ReadonlyArray<string>; token?: string } =
       JSON.parse(line);
     return { args: parsed.args.slice(-2), token: parsed.token };
   };
-  ensure({ names: ["shop.example.com"] });
+  await ensure({ names: ["shop.example.com"] });
   expect(lastArgs()).toEqual({
     args: ["--domains=shop.example.com", "--http"],
     token: undefined,
   });
   mkdirSync(join(folder, "web"), { recursive: true });
   chmodSync(join(folder, "web"), 0o755);
-  ensure({ names: ["shop.example.com"], webroot: "web" }, DNS);
+  await ensure({ names: ["shop.example.com"], webroot: "web" }, DNS);
   expect(lastArgs()).toEqual({
     args: ["--http", `--http.webroot=${join(folder, "web")}`],
     token: undefined,
   });
   make({ certificate: "wildcard" });
   expect(
-    ensure({ names: ["*.example.com", "example.com"] }, DNS),
+    await ensure({ names: ["*.example.com", "example.com"] }, DNS),
   ).toMatchObject({
     file: join(folder, ".letsencrypt/staging/certificates/_.example.com.crt"),
     names: ["*.example.com", "example.com", "192.0.2.1"],
@@ -246,7 +234,7 @@ test("the names are shown with the DNS, a web server or this computer", () => {
   });
 }, 60_000);
 
-test("nothing starts if something is missing or not right", () => {
+test("nothing starts if something is missing or not right", async () => {
   const all = { names: ["*.example.com"] };
   mkdirSync(join(folder, "open"), { recursive: true });
   chmodSync(join(folder, "open"), 0o757);
@@ -260,15 +248,15 @@ test("nothing starts if something is missing or not right", () => {
     [{ ...SHOP, webroot: "world" }, {}, "is no folder"],
     [{ ...SHOP, webroot: "gone" }, {}, "gone"],
   ] as const) {
-    expect(ensure(input, env)).toMatchObject(
+    expect(await ensure(input, env)).toMatchObject(
       error("LetsencryptFailed", reason),
     );
   }
-  expect(ensure(all, { LETSENCRYPT_DNS: "cloudflare" })).toMatchObject(
+  expect(await ensure(all, { LETSENCRYPT_DNS: "cloudflare" })).toMatchObject(
     error("SecretMissing", "LETSENCRYPT_DNS_TOKEN is not set"),
   );
   make({ version: "4.35.2" });
-  expect(ensure(SHOP)).toMatchObject(
+  expect(await ensure(SHOP)).toMatchObject(
     error("LetsencryptFailed", "needs lego 5 or later, and not lego version 4"),
   );
   const long = `${"a.".repeat(125)}example`;
@@ -286,13 +274,15 @@ test("nothing starts if something is missing or not right", () => {
     // With this, it would make a new certificate each time.
     ["shop.example.com", "www.shop.example.com", "shop.example.com"],
   ]) {
-    expect(ensure({ names })).toMatchObject({ _tag: "InvalidAbilityInput" });
+    expect(await ensure({ names })).toMatchObject({
+      _tag: "InvalidAbilityInput",
+    });
   }
   expect(log()).toBe("");
   expect(existsSync(join(folder, ".letsencrypt"))).toBe(false);
 }, 60_000);
 
-test("an error says if there can be a certificate, and has no token", () => {
+test("an error says if there can be a certificate, and has no token", async () => {
   const acme = (path: string) =>
     `acme: error: 429 :: POST :: https://acme-v02.api.letsencrypt.org/acme/${path} :: urn:ietf:params:acme:error:rateLimited :: too many`;
   for (const reason of [
@@ -304,7 +294,9 @@ test("an error says if there can be a certificate, and has no token", () => {
     `renew certificate: could not obtain the certificate for "a.b": ${acme("new-order")}`,
   ]) {
     make({ error: reason });
-    expect(ensure(SHOP)).toMatchObject(error("LetsencryptFailed", reason));
+    expect(await ensure(SHOP)).toMatchObject(
+      error("LetsencryptFailed", reason),
+    );
   }
   for (const reason of [
     "obtain certificate: certificates: one or more domains had a problem",
@@ -316,28 +308,33 @@ test("an error says if there can be a certificate, and has no token", () => {
     "something new",
   ]) {
     make({ error: reason });
-    expect(ensure(SHOP)).toMatchObject(error("LetsencryptUncertain", reason));
+    expect(await ensure(SHOP)).toMatchObject(
+      error("LetsencryptUncertain", reason),
+    );
   }
   const resolver = "obtain certificate: resolver: one or more";
   make({ before: resolver, error: "certificates: x" });
-  expect(ensure(SHOP)).toMatchObject(
+  expect(await ensure(SHOP)).toMatchObject(
     error("LetsencryptUncertain", "certificates: x"),
   );
   make({ before: "certificates: x", error: resolver });
-  expect(ensure(SHOP)).toMatchObject(error("LetsencryptFailed", resolver));
-  make({ error: `obtain certificate: resolver: Bearer ${TOKEN}` });
-  expect(ensure(SHOP, DNS)).toMatchObject(
-    error("LetsencryptFailed", "Bearer <redacted>"),
+  expect(await ensure(SHOP)).toMatchObject(
+    error("LetsencryptFailed", resolver),
   );
+  make({ error: `obtain certificate: resolver: Bearer ${TOKEN}` });
+  // As a program, because only there nothing can be printed without a word.
+  expect(
+    await run("ensure-letsencrypt-certificate", SHOP, DNS, asProgram),
+  ).toMatchObject(error("LetsencryptFailed", "Bearer <redacted>"));
   make({ certificate: "dies" });
-  expect(ensure(SHOP)).toMatchObject(error("LetsencryptUncertain", ""));
+  expect(await ensure(SHOP)).toMatchObject(error("LetsencryptUncertain", ""));
   make({ certificate: "nothing" });
-  expect(ensure(SHOP)).toMatchObject(
+  expect(await ensure(SHOP)).toMatchObject(
     error("LetsencryptUncertain", "shop.example.com.crt"),
   );
 }, 60_000);
 
-test("the certificates of a folder are read, but no key", () => {
+test("the certificates of a folder are read, but no key", async () => {
   write("tls/live/shop/fullchain.pem", CERTIFICATES.first + CERTIFICATES.ca);
   write("tls/live/shop/chain.pem", CERTIFICATES.ca);
   write(
@@ -371,7 +368,7 @@ test("the certificates of a folder are read, but no key", () => {
     symlinkSync(to, join(place, name));
   }
   const issuer = "O=Let's Encrypt, CN=(STAGING) Example R1";
-  const found = read({ folder: "tls" });
+  const found = await read({ folder: "tls" });
   const one = (file: string, ...names: ReadonlyArray<string>): unknown =>
     expect.objectContaining({ file: join(place, file), names });
   expect(found).toEqual({
@@ -407,17 +404,19 @@ test("the certificates of a folder are read, but no key", () => {
     ],
   });
 
-  expect(read({})).toMatchObject(error("LetsencryptFailed", ".letsencrypt"));
-  ensure(SHOP);
-  expect(read({})).toMatchObject({ found: 1, unreadable: [] });
+  expect(await read({})).toMatchObject(
+    error("LetsencryptFailed", ".letsencrypt"),
+  );
+  await ensure(SHOP);
+  expect(await read({})).toMatchObject({ found: 1, unreadable: [] });
 
   for (let index = 0; index < 200; index += 1) {
     write(`many/${String(index)}.crt`, CERTIFICATES.first);
   }
   const all = { certificates: { length: 200 }, found: 200, more: false };
-  expect(read({ folder: "many" })).toMatchObject(all);
+  expect(await read({ folder: "many" })).toMatchObject(all);
   write("many/last.crt", CERTIFICATES.ended);
-  expect(read({ folder: "many" })).toMatchObject({
+  expect(await read({ folder: "many" })).toMatchObject({
     certificates: { length: 200, 0: { names: ["old.example.com"] } },
     found: 201,
     more: true,
@@ -426,18 +425,18 @@ test("the certificates of a folder are read, but no key", () => {
   for (let index = 0; index < 201; index += 1) {
     write(`broken/${String(index)}.crt`, KEY);
   }
-  expect(read({ folder: "broken" })).toMatchObject({
+  expect(await read({ folder: "broken" })).toMatchObject({
     found: 0,
     more: true,
     unreadable: { length: 200 },
   });
 }, 60_000);
 
-test("a certificate that somebody made is there, though it is marked as that of an authority", () => {
+test("a certificate that somebody made is there, though it is marked as that of an authority", async () => {
   write("home/nas.crt", CERTIFICATES.homemade);
   write("home/printer.crt", CERTIFICATES.homemadeNames);
   write("home/authority.crt", CERTIFICATES.ca);
-  expect(read({ folder: "home" })).toMatchObject({
+  expect(await read({ folder: "home" })).toMatchObject({
     certificates: [{ names: ["nas.lan"] }, { names: ["printer", "192.0.2.7"] }],
     found: 2,
     ofAuthorities: 1,
@@ -447,7 +446,7 @@ test("a certificate that somebody made is there, though it is marked as that of 
 // Root can read each folder, also without the rights.
 test.skipIf(process.getuid?.() === 0)(
   "what nobody can look at is named, as in the folders of certbot",
-  () => {
+  async () => {
     const certbot = join(folder, "certbot");
     rmSync(certbot, { recursive: true, force: true });
     write("certbot/archive/shop/cert1.pem", CERTIFICATES.first);
@@ -463,7 +462,7 @@ test.skipIf(process.getuid?.() === 0)(
     }
     const file = join(certbot, "live/shop/cert.pem");
     const live = { folder: "certbot/live" };
-    expect(read(live)).toMatchObject({
+    expect(await read(live)).toMatchObject({
       certificates: [{ file, names: SHOP.names }],
       found: 1,
       unreadable: [],
@@ -471,8 +470,8 @@ test.skipIf(process.getuid?.() === 0)(
 
     // The folder of the input can be a link itself.
     symlinkSync("live", join(certbot, "now"));
-    expect(read({ folder: "certbot/now" })).toMatchObject({ found: 1 });
-    expect(read({ folder: "certbot" })).toMatchObject({
+    expect(await read({ folder: "certbot/now" })).toMatchObject({ found: 1 });
+    expect(await read({ folder: "certbot" })).toMatchObject({
       found: 2,
       unreadable: [`${join(certbot, "now")} is a link to a folder: ask for it`],
     });
@@ -484,23 +483,23 @@ test.skipIf(process.getuid?.() === 0)(
       );
     try {
       chmodSync(join(certbot, "live"), 0o000);
-      expect(read({ folder: "certbot" })).toMatchObject({
+      expect(await read({ folder: "certbot" })).toMatchObject({
         found: 1,
         unreadable: [closed("live")],
       });
-      expect(read(live)).toMatchObject({
+      expect(await read(live)).toMatchObject({
         error: { _tag: "LetsencryptFailed", reason: closed("live") },
       });
       chmodSync(join(certbot, "live"), 0o755);
       // Two levels down.
       chmodSync(join(certbot, "live/shop"), 0o000);
-      expect(read({ folder: "certbot" })).toMatchObject({
+      expect(await read({ folder: "certbot" })).toMatchObject({
         found: 1,
         unreadable: [closed("live/shop")],
       });
       chmodSync(join(certbot, "live/shop"), 0o755);
       chmodSync(join(certbot, "archive"), 0o000);
-      expect(read(live)).toMatchObject({
+      expect(await read(live)).toMatchObject({
         found: 0,
         unreadable: [
           closed("live/shop/cert.pem"),

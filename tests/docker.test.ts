@@ -1,5 +1,6 @@
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -102,9 +103,17 @@ exec sh -c "$2"
 const fake = (home: string, file: string, script: string) =>
   writeFileSync(join(home, file), script, { mode: 0o700 });
 
+const ADDED_DOCKER = join(ROOT, "added");
+beforeAll(() => {
+  mkdirSync(ADDED_DOCKER);
+  addFor(ADDED_DOCKER, "docker");
+});
+
 const run = (name: string, input: (home: string) => object, mode = "") => {
   const home = mkdtempSync(join(ROOT, "home-"));
-  addFor(home, "docker");
+  cpSync(join(ADDED_DOCKER, ".agents"), join(home, ".agents"), {
+    recursive: true,
+  });
   fake(home, "docker", DOCKER);
   fake(home, "ssh", SSH);
   fake(home, "sudo", '#!/bin/sh\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n');

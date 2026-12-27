@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { Effect, FileSystem, Path, Schedule, Schema } from "effect";
+import { Config, Effect, FileSystem, Path, Schedule, Schema } from "effect";
 import { makeRun } from "suco/commands";
 import { orRefuse, orUnknown, refuse } from "./errors.ts";
 
@@ -29,7 +29,8 @@ export const makeLaunchd = Effect.gen(function* () {
   const runForever = yield* makeRun;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
-  const directory = paths.join(homedir(), "Library/LaunchAgents");
+  const home = yield* Config.String("HOME").pipe(Config.withDefault(homedir()));
+  const directory = paths.join(home, "Library/LaunchAgents");
 
   const run = (program: string, ...args: ReadonlyArray<string>) =>
     runForever(program, ...args).pipe(
@@ -141,7 +142,7 @@ export const makeLaunchd = Effect.gen(function* () {
       orUnknown(`Look if ${label} still runs. Its definition is as it was`),
       Effect.when(Effect.succeed(isLoaded)),
     );
-    const logFile = paths.join(homedir(), "Library/Logs", `${label}.log`);
+    const logFile = paths.join(home, "Library/Logs", `${label}.log`);
     return {
       check,
       directory,
