@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Messages · Suco</title>
+    <meta name="description" content="Send a message to Telegram, Discord or ntfy." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html" aria-current="page">Messages</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="messages">Messages</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add messages
+</code></pre></div>
+<p>Three abilities send a message to people:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>send-telegram-message</code></td><td>Send a plain text message to a Telegram chat or channel</td></tr>
+<tr><td><code>send-discord-message</code></td><td>Send a message to a Discord channel through a webhook</td></tr>
+<tr><td><code>send-ntfy-message</code></td><td>Send a notification to an ntfy topic</td></tr>
+</tbody>
+</table></div>
+<p>They all have the effect <code>destroys</code>, because a message that people have got cannot be taken back.
+Each ability sends once, follows no redirect, and never tries again by itself, because a second try
+can make a second message.</p>
+<h2 id="telegram">Telegram<a class="anchor" href="#telegram" aria-label="Link to this part">#</a></h2>
+<p>Make a bot with <a href="https://t.me/BotFather">@BotFather</a>, and add it to the chat or channel. Set the
+<a href="secrets.html">secret</a> <code>TELEGRAM_BOT_TOKEN</code> to the token of the bot.</p>
+<div class="code"><pre><code><span class="word">suco</span> run send-telegram-message --input <span class="text">'{&quot;chat&quot;:&quot;@mychannel&quot;,&quot;text&quot;:&quot;The backup is done.&quot;}'</span>
+</code></pre></div>
+<p><code>chat</code> is a chat id or a channel username. The text is plain text, with at most 4096 characters.
+The token is a part of the address of the request, and an error never shows it.</p>
+<p>To use another address than <code>https://api.telegram.org</code>, set <code>TELEGRAM_API_URL</code>.</p>
+<h2 id="discord">Discord<a class="anchor" href="#discord" aria-label="Link to this part">#</a></h2>
+<p>Make a webhook in the channel under <strong>Settings &gt; Integrations &gt; Webhooks</strong>. Set the
+<a href="secrets.html">secret</a> <code>DISCORD_WEBHOOK_URL</code> to its full address.</p>
+<div class="code"><pre><code><span class="word">suco</span> run send-discord-message --input <span class="text">'{&quot;content&quot;:&quot;The backup is done.&quot;}'</span>
+</code></pre></div>
+<p>The message has at most 2000 characters. The ability sets <code>allowed_mentions</code> to nothing, so the
+text pings nobody, also if it contains <code>@everyone</code> or a user name.</p>
+<p>The address of a webhook starts with <code>https://discord.com/api/webhooks/</code>. Suco sends the message nowhere else.</p>
+<h2 id="ntfy">ntfy<a class="anchor" href="#ntfy" aria-label="Link to this part">#</a></h2>
+<p>Make a topic on <a href="https://ntfy.sh">ntfy.sh</a>, or on your own ntfy server.</p>
+<div class="code"><pre><code><span class="word">suco</span> run send-ntfy-message --input <span class="text">'{&quot;topic&quot;:&quot;backup-alerts&quot;,&quot;title&quot;:&quot;Backup&quot;,&quot;message&quot;:&quot;The backup is done.&quot;,&quot;priority&quot;:3,&quot;tags&quot;:[&quot;white_check_mark&quot;]}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Everybody who knows the topic name can read it</strong> on ntfy.sh. Do not put secrets in a message
+that goes to a public topic. Use an access token and your own server to keep a topic private.</li>
+<li>The message has at most 4096 bytes, and the title has at most 1024 bytes.</li>
+<li><code>priority</code> is 1 for the lowest and 5 for the highest. The default is 3.</li>
+<li>The setting <code>NTFY_URL</code> says which server Suco uses. It is <code>https://ntfy.sh</code> if it is not set.
+An input cannot choose another server, so the token goes only to your server.</li>
+<li><code>NTFY_ACCESS_TOKEN</code> is the secret that the server needs. Some servers need none. If it is not
+set, the ability sends the request without a token.</li>
+</ul>
+<h2 id="when-a-message-does-not-go-out">When a message does not go out<a class="anchor" href="#when-a-message-does-not-go-out" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><code>RequestFailed</code> means that nothing was sent. <code>reason</code> says why, and how long to wait if the service is too busy
+(HTTP 429).</li>
+<li><code>RequestUncertain</code> means that nobody knows if it was sent, for example because no answer came in 30 seconds.
+<strong>Look at the chat or the topic before you try again</strong>, or people can get the message two times.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="linear.html"><span>Previous</span>Linear</a><a rel="next" href="proxmox.html"><span>Next</span>Proxmox</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/messages.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#telegram">Telegram</a></li><li><a href="#discord">Discord</a></li><li><a href="#ntfy">ntfy</a></li><li><a href="#when-a-message-does-not-go-out">When a message does not go out</a></li></ul></nav>
+    </div>
+  </body>
+</html>
