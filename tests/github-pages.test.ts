@@ -1,6 +1,14 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "bun:test";
 import {
   chmodSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -103,182 +111,225 @@ const publish = (site = "dist", more: Readonly<Record<string, string>> = {}) =>
 const filesOf = (ref: string) =>
   inRemote("ls-tree", "-r", "--name-only", ref).split("\n");
 
-beforeEach(() => {
-  rmSync(folder, { recursive: true, force: true });
-  write("gh", GH);
-  chmodSync(join(folder, "gh"), 0o755);
-  // The user ignores these files everywhere.
-  write(".config/git/ignore", "*.map\n");
-  write(".config/git/config", "[core]\nautocrlf = true\n");
-  write("shop/.gitignore", "dist\n");
-  write("shop/main.ts", "1");
-  git("init", "-q", "-b", "main");
-  git("config", "user.name", "Ana");
-  git("config", "user.email", "1+ana@users.noreply.github.com");
-  git("add", ".");
-  git("commit", "-qm", "The shop");
-  git("clone", "-q", "--bare", shop, join(folder, "remote.git"));
-  git("remote", "add", "origin", join(folder, "remote.git"));
-  suco(["add", "github-pages"]);
-  write("shop/dist/index.html", "<h1>Shop</h1>");
-  write("shop/dist/docs/_a.js", "1");
-  write("shop/dist/docs/a.js.map", "{\r\n}");
-});
+const templateFolder = mkdtempSync(join(tmpdir(), "suco-pages-tpl-"));
+const templateShop = join(templateFolder, "shop");
+const gitIn = (cwd: string, ...args: ReadonlyArray<string>) => {
+  const { stdout, stderr, exitCode } = Bun.spawnSync(["git", ...args], {
+    cwd,
+    env: { ...env, HOME: templateFolder },
+  });
+  if (exitCode !== 0) {
+    throw new Error(`git ${args.join(" ")}\n${String(stderr)}`);
+  }
+  return String(stdout).trim();
+};
+
 afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
+  rmSync(templateFolder, { recursive: true, force: true });
 });
 
-test("a folder becomes a site, and the repository of the user stays as it is", () => {
-  const before = git("for-each-ref") + git("count-objects", "-v");
-  const first = publish();
-  expect(first).toEqual({
-    url: "https://laranja.github.io/shop/",
-    commit: inRemote("rev-parse", "gh-pages"),
-    changed: true,
+describe("publish-github-pages", () => {
+  beforeAll(() => {
+    mkdirSync(templateShop, { recursive: true });
+    writeFileSync(join(templateShop, ".gitignore"), "dist\n");
+    writeFileSync(join(templateShop, "main.ts"), "1");
+    gitIn(templateShop, "init", "-q", "-b", "main");
+    gitIn(templateShop, "config", "user.name", "Ana");
+    gitIn(
+      templateShop,
+      "config",
+      "user.email",
+      "1+ana@users.noreply.github.com",
+    );
+    gitIn(templateShop, "add", ".");
+    gitIn(templateShop, "commit", "-qm", "The shop");
+    gitIn(
+      templateShop,
+      "clone",
+      "-q",
+      "--bare",
+      templateShop,
+      join(templateFolder, "remote.git"),
+    );
+    gitIn(templateShop, "remote", "add", "origin", join(folder, "remote.git"));
+    Bun.spawnSync([process.execPath, MAIN, "add", "github-pages"], {
+      cwd: templateShop,
+      env: { ...env, HOME: templateFolder },
+    });
   });
-  expect(filesOf("gh-pages")).toEqual([
-    ".nojekyll",
-    "docs/_a.js",
-    "docs/a.js.map",
-    "index.html",
-  ]);
-  expect(inRemote("show", "gh-pages:docs/a.js.map")).toBe("{\r\n}");
-  expect(git("for-each-ref") + git("count-objects", "-v")).toBe(before);
-  expect(git("status", "--porcelain")).toBe("");
-  expect(inRemote("log", "-1", "--format=%an %ae %s", "gh-pages")).toBe(
-    `Ana 1+ana@users.noreply.github.com Publish the site from ${git("rev-parse", "--short", "HEAD")}`,
-  );
-  expect(publish()).toMatchObject({ changed: false });
 
-  // The domain of the site is only on its branch. A file that is gone, is gone there too.
-  const other = join(folder, "other");
-  git("clone", "-q", "-b", "gh-pages", join(folder, "remote.git"), other);
-  write("other/CNAME", "shop.example");
-  git("-C", other, "add", ".");
-  git(
-    "-C",
-    other,
-    "-c",
-    "user.name=B",
-    "-c",
-    "user.email=b",
-    "commit",
-    "-qm=d",
-  );
-  git("-C", other, "push", "-q");
-  rmSync(join(shop, "dist/docs"), { recursive: true });
-  expect(publish("dist/")).toMatchObject({ changed: true });
-  expect(filesOf("gh-pages")).toEqual([".nojekyll", "CNAME", "index.html"]);
-  expect(inRemote("rev-list", "--count", "gh-pages")).toBe("3");
-  write("shop/dist/CNAME", "new.example");
-  expect(publish()).toMatchObject({ changed: true });
-  expect(inRemote("show", "gh-pages:CNAME")).toBe("new.example");
-}, 60_000);
-
-test("it also leaves the repository as it is in a hook of Git", () => {
-  const settings = readFileSync(join(shop, ".git/config"), "utf8");
-  const index = readFileSync(join(shop, ".git/index"));
-  const objects = git("count-objects", "-v");
-  const hook = {
-    GIT_DIR: join(shop, ".git"),
-    GIT_COMMON_DIR: join(shop, ".git"),
-    GIT_INDEX_FILE: join(shop, ".git/index"),
-    GIT_OBJECT_DIRECTORY: join(shop, ".git/objects"),
-    GIT_NAMESPACE: "other",
-    GIT_AUTHOR_NAME: "Bo",
-    GIT_AUTHOR_EMAIL: "bo@example.com",
-    GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
-    GIT_COMMITTER_NAME: "Bo",
-    GIT_COMMITTER_EMAIL: "bo@example.com",
-    GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
-  };
-  expect(publish("dist", hook)).toMatchObject({ changed: true });
-  expect(git("count-objects", "-v")).toBe(objects);
-  const who = inRemote(
-    "log",
-    "-1",
-    "--format=%an %ae %cn %ce %as %cs",
-    "gh-pages",
-  );
-  expect(who).not.toMatch(/Bo|2020/u);
-  expect(filesOf("gh-pages")).toContain("index.html");
-  expect(readFileSync(join(shop, ".git/config"), "utf8")).toBe(settings);
-  expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
-}, 60_000);
-
-test("nothing is published if it is not a site, or if GitHub has another one", () => {
-  const refused = (reason: string) => ({
-    error: {
-      _tag: "SiteNotPublished",
-      reason: expect.stringContaining(reason),
-    },
+  beforeEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+    cpSync(join(templateFolder, ".agents"), join(folder, ".agents"), {
+      recursive: true,
+    });
+    cpSync(templateShop, shop, { recursive: true });
+    cpSync(join(templateFolder, "remote.git"), join(folder, "remote.git"), {
+      recursive: true,
+    });
+    write("gh", GH);
+    chmodSync(join(folder, "gh"), 0o755);
+    // The user ignores these files everywhere.
+    write(".config/git/ignore", "*.map\n");
+    write(".config/git/config", "[core]\nautocrlf = true\n");
+    write("shop/dist/index.html", "<h1>Shop</h1>");
+    write("shop/dist/docs/_a.js", "1");
+    write("shop/dist/docs/a.js.map", "{\r\n}");
   });
-  expect(publish("gone")).toMatchObject(refused("gone"));
-  write("shop/empty/docs/index.html", "");
-  expect(publish("empty")).toMatchObject(refused("no index.html"));
-  for (const name of [".env", "docs/.Env.local", "docs/.git/config"]) {
-    write(`shop/dist/${name}`, "KEY=1");
-    expect(publish()).toMatchObject(refused("must not be public"));
-    rmSync(join(shop, "dist", name));
-  }
-  rmSync(join(shop, "dist/docs/.git"), { recursive: true });
-  symlinkSync("../main.ts", join(shop, "dist/main.ts"));
-  expect(publish()).toMatchObject(refused("main.ts is a link"));
-  rmSync(join(shop, "dist/main.ts"));
-  git("config", "--unset", "user.email");
-  expect(publish()).toMatchObject(refused("no user.email"));
-  git("config", "user.email", "");
-  expect(publish()).toMatchObject(refused("no user.email"));
-  git("config", "user.email", "1+ana@users.noreply.github.com");
-  const url = "https://laranja.github.io/shop/";
-  for (const pages of [
-    { build_type: "workflow", source: { branch: "gh-pages", path: "/" } },
-    { build_type: "legacy", source: { branch: "main", path: "/" } },
-    { build_type: "legacy", source: { branch: "gh-pages", path: "/docs" } },
-    { source: null },
-  ]) {
-    write("pages", JSON.stringify({ html_url: url, ...pages }));
-    expect(publish()).toMatchObject(refused("already has a site"));
-  }
-  expect(inRemote("branch", "--list", "gh-pages")).toBe("");
-  expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("POST");
-}, 60_000);
 
-test("it says so if GitHub does not build the site, or gives none", () => {
-  write("plan", "");
-  expect(publish()).toMatchObject({
-    error: {
-      _tag: "SiteNotLive",
-      commit: inRemote("rev-parse", "gh-pages"),
-      reason: expect.stringContaining("does not support GitHub Pages"),
-    },
-  });
-  rmSync(join(folder, "plan"));
-  write("down", "");
-  expect(publish()).toMatchObject({
-    error: {
-      _tag: "SiteNotLive",
-      url: "https://laranja.github.io/shop/",
-      reason: "gh: Server Error (HTTP 500)",
-    },
-  });
-  rmSync(join(folder, "down"));
-  expect(readFileSync(join(folder, "log"), "utf8")).toContain(
-    "build_type=legacy",
-  );
-  write("broken", "");
-  write("shop/dist/new.html", "");
-  expect(publish()).toMatchObject({
-    error: {
-      _tag: "SiteNotLive",
+  test("a folder becomes a site, and the repository of the user stays as it is", () => {
+    const before = git("for-each-ref") + git("count-objects", "-v");
+    const first = publish();
+    expect(first).toEqual({
       url: "https://laranja.github.io/shop/",
       commit: inRemote("rev-parse", "gh-pages"),
-      reason: "Page build failed.",
-    },
-  });
-  // The files are the same, but that build was not good.
-  expect(publish()).toMatchObject({ changed: false });
-}, 60_000);
+      changed: true,
+    });
+    expect(filesOf("gh-pages")).toEqual([
+      ".nojekyll",
+      "docs/_a.js",
+      "docs/a.js.map",
+      "index.html",
+    ]);
+    expect(inRemote("show", "gh-pages:docs/a.js.map")).toBe("{\r\n}");
+    expect(git("for-each-ref") + git("count-objects", "-v")).toBe(before);
+    expect(git("status", "--porcelain")).toBe("");
+    expect(inRemote("log", "-1", "--format=%an %ae %s", "gh-pages")).toBe(
+      `Ana 1+ana@users.noreply.github.com Publish the site from ${git("rev-parse", "--short", "HEAD")}`,
+    );
+    expect(publish()).toMatchObject({ changed: false });
+
+    // The domain of the site is only on its branch. A file that is gone, is gone there too.
+    const other = join(folder, "other");
+    git("clone", "-q", "-b", "gh-pages", join(folder, "remote.git"), other);
+    write("other/CNAME", "shop.example");
+    git("-C", other, "add", ".");
+    git(
+      "-C",
+      other,
+      "-c",
+      "user.name=B",
+      "-c",
+      "user.email=b",
+      "commit",
+      "-qm=d",
+    );
+    git("-C", other, "push", "-q");
+    rmSync(join(shop, "dist/docs"), { recursive: true });
+    expect(publish("dist/")).toMatchObject({ changed: true });
+    expect(filesOf("gh-pages")).toEqual([".nojekyll", "CNAME", "index.html"]);
+    expect(inRemote("rev-list", "--count", "gh-pages")).toBe("3");
+    write("shop/dist/CNAME", "new.example");
+    expect(publish()).toMatchObject({ changed: true });
+    expect(inRemote("show", "gh-pages:CNAME")).toBe("new.example");
+  }, 60_000);
+
+  test("it also leaves the repository as it is in a hook of Git", () => {
+    const settings = readFileSync(join(shop, ".git/config"), "utf8");
+    const index = readFileSync(join(shop, ".git/index"));
+    const objects = git("count-objects", "-v");
+    const hook = {
+      GIT_DIR: join(shop, ".git"),
+      GIT_COMMON_DIR: join(shop, ".git"),
+      GIT_INDEX_FILE: join(shop, ".git/index"),
+      GIT_OBJECT_DIRECTORY: join(shop, ".git/objects"),
+      GIT_NAMESPACE: "other",
+      GIT_AUTHOR_NAME: "Bo",
+      GIT_AUTHOR_EMAIL: "bo@example.com",
+      GIT_AUTHOR_DATE: "2020-01-01T00:00:00Z",
+      GIT_COMMITTER_NAME: "Bo",
+      GIT_COMMITTER_EMAIL: "bo@example.com",
+      GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
+    };
+    expect(publish("dist", hook)).toMatchObject({ changed: true });
+    expect(git("count-objects", "-v")).toBe(objects);
+    const who = inRemote(
+      "log",
+      "-1",
+      "--format=%an %ae %cn %ce %as %cs",
+      "gh-pages",
+    );
+    expect(who).not.toMatch(/Bo|2020/u);
+    expect(filesOf("gh-pages")).toContain("index.html");
+    expect(readFileSync(join(shop, ".git/config"), "utf8")).toBe(settings);
+    expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
+  }, 60_000);
+
+  test("nothing is published if it is not a site, or if GitHub has another one", () => {
+    const refused = (reason: string) => ({
+      error: {
+        _tag: "SiteNotPublished",
+        reason: expect.stringContaining(reason),
+      },
+    });
+    expect(publish("gone")).toMatchObject(refused("gone"));
+    write("shop/empty/docs/index.html", "");
+    expect(publish("empty")).toMatchObject(refused("no index.html"));
+    for (const name of [".env", "docs/.Env.local", "docs/.git/config"]) {
+      write(`shop/dist/${name}`, "KEY=1");
+      expect(publish()).toMatchObject(refused("must not be public"));
+      rmSync(join(shop, "dist", name));
+    }
+    rmSync(join(shop, "dist/docs/.git"), { recursive: true });
+    symlinkSync("../main.ts", join(shop, "dist/main.ts"));
+    expect(publish()).toMatchObject(refused("main.ts is a link"));
+    rmSync(join(shop, "dist/main.ts"));
+    git("config", "--unset", "user.email");
+    expect(publish()).toMatchObject(refused("no user.email"));
+    git("config", "user.email", "");
+    expect(publish()).toMatchObject(refused("no user.email"));
+    git("config", "user.email", "1+ana@users.noreply.github.com");
+    const url = "https://laranja.github.io/shop/";
+    for (const pages of [
+      { build_type: "workflow", source: { branch: "gh-pages", path: "/" } },
+      { build_type: "legacy", source: { branch: "main", path: "/" } },
+      { build_type: "legacy", source: { branch: "gh-pages", path: "/docs" } },
+      { source: null },
+    ]) {
+      write("pages", JSON.stringify({ html_url: url, ...pages }));
+      expect(publish()).toMatchObject(refused("already has a site"));
+    }
+    expect(inRemote("branch", "--list", "gh-pages")).toBe("");
+    expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("POST");
+  }, 60_000);
+
+  test("it says so if GitHub does not build the site, or gives none", () => {
+    write("plan", "");
+    expect(publish()).toMatchObject({
+      error: {
+        _tag: "SiteNotLive",
+        commit: inRemote("rev-parse", "gh-pages"),
+        reason: expect.stringContaining("does not support GitHub Pages"),
+      },
+    });
+    rmSync(join(folder, "plan"));
+    write("down", "");
+    expect(publish()).toMatchObject({
+      error: {
+        _tag: "SiteNotLive",
+        url: "https://laranja.github.io/shop/",
+        reason: "gh: Server Error (HTTP 500)",
+      },
+    });
+    rmSync(join(folder, "down"));
+    expect(readFileSync(join(folder, "log"), "utf8")).toContain(
+      "build_type=legacy",
+    );
+    write("broken", "");
+    write("shop/dist/new.html", "");
+    expect(publish()).toMatchObject({
+      error: {
+        _tag: "SiteNotLive",
+        url: "https://laranja.github.io/shop/",
+        commit: inRemote("rev-parse", "gh-pages"),
+        reason: "Page build failed.",
+      },
+    });
+    // The files are the same, but that build was not good.
+    expect(publish()).toMatchObject({ changed: false });
+  }, 60_000);
+});
 
 const build = (
   commit: string | null,

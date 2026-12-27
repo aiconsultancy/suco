@@ -55,11 +55,11 @@ const main = Effect.gen(function* () {
     function* (
       name: string,
       command: string,
-      args: string,
+      args: ReadonlyArray<string>,
       env: Record<string, string> = {},
     ) {
       const child = yield* spawner.spawn(
-        ChildProcess.make(command, args.split(" "), {
+        ChildProcess.make(command, args, {
           stdin: "ignore",
           // What Git gives is on stdout only, and it can have a warning.
           stderr: command === "git" ? "inherit" : "pipe",
@@ -70,7 +70,7 @@ const main = Effect.gen(function* () {
       const text = yield* child.all.pipe(Stream.decodeText, Stream.mkString);
       const exitCode = yield* child.exitCode;
       return exitCode === 0
-        ? text.trim()
+        ? text
         : yield* ChecksFailed.make({
             reason: `${name}: exit code ${exitCode}\n${text}`.trim(),
           });
@@ -82,32 +82,52 @@ const main = Effect.gen(function* () {
         ChecksFailed.make({ reason: `${name}: ${message}` }),
       ),
   );
-  /** Run a program with Bun, and give the seconds. */
-  const time = (name: string, args: string) =>
-    run(name, process.execPath, args).pipe(
+  /** Run a program with Bun, and give the seconds and what it printed. */
+  const time = (
+    name: string,
+    args: string,
+    files: ReadonlyArray<string> = [],
+    env?: Record<string, string>,
+  ) =>
+    run(name, process.execPath, [...args.split(" "), ...files], env).pipe(
       Effect.timed,
-      Effect.map(([duration]) => Duration.toSeconds(duration)),
+      Effect.map(([duration, text]) => ({
+        seconds: Duration.toSeconds(duration),
+        text,
+      })),
     );
   const git = (args: string, env?: Record<string, string>) =>
-    run(`git ${args}`, "git", args, env);
+    run(`git ${args}`, "git", args.split(" "), env);
+  /** Files that Git gives with `-z`. Without it, some names are in quotes. */
   const filesOf = (args: string) =>
-    git(args).pipe(Effect.map((text) => text.split("\n").filter(Boolean)));
+    git(args).pipe(Effect.map((text) => text.split("\0").filter(Boolean)));
 
   /** The hash of all files as they are now. With an index of its own, it changes nothing that is staged. */
   const readTree = Effect.gen(function* () {
     const folder = yield* fs.makeTempDirectoryScoped();
     const env = { GIT_INDEX_FILE: `${folder}/index` };
     yield* git("add --all", env);
-    return yield* git("write-tree", env);
+    return (yield* git("write-tree", env)).trim();
   }).pipe(Effect.scoped);
 
   /** Run files of tests, and give the seconds of each. */
   const runTests = Effect.fnUntraced(function* (files: ReadonlyArray<string>) {
-    const all = yield* time(
+    const { seconds: all, text } = yield* time(
       "Tests",
       // With many at the same time, a test can wait for its turn.
-      `test --parallel=${Math.min(files.length, workers)} --timeout=30000 --only-failures --timings=${TIMES} --update-timings ${files.map((file) => `./${file}`).join(" ")}`,
+      `test --parallel=${Math.min(files.length, workers)} --timeout=30000 --only-failures --timings=${TIMES} --update-timings`,
+      files.map((file) => `./${file}`),
+      // Without this, Bun leaves out all other tests of a file that has a `test.only`.
+      { CI: "true" },
     );
+    // A test that ends the program with 0 also ends all tests after it.
+    if (
+      !new RegExp(`^Ran .* across ${files.length} files?\\.`, "mu").test(text)
+    ) {
+      return yield* ChecksFailed.make({
+        reason: `Tests: Bun did not finish all ${files.length} files\n${text}`,
+      });
+    }
     // This fails if Bun gives no time for one of them.
     const Times = Schema.Struct({
       files: Schema.Record(Schema.Literals(files), Schema.Finite),
@@ -118,7 +138,7 @@ const main = Effect.gen(function* () {
     return { [ALL]: all, ...Record.map(times.files, (ms) => ms / 1000) };
   });
 
-  const unknown = yield* filesOf("ls-files --others --exclude-standard");
+  const unknown = yield* filesOf("ls-files -z --others --exclude-standard");
   if (unknown.length > 0) {
     yield* Console.log(
       `Not in Git, but the checks use them: ${unknown.join(", ")}`,
@@ -126,7 +146,7 @@ const main = Effect.gen(function* () {
   }
   const tree = yield* readTree;
   // After all tests, it is enough that the files are the same. After some of them, also what they came from.
-  const base = isAffected ? yield* git("rev-parse HEAD") : "all";
+  const base = isAffected ? (yield* git("rev-parse HEAD")).trim() : "all";
   const passed = yield* fs
     .readFileString(PASSED)
     .pipe(Effect.orElseSucceed(() => ""));
@@ -148,15 +168,15 @@ const main = Effect.gen(function* () {
     });
   }
   yield* Console.log(
-    `Typecheck, lint and build: ${Math.max(...first).toFixed(1)} s`,
+    `Typecheck, lint and build: ${Math.max(...first.map(({ seconds }) => seconds)).toFixed(1)} s`,
   );
 
-  const files = (yield* filesOf(`ls-tree -r --name-only ${tree}`)).filter(
+  const files = (yield* filesOf(`ls-tree -z -r --name-only ${tree}`)).filter(
     (file) => file.endsWith(".test.ts"),
   );
   const chosen = isAffected
     ? affectedBy(
-        yield* filesOf(`diff --name-only --no-renames HEAD ${tree}`),
+        yield* filesOf(`diff -z --name-only --no-renames HEAD ${tree}`),
         yield* Effect.forEach(files, (file) =>
           fs
             .readFileString(file)

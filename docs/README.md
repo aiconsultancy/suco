@@ -37,8 +37,9 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Atlassian](atlassian.md): Work with issues of Jira, and find and read pages of Confluence.
 - [AWS](aws.md): Find workloads across regions, read log errors and compare costs.
-- [Browser](browser.md): Read a web page in a real browser, with its errors and pictures.
+- [Browser](browser.md): Read web pages, test steps in a real browser, and show in one picture what changed.
 - [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [Databases](databases.md): Inspect SQL schemas, read data and explain queries.
@@ -59,12 +60,15 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
 - [Network](network.md): Look up DNS records, check TCP ports and check a website and its certificate.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
+- [Notion](notion.md): Find, read, add and change pages, and ask databases for their rows.
 - [PDF](pdf.md): Read the text, make images of the pages, and join, select or turn pages.
 - [Prometheus](prometheus.md): Ask for values, and see what is down and which alerts fire.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
+- [Sentry](sentry.md): Find errors, read where in the code they are, and resolve or assign them.
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
 - [Tailscale](tailscale.md): List devices, check a connection and read settings.
+- [Web pages](web-pages.md): Read a web page as Markdown, or a feed, without a browser.
 
 ## Reference
 

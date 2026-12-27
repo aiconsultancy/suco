@@ -152,6 +152,27 @@ test("a commit passes only with what is in it, and the checks work without Suco"
     text: expect.stringContaining("Tests: exit code 1"),
   });
 
+  // Bun ends with 0 in both cases, and has not run the test that fails.
+  const broken = 'test("b", () => { throw new Error("broken"); });';
+  const start = 'import { test } from "bun:test";';
+  for (const [first, reason] of [
+    ['test.only("a", () => {});', ".only is disabled"],
+    ['test("a", () => { process.exit(0); });', "did not finish"],
+  ] as const) {
+    await write({ "a.ts": good, "tests/a.test.ts": start + first + broken });
+    expect(check()).toMatchObject({
+      exitCode: 1,
+      text: expect.stringContaining(reason),
+    });
+  }
+  git(folder, "checkout", "-q", "HEAD", "--", "tests");
+  // By itself, Git puts such names in quotes.
+  await write({ " größe\t1 a.test.ts": `${start} test("b", () => {});` });
+  expect(check()).toMatchObject({
+    exitCode: 0,
+    text: expect.stringContaining("2 of 2 files of tests"),
+  });
+
   // Nobody knows which form of a file passed if it changed during the checks.
   await write({
     "a.ts": good,

@@ -16,8 +16,9 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 
 | Name             | What you get                                                                 |
 | ---------------- | ---------------------------------------------------------------------------- |
+| `atlassian`      | [Work with issues of Jira, and read pages of Confluence](atlassian.md)       |
 | `aws`            | [Find workloads, read log errors and compare costs](aws.md)                  |
-| `browser`        | [Read a web page in a real browser, with errors and pictures](browser.md)    |
+| `browser`        | [Read web pages, test steps, and show what changed](browser.md)              |
 | `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`  | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
 | `databases`      | [Inspect SQL schemas, read data and explain queries](databases.md)           |
@@ -38,12 +39,15 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `messages`       | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `network`        | [Look up DNS, check TCP ports and check websites](network.md)                |
 | `nix`            | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
+| `notion`         | [Find, read, add and change pages and rows of databases](notion.md)          |
 | `pdf`            | [Read text, render page images, and combine or rotate PDFs](pdf.md)          |
 | `prometheus`     | [Ask for values, and see what is down and which alerts fire](prometheus.md)  |
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
+| `sentry`         | [Find errors, inspect events and update issues](sentry.md)                   |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `system`         | [See how full and how busy computers are](system.md)                         |
 | `tailscale`      | [List devices, check a connection and read settings](tailscale.md)           |
+| `web-pages`      | [Read a web page as Markdown, or a feed, without a browser](web-pages.md)    |
 
 ## Abilities of other people
 

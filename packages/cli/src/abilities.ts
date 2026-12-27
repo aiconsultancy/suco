@@ -20,6 +20,7 @@ import {
 } from "suco/library";
 import { projectOf } from "suco/local";
 import { version } from "suco/package.json";
+import { binaryPath } from "./binary.ts";
 import { modulesOfProviders, providers } from "./providers.ts";
 import { TO_ADD } from "./to-add.ts";
 
@@ -74,15 +75,24 @@ const projectAbilities = Effect.gen(function* () {
   return { ...abilities, root };
 });
 
-/** The folder of Suco itself. In a compiled Suco, it is the root of the disk. */
-const SUCO = resolve(import.meta.dir, "../../..");
-const ofSuco: OfSuco = {
-  names: TO_ADD,
-  directory:
-    SUCO === parse(SUCO).root
-      ? Option.none()
-      : Option.some(join(SUCO, "abilities")),
-  ref: `v${version}`,
+/**
+ * First-party abilities are in the folder of Suco itself. A binary has them beside it only if it is
+ * the one of exactly these sources, and never in another folder that looks the same. Else they come
+ * from GitHub. This reads all sources, so it is only for `add`.
+ */
+const findOfSuco = (): OfSuco => {
+  const own = resolve(import.meta.dir, "../../..");
+  // In a compiled Suco, it is the root of the disk.
+  const isBinary = own === parse(own).root;
+  const root = isBinary ? resolve(process.execPath, "../../..") : own;
+  return {
+    names: TO_ADD,
+    directory:
+      isBinary && binaryPath(root) !== process.execPath
+        ? Option.none()
+        : Option.some(join(root, "abilities")),
+    ref: `v${version}`,
+  };
 };
 
 /** Where `suco add --project` puts abilities. */
@@ -118,7 +128,7 @@ export const add = Effect.fnUntraced(function* (options: {
     directory,
     hasNamespaces: !options.isForProject,
     provided,
-    ofSuco,
+    ofSuco: findOfSuco(),
   });
   if (!options.isForProject) {
     return added;

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -323,6 +324,33 @@ test("compiled binary isolates hostile projects for all agents and loads user ab
     stdout: expect.stringContaining('"Hello Ada"'),
     stderr: expect.stringContaining("cannot import the package is-odd"),
     exitCode: 0,
+  });
+}, 60_000);
+
+test("a binary takes first-party abilities only from its own sources", () => {
+  using home = tempDir();
+  using other = tempDir();
+  const set = "abilities/git";
+  for (const folder of [sharedPlugin.path, other.path]) {
+    cpSync(join(ROOT, set), join(folder, set), { recursive: true });
+  }
+  // Nobody reaches GitHub in this test.
+  writeFileSync(
+    join(home.path, ".gitconfig"),
+    `[url "${home.path}/nothing/"]\n  insteadOf = https://github.com/\n`,
+  );
+  const add = (binary: string) =>
+    runCmd(home.path, home.path, binary, "add", "git");
+  expect(add(sharedBinary)).toMatchObject({
+    stdout: expect.stringContaining('"read-git-repositories"'),
+    exitCode: 0,
+  });
+  const copy = join(other.path, "node_modules/.suco/suco");
+  mkdirSync(dirname(copy), { recursive: true });
+  linkSync(sharedBinary, copy);
+  expect(add(copy)).toMatchObject({
+    stderr: expect.stringContaining("AbilitiesNotAdded"),
+    exitCode: 1,
   });
 }, 60_000);
 

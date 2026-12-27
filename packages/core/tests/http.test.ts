@@ -203,6 +203,51 @@ test("a change that was not sent is another error than a lost connection", () =>
     }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer)),
   ));
 
+test("a change is sent once, also after a read on the same connection", () =>
+  run(
+    Effect.gen(function* () {
+      const asked: Array<string> = [];
+      const server = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          Bun.listen({
+            hostname: "127.0.0.1",
+            port: 0,
+            data: "",
+            socket: {
+              open: (socket) => {
+                socket.data = "";
+              },
+              data: (socket, bytes) => {
+                socket.data += String(bytes);
+                if (!socket.data.endsWith("\r\n\r\n")) {
+                  return;
+                }
+                const [method = ""] = socket.data.split(" ");
+                socket.data = "";
+                asked.push(method);
+                if (method === "GET") {
+                  socket.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+                } else {
+                  // The service did it, and its answer got lost.
+                  socket.end();
+                }
+              },
+            },
+          }),
+        ),
+        (one) => Effect.sync(() => one.stop(true)),
+      );
+      const url = `http://127.0.0.1:${String(server.port)}`;
+      yield* (yield* makeRead)(HttpClientRequest.get(url), Schema.String);
+      const write = yield* makeWrite;
+      for (const change of [HttpClientRequest.delete, HttpClientRequest.put]) {
+        const lost = write(change(url), Schema.String);
+        expect((yield* Effect.flip(lost))._tag).toBe("RequestUncertain");
+      }
+      expect(asked).toEqual(["GET", "DELETE", "PUT"]);
+    }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer)),
+  ));
+
 test.each([
   ["no answer", () => Effect.never],
   [

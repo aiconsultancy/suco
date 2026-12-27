@@ -3,6 +3,7 @@
  * `abilities/`, which a compiled Suco does not have.
  */
 export const TO_ADD: ReadonlyArray<string> = [
+  "atlassian",
   "aws",
   "browser",
   "cloudflare",
@@ -25,10 +26,13 @@ export const TO_ADD: ReadonlyArray<string> = [
   "messages",
   "network",
   "nix",
+  "notion",
   "pdf",
   "prometheus",
   "proxmox",
+  "sentry",
   "ssh",
   "system",
   "tailscale",
+  "web-pages",
 ];

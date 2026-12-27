@@ -38,8 +38,9 @@ two:
 
 This is the P95 of 20 runs, but a test that is fast again never fails.
 
-Make the test faster. Most often it starts Suco too many times, or waits for real seconds. If it needs the time, change its limit in
-`tools/check/times.ts`, and say why in the pull request.
+Make the test faster. Most often it starts Suco too many times, or waits for real seconds. `runAbility` in
+`tests/fixtures/run.ts` runs an ability in the process of the test, and its `speed` and `pauses` make the time go faster. If
+the test really needs the time, change its limit in `tools/check/times.ts`, and say why in the pull request.
 
 ## Add an ability to Suco
 

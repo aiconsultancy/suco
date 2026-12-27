@@ -13,13 +13,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const ROOT = mkdtempSync(join(tmpdir(), "suco-pdf-test-"));
 const BIN = join(ROOT, "bin");
 const PROGRAMS = ["pdfinfo", "pdftotext", "pdftoppm", "qpdf"];
@@ -192,20 +189,17 @@ const folderWith = (
   for (const [name, pdf] of Object.entries(files)) {
     put(join(folder, name), pdf);
   }
-  const run = (name: string, input: object, password?: string) => {
-    const { stdout, stderr, exitCode } = Bun.spawnSync(
-      [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-      {
-        cwd: folder,
-        env: {
-          PATH: path,
-          HOME: ROOT,
-          SUCO_DATA: "memory",
-          ...(password === undefined ? {} : { PDF_PASSWORD: password }),
-        },
-      },
+  const run = async (
+    name: string,
+    input: object,
+    PDF_PASSWORD?: string,
+    suco = here,
+  ) => {
+    const env = { PATH: path, HOME: ROOT, PDF_PASSWORD };
+    // The time is only important for a program that hangs.
+    return decode(
+      (await runAbility(name, input, { folder, env, speed: 2 }, suco)).text,
     );
-    return decode(String(exitCode === 0 ? stdout : stderr));
   };
   return { folder, run };
 };
@@ -227,57 +221,69 @@ describe.each([
     make: (files: Readonly<Record<string, Pdf>>) => folderWith(files, putReal),
   },
 ])("with the $kind", ({ isThere, make }) => {
-  test.if(isThere)("reads some pages, and says how to get the rest", () => {
-    const { run } = make({ "a b%.pdf": ABC });
-    const all = run("read-pdf", { file: "a b%.pdf" });
-    expect(all).toMatchObject({ found: 3, next: null, littleText: [] });
-    expect(all).toMatchObject({ copyAllowed: true, problem: null });
-    const some = run("read-pdf", { file: "a b%.pdf", from: 2, to: 2 });
-    expect(some).toMatchObject({ found: 3, next: 3, pages: [{ page: 2 }] });
-    expect(JSON.stringify(some)).toContain("B\\n");
-    expect(JSON.stringify(some)).not.toContain("A\\n");
-    const { error } = run("read-pdf", { file: "a b%.pdf", from: 4 });
-    expect(error?.reason).toContain("Wrong page range");
-    expect(run("read-pdf", { file: "no.pdf" }).error?._tag).toBe("PdfFailed");
-  });
+  test.if(isThere)(
+    "reads some pages, and says how to get the rest",
+    async () => {
+      const { run } = make({ "a b%.pdf": ABC });
+      const all = await run(
+        "read-pdf",
+        { file: "a b%.pdf" },
+        undefined,
+        asProgram,
+      );
+      expect(all).toMatchObject({ found: 3, next: null, littleText: [] });
+      expect(all).toMatchObject({ copyAllowed: true, problem: null });
+      const some = await run("read-pdf", { file: "a b%.pdf", from: 2, to: 2 });
+      expect(some).toMatchObject({ found: 3, next: 3, pages: [{ page: 2 }] });
+      expect(JSON.stringify(some)).toContain("B\\n");
+      expect(JSON.stringify(some)).not.toContain("A\\n");
+      const { error } = await run("read-pdf", { file: "a b%.pdf", from: 4 });
+      expect(error?.reason).toContain("Wrong page range");
+      expect((await run("read-pdf", { file: "no.pdf" })).error?._tag).toBe(
+        "PdfFailed",
+      );
+    },
+  );
 
-  test.if(isThere)("a page with only a stamp can be a scan", () => {
+  test.if(isThere)("a page with only a stamp can be a scan", async () => {
     const pages = [long("A"), "", "- 17 -", "RECEIVED 12 MARCH, No. 2026-417"];
     const { run } = make({ "scan.pdf": { pages } });
-    expect(run("read-pdf", { file: "scan.pdf" })).toMatchObject({
+    expect(await run("read-pdf", { file: "scan.pdf" })).toMatchObject({
       littleText: [2, 3, 4],
     });
   });
 
-  test.if(isThere)("a title cannot change the number of pages", () => {
+  test.if(isThere)("a title cannot change the number of pages", async () => {
     const title = "Bill\nPages:           1\nEncrypted:       no";
     const { run } = make({ "bill.pdf": { ...ABC, title, noCopy: true } });
-    expect(run("read-pdf", { file: "bill.pdf" })).toMatchObject({
+    expect(await run("read-pdf", { file: "bill.pdf" })).toMatchObject({
       found: 3,
       copyAllowed: false,
       pages: [{ page: 1 }, { page: 2 }, { page: 3 }],
     });
   });
 
-  test.if(isThere)("opens a PDF with its password", () => {
+  test.if(isThere)("opens a PDF with its password", async () => {
     const locked = { ...ABC, password: PASSWORD, noCopy: true };
     const { folder, run } = make({ "locked.pdf": locked });
     const file = "locked.pdf";
-    expect(run("read-pdf", { file }).error?._tag).toBe("SecretMissing");
-    const wrong = run("read-pdf", { file }, "4321").error;
+    expect((await run("read-pdf", { file })).error?._tag).toBe("SecretMissing");
+    const wrong = (await run("read-pdf", { file }, "4321")).error;
     expect(wrong?.reason).toContain("invalid password");
     expect(wrong?.reason).not.toContain("4321");
-    expect(run("read-pdf", { file }, PASSWORD)).toMatchObject({
+    expect(await run("read-pdf", { file }, PASSWORD)).toMatchObject({
       found: 3,
       copyAllowed: false,
     });
-    const images = run("render-pdf", { file, folder: "new" }, PASSWORD);
+    const images = await run("render-pdf", { file, folder: "new" }, PASSWORD);
     expect(images).toMatchObject({ found: 3, next: null });
     const sources = [{ file, pages: "1" }];
     expect(
-      run("create-pdf", { file: "open.pdf", sources }, PASSWORD),
+      await run("create-pdf", { file: "open.pdf", sources }, PASSWORD),
     ).toMatchObject({ pages: 1 });
-    expect(run("read-pdf", { file: "open.pdf" })).toMatchObject({ found: 1 });
+    expect(await run("read-pdf", { file: "open.pdf" })).toMatchObject({
+      found: 1,
+    });
     expect(readdirSync(folder).toSorted()).toEqual([
       "locked.pdf",
       "new",
@@ -285,7 +291,7 @@ describe.each([
     ]);
   });
 
-  test.if(isThere)("makes images in a new folder", () => {
+  test.if(isThere)("makes images in a new folder", async () => {
     const pages = Array.from({ length: 12 }, (_, index) => `${index + 1}`);
     const { folder, run } = make({ "a.pdf": { pages } });
     const input = { file: "a.pdf", folder: "new", from: 2, maxPixels: 200 };
@@ -298,15 +304,21 @@ describe.each([
       ),
     }));
     const expected = { found: 12, next: 12, problem: null, images };
-    expect(run("render-pdf", input)).toEqual(expected);
+    expect(await run("render-pdf", input)).toEqual(expected);
     expect(images.every(({ path }) => existsSync(path))).toBe(true);
-    expect(run("render-pdf", input).error?.reason).toContain("there already");
-    const { error } = run("render-pdf", { ...input, folder: "b", from: 13 });
+    expect((await run("render-pdf", input)).error?.reason).toContain(
+      "there already",
+    );
+    const { error } = await run("render-pdf", {
+      ...input,
+      folder: "b",
+      from: 13,
+    });
     expect(error?.reason).toContain("Wrong page range");
     expect(readdirSync(folder).toSorted()).toEqual(["a.pdf", "new"]);
   });
 
-  test.if(isThere)("makes a new PDF, and replaces only if asked", () => {
+  test.if(isThere)("makes a new PDF, and replaces only if asked", async () => {
     const { folder, run } = make({ "a.pdf": ABC, "b.pdf": ABC });
     const input = {
       file: "new.pdf",
@@ -315,22 +327,24 @@ describe.each([
     };
     const path = join(folder, "new.pdf");
     const expected = { path, pages: 5, problem: null };
-    expect(run("create-pdf", input)).toEqual(expected);
-    const text = JSON.stringify(run("read-pdf", { file: "new.pdf" }));
+    expect(await run("create-pdf", input)).toEqual(expected);
+    const text = JSON.stringify(await run("read-pdf", { file: "new.pdf" }));
     expect(text).toMatch(/C\\n.*B\\n.*A\\n.*B\\n.*C\\n/u);
 
     const one = { ...input, sources: [{ file: "new.pdf", pages: "1" }] };
     const kept = readFileSync(path);
-    expect(run("create-pdf", one).error?.reason).toContain("there already");
+    expect((await run("create-pdf", one)).error?.reason).toContain(
+      "there already",
+    );
     // The page to turn is not there.
-    const bad = run("create-pdf", { ...one, replace: true });
+    const bad = await run("create-pdf", { ...one, replace: true });
     expect(bad.error?.reason).toContain("out of range");
     expect(readFileSync(path)).toEqual(kept);
     const good = { ...one, rotate: [], replace: true };
-    expect(run("create-pdf", good)).toMatchObject({ pages: 1 });
+    expect(await run("create-pdf", good)).toMatchObject({ pages: 1 });
     // Only the last step sees that this name is taken.
     symlinkSync("nowhere.pdf", join(folder, "link.pdf"));
-    const taken = run("create-pdf", {
+    const taken = await run("create-pdf", {
       ...good,
       file: "link.pdf",
       replace: false,
@@ -340,14 +354,19 @@ describe.each([
   });
 });
 
-test("the password is in no argument or env, and nobody asks for it without need", () => {
+test("the password is in no argument or env, and nobody asks for it without need", async () => {
   const { run } = imitated({
     "a.pdf": ABC,
     "locked.pdf": { ...ABC, password: PASSWORD },
   });
-  run("read-pdf", { file: "locked.pdf" }, PASSWORD);
+  const copies = () =>
+    readdirSync(tmpdir()).filter((name) => /^suco-pdf-(?!test)/u.test(name));
+  const before = copies();
+  await run("read-pdf", { file: "locked.pdf" }, PASSWORD);
+  // Its copy without a password is gone.
+  expect(copies()).toEqual(before);
   const envSecret = "env-only-secret-9999";
-  expect(run("read-pdf", { file: "a.pdf" }, envSecret)).toMatchObject({
+  expect(await run("read-pdf", { file: "a.pdf" }, envSecret)).toMatchObject({
     found: 3,
   });
   const calls = readFileSync(join(ROOT, "calls"), "utf8");
@@ -355,37 +374,39 @@ test("the password is in no argument or env, and nobody asks for it without need
   expect(calls).not.toContain(PASSWORD);
   expect(calls).not.toContain(envSecret);
   // Suco cannot read this one.
-  expect(run("read-pdf", { file: "a.pdf" }, "op://no/such")).toMatchObject({
+  expect(
+    await run("read-pdf", { file: "a.pdf" }, "op://no/such"),
+  ).toMatchObject({
     found: 3,
   });
 });
 
-test("keeps the lines of a table together, or reads by columns", () => {
+test("keeps the lines of a table together, or reads by columns", async () => {
   const { run } = imitated({ "a.pdf": ABC });
   const last = () =>
     readFileSync(join(ROOT, "calls"), "utf8").trim().split("\n").at(-1);
-  run("read-pdf", { file: "a.pdf" });
+  await run("read-pdf", { file: "a.pdf" });
   expect(last()).toContain('"-layout"');
-  run("read-pdf", { file: "a.pdf", columns: true });
+  await run("read-pdf", { file: "a.pdf", columns: true });
   expect(last()).not.toContain("-layout");
 });
 
-test("cuts a long text, and says so", () => {
+test("cuts a long text, and says so", async () => {
   const { run } = imitated({
     "a.pdf": { pages: ["a".repeat(20_000), "b".repeat(20_000), "c"] },
     "b.pdf": { pages: ["b".repeat(40_000), "c"] },
     "c.pdf": { pages: Array(30).fill("c") },
   });
-  const a = run("read-pdf", { file: "a.pdf" });
+  const a = await run("read-pdf", { file: "a.pdf" });
   expect(a).toMatchObject({ next: 2, pages: [{ page: 1, truncated: false }] });
-  expect(run("read-pdf", { file: "b.pdf" })).toMatchObject({
+  expect(await run("read-pdf", { file: "b.pdf" })).toMatchObject({
     next: 2,
     pages: [{ text: "b".repeat(32_000), truncated: true }],
   });
-  expect(run("read-pdf", { file: "c.pdf" })).toMatchObject({ next: 21 });
+  expect(await run("read-pdf", { file: "c.pdf" })).toMatchObject({ next: 21 });
 });
 
-test("says what is wrong with a damaged file, incomplete PNG or broken stream", () => {
+test("says what is wrong with a damaged file, incomplete PNG or broken stream", async () => {
   const says = "Syntax Error: Unknown operator";
   const checkSays = "ERROR: page 1: errors while decoding content stream";
   const { folder, run } = imitated({
@@ -396,31 +417,36 @@ test("says what is wrong with a damaged file, incomplete PNG or broken stream", 
     "e.pdf": { ...ABC, checkSays },
   });
   const sources = [{ file: "a.pdf" }];
-  expect(run("read-pdf", { file: "a.pdf" })).toMatchObject({ problem: says });
+  expect(await run("read-pdf", { file: "a.pdf" })).toMatchObject({
+    problem: says,
+  });
   // The copy without the password is not damaged any more.
-  const locked = run("read-pdf", { file: "c.pdf" }, PASSWORD);
+  const locked = await run("read-pdf", { file: "c.pdf" }, PASSWORD);
   expect(locked).toMatchObject({ found: 3, problem: says });
-  const images = run("render-pdf", { file: "a.pdf", folder: "a" });
+  const images = await run("render-pdf", { file: "a.pdf", folder: "a" });
   expect(images).toMatchObject({ problem: says });
-  expect(run("create-pdf", { file: "new.pdf", sources })).toMatchObject({
+  expect(await run("create-pdf", { file: "new.pdf", sources })).toMatchObject({
     pages: 3,
     problem: expect.stringContaining(says),
   });
   expect(
-    run("create-pdf", { file: "checked.pdf", sources: [{ file: "e.pdf" }] }),
+    await run("create-pdf", {
+      file: "checked.pdf",
+      sources: [{ file: "e.pdf" }],
+    }),
   ).toMatchObject({ pages: 3, problem: checkSays });
   expect(existsSync(join(folder, "checked.pdf"))).toBe(true);
   for (const input of [{ file: "b.pdf" }, { file: "b.pdf", folder: "b" }]) {
     const name = "folder" in input ? "render-pdf" : "read-pdf";
-    expect(run(name, input).error?.reason).toContain(says);
+    expect((await run(name, input)).error?.reason).toContain(says);
   }
-  const cut = run("render-pdf", { file: "d.pdf", folder: "cut" }).error;
+  const cut = (await run("render-pdf", { file: "d.pdf", folder: "cut" })).error;
   expect(cut?.reason).toContain("The image of page 2 is not complete");
   expect(existsSync(join(folder, "b"))).toBe(false);
   expect(existsSync(join(folder, "cut"))).toBe(false);
 });
 
-test("one time limit, and nothing stays", () => {
+test("one time limit, and nothing stays", async () => {
   const { folder, run } = imitated({
     "a.pdf": { ...ABC, hangs: "pdfinfo" },
     "b.pdf": { ...ABC, hangs: "pdftoppm" },
@@ -428,9 +454,9 @@ test("one time limit, and nothing stays", () => {
   });
   const limit = { timeoutSeconds: 1 };
   const answers = [
-    run("read-pdf", { file: "a.pdf", ...limit }),
-    run("render-pdf", { file: "b.pdf", folder: "new", ...limit }),
-    run("create-pdf", {
+    await run("read-pdf", { file: "a.pdf", ...limit }),
+    await run("render-pdf", { file: "b.pdf", folder: "new", ...limit }),
+    await run("create-pdf", {
       file: "d.pdf",
       sources: [{ file: "c.pdf" }],
       ...limit,
@@ -442,13 +468,13 @@ test("one time limit, and nothing stays", () => {
   expect(readdirSync(folder).toSorted()).toEqual(["a.pdf", "b.pdf", "c.pdf"]);
 });
 
-test("says which program is not there", () => {
+test("says which program is not there", async () => {
   const { run } = folderWith({ "a.pdf": ABC }, putJson, join(ROOT, "none"));
-  const { error } = run("read-pdf", { file: "a.pdf" });
+  const { error } = await run("read-pdf", { file: "a.pdf" });
   expect(error?.reason).toContain("poppler-utils");
 });
 
-test("follows link/.. as the OS does and keeps private file rights on replace", () => {
+test("follows link/.. as the OS does and keeps private file rights on replace", async () => {
   const { folder, run } = imitated({ "src.pdf": ABC });
   mkdirSync(join(folder, "real/sub"), { recursive: true });
   mkdirSync(join(folder, "other"), { recursive: true });
@@ -459,12 +485,12 @@ test("follows link/.. as the OS does and keeps private file rights on replace", 
   putJson(wrong, { pages: [long("WRONG")] });
   chmodSync(target, 0o600);
 
-  const read = run("read-pdf", { file: "other/link/../target.pdf" });
+  const read = await run("read-pdf", { file: "other/link/../target.pdf" });
   expect(JSON.stringify(read)).toContain("REAL");
   expect(JSON.stringify(read)).not.toContain("WRONG");
 
   const wrongBefore = readFileSync(wrong, "utf8");
-  const created = run("create-pdf", {
+  const created = await run("create-pdf", {
     file: "other/link/../target.pdf",
     sources: [{ file: "src.pdf", pages: "1" }],
     replace: true,
@@ -476,10 +502,10 @@ test("follows link/.. as the OS does and keeps private file rights on replace", 
   // The new file takes the place of a link, and is as private as what the link led to.
   symlinkSync(target, join(folder, "to-target.pdf"));
   const sources = [{ file: "src.pdf", pages: "1" }];
-  run("create-pdf", { file: "to-target.pdf", sources, replace: true });
+  await run("create-pdf", { file: "to-target.pdf", sources, replace: true });
   expect(statSync(join(folder, "to-target.pdf")).mode & 0o777).toBe(0o600);
 
-  const rendered = run("render-pdf", {
+  const rendered = await run("render-pdf", {
     file: "src.pdf",
     folder: "other/link/../imgs",
     from: 1,

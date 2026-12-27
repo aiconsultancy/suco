@@ -2,13 +2,9 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Option, Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 const TELEGRAM_TOKEN = "123456:SECRET-telegram-token";
 const DISCORD_SECRET = "discord-webhook-secret-value";
@@ -83,28 +79,14 @@ const run = async (
   ability: string,
   input: unknown,
   env: Readonly<Record<string, string>> = {},
+  suco = here,
 ) => {
-  const proc = Bun.spawn(
-    [process.execPath, MAIN, "run", ability, "--input", "-"],
-    {
-      cwd: folder,
-      env: {
-        PATH: process.env["PATH"] ?? "",
-        HOME: folder,
-        SUCO_DATA: "memory",
-        ...env,
-      },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
+  const { output, exitCode } = await runAbility(
+    ability,
+    input,
+    { folder, env },
+    suco,
   );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
   return { output, exitCode };
 };
 
@@ -119,21 +101,9 @@ const Show = Schema.Struct({
 const decodeShow = Schema.decodeUnknownSync(Schema.fromJsonString(Show));
 
 const show = async (ability: string) => {
-  const proc = Bun.spawn([process.execPath, MAIN, "show", ability], {
-    cwd: folder,
-    env: {
-      PATH: process.env["PATH"] ?? "",
-      HOME: folder,
-      SUCO_DATA: "memory",
-    },
-    stdout: "pipe",
-    stderr: "pipe",
+  const { stdout, stderr, exitCode } = await here(["show", ability], {
+    folder,
   });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
   expect({ exitCode, stderr }).toEqual({ exitCode: 0, stderr: "" });
   return decodeShow(stdout).input.properties;
 };
@@ -407,6 +377,7 @@ test("send-telegram-message sends plain text once and refusals send nothing", as
         OTEL_EXPORTER_OTLP_PROTOCOL: "http/json",
         OTEL_EXPORTER_OTLP_ENDPOINT: origin,
       },
+      asProgram,
     ),
   ).toEqual({ output: { messageId: 42, chatId: 12345 }, exitCode: 0 });
   const exported = traces.join("\n");
@@ -450,7 +421,12 @@ test("send-discord-message pings nobody, checks length, and hides the webhook", 
   const env = { DISCORD_WEBHOOK_URL: webhook, DISCORD_API_URL: origin };
 
   expect(
-    await run("send-discord-message", { content: "Hello @everyone" }, env),
+    await run(
+      "send-discord-message",
+      { content: "Hello @everyone" },
+      env,
+      asProgram,
+    ),
   ).toEqual({ output: { messageId: "555" }, exitCode: 0 });
   const sent = onlySeen("discord");
   expect(sent.body).toEqual({

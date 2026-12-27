@@ -2,18 +2,14 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
 const PurgeBody = Schema.Struct({
   files: Schema.String.pipe(Schema.Array, Schema.optionalKey),
 });
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 
 const TOKEN = "cf-token-secret-1234567890";
 const ZONE_EXAMPLE = "023e105f4ecef8ad9ca31a8372d0c353";
@@ -162,45 +158,12 @@ const resetState = () => {
   ];
 };
 
-const runAbility = (
-  name: string,
-  input: Readonly<Record<string, unknown>>,
-  extraEnv: Readonly<Record<string, string | undefined>> = {},
-) => {
-  const env: Record<string, string> = {
-    PATH: process.env["PATH"] ?? "",
-    HOME: home,
-    SUCO_DATA: "memory",
-    CLOUDFLARE_API_URL: apiUrl,
-    CLOUDFLARE_API_TOKEN: TOKEN,
-  };
-  for (const [key, value] of Object.entries(extraEnv)) {
-    if (value === undefined) {
-      delete env[key];
-    } else {
-      env[key] = value;
-    }
-  }
-  const proc = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", "-"],
-    {
-      cwd: home,
-      env,
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  return Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]).then(([stdout, stderr, exitCode]) => {
-    const raw = exitCode === 0 ? stdout : stderr;
-    const output: unknown = JSON.parse(raw);
-    return { exitCode, raw, output };
-  });
-};
+const around = (env: Readonly<Record<string, string | undefined>> = {}) => ({
+  folder: home,
+  env: { CLOUDFLARE_API_URL: apiUrl, CLOUDFLARE_API_TOKEN: TOKEN, ...env },
+  // It waits a second before it asks a busy service again.
+  speed: 20,
+});
 
 beforeAll(() => {
   home = mkdtempSync(join(tmpdir(), "suco-cloudflare-"));
@@ -444,7 +407,7 @@ const outputOf = async (
   ability: string,
   input: Readonly<Record<string, unknown>>,
   env?: Readonly<Record<string, string | undefined>>,
-) => (await runAbility(ability, input, env)).output;
+) => (await runAbility(ability, input, around(env))).output;
 const failedWith = (reason: string, more = {}) => ({
   error: {
     _tag: "RequestFailed",
@@ -459,7 +422,13 @@ const uncertainWith = (reason: string) => ({
 test("read-cloudflare-zones gives each zone, and says if there are more", async () => {
   resetState();
   const nameServers = ["bob.ns.cloudflare.com", "lola.ns.cloudflare.com"];
-  expect(await outputOf("read-cloudflare-zones", {})).toEqual({
+  const { output } = await runAbility(
+    "read-cloudflare-zones",
+    {},
+    around(),
+    asProgram,
+  );
+  expect(output).toEqual({
     zones: [
       { name: "example.com", status: "active", paused: false, nameServers },
       {
@@ -744,13 +713,13 @@ test("purge-cloudflare-cache asks only for addresses of the zone", async () => {
 
 test("an error has the words of Cloudflare, and never the token", async () => {
   resetState();
-  const read = () => runAbility("read-cloudflare-zones", {});
+  const read = () => runAbility("read-cloudflare-zones", {}, around());
   failMode = "echo-token";
-  const { raw, output } = await read();
+  const { text, output } = await read();
   expect(output).toMatchObject(
     failedWith("Unauthorized token Bearer <redacted>", { status: 403 }),
   );
-  expect(raw).not.toContain(TOKEN);
+  expect(text).not.toContain(TOKEN);
   failMode = "redirect";
   expect((await read()).output).toMatchObject(failedWith("", { status: 302 }));
   failMode = "ok-false";
