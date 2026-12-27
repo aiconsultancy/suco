@@ -223,6 +223,35 @@ address of the request out of errors and <a href="traces.html">traces</a>, becau
 </ul>
 <p><strong>The address of the server must not be an input.</strong> An agent can get an input from a text of a stranger, and your token
 would then go to a server of that stranger. Read the address from a setting, as <code>Config.String(&quot;SERVICE_URL&quot;)</code>.</p>
+<h2 id="hide-what-is-private-in-a-text">Hide what is private in a text<a class="anchor" href="#hide-what-is-private-in-a-text" aria-label="Link to this part">#</a></h2>
+<p><code>suco/hide</code> hides what gives access in a text of another program, such as a log:</p>
+<div class="code"><pre><code><span class="word">import</span> { hidePrivate, hideSecrets } <span class="word">from</span> <span class="text">&quot;suco/hide&quot;</span>;
+
+<span class="word">const</span> line = <span class="text">&quot;PGPASSWORD=hunter2: no such user ada@example.com&quot;</span>;
+hideSecrets(line); <span class="remark">// PGPASSWORD=&lt;hidden&gt;: no such user ada@example.com</span>
+hidePrivate(line); <span class="remark">// PGPASSWORD=&lt;hidden&gt;: no such user &lt;email&gt;</span>
+</code></pre></div>
+<ul>
+<li><strong><code>hideSecrets</code> is for what gives access:</strong> passwords, tokens, keys, cookies, headers for sign-in, and the values after the <code>?</code>
+in an address, if they are not a small number such as <code>page=2</code>.</li>
+<li><strong><code>hidePrivate</code> hides the same, and also email addresses, IP addresses and phone numbers.</strong></li>
+<li><strong>Hide first, and then cut the text.</strong> A part of a key does not look like a key.</li>
+<li>The reason of an error stays, such as &quot;invalid token: signature is invalid&quot;. So do the IDs of commits, containers, images and
+traces, and what is only about a secret, such as <code>secretName</code> and <code>PASSWORD_FILE</code>.</li>
+<li>What it finds can change with each version of Suco, so do not build on the exact result.</li>
+</ul>
+<p><strong>This is never complete, so print no secret in the first place.</strong> Suco finds a secret only by its form, or by a name before it,
+such as <code>password=</code>. It does not find:</p>
+<ul>
+<li>a password in a sentence, as in &quot;the password is hunter2&quot;, or after a short flag, as in <code>-p hunter2</code></li>
+<li>a password after a <code>:</code> or a flag that has no digit and no quotes, as in <code>password: hunter</code>, because it looks like a sentence too</li>
+<li>the second word of a password that has a space and no quotes</li>
+<li>a key that has a <code>/</code> or a <code>+</code> and no name before it, such as a secret key of AWS</li>
+<li>a key that has only hex digits and no name before it, because it looks like the ID of a commit</li>
+<li>a secret in Base64, or in another form that the program made of it</li>
+</ul>
+<p>Say in the description of your ability that a secret can still be there. For a secret that your ability declares, Suco knows the
+value, and <a href="secrets.html#what-suco-hides-and-what-it-does-not">hides it by itself</a>.</p>
 <h2 id="what-an-ability-can-import">What an ability can import<a class="anchor" href="#what-an-ability-can-import" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><code>effect</code>, <code>effect/encoding</code>, <code>effect/http</code> and <code>effect/process</code></li>
@@ -230,6 +259,7 @@ would then go to a server of that stranger. Read the address from a setting, as 
 <li><code>suco/commands</code>, which runs programs. <code>makeRun</code> returns what the program prints. <code>makeExecute</code> can also
 give it a stdin and a folder, and returns its exit code</li>
 <li><code>suco/http</code>, which <a href="#ask-a-web-service">asks a web service</a></li>
+<li><code>suco/hide</code>, which <a href="#hide-what-is-private-in-a-text">hides what is private in a text</a></li>
 <li>the modules of Node and Bun, such as <code>node:fs</code></li>
 <li>files in the same folder, other abilities, and <a href="share.html#share-code-between-abilities">shared helpers</a></li>
 </ul>
@@ -250,7 +280,7 @@ give it a stdin and a folder, and returns its exit code</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#choose-the-place">Choose the place</a></li><li><a href="#write-the-contract">Write the contract</a></li><li><a href="#write-the-behaviour">Write the behaviour</a></li><li><a href="#call-another-ability">Call another ability</a></li><li><a href="#ask-a-web-service">Ask a web service</a></li><li><a href="#what-an-ability-can-import">What an ability can import</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#choose-the-place">Choose the place</a></li><li><a href="#write-the-contract">Write the contract</a></li><li><a href="#write-the-behaviour">Write the behaviour</a></li><li><a href="#call-another-ability">Call another ability</a></li><li><a href="#ask-a-web-service">Ask a web service</a></li><li><a href="#hide-what-is-private-in-a-text">Hide what is private in a text</a></li><li><a href="#what-an-ability-can-import">What an ability can import</a></li></ul></nav>
     </div>
   </body>
 </html>
