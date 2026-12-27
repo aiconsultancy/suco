@@ -157,13 +157,15 @@ test("read-traces gives a tree, and its key to nobody else", () =>
 const hasBrowser = ["chromium", "google-chrome", "google-chrome-stable"].some(
   (name) => Bun.which(name) !== null,
 );
-const CHANGE = `document.body.innerText = 'It has "3" apples'`;
+const CHANGE = `document.body.innerText = 'It has "3" apples'; document.body.style.background = "green"`;
+// Nobody sees the text, because Chrome does not draw the edges of letters the same each time.
+const LOADING = '<title>Shop</title><body style="color: transparent">Loading';
 const PAGES: Readonly<Record<string, readonly [string, string]>> = {
   "/": [
     "text/html",
-    `<title>Shop</title><body>Loading<script>setTimeout(() => { ${CHANGE} }, 300)</script>`,
+    `${LOADING}<script>setTimeout(() => { ${CHANGE} }, 300)</script>`,
   ],
-  "/never": ["text/html", "<title>Shop</title><body>Loading"],
+  "/never": ["text/html", LOADING],
   "/picture": ["image/svg+xml", '<svg xmlns="http://www.w3.org/2000/svg"/>'],
 };
 
@@ -218,17 +220,25 @@ test.skipIf(!hasBrowser)(
             640, 480,
           ]);
           yield* capture("/never", "new/never.png");
-          expect((yield* read("new/never.png")).equals(png)).toBe(false);
+          const never = yield* read("new/never.png");
+          expect(never.equals(png)).toBe(false);
           yield* capture("/picture", "picture.png");
           expect((yield* read("picture.png")).length).toBeGreaterThan(0);
 
           // One process, such as the MCP server, takes many, also at the same time.
-          const names = ["1.png", "2.png", "3.png"];
-          yield* Effect.forEach(names, (name) => capture("/", name, ready), {
-            concurrency: "unbounded",
-          });
-          const copies = yield* Effect.forEach(names, read);
-          expect(copies.every((copy) => copy.equals(png))).toBe(true);
+          const all = [
+            { name: "1.png", page: "/", wait: ready, picture: png },
+            { name: "2.png", page: "/never", wait: {}, picture: never },
+            { name: "3.png", page: "/", wait: ready, picture: png },
+          ];
+          yield* Effect.forEach(
+            all,
+            ({ page, name, wait }) => capture(page, name, wait),
+            { concurrency: "unbounded" },
+          );
+          for (const { name, picture } of all) {
+            expect((yield* read(name)).equals(picture)).toBe(true);
+          }
 
           const again = yield* Effect.flip(capture("/never", "page.png"));
           expect(again._tag).toBe("FileExists");
