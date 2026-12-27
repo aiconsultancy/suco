@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GitHub · Suco</title>
+    <meta name="description" content="Ensure issues and wait for pull request checks." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html" aria-current="page">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="github">GitHub</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add github
+</code></pre></div>
+<p>Two abilities cover multi-step GitHub tasks with <code>gh</code>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ensure-github-issue</code></td><td>Finds an open issue by exact title (case insensitive), or creates it if none exists</td></tr>
+<tr><td><code>wait-for-github-checks</code></td><td>Polls pull request checks until they settle, a new commit arrives, or the time limit is reached</td></tr>
+</tbody>
+</table></div>
+<p>For simple reads such as listing pull requests or inspecting failed runs, call <code>gh</code> directly (<code>gh pr list</code>, <code>gh run view &lt;id&gt; --log-failed</code>).</p>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Install <a href="https://cli.github.com"><code>gh</code></a> and sign in with <code>gh auth login</code>. Both abilities always talk to <code>github.com</code> (<code>GH_HOST=github.com</code>), even inside a repository with another remote.</p>
+<h2 id="examples">Examples<a class="anchor" href="#examples" aria-label="Link to this part">#</a></h2>
+<p>Ensure an open issue exists without creating duplicates:</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-github-issue --input <span class="text">'{&quot;repository&quot;:&quot;aiconsultancy/suco&quot;,&quot;title&quot;:&quot;Disk is full&quot;,&quot;body&quot;:&quot;Observed on db-1&quot;}'</span>
+</code></pre></div>
+<p>Wait for pull request checks, requiring <code>Quality checks</code> to appear before passing:</p>
+<div class="code"><pre><code><span class="word">suco</span> run wait-for-github-checks --input <span class="text">'{&quot;repository&quot;:&quot;aiconsultancy/suco&quot;,&quot;number&quot;:82,&quot;expected&quot;:[&quot;Quality checks&quot;],&quot;timeoutSeconds&quot;:300}'</span>
+</code></pre></div>
+<h2 id="notes">Notes<a class="anchor" href="#notes" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><code>ensure-github-issue</code> lists the open issues and stops without writing if more than one has the title or if the repository has more than 1000. A closed issue does not count, and two calls at the same time can still create two issues.</li>
+<li>After <code>GithubFailed</code>, nothing has changed. After <code>GithubUncertain</code>, look on GitHub before you try again.</li>
+<li><code>wait-for-github-checks</code> waits briefly before returning <code>no checks</code> when <code>expected</code> is omitted, stops with <code>new commit</code> if the pull request head changes, names a check of a workflow as <code>workflow / name</code>, and lists only checks that did not pass (including <code>skipped</code>, <code>neutral</code>, <code>waiting</code>, or failed checks). A check that a rule of the repository needs, but that has not started, can be missing in the answer. Name the checks that you need in <code>expected</code>. Do not use <code>passed</code> alone to decide if you merge.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="git.html"><span>Previous</span>Git</a><a rel="next" href="github-pages.html"><span>Next</span>GitHub Pages</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/github.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#examples">Examples</a></li><li><a href="#notes">Notes</a></li></ul></nav>
+    </div>
+  </body>
+</html>
