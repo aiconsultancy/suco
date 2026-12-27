@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Git · Suco</title>
-    <meta name="description" content="Find uncommitted work and branches that are already merged." />
+    <meta name="description" content="Find uncommitted work and merged branches, and compare command output." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,11 +81,11 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add git
 </code></pre></div>
-<p>These abilities read Git repositories. They change no file, branch or setting, not the index, and
+<p>The first two abilities read Git repositories. They change no file, branch or setting, not the index, and
 they do not use the network. <code>merge-tree</code> writes some objects that nobody uses into the repository,
-which Git removes later. They clear the Git variables that a hook sets, so they always read the
+which Git removes later. All abilities here clear the Git variables that a hook sets, so they always use the
 folder that you name.
-Each <code>git</code> call has options that stop a repository from running a program through its settings.
+Each <code>git</code> call of these abilities has options that stop a repository from running a program through its settings.
 Filters of a repository can still run on a changed file, so use these abilities for folders with your
 own repositories.</p>
 <h2 id="find-what-would-be-lost">Find what would be lost<a class="anchor" href="#find-what-would-be-lost" aria-label="Link to this part">#</a></h2>
@@ -120,6 +120,49 @@ has are found, and <code>note</code> says so.</li>
 <li>A branch with only a whitespace change, a cherry-pick that was reverted, an empty commit, an orphan
 branch, and a branch that went on after its squash are not merged branches.</li>
 </ul>
+<h2 id="show-what-is-different-before-and-after">Show what is different, before and after<a class="anchor" href="#show-what-is-different-before-and-after" aria-label="Link to this part">#</a></h2>
+<p><code>compare-command-output</code> runs one command two times: at an older commit, and in the folder as it is now. It gives
+Markdown for a pull request, so that a reviewer sees the difference without running anything:</p>
+<div class="code"><pre><code><span class="word">suco</span> run compare-command-output --input <span class="text">'{&quot;base&quot;:&quot;origin/main&quot;,&quot;setup&quot;:[&quot;bun&quot;,&quot;install&quot;],&quot;command&quot;:[&quot;bun&quot;,&quot;run&quot;,&quot;report&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>- Before: 1f5131471aa8, exit code 0
+- After: 3fe2680895fd, exit code 0
+
+```diff
+# Before, first: bun install
+$ bun run report
+@@ -1 +1 @@
+-Total: 3
++Total: 4
+```
+</code></pre></div>
+<ul>
+<li><strong><code>base</code></strong> is a branch, a tag or a commit. &quot;Before&quot; is the commit where your work left it, as in a pull request. If it is
+not set, it is <code>main</code>. With <code>HEAD</code>, you see what your changes do that are not committed.</li>
+<li><strong><code>isSame: true</code></strong> says that the output and the exit code are the same, and the Markdown says so too. Then this is no evidence.</li>
+<li><strong>A command that fails is a result</strong>, and not an error. If a program or a folder was not there before, you see that.</li>
+<li><strong><code>ignore</code></strong> is a regular expression for what is different each time, such as <code>[0-9.]+ms</code>. Each hit becomes <code>…</code> on both
+sides, and the Markdown shows the pattern. Without it, a time in the output makes each comparison different.</li>
+<li>The Markdown shows at most 5000 characters. The whole output is compared. More than 10 million characters are an error.</li>
+</ul>
+<p><strong>The command runs two times, with your real settings, rights and variables</strong>, also in the copy. A command such as
+<code>git config --global</code> or <code>npm publish</code> does there what it always does. So take one that changes nothing.</p>
+<p><strong>Look at the Markdown before you publish it.</strong> An output can have secrets or private data, and all in a pull request of a public
+repository is public. The ability replaces only the two folders and your home folder.</p>
+<h3 id="what-the-older-copy-has">What the older copy has<a class="anchor" href="#what-the-older-copy-has" aria-label="Link to this part">#</a></h3>
+<p>Nothing changes in your repository: not the files, the index, the branches, the stash or the worktrees. The copy is in the
+temporary folder, and goes away also after an error or Ctrl-C. It copies the files of one commit, but no history, so it is
+fast for a large repository too.</p>
+<ul>
+<li>It has the whole history and the tags. If your repository has an <code>origin</code>, the copy has its address too, and your
+branches are there as <code>origin/…</code>.</li>
+<li><strong>It has no installed packages, no ignored files such as <code>.env</code>, and no submodules.</strong> <code>setup</code> runs first in the copy, for
+example <code>[&quot;bun&quot;,&quot;install&quot;]</code> or <code>[&quot;git&quot;,&quot;submodule&quot;,&quot;update&quot;,&quot;--init&quot;]</code>.</li>
+<li>The folder of now is as it is, with its ignored files. So build it again if the command uses what you built.</li>
+<li>Hooks of Git do not run when the copy is made. Files of Git LFS are there if you have the program and the old files.</li>
+<li>It does not work in a clone with <code>--filter</code> that does not have the old files, or if a shallow clone does not have the commit.</li>
+<li>It needs <code>sh</code>. Colours are taken out, and there is no terminal and no input.</li>
+</ul>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="docker.html"><span>Previous</span>Docker</a><a rel="next" href="github.html"><span>Next</span>GitHub</a></nav>
@@ -134,7 +177,7 @@ branch, and a branch that went on after its squash are not merged branches.</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-what-would-be-lost">Find what would be lost</a></li><li><a href="#find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#find-what-would-be-lost">Find what would be lost</a></li><li><a href="#find-branches-that-are-already-in-the-main-branch">Find branches that are already in the main branch</a></li><li><a href="#show-what-is-different-before-and-after">Show what is different, before and after</a></li><li><a class="deep" href="#what-the-older-copy-has">What the older copy has</a></li></ul></nav>
     </div>
   </body>
 </html>
