@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Atlassian · Suco</title>
-    <meta name="description" content="Find, read, create and update issues of Jira." />
+    <meta name="description" content="Work with issues of Jira, and find and read pages of Confluence." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add atlassian
 </code></pre></div>
-<p>Four abilities work with <a href="https://www.atlassian.com/software/jira">Jira Cloud</a>:</p>
+<p>Six abilities work with <a href="https://www.atlassian.com/software/jira">Jira Cloud</a> and Confluence Cloud:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -91,6 +91,8 @@
 <tr><td><code>read-jira-issue</code></td><td>Reads an issue with its description, links and newest comments</td></tr>
 <tr><td><code>ensure-jira-issue</code></td><td>Finds the open issue with a summary, or creates it if none exists</td></tr>
 <tr><td><code>update-jira-issue</code></td><td>Moves an issue to another status, adds a comment, or both</td></tr>
+<tr><td><code>find-confluence-pages</code></td><td>Finds pages with a CQL query</td></tr>
+<tr><td><code>read-confluence-page</code></td><td>Reads a page</td></tr>
 </tbody>
 </table></div>
 <h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
@@ -103,8 +105,9 @@ because the token goes there.</li>
 </ul>
 <p><strong>For a token with scopes, also set <code>ATLASSIAN_CLOUD_ID</code>.</strong> It works only at another address of Atlassian. You see the id at
 <code>https://example.atlassian.net/_edge/tenant_info</code>. The token needs the scopes <code>read:jira-user</code>, <code>read:jira-work</code> and, to change
-something, <code>write:jira-work</code>. A service account can have only such a token.</p>
-<p>Each call looks first if Jira knows the token. With a wrong one, Jira answers a search with an empty list and not with an error.</p>
+something, <code>write:jira-work</code>. For Confluence, it needs <code>read:confluence-user</code>, <code>search:confluence</code> and <code>read:page:confluence</code>. Such
+a token is only for one of the two. A service account can have no other.</p>
+<p>Each call looks first if the token is right. With a wrong one, Jira answers a search with an empty list and not with an error.</p>
 <h2 id="find-and-read-issues">Find and read issues<a class="anchor" href="#find-and-read-issues" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run find-jira-issues --input <span class="text">'{&quot;jql&quot;:&quot;project = ENG AND statusCategory != Done AND assignee = currentUser()&quot;}'</span>
 <span class="word">suco</span> run read-jira-issue --input <span class="text">'{&quot;key&quot;:&quot;ENG-42&quot;}'</span>
@@ -144,6 +147,18 @@ send the same call again: look at the issue first, and then give only what is mi
 between <code>```</code> is an error.</li>
 <li>In a service project, the customer can read the comment. <code>[~accountid:…]</code> tells that person.</li>
 </ul>
+<h2 id="find-and-read-pages-of-confluence">Find and read pages of Confluence<a class="anchor" href="#find-and-read-pages-of-confluence" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-confluence-pages --input <span class="text">'{&quot;cql&quot;:&quot;type = page AND space = OPS AND text ~ \&quot;backup\&quot;&quot;}'</span>
+<span class="word">suco</span> run read-confluence-page --input <span class="text">'{&quot;id&quot;:&quot;33653083&quot;}'</span>
+</code></pre></div>
+<ul>
+<li>Without <code>type = page</code>, you also get blog posts, attachments and spaces.</li>
+<li><strong>The text of a page is what Confluence stores</strong>, which is XHTML. So nothing is left out, but a macro is there only with its name
+and its settings. What it shows, such as a list of issues, is on the page itself.</li>
+<li>A text has at most 30000 characters. If there is more, give <code>next</code> as <code>from</code> to read on. A part can end inside of a tag.</li>
+<li>A page in the trash is there too, with the <code>status</code> <code>trashed</code>.</li>
+</ul>
+<h2 id="after-an-error">After an error<a class="anchor" href="#after-an-error" aria-label="Link to this part">#</a></h2>
 <p>After <code>RequestFailed</code> and <code>JiraConflict</code>, nothing has changed. After <code>RequestUncertain</code>, look at Jira before you try again.</p>
 </article>
         <footer>
@@ -159,7 +174,7 @@ between <code>```</code> is an error.</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-and-read-issues">Find and read issues</a></li><li><a href="#create-an-issue-only-one-time">Create an issue only one time</a></li><li><a href="#change-the-status-or-add-a-comment">Change the status, or add a comment</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-and-read-issues">Find and read issues</a></li><li><a href="#create-an-issue-only-one-time">Create an issue only one time</a></li><li><a href="#change-the-status-or-add-a-comment">Change the status, or add a comment</a></li><li><a href="#find-and-read-pages-of-confluence">Find and read pages of Confluence</a></li><li><a href="#after-an-error">After an error</a></li></ul></nav>
     </div>
   </body>
 </html>
