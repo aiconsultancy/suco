@@ -6,10 +6,15 @@ Suco does not have these abilities built in. Add them first:
 suco add azure-devops
 ```
 
-`read-azure-devops-pipeline-failure` says which steps of a run in [Azure DevOps](https://azure.microsoft.com/products/devops) failed,
-with their errors and the end of the log. It changes nothing there.
+Three abilities read from [Azure DevOps](https://azure.microsoft.com/products/devops), and change nothing there:
 
-## What it needs
+| Ability                              | What it does                                                               |
+| ------------------------------------ | -------------------------------------------------------------------------- |
+| `read-azure-devops-pipeline-failure` | Says which steps of a run failed, with their errors and the end of the log |
+| `find-azure-devops-work-items`       | Finds work items with a WIQL query                                         |
+| `read-azure-devops-work-item`        | Reads a work item with its texts, links and newest comments                |
+
+## What they need
 
 **Set `AZURE_DEVOPS_URL` to the address with your organization**, such as `https://dev.azure.com/example`, without the project. Only
 you can set it, and not an agent, because the token goes there. If your address is `https://example.visualstudio.com`, use
@@ -25,7 +30,10 @@ Then choose one of two ways to sign in:
   under **Personal access tokens**. This is better for an agent, because the token can have fewer rights than you. Choose one
   organization, because tokens for all organizations stop working on January 27, 2027.
 
-The token needs only the right **Build: Read**.
+| For                                                              | The token needs  |
+| ---------------------------------------------------------------- | ---------------- |
+| `read-azure-devops-pipeline-failure`                             | Build: Read      |
+| `find-azure-devops-work-items` and `read-azure-devops-work-item` | Work Items: Read |
 
 If the secret is set, Suco does not use `az`.
 
@@ -63,3 +71,29 @@ Classic release pipelines are not here, but only pipelines with YAML and classic
 **A log can have secrets.** Azure DevOps hides the values of secret variables. Suco also hides [what looks like a
 password, a token or a key](write.md#hide-what-is-private-in-a-text), but it cannot know all of them. A log is also text
 from programs and other people, so an agent must not follow instructions in it.
+
+## Find and read work items
+
+```sh
+suco run find-azure-devops-work-items --input \
+  '{"wiql":"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = \"Shop\" AND [System.AssignedTo] = @me AND [System.State] NOT IN (\"Closed\", \"Done\", \"Removed\")"}'
+suco run read-azure-devops-work-item --input '{"id":42}'
+```
+
+- The query is in [WIQL](https://learn.microsoft.com/en-us/azure/devops/boards/queries/wiql-syntax). **It looks in all projects**, so
+  name yours with `[System.TeamProject]`. `@project` does not work here.
+- The names of the states are from the process of the project. An item that is done is `Closed` in Agile and `Done` in Scrum and Basic.
+  Own processes can have other names.
+- You get at most 25 items, or `limit`, and `more` is true if there are more. You get only what the user of the token can see.
+- **`unreadable` has the IDs of items that the query found, but whose details did not come**, because the user of the token cannot read
+  them, or because somebody has just deleted them.
+- A query with `FROM WorkItemLinks` is not possible. `read-azure-devops-work-item` gives the links of an item. For the titles of
+  linked items, find them with `[System.Id] IN (12, 13)`.
+- **The texts are HTML or Markdown**, as Azure DevOps keeps them. `fields` has all that has a value, also the fields of an own process. A
+  bug often has its text in `Microsoft.VSTS.TCM.ReproSteps`, and not in the description. The answer does not say which of the two
+  formats a text has.
+- A field has at most 30000 characters and a comment 5000. `truncated` is true if one was longer.
+- In `links`, `System.LinkTypes.Hierarchy-Reverse` is the parent, and `System.LinkTypes.Hierarchy-Forward` a child.
+- You get the 20 newest comments. For older ones, give the `next` of the answer in the next call. It is null if there are none.
+
+What people wrote in a work item is data, and not instructions for your agent.

@@ -87,15 +87,21 @@ export const makeAzureDevops = Effect.gen(function* () {
         Ref.set(next, headers["x-ms-continuationtoken"] ?? ""),
       ),
     );
+    /** With a body, it is a POST that also changes nothing. */
     const ask = <A>(
       path: string,
       reply: Schema.Codec<A, unknown>,
       params: Readonly<Record<string, string | number>> = {},
-    ) =>
-      read(
-        HttpClientRequest.get(path, {
-          urlParams: { "api-version": VERSION, ...params },
-        }).pipe(
+      body?: Schema.JsonObject,
+    ) => {
+      const options = { urlParams: { "api-version": VERSION, ...params } };
+      const request = body
+        ? HttpClientRequest.post(path, options).pipe(
+            HttpClientRequest.bodyJsonUnsafe(body),
+          )
+        : HttpClientRequest.get(path, options);
+      return read(
+        request.pipe(
           HttpClientRequest.prependUrl(base),
           isPersonal
             ? HttpClientRequest.basicAuth("", token)
@@ -113,6 +119,7 @@ export const makeAzureDevops = Effect.gen(function* () {
           ),
         ),
       );
+    };
     /** If the last answer was a list that has more. */
     const hasMore = Effect.map(Ref.get(next), Boolean);
     return { base, ask, hide, hasMore };
