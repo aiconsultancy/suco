@@ -137,8 +137,13 @@ somebody else committed them.</p>
 can write any address in a commit, and a copy of their code in a new folder has no commit.</p>
 <p>On a build server, where <code>CI</code> is set and no agent runs the command, Suco does not ask.</p>
 <h2 id="names">Names<a class="anchor" href="#names" aria-label="Link to this part">#</a></h2>
-<p>An ability of a project cannot replace an ability of Suco, or one of yours. If your home folder is itself the
-project, its abilities are yours, and Suco runs them without this step.</p>
+<p>An ability of a project cannot replace an ability of Suco, or one of yours. If the project has another one with
+the same name, you and your agent get yours. Only the abilities of the project that use the other one get it, and
+only if you trust it. <code>suco show</code> and the history name it <code>say-hello (of this project)</code>. An agent does not see it, but
+with this whole name in quotes, you can look at it, run it, and show or clear <a href="state.html">what it keeps</a>.</p>
+<p>State and kept results go by the name. So if you add an ability with the name of one that ran in the project before,
+yours continues with what that one kept, and that one starts again. <code>suco state say-hello --clear</code> forgets it.</p>
+<p>If your home folder is itself the project, its abilities are yours, and Suco runs them without this step.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="examples.html"><span>Previous</span>Examples</a><a rel="next" href="add.html"><span>Next</span>Add abilities</a></nav>
