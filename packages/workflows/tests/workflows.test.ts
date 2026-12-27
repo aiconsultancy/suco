@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
 import {
+  Cause,
+  Clock,
   ConfigProvider,
+  Deferred,
   Effect,
+  Exit,
+  Fiber,
   Layer,
   Option,
   Redacted,
@@ -9,6 +14,7 @@ import {
   Schema,
   Tracer,
 } from "effect";
+import { TestClock } from "effect/testing";
 import {
   Ability,
   type AbilityImplementation,
@@ -228,6 +234,199 @@ input:
 steps: ${steps}
 output: ${output}
 `;
+
+const waiting = (until: string, caught = "") => `
+description: Test.
+steps:
+  - id: site
+    run: probe
+    until: ${until}
+    ${caught}
+  - { id: next, run: probe, with: { next: true } }
+output: { answer: { $from: site } }
+`;
+
+class Probe extends Ability("probe", {
+  description: "Check if the site is up.",
+  effect: "reads",
+  input: { next: Schema.optionalKey(Schema.Boolean) },
+  output: { ok: Schema.Boolean, note: Schema.String },
+  errors: [Unavailable, SecretMissing],
+  secrets: { PROBE_TOKEN: "the token for the site" },
+}) {}
+
+test.each([
+  ["first answer fits", 0, [0], "0"],
+  ["third answer fits", 10, [0, 5000, 10000], "10000"],
+  ["error ends the workflow", 2, [0, 2000], null],
+  ["caught error counts as an answer", 2, [0, 2000], "no route"],
+  ["no answer fits", 5, [0, 2000, 4000], null],
+])("until: %s", (_name, at, calls, note) =>
+  Effect.gen(function* () {
+    const tried: Array<number> = [];
+    const later = yield* Ref.make(false);
+    const probe = Probe.implement(
+      Effect.succeed(
+        Effect.fnUntraced(function* ({ next }, { secrets }) {
+          if (next) {
+            yield* Ref.set(later, true);
+            return { ok: true, note: "next" };
+          }
+          const time = yield* Clock.currentTimeMillis;
+          tried.push(time);
+          if (at === 2 && time === 2000) {
+            return yield* Unavailable.make({ reason: "no route" });
+          }
+          const note =
+            at === 5
+              ? `${time} ${Redacted.value(yield* secrets.PROBE_TOKEN)} ${"x".repeat(2200)}`
+              : String(time);
+          return { ok: time === at * 1000, note };
+        }),
+      ),
+    );
+    const file = waiting(
+      `{ matches: { ok: true }, seconds: ${at === 5 ? 5 : 15}${at === 10 ? "" : ", every: 2"} }`,
+      note === "no route"
+        ? "catch: { Unavailable: { output: { ok: true, note: { $from: error.reason } } } }"
+        : "",
+    );
+    const fiber = yield* run(file, {}, [probe]).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { PROBE_TOKEN: 'fake"token' } }),
+        ),
+      ),
+      Effect.forkChild,
+    );
+    if (at === 5) {
+      yield* TestClock.adjust("4 seconds");
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      yield* TestClock.adjust("1 second");
+    } else if (at > 0) {
+      yield* TestClock.adjust(`${at} seconds`);
+    }
+    const result = yield* Fiber.join(fiber);
+    expect(tried).toEqual([...calls]);
+    expect(yield* Ref.get(later)).toBe(note !== null);
+    if (at === 5) {
+      expect(result).toEqual({
+        _tag: "StepRefused",
+        step: "site",
+        reason: `After 5 seconds, probe still says ${'{"ok":false,"note":"4000 <redacted> '.padEnd(2000, "x")}`,
+      });
+    } else {
+      expect(result).toEqual(
+        note !== null
+          ? { answer: { ok: true, note } }
+          : { _tag: "Unavailable", reason: "no route" },
+      );
+    }
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise),
+);
+
+test("until: if the time is up, the last error of the ability is there, also if the step catches it", () =>
+  Effect.gen(function* () {
+    const probe = Probe.implement(
+      Effect.succeed(() => Unavailable.make({ reason: "connection refused" })),
+    );
+    const fiber = yield* run(
+      waiting(
+        "{ matches: { ok: true }, seconds: 7 }",
+        "catch: { Unavailable: { output: { ok: false, note: wait } } }",
+      ),
+      {},
+      [probe],
+    ).pipe(Effect.forkChild);
+    yield* TestClock.adjust("7 seconds");
+    expect(yield* Fiber.join(fiber)).toEqual({
+      _tag: "StepRefused",
+      step: "site",
+      reason:
+        'After 7 seconds, probe still says {"_tag":"Unavailable","reason":"connection refused"}',
+    });
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
+
+test.each(["times out", "is interrupted"])(
+  "until: a call that hangs %s",
+  (action) =>
+    Effect.gen(function* () {
+      const started = yield* Deferred.make<void>();
+      const stopped = yield* Deferred.make<void>();
+      const probe = Probe.implement(
+        Effect.succeed(() =>
+          Deferred.succeed(started, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.onInterrupt(() => Deferred.succeed(stopped, undefined)),
+          ),
+        ),
+      );
+      const fiber = yield* run(
+        waiting("{ matches: { ok: true }, seconds: 2 }"),
+        {},
+        [probe],
+      ).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+      if (action === "times out") {
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* Fiber.join(fiber)).toEqual({
+          _tag: "StepRefused",
+          step: "site",
+          reason: "After 2 seconds, probe gave no answer",
+        });
+      } else {
+        yield* Fiber.interrupt(fiber);
+        const exit = yield* Fiber.await(fiber);
+        expect(
+          Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause),
+        ).toBe(true);
+      }
+      expect(yield* Deferred.isDone(stopped)).toBe(true);
+    }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise),
+);
+
+test.each([
+  [
+    "run: report, with: { team: ENG, title: Test }, until: { matches: {}, seconds: 2 }",
+    "only repeat an ability that reads",
+  ],
+  [
+    "run: ping, with: { host: shop }, until: { matches: { up: 5 }, seconds: 2 }",
+    'until.matches: "up"',
+  ],
+  [
+    "run: ping, with: { host: shop }, until: { matches: {}, seconds: 2 }, catch: { Unavailable: { steps: [], output: {} } }",
+    "catch can only have an output",
+  ],
+  [
+    "run: ping, with: { host: shop }, until: { matches: {}, seconds: 5, every: 10 }",
+    "until.every: every is longer than seconds",
+  ],
+  [
+    "run: ping, with: { host: shop }, until: { matches: {}, seconds: 2 }, catch: { Unavailable: {} }",
+    "catch can only have an output",
+  ],
+])("until rejects %s", (step, problem) =>
+  Effect.gen(function* () {
+    const error = yield* Effect.flip(made(flowOf(`[{ id: a, ${step} }]`)));
+    expect(error.problems.join("\n")).toContain(problem);
+  }).pipe(Effect.runPromise),
+);
+
+test.each([
+  ["matches: {}", "seconds: this is missing"],
+  ["matches: {}, seconds: 3601", "seconds:"],
+  ["matches: {}, seconds: 0", "seconds:"],
+  ["matches: {}, seconds: 1, every: 601", "every:"],
+  ["matches: {}, seconds: 1, every: 0", "every:"],
+])("until rejects these seconds: %s", (until, problem) =>
+  Effect.gen(function* () {
+    const file = waiting(`{ ${until} }`);
+    const error = yield* Effect.flip(readWorkflow(file, "yaml"));
+    expect(error.problems.join("\n")).toContain(`until.${problem}`);
+  }).pipe(Effect.runPromise),
+);
+
 const PING = "{ id: ping, run: ping, with: { host: { $from: input.host } } }";
 const matching = (matches: string, of = "ping") =>
   `[${PING}, { id: m, match: { $from: ${of} }, cases: [{ matches: ${matches}, output: yes }], else: { output: no } }]`;

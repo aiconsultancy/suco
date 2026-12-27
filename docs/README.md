@@ -39,6 +39,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [DigitalOcean](digitalocean.md): List, create and delete droplets.
+- [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
 - [Git](git.md): Find uncommitted work and branches that are already merged.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
@@ -48,7 +49,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
-- [SSH](ssh.md): Run a script on one or more servers.
+- [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
 - [Tailscale](tailscale.md): List devices, check a connection and read settings.
 
