@@ -25,6 +25,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "messages",
   "network",
   "nix",
+  "notion",
   "pdf",
   "prometheus",
   "proxmox",
