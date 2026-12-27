@@ -23,7 +23,7 @@ const TOTALS =
 const MERGED = "Only the first cell of merged rows has the value";
 const WIDER = `Suco reads only the first ${MOST_COLUMNS} columns. Rows with more`;
 
-const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
 /** 28 is AB. */
 const lettersOf = (column: number): string =>
   column === 0
@@ -226,9 +226,16 @@ export const makeLoad = Effect.gen(function* () {
     );
     // Nobody needs this file after a crash.
     db.run("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; BEGIN");
-    /** Many files have a `Sheet1`, so with more than one file, the name of the file comes first. */
+    /**
+     * Many files have a `Sheet1`, so with more than one file, the name of the file comes first. If two have
+     * the same name in other folders, it is the path that the caller gave.
+     */
     const nameOf = (file: string, sheet: string) => {
-      const { name } = paths.parse(file);
+      const plain = (path: string) => paths.parse(path).name.toLowerCase();
+      const hasTwin = sources.some(
+        (other) => other.file !== file && plain(other.file) === plain(file),
+      );
+      const name = hasTwin ? file : paths.parse(file).name;
       return sources.length === 1 ? sheet : `${name} ${sheet}`;
     };
     const tables = yield* Effect.forEach(sources, (source, at) =>
@@ -257,6 +264,6 @@ export const makeLoad = Effect.gen(function* () {
       ),
     );
     db.run("COMMIT");
-    return { tables: tables.flat() };
+    return { path, tables: tables.flat() };
   });
 });

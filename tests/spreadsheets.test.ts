@@ -42,6 +42,13 @@ const run = async (
 };
 const read = (file: string, more = {}) =>
   run("read-spreadsheet", { files: [{ file, ...more }] });
+const ask = (sql: string, ...files: ReadonlyArray<string | object>) =>
+  run("query-spreadsheet", {
+    sql,
+    files: files.map((file) => (typeof file === "string" ? { file } : file)),
+  });
+const rows = (...some: ReadonlyArray<ReadonlyArray<unknown>>): unknown =>
+  expect.objectContaining({ rows: some });
 const failure = (reason: string) => ({
   error: { _tag: "SpreadsheetFailed", reason: expect.stringContaining(reason) },
 });
@@ -115,6 +122,23 @@ const number = (value: number | string, format = 0) =>
   `<c s="${format}"><v>${value}</v></c>`;
 /** The cells have no place, so each comes after the last one. */
 const row = (...cells: ReadonlyArray<string>) => `<row>${cells.join("")}</row>`;
+
+/** A workbook with one sheet that has these cells. */
+const table = (file: string, ...all: Array<Array<string | number>>) =>
+  workbook(file, [
+    {
+      name: file.replace(".xlsx", ""),
+      rows: all
+        .map((cells) =>
+          row(
+            ...cells.map((value) =>
+              typeof value === "number" ? number(value) : text(value),
+            ),
+          ),
+        )
+        .join(""),
+    },
+  ]);
 
 type Expected = readonly [cell: string, value: unknown, kind: string];
 /** Each cell is in a column of its own. */
@@ -461,6 +485,20 @@ test("many files can have the same sheet", async () => {
   ).toMatchObject(failure('table "may Sheet1" already exists'));
 });
 
+test("two files with the same name have their paths in the names of the tables", async () => {
+  mkdirSync(join(home, "old"), { recursive: true });
+  const sheet = (paidThen: number) => [
+    { name: "Orders", rows: row(text("Paid")) + row(number(paidThen)) },
+  ];
+  await workbook("same.xlsx", sheet(5));
+  await workbook("old/Same.xlsx", sheet(7));
+  const sql =
+    'SELECT a.Paid, b.Paid FROM "same.xlsx Orders" a, "old/Same.xlsx Orders" b';
+  expect(await ask(sql, "same.xlsx", "old/Same.xlsx")).toMatchObject({
+    rows: [[5, 7]],
+  });
+});
+
 test("another file says what to do", async () => {
   const ole = Buffer.from("d0cf11e0a1b11ae1", "hex");
   expect(await read(put("old.xls", ole))).toMatchObject(
@@ -482,10 +520,246 @@ test("another file says what to do", async () => {
   expect(await read(put("cut.xlsx", cut))).toMatchObject(failure("cut.xlsx: "));
 });
 
-test("as a program, it ends", async () => {
-  const file = await workbook("a.xlsx", [{ name: "A", rows: row(text("x")) }]);
-  const input = { files: [{ file }] };
+const paid = () =>
+  table(
+    "paid.xlsx",
+    ["Customer", "Paid", "Date"],
+    ["Acme", 1234.5, "2026-10-01"],
+    ["Zeta", 5, "2026-10-31 23:59:00"],
+    ["Acme", 0.25, "2026-10-15"],
+    ["Acme", 1000, "2026-11-01"],
+    ["", 2, "2026-10-02"],
+  );
+
+test("a question gets its answer from all rows", async () => {
+  const file = await paid();
   expect(
-    await run("read-spreadsheet", input, { suco: asProgram }),
-  ).toMatchObject({ tables: [{ table: "A" }] });
+    await ask(
+      `SELECT Customer, SUM(Paid) AS paid FROM paid WHERE "Date" >= '2026-10-01' AND "Date" < '2026-11-01' GROUP BY 1 ORDER BY 1; `,
+      file,
+    ),
+  ).toEqual({
+    columns: ["Customer", "paid"],
+    rows: [
+      [null, 2],
+      ["Acme", 1234.75],
+      ["Zeta", 5],
+    ],
+    more: false,
+    tables: [{ table: "paid", file, header: 1, rows: 5, notes: [] }],
+  });
+  expect(
+    await ask(
+      "WITH a AS (SELECT * FROM paid) SELECT _row, Paid / 2, AVG(Paid) OVER (ORDER BY _row ROWS 1 PRECEDING), 0.1 + 0.2 FROM a WHERE _row > 2 AND _row < 5 -- end",
+      file,
+    ),
+  ).toEqual(rows([3, 2.5, 5, 0.3], [4, 0.125, 2.625, 0.3]));
+  expect(
+    await ask(
+      "SELECT SUM(Paid) / 2, SUM(iif(Paid > 5, 1, 0)) / COUNT(*), SUM(DISTINCT 2), 9007199254740993, 9e999 FROM paid WHERE _row IN (3, 5) ",
+      file,
+    ),
+  ).toEqual(rows([502.5, 0.5, 2, "9007199254740993", "Infinity"]));
+});
+
+test("a sum over a text is an error, and no wrong number", async () => {
+  const file = await table(
+    "mixed.xlsx",
+    ["Who", "Paid", "At"],
+    ["A", 5, "08:30"],
+    ["B", "n/a", "09:00"],
+    ["C", 7, "10:00"],
+  );
+  const notes = ["Paid is mostly number. Cells with text: 1, first B3 n/a"];
+  for (const sum of [
+    "SUM(Paid)",
+    "AVG(paid)",
+    "total(Paid)",
+    "SUM(Paid) OVER ()",
+    "SUM(DISTINCT Paid)",
+    "SUM(At)",
+  ]) {
+    expect(await ask(`SELECT ${sum} FROM mixed`, file)).toMatchObject(
+      failure("This adds up the text"),
+    );
+  }
+  expect(
+    await ask(
+      "SELECT SUM(Paid) FILTER (WHERE typeof(Paid) <> 'text'), COUNT(*) FROM mixed",
+      file,
+    ),
+  ).toMatchObject({ rows: [[12, 3]], tables: [{ notes }] });
+});
+
+test("a text cannot hide from a sum behind a filter, a bracket or another sum", async () => {
+  const file = await table(
+    "hidden.xlsx",
+    ["Who", "Paid"],
+    ["A", 5],
+    ["B", "1.234,56"],
+    ["B", 100],
+    ["C", 7],
+  );
+  for (const sql of [
+    "SELECT Who, SUM(Paid) FROM hidden WHERE Who IN (SELECT Who FROM hidden GROUP BY Who HAVING AVG(iif(typeof(Paid) = 'text', NULL, Paid)) > 60) GROUP BY 1",
+    "SELECT Who, SUM(/* ) */ iif(Who <> ')', (Paid), 0)) FROM hidden GROUP BY 1",
+    "WITH total(who, paid) AS (SELECT Who, SUM (Paid) FROM hidden GROUP BY 1) SELECT * FROM total",
+    'SELECT "sum"(Paid) FROM hidden',
+    "SELECT [Sum] (Paid) FROM hidden",
+    "SELECT SUM /* it's ( */ -- and (\n (/* all */ DISTINCT Paid) FROM hidden",
+    "SELECT SUM(a) FROM (SELECT AVG(Paid) AS a FROM hidden GROUP BY Who)",
+    "SELECT Who AS total -- (it's net)\n, SUM(Paid) FROM hidden WHERE Who = 'B'",
+    "SELECT Who AS total /* (it's net) */, SUM(Paid) FROM hidden WHERE Who = 'B'",
+  ]) {
+    expect(await ask(sql, file)).toMatchObject(
+      failure('This adds up the text "1.234,56"'),
+    );
+  }
+  // A second statement is an error, also between two comments.
+  expect(await ask("SELECT 1; /* a */ SELECT 2 /* b */", file)).toMatchObject(
+    failure("syntax error"),
+  );
+  // It ends, although these dashes could be many comments.
+  expect(
+    await ask(`SELECT Who AS total ${"-".repeat(200)}\n FROM hidden`, file),
+  ).toMatchObject({ columns: ["total"] });
+  const good = "iif(typeof(Paid) = 'text', NULL, Paid)";
+  expect(
+    await ask(
+      `WITH total(who, paid) AS (SELECT Who, SUM(${good}) FROM hidden GROUP BY 1)
+       SELECT who, SUM(paid) OVER (ORDER BY who) FROM total; -- all; until now
+       /* the end */ `,
+      file,
+    ),
+  ).toMatchObject({
+    columns: ["who", "SUM(paid) OVER (ORDER BY who)"],
+    rows: [
+      ["A", 5],
+      ["B", 105],
+      ["C", 112],
+    ],
+  });
+});
+
+test("a sum has at most 15 digits, as in Excel", async () => {
+  const file = await table(
+    "large.xlsx",
+    ["Paid"],
+    ...Array.from({ length: 11 }, () => [999_999_999_999_999]),
+  );
+  expect(await ask("SELECT SUM(Paid) FROM large", file)).toMatchObject({
+    rows: [[11_000_000_000_000_000]],
+  });
+});
+
+test("a wrong name is an error, also in quotes", async () => {
+  const file = await table(
+    "names.xlsx",
+    ["Paid", 'The "big" `day`', "Total (EUR)"],
+    [5, "2026-10-01", 7],
+  );
+  const sum = (where: string) =>
+    ask(`SELECT SUM("Paid") FROM "names" WHERE ${where}`, file);
+  expect(await sum(`/* it's */ "Day" >= '2026-10-01'`)).toMatchObject(
+    failure("no such column: Day"),
+  );
+  expect(await sum(`-- it's\n "Day" >= '2026-10-01'`)).toMatchObject(
+    failure("no such column: Day"),
+  );
+  // This is a name, and no sum.
+  expect(
+    await ask('SELECT "Total (EUR)", SUM("Total (EUR)") FROM names', file),
+  ).toMatchObject({ rows: [[7, 7]] });
+  // A text and a comment can have quotes too.
+  expect(
+    await sum(`"The ""big"" \`day\`" > '"' /* "no" */ AND '''"no"' <> [Paid]`),
+    // The column has its name as the caller wrote it.
+  ).toMatchObject({ columns: ['SUM("Paid")'], rows: [[5]] });
+});
+
+test("a query can only read, and only these tables", async () => {
+  const file = await paid();
+  const other = join(home, "other.db");
+  for (const [sql, reason] of [
+    [`ATTACH '${other}' AS x`, "syntax error"],
+    ["DELETE FROM paid", "syntax error"],
+    ["SELECT 1; DELETE FROM paid", "syntax error"],
+    ["PRAGMA table_info(paid)", "syntax error"],
+    ["SELECT load_extension('x')", "not authorized"],
+    [
+      "SELECT * FROM gone",
+      'no such table: gone. The tables are "paid" ("Customer", "Paid", "Date")',
+    ],
+  ] as const) {
+    expect(await ask(sql, file)).toMatchObject(failure(reason));
+  }
+  // SQLite takes only the first statement.
+  expect(await ask(`SELECT 1) ; ATTACH '${other}' AS x; --`, file)).toEqual(
+    rows([1]),
+  );
+  expect(readdirSync(home)).not.toContain("other.db");
+});
+
+test("the answer has only the tables that the query names, also over many files", async () => {
+  const sheets = (paidThen: number) => [
+    {
+      name: "All &quot;2&quot;",
+      rows: row(text("Paid")) + row(number(paidThen)),
+    },
+    { name: "Other", rows: row(text("x")) },
+  ];
+  const files = [
+    await workbook("may.xlsx", sheets(5)),
+    await workbook("june.xlsx", sheets(7)),
+  ];
+  expect(
+    await ask(
+      'SELECT a.Paid, b.Paid FROM "may All ""2""" a, "june All ""2""" b',
+      ...files,
+    ),
+  ).toMatchObject({
+    rows: [[5, 7]],
+    tables: [
+      { table: 'may All "2"', file: "may.xlsx" },
+      { table: 'june All "2"', file: "june.xlsx" },
+    ],
+  });
+});
+
+const many = () =>
+  table("many.xlsx", ["Id"], ...Array.from({ length: 1001 }, (_, at) => [at]));
+
+test("a long answer says that there is more", async () => {
+  const file = await many();
+  expect(await ask("SELECT Id FROM many", file)).toMatchObject({
+    rows: { length: 1000 },
+    more: true,
+  });
+  expect(await ask("SELECT Id FROM many WHERE Id < 1000", file)).toMatchObject({
+    rows: { length: 1000 },
+    more: false,
+  });
+  expect(
+    await ask(`SELECT printf('%.*c', 60000, 'x') FROM many LIMIT 3`, file),
+  ).toMatchObject({ rows: { length: 1 }, more: true });
+});
+
+test("a query without an end is stopped", async () => {
+  const input = {
+    files: [{ file: await many() }],
+    sql: "SELECT COUNT(*) FROM many a, many b, many c, many d",
+  };
+  expect(await run("query-spreadsheet", input, { speed: 100 })).toMatchObject(
+    failure("not ready in two minutes"),
+  );
+});
+
+test("as a program, it ends", async () => {
+  const input = {
+    files: [{ file: await paid() }],
+    sql: "SELECT COUNT(*) FROM paid",
+  };
+  expect(await run("query-spreadsheet", input, { suco: asProgram })).toEqual(
+    rows([5]),
+  );
 });
