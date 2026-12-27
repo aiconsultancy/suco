@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Show what a change does · Suco</title>
+    <meta name="description" content="Put a picture, an output or a diagram, before and after, into a pull request." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html" aria-current="page">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="show-what-a-change-does">Show what a change does</h1>
+<p>A pull request is easier to review if it shows what is different, before and after. These abilities make that evidence, so
+that a reviewer sees it without running anything.</p>
+<div class="table"><table>
+<thead>
+<tr><th>What changed</th><th>Evidence</th><th>Ability</th></tr>
+</thead>
+<tbody>
+<tr><td>What a program prints</td><td>The difference between both outputs</td><td><code>compare-command-output</code>, with <code>suco add git</code></td></tr>
+<tr><td>What people see</td><td>One picture with <code>Before</code> and <code>After</code></td><td><code>make-review-card</code>, with <code>suco add browser</code></td></tr>
+<tr><td>How the parts work together</td><td>A diagram</td><td>None: GitHub draws <a href="#a-diagram">Mermaid</a></td></tr>
+<tr><td>Nothing that somebody sees</td><td>The checks that ran</td><td>None: write what they would have found</td></tr>
+</tbody>
+</table></div>
+<p><code>add-pull-request-evidence</code>, with <code>suco add github</code>, puts it into the pull request. It keeps one section <code>## Evidence</code>,
+replaces it when you call it again, and leaves the rest of the text as it is.</p>
+<h2 id="from-the-pictures-to-the-pull-request">From the pictures to the pull request<a class="anchor" href="#from-the-pictures-to-the-pull-request" aria-label="Link to this part">#</a></h2>
+<p>Take one picture before your change and one after it, in the same way. <code>read-browser-page</code> says where its picture is. Then make
+the card, look at it, and add it:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-browser-page --input <span class="text">'{&quot;url&quot;:&quot;http://localhost:3000/orders&quot;,&quot;widths&quot;:[1280]}'</span>
+<span class="word">suco</span> run make-review-card --input <span class="text">'{&quot;title&quot;:&quot;The orders have an export&quot;,&quot;text&quot;:&quot;A new button saves the list as a file.&quot;,&quot;before&quot;:&quot;before.jpg&quot;,&quot;after&quot;:&quot;after.jpg&quot;,&quot;file&quot;:&quot;card.png&quot;}'</span>
+<span class="word">suco</span> run add-pull-request-evidence --input <span class="text">'{&quot;repository&quot;:&quot;acme/web&quot;,&quot;number&quot;:42,&quot;commit&quot;:&quot;1a2b3c4&quot;,&quot;items&quot;:[{&quot;title&quot;:&quot;The orders have an export&quot;,&quot;file&quot;:&quot;card.png&quot;}]}'</span>
+</code></pre></div>
+<p>For the output of a program, one call runs it before and after your work, and gives the Markdown for an item:</p>
+<div class="code"><pre><code><span class="word">suco</span> run compare-command-output --input <span class="text">'{&quot;base&quot;:&quot;origin/main&quot;,&quot;setup&quot;:[&quot;bun&quot;,&quot;install&quot;],&quot;command&quot;:[&quot;bun&quot;,&quot;run&quot;,&quot;report&quot;]}'</span>
+</code></pre></div>
+<h2 id="what-makes-it-good">What makes it good<a class="anchor" href="#what-makes-it-good" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Show what is there, not what you think.</strong> Both sides come from the same command or the same page.</li>
+<li><strong>Keep it small.</strong> One output or one picture that shows the change is better than five that show everything.</li>
+<li><strong>Add marks only for what a card does not say by itself.</strong> It already has a box around each change.</li>
+<li><strong>No difference is no evidence.</strong> The abilities say so clearly. Look for what does show the change.</li>
+<li><strong>Make it again</strong> if you change what it shows.</li>
+</ul>
+<blockquote>
+<p>[!WARNING]
+In a public repository, the evidence is public too. A picture that you uploaded stays on GitHub, also if you take it out of
+the text. Use made-up data, and look at each picture and each output first.</p>
+</blockquote>
+<h2 id="a-diagram">A diagram<a class="anchor" href="#a-diagram" aria-label="Link to this part">#</a></h2>
+<p>Use one if a change moves work from one part to another, or changes the order of steps. Show what is new and what is gone
+in one diagram, and not in two that a reader must compare:</p>
+<div class="code"><pre><code>flowchart LR
+  app[Web app] -.-&gt;|gone| mail[Mail server]
+  app --&gt;|new| queue[Queue]
+  queue --&gt; worker[Worker]
+  worker --&gt; mail
+  classDef new stroke:#1a7f37,stroke-width:3px
+  class queue,worker new
+</code></pre></div>
+<p>An arrow with dots is gone, and a thick frame is new. The words on the arrows say it too, because not everybody sees the
+colours. After you save the pull request, look at it once: GitHub shows an error in place of a diagram that it cannot draw.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="code.html"><span>Previous</span>Combine abilities in code</a><a rel="next" href="secrets.html"><span>Next</span>Secrets</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/evidence.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#from-the-pictures-to-the-pull-request">From the pictures to the pull request</a></li><li><a href="#what-makes-it-good">What makes it good</a></li><li><a href="#a-diagram">A diagram</a></li></ul></nav>
+    </div>
+  </body>
+</html>
