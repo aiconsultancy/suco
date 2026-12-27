@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Examples · Suco</title>
-    <meta name="description" content="A small project with seven abilities that work." />
+    <meta name="description" content="A small project with ten abilities that work." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -97,10 +97,13 @@ command here and compares the result, so the examples work.</p>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/find-old-worktrees"><code>find-old-worktrees</code></a></td><td>Read what a program prints, and leave out what is not safe</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/free-disk-space"><code>free-disk-space</code></a></td><td>Delete something, but only what the one above finds</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-servers"><code>check-servers</code></a></td><td>A workflow in YAML: join others without code</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-sites"><code>check-sites</code></a></td><td>A workflow that uses one ability many times</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-dns"><code>check-dns</code></a></td><td>A workflow that compares a file with what is there now</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/report-broken-sites"><code>report-broken-sites</code></a></td><td>A workflow that writes: an issue for each problem, and never a second one</td></tr>
 </tbody>
 </table></div>
-<p>All but the last have a <code>contract.ts</code>, which says what they take and give, and a <code>run.ts</code>, which
-does the work. To make one like these, call <code>create-ability</code>, or run
+<p>A workflow has only a <code>workflow.yaml</code>. The others have a <code>contract.ts</code>, which says what they take and
+give, and a <code>run.ts</code>, which does the work. To make one like these, call <code>create-ability</code>, or run
 <code>suco run create-ability --input '{&quot;repository&quot;:&quot;.&quot;,&quot;name&quot;:&quot;check-env&quot;,&quot;description&quot;:&quot;…&quot;}'</code>.</p>
 <h2 id="small-abilities">Small abilities<a class="anchor" href="#small-abilities" aria-label="Link to this part">#</a></h2>
 <p>This project needs three settings, and <code>.env</code> has two of them:</p>
@@ -132,6 +135,141 @@ they can fail with, so that its caller knows it.</p>
 <div class="code"><pre><code>{
   <span class="word">&quot;changes&quot;</span>: [<span class="text">&quot;fix: send mail once&quot;</span>, <span class="text">&quot;feat: send mail&quot;</span>],
   <span class="word">&quot;problems&quot;</span>: []
+}
+</code></pre></div>
+<h2 id="check-real-things-and-act-on-them">Check real things, and act on them<a class="anchor" href="#check-real-things-and-act-on-them" aria-label="Link to this part">#</a></h2>
+<p>The next three use the <a href="add.html">first-party abilities</a> <code>network</code> and <code>github</code>. Here they look at
+Suco itself. For your own project, change only the addresses, the file or the name of the repository.</p>
+<p>Copy their folders to the <code>.agents/abilities</code> of your project, with <code>config/dns.yaml</code>, and read them. Then run
+<code>suco add network --project</code>, <code>suco add github --project</code> and
+<code>suco trust check-sites check-dns report-broken-sites</code>. If you have added one of the two for all your
+projects, Suco does not take that of the project. Then copy the three folders to <code>~/.agents/abilities</code>.</p>
+<p>The first two only look, and give a list. The third one acts on such a list. So you can add another
+reaction, such as a message, and the check stays as it is.</p>
+<h3 id="one-check-for-many-websites">One check for many websites<a class="anchor" href="#one-check-for-many-websites" aria-label="Link to this part">#</a></h3>
+<p>These are the documentation of Suco, its repository and its package:</p>
+<div class="code"><pre><code><span class="word">suco</span> run check-sites --input <span class="text">'{&quot;sites&quot;:[
+  &quot;https://aiconsultancy.github.io/suco/&quot;,
+  &quot;https://github.com/aiconsultancy/suco&quot;,
+  &quot;https://registry.npmjs.org/@aiconsultancy/suco&quot;
+]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;sites&quot;</span>: [
+    {
+      <span class="word">&quot;url&quot;</span>: <span class="text">&quot;https://aiconsultancy.github.io/suco/&quot;</span>,
+      <span class="word">&quot;status&quot;</span>: 200,
+      <span class="word">&quot;durationMs&quot;</span>: 162,
+      <span class="word">&quot;certificateDaysLeft&quot;</span>: 61
+    },
+    {
+      <span class="word">&quot;url&quot;</span>: <span class="text">&quot;https://github.com/aiconsultancy/suco&quot;</span>,
+      <span class="word">&quot;status&quot;</span>: 200,
+      <span class="word">&quot;durationMs&quot;</span>: 507,
+      <span class="word">&quot;certificateDaysLeft&quot;</span>: 31
+    },
+    {
+      <span class="word">&quot;url&quot;</span>: <span class="text">&quot;https://registry.npmjs.org/@aiconsultancy/suco&quot;</span>,
+      <span class="word">&quot;status&quot;</span>: 200,
+      <span class="word">&quot;durationMs&quot;</span>: 157,
+      <span class="word">&quot;certificateDaysLeft&quot;</span>: 52
+    }
+  ]
+}
+</code></pre></div>
+<p>A website that is down has a <code>problem</code>, which says why. So does one whose certificate is wrong, or ends in
+less than 14 days.</p>
+<h3 id="what-should-be-and-what-is">What should be, and what is<a class="anchor" href="#what-should-be-and-what-is" aria-label="Link to this part">#</a></h3>
+<p><a href="https://github.com/aiconsultancy/suco/blob/main/examples/config/dns.yaml"><code>config/dns.yaml</code></a> says which addresses the DNS should give for the website of Suco. This
+compares the file with what the DNS says now:</p>
+<div class="code"><pre><code><span class="word">suco</span> run check-dns
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;changed&quot;</span>: [] }
+</code></pre></div>
+<p>All is as in the file. If somebody changes an address, the result has what should be there and what is there.
+This is for a file with only one address:</p>
+<div class="code"><pre><code>{
+  <span class="word">&quot;changed&quot;</span>: [
+    {
+      <span class="word">&quot;domain&quot;</span>: <span class="text">&quot;aiconsultancy.github.io&quot;</span>,
+      <span class="word">&quot;wanted&quot;</span>: [{ <span class="word">&quot;type&quot;</span>: <span class="text">&quot;A&quot;</span>, <span class="word">&quot;values&quot;</span>: [<span class="text">&quot;185.199.108.153&quot;</span>], <span class="word">&quot;more&quot;</span>: false }],
+      <span class="word">&quot;found&quot;</span>: [{ <span class="word">&quot;type&quot;</span>: <span class="text">&quot;A&quot;</span>, <span class="word">&quot;values&quot;</span>: [<span class="text">&quot;192.0.2.1&quot;</span>], <span class="word">&quot;more&quot;</span>: false }]
+    }
+  ]
+}
+</code></pre></div>
+<p>If no server gave an answer, <code>found</code> has a <code>problem</code> that says so.</p>
+<p>For your own file, ask on a good day, and copy the <code>records</code>:</p>
+<div class="code"><pre><code><span class="word">suco</span> run lookup-dns --input <span class="text">'{&quot;domain&quot;:&quot;aiconsultancy.github.io&quot;,&quot;types&quot;:[&quot;A&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;records&quot;</span>: [
+    {
+      <span class="word">&quot;type&quot;</span>: <span class="text">&quot;A&quot;</span>,
+      <span class="word">&quot;values&quot;</span>: [
+        <span class="text">&quot;185.199.108.153&quot;</span>,
+        <span class="text">&quot;185.199.109.153&quot;</span>,
+        <span class="text">&quot;185.199.110.153&quot;</span>,
+        <span class="text">&quot;185.199.111.153&quot;</span>
+      ],
+      <span class="word">&quot;more&quot;</span>: false
+    }
+  ]
+}
+</code></pre></div>
+<h3 id="an-issue-for-each-broken-website">An issue for each broken website<a class="anchor" href="#an-issue-for-each-broken-website" aria-label="Link to this part">#</a></h3>
+<p><code>report-broken-sites</code> calls <code>check-sites</code>, and makes sure that each website with a problem has an open issue.
+<strong>It writes on GitHub</strong>, with your <code>gh</code>. To see first what it would report, call <code>check-sites</code> with the same
+addresses. That changes nothing.</p>
+<div class="code"><pre><code><span class="word">suco</span> run report-broken-sites --input <span class="text">'{&quot;repository&quot;:&quot;acme/shop&quot;,&quot;sites&quot;:[
+  &quot;https://aiconsultancy.github.io/suco/&quot;,
+  &quot;https://shop.invalid/&quot;
+]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;issues&quot;</span>: [
+    {
+      <span class="word">&quot;site&quot;</span>: <span class="text">&quot;https://shop.invalid/&quot;</span>,
+      <span class="word">&quot;issue&quot;</span>: <span class="text">&quot;https://github.com/acme/shop/issues/1&quot;</span>,
+      <span class="word">&quot;isNew&quot;</span>: true
+    }
+  ]
+}
+</code></pre></div>
+<p>The next day, the website is still down. The same command finds that issue, and makes no second one:</p>
+<div class="code"><pre><code><span class="word">suco</span> run report-broken-sites --input <span class="text">'{&quot;repository&quot;:&quot;acme/shop&quot;,&quot;sites&quot;:[&quot;https://shop.invalid/&quot;]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;issues&quot;</span>: [
+    {
+      <span class="word">&quot;site&quot;</span>: <span class="text">&quot;https://shop.invalid/&quot;</span>,
+      <span class="word">&quot;issue&quot;</span>: <span class="text">&quot;https://github.com/acme/shop/issues/1&quot;</span>,
+      <span class="word">&quot;isNew&quot;</span>: false
+    }
+  ]
+}
+</code></pre></div>
+<h3 id="each-day-without-an-agent">Each day, without an agent<a class="anchor" href="#each-day-without-an-agent" aria-label="Link to this part">#</a></h3>
+<p>Your computer can do this each day, with a timer and a service as in <a href="schedule.html">Run at set times</a>.
+The timer has <code>OnCalendar=daily</code>, and the service has these two lines:</p>
+<div class="code"><pre><code><span class="word">WorkingDirectory</span>=%h/shop
+<span class="word">ExecStart</span>=%h/.bun/bin/suco run report-broken-sites --input '{<span class="word">&quot;repository&quot;</span>:<span class="text">&quot;acme/shop&quot;</span>,<span class="word">&quot;sites&quot;</span>:[<span class="text">&quot;https://shop.example/&quot;</span>]}'
+</code></pre></div>
+<p><code>WorkingDirectory</code> is the folder of the project. The <a href="history.html">history</a> keeps which abilities each
+run called, so it knows on which days there was a broken website:</p>
+<div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
+  const { runs } = await tools[&quot;inspect-runs&quot;]({ ability: &quot;report-broken-sites&quot;, limit: 30 });
+  return runs.map(({ steps }) =&gt; ({
+    day: steps[0].startedAt.slice(0, 10),
+    broken: steps.filter((step) =&gt; step.ability === &quot;ensure-github-issue&quot;).length,
+  }));
+'</span>
+</code></pre></div>
+<div class="code"><pre><code>{
+  <span class="word">&quot;value&quot;</span>: [
+    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-28&quot;</span>, <span class="word">&quot;broken&quot;</span>: 1 },
+    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-27&quot;</span>, <span class="word">&quot;broken&quot;</span>: 1 }
+  ]
 }
 </code></pre></div>
 <h2 id="what-an-ability-did">What an ability did<a class="anchor" href="#what-an-ability-did" aria-label="Link to this part">#</a></h2>
@@ -242,7 +380,7 @@ it.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#small-abilities">Small abilities</a></li><li><a href="#a-bigger-ability">A bigger ability</a></li><li><a href="#a-workflow">A workflow</a></li><li><a href="#what-an-ability-did">What an ability did</a></li><li><a href="#look-ask-then-delete">Look, ask, then delete</a></li><li><a href="#ad-hoc-in-code">Ad hoc, in code</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#small-abilities">Small abilities</a></li><li><a href="#a-bigger-ability">A bigger ability</a></li><li><a href="#a-workflow">A workflow</a></li><li><a href="#check-real-things-and-act-on-them">Check real things, and act on them</a></li><li><a class="deep" href="#one-check-for-many-websites">One check for many websites</a></li><li><a class="deep" href="#what-should-be-and-what-is">What should be, and what is</a></li><li><a class="deep" href="#an-issue-for-each-broken-website">An issue for each broken website</a></li><li><a class="deep" href="#each-day-without-an-agent">Each day, without an agent</a></li><li><a href="#what-an-ability-did">What an ability did</a></li><li><a href="#look-ask-then-delete">Look, ask, then delete</a></li><li><a href="#ad-hoc-in-code">Ad hoc, in code</a></li></ul></nav>
     </div>
   </body>
 </html>
