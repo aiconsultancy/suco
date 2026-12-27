@@ -37,6 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Atlassian](atlassian.md): Find, read, create and update issues of Jira.
 - [AWS](aws.md): Find workloads across regions, read log errors and compare costs.
 - [Browser](browser.md): Read web pages, make pictures of them, and test steps in a real browser.
 - [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
