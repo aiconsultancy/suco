@@ -16,6 +16,8 @@ const BASIC = btoa(`:${TOKEN}`);
 /** The project has a space and an umlaut. */
 const PROJECT = "Größe 1";
 const FAILURE = "read-azure-devops-pipeline-failure";
+const FIND = "find-azure-devops-work-items";
+const READ = "read-azure-devops-work-item";
 
 interface Part {
   readonly id: string;
@@ -116,16 +118,46 @@ const LOG = [
   line("##[error]Bash exited with code '1'."),
 ];
 
+interface Item {
+  readonly id: number;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly relations?: ReadonlyArray<object>;
+  /** The oldest first. An empty one was deleted. */
+  readonly comments?: ReadonlyArray<string>;
+  /** A query finds it, but this user cannot read it. */
+  readonly isSecret?: boolean;
+}
+const person = (displayName: string) => ({
+  displayName,
+  id: "d291b0c4-a05c-4ea6-8df1-4b41d5f39eff",
+  uniqueName: "ada@example.com",
+});
+const item = (id: number, title: string, fields = {}): Item => ({
+  id,
+  fields: {
+    "System.AreaPath": PROJECT,
+    "System.TeamProject": PROJECT,
+    "System.WorkItemType": "User Story",
+    "System.State": "Active",
+    "System.Title": title,
+    ...fields,
+  },
+});
+
 const world: {
   runs: ReadonlyArray<Run>;
   logs: Record<string, ReadonlyArray<string>>;
-  asked: Array<{ path: string; query: string }>;
+  items: ReadonlyArray<Item>;
+  wiql: object | undefined;
+  asked: Array<{ path: string; query: string; body: unknown }>;
   /** What a request gets in place of the answer, if a part of its path is this. */
   instead: Record<string, () => Response | Promise<Response>>;
-} = { runs: [], logs: {}, asked: [], instead: {} };
+} = { runs: [], logs: {}, items: [], wiql: undefined, asked: [], instead: {} };
 beforeEach(() => {
   world.runs = [FAILED];
   world.logs = { "12/7": LOG };
+  world.items = [item(1, "Pay by card"), item(2, "Pay by invoice")];
+  world.wiql = undefined;
   world.asked = [];
   world.instead = {};
 });
@@ -197,11 +229,88 @@ const builds = (path: string, params: URLSearchParams) => {
     : Response.json(buildOf(run));
 };
 
+const workItems = (path: string, params: URLSearchParams) => {
+  if (path === "/wiql") {
+    const found = world.items.slice(0, Number(params.get("$top")));
+    return Response.json(
+      world.wiql ?? {
+        queryType: "flat",
+        asOf: at(1),
+        workItems: found.map(({ id }) => ({ id, url: `x/${id}` })),
+      },
+    );
+  }
+  if (path === "/workitems") {
+    const listIn = (name: string) => (params.get(name) ?? "").split(",");
+    const fields = listIn("fields");
+    if (!params.get("ids")) {
+      return refuse(400, "The request has no IDs");
+    }
+    // In the order of their numbers, and not in that of the question.
+    const readable = world.items.filter(({ isSecret }) => !isSecret);
+    const known = new Set(readable.map(({ id }) => String(id)));
+    const missing = listIn("ids").filter((id) => !known.has(id));
+    if (missing.length > 0 && params.get("errorPolicy") !== "omit") {
+      return refuse(404, `TF401232: Work item ${String(missing[0])} is away`);
+    }
+    return listOf([
+      ...missing.map(() => null),
+      ...readable
+        .filter(({ id }) => listIn("ids").includes(String(id)))
+        .toSorted((one, other) => one.id - other.id)
+        .map((one) => ({
+          id: one.id,
+          rev: 1,
+          fields: Object.fromEntries(
+            Object.entries(one.fields).filter(([name]) =>
+              fields.includes(name),
+            ),
+          ),
+        })),
+    ]);
+  }
+  const [, , id, part] = path.split("/");
+  const one = world.items.find((other) => String(other.id) === id);
+  if (one === undefined) {
+    return refuse(
+      404,
+      `TF401232: Work item ${String(id)} does not exist, or you do not have permissions to read it.`,
+    );
+  }
+  const { comments = [], relations, ...rest } = one;
+  if (part !== "comments") {
+    const withLinks = params.get("$expand") === "relations" && { relations };
+    return Response.json({ ...rest, rev: 3, ...withLinks });
+  }
+  // The token names a comment, so it stays right if others come or go.
+  const before = Number(params.get("continuationToken") ?? Infinity);
+  const all = comments
+    .map((text, i) => ({ id: i + 1, text }))
+    .filter(({ id: number, text }) => number < before && text !== "");
+  const page = (params.get("order") === "desc" ? all.toReversed() : all).slice(
+    0,
+    Number(params.get("$top")),
+  );
+  const last = page.at(-1)?.id;
+  return Response.json({
+    totalCount: comments.length,
+    count: page.length,
+    ...(page.length < all.length && { continuationToken: String(last) }),
+    comments: page.map(({ text }) => ({
+      workItemId: one.id,
+      text,
+      createdBy: person("Bob"),
+      createdDate: at(5),
+    })),
+  });
+};
+
 /** An organization, with the forms of the REST documentation of December 2026. */
-const answer = (request: Request) => {
+const answer = async (request: Request) => {
   const { pathname, searchParams } = new URL(request.url);
   const path = decodeURIComponent(pathname);
-  world.asked.push({ path, query: searchParams.toString() });
+  const body: unknown = request.method === "POST" ? await request.json() : null;
+  world.asked.push({ path, query: searchParams.toString(), body });
   const key = Object.keys(world.instead).find((part) => path.includes(part));
   const instead = key === undefined ? undefined : world.instead[key];
   if (instead) {
@@ -210,8 +319,15 @@ const answer = (request: Request) => {
   if (request.headers.get("authorization") !== `Basic ${BASIC}`) {
     return signIn(203);
   }
-  if (searchParams.get("api-version") !== "6.0") {
+  const version = path.endsWith("/comments") ? "6.0-preview.3" : "6.0";
+  if (searchParams.get("api-version") !== version) {
     return refuse(400, "The requested version is under preview, or not known");
+  }
+  if (path.includes("/_apis/wit/")) {
+    return workItems(
+      path.replace(/^\/example(?:\/[^/]+)?\/_apis\/wit/u, ""),
+      searchParams,
+    );
   }
   const inProject = `/example/${PROJECT}/_apis/build/builds`;
   return path.startsWith(inProject)
@@ -503,10 +619,205 @@ test("the name of a project stays in its place", async () => {
   ]);
 });
 
+test("a query gives its items in its own order, and says if there are more", async () => {
+  world.items = [
+    item(9, "Pay by card", { "System.AssignedTo": person("Ada") }),
+    item(2, "Pay by invoice"),
+    item(5, "Refund"),
+  ];
+  const wiql = `SELECT [System.Id] FROM WorkItems WHERE [System.Title] = "it's"`;
+  expect(await run(FIND, { wiql, limit: 2 })).toEqual({
+    items: [
+      {
+        id: 9,
+        type: "User Story",
+        title: "Pay by card",
+        state: "Active",
+        assignee: "Ada",
+        project: PROJECT,
+        url: `${BASE}/_workitems/edit/9`,
+      },
+      expect.objectContaining({ id: 2, assignee: null }),
+    ],
+    unreadable: [],
+    more: true,
+  });
+  const [question, details] = world.asked;
+  expect(question?.body).toEqual({ query: wiql });
+  expect(Object.fromEntries(new URLSearchParams(details?.query))).toMatchObject(
+    { ids: "9,2", asOf: at(1) },
+  );
+  expect(await run(FIND, { wiql, limit: 3 })).toMatchObject({ more: false });
+  world.items = [];
+  expect(await run(FIND, { wiql })).toEqual({
+    items: [],
+    unreadable: [],
+    more: false,
+  });
+});
+
+test("an item that the query finds, but nobody can read, is not missing without a word", async () => {
+  const secret = { ...item(5, "Secret"), isSecret: true };
+  const wiql = "SELECT [System.Id] FROM WorkItems";
+  world.items = [secret, item(2, "Pay by invoice")];
+  expect(await run(FIND, { wiql })).toMatchObject({
+    items: [{ id: 2 }],
+    unreadable: [5],
+    more: false,
+  });
+  world.items = [secret];
+  expect(await run(FIND, { wiql })).toEqual({
+    items: [],
+    unreadable: [5],
+    more: false,
+  });
+});
+
+test("a person can also be a text, and only the name comes out", async () => {
+  world.items = [
+    item(3, "Old server", {
+      "System.AssignedTo": "Ada Lovelace <ada@example.com>",
+      "System.CreatedBy": "Bob <EXAMPLE\\bob>",
+      "Custom.Text": "It fails <br>",
+      "Microsoft.VSTS.TCM.ReproSteps": "Forward to <support@example.com>",
+      "Custom.Owner": person("Bob"),
+      "Custom.ReportedBy": "Eve <eve@example.com>",
+      "Microsoft.VSTS.Common.ClosedBy": "Eve <eve@example.com>",
+    }),
+  ];
+  const wiql = "SELECT [System.Id] FROM WorkItems";
+  expect(await run(FIND, { wiql })).toMatchObject({
+    items: [{ assignee: "Ada Lovelace" }],
+  });
+  expect(await run(READ, { id: 3 })).toMatchObject({
+    assignee: "Ada Lovelace",
+    fields: {
+      "System.CreatedBy": "Bob",
+      "Custom.Text": "It fails <br>",
+      "Microsoft.VSTS.TCM.ReproSteps": "Forward to <support@example.com>",
+      "Custom.Owner": "Bob",
+      "Custom.ReportedBy": "Eve <eve@example.com>",
+      "Microsoft.VSTS.Common.ClosedBy": "Eve",
+    },
+  });
+});
+
+test("a query for links or with a mistake is an error, and no empty list", async () => {
+  world.wiql = { queryType: "tree", asOf: at(1), workItemRelations: [] };
+  const wiql = "SELECT [System.Id] FROM WorkItemLinks";
+  expect(await run(FIND, { wiql })).toMatchObject(failure("FROM WorkItems"));
+  world.instead["/wiql"] = () =>
+    refuse(400, "TF51005: The query references a field that does not exist.");
+  expect(await run(FIND, { wiql })).toMatchObject(
+    failure("TF51005", { status: 400 }),
+  );
+});
+
+test("a work item has its texts, its links and its newest comments", async () => {
+  const link = (rel: string, url: string, name?: string) => ({
+    rel,
+    url,
+    attributes: name === undefined ? { isLocked: false } : { name },
+  });
+  const items = `${BASE}/_apis/wit/workItems`;
+  const long = "a".repeat(30_000);
+  const comments = Array.from({ length: 45 }, (_, i) => `<div>${i + 1}</div>`);
+  world.items = [
+    {
+      ...item(7, "Pay fails", {
+        "System.WorkItemType": "Bug",
+        "System.CreatedBy": person("Ada"),
+        "System.CommentCount": 45,
+        "WEF_6CB5_Kanban.Column": "Doing",
+        "Microsoft.VSTS.TCM.ReproSteps": `${long}b`,
+        "Microsoft.VSTS.Common.Priority": 2,
+        "Custom.IsUrgent": true,
+      }),
+      relations: [
+        link("System.LinkTypes.Hierarchy-Reverse", `${items}/3`),
+        link("Microsoft.VSTS.Common.TestedBy-Forward", `${items}/4`),
+        link(
+          "System.LinkTypes.Remote.Related",
+          `https://a.io/_apis/wit/workItems/3`,
+        ),
+        link(
+          "ArtifactLink",
+          "vstfs:///Git/PullRequestId/a%2Fb%2F12",
+          "Pull Request",
+        ),
+      ],
+      comments,
+    },
+  ];
+  const whole = await run(READ, { id: 7 });
+  expect(whole).toMatchObject({
+    id: 7,
+    type: "Bug",
+    description: "",
+    truncated: true,
+    links: [
+      {
+        relation: "System.LinkTypes.Hierarchy-Reverse",
+        id: 3,
+        name: null,
+        url: `${items}/3`,
+      },
+      { relation: "Microsoft.VSTS.Common.TestedBy-Forward", id: 4 },
+      { id: null, url: "https://a.io/_apis/wit/workItems/3" },
+      {
+        relation: "ArtifactLink",
+        id: null,
+        name: "Pull Request",
+        url: "vstfs:///Git/PullRequestId/a%2Fb%2F12",
+      },
+    ],
+    comments: {
+      length: 20,
+      0: { author: "Bob", created: at(5), text: "<div>45</div>" },
+    },
+    next: "26",
+  });
+  expect(whole).toHaveProperty("fields", {
+    "System.AreaPath": PROJECT,
+    "System.CreatedBy": "Ada",
+    "System.CommentCount": 45,
+    "Microsoft.VSTS.TCM.ReproSteps": long,
+    "Microsoft.VSTS.Common.Priority": 2,
+    "Custom.IsUrgent": true,
+  });
+  world.items = [item(9, "Short", { "System.Description": "<p>It fails</p>" })];
+  expect(await run(READ, { id: 9 })).toMatchObject({
+    description: "<p>It fails</p>",
+    fields: { "System.AreaPath": PROJECT },
+    truncated: false,
+    links: [],
+    comments: [],
+    next: null,
+  });
+  // In between, somebody deleted number 40, and wrote a new one.
+  const later = [...comments.with(39, ""), "<div>46</div>"];
+  world.items = [{ ...item(7, "Pay fails"), comments: later }];
+  expect(await run(READ, { id: 7, next: "26" })).toMatchObject({
+    comments: { length: 20, 0: { text: "<div>25</div>" } },
+    next: "6",
+  });
+  expect(await run(READ, { id: 7, next: "6" })).toMatchObject({
+    comments: { length: 5, 0: { text: "<div>5</div>" } },
+    next: null,
+  });
+  expect(await run(READ, { id: 8 })).toMatchObject(
+    failure("TF401232", { status: 404 }),
+  );
+});
+
 test("a wrong or old token is an error of the sign-in, and never an empty list", async () => {
   const of = { branch: "main" };
   const wrong = { AZURE_DEVOPS_TOKEN: "token-that-is-too-old" };
   expect(await run(FAILURE, { project: PROJECT, of }, wrong)).toMatchObject(
+    failure("The sign-in did not work", { status: 203 }),
+  );
+  const wiql = "SELECT [System.Id] FROM WorkItems";
+  expect(await run(FIND, { wiql }, wrong)).toMatchObject(
     failure("The sign-in did not work", { status: 203 }),
   );
   world.instead["/_apis"] = () => signIn(302);
