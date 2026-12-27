@@ -40,6 +40,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Atlassian](atlassian.md): Work with issues of Jira, and find and read pages of Confluence.
 - [AWS](aws.md): Find workloads across regions, read log errors and compare costs.
 - [Azure](azure.md): Find what runs and what is unused, read log errors and compare costs.
+- [Azure DevOps](azure-devops.md): Say why a pipeline failed.
 - [Browser](browser.md): Read web pages, test steps in a real browser, and show in one picture what changed.
 - [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
