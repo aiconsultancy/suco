@@ -1,13 +1,23 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
+import { CommandFailed } from "suco/commands";
 
 export class RunChecks extends Ability("run-checks", {
   description:
-    "Run the typecheck, the lint and the tests of this repository, and give only the lines that say what is wrong. It takes about a minute.",
+    "Do the checks of this repository pass? Runs the typecheck, the lint and the tests side by side, and gives only the lines that say what is wrong, with how long it took and which tests are the slowest.",
   effect: "reads",
-  input: {},
+  input: {
+    onlyAffected: Schema.optionalKey(
+      Schema.Boolean.annotate({
+        description:
+          "Run only the tests that your changes can break, also those that are not staged. The hook of a commit then runs nothing again",
+      }),
+    ),
+  },
   output: {
     passed: Schema.Boolean,
-    problems: Schema.Record(Schema.String, Schema.Array(Schema.String)),
+    times: Schema.Array(Schema.String),
+    problems: Schema.Array(Schema.String),
   },
+  errors: [CommandFailed],
 }) {}

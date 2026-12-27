@@ -18,9 +18,29 @@ write it, and how a pull request is reviewed and merged.
 
 | Command       | What it does                                                                                                                                                                      |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make check`  | Runs the typecheck, the lint, the format check and the tests                                                                                                                      |
+| `make check`  | Runs the typecheck, the lint, the format check and all tests, side by side                                                                                                        |
 | `make format` | Formats the code and the Markdown files                                                                                                                                           |
 | `make e2e`    | Runs real servers and commands in random orders, with [tear](https://github.com/anomalyco/tear). If it finds a bug, it prints the shortest steps, and a command that repeats them |
+
+The hook of a commit runs only the tests that your changes can break: those that use a set of abilities that you changed, and
+those of the whole repository. After a change in `packages/` or `providers/`, it runs all. If exactly the same files passed
+before, also before you staged them, it runs nothing. GitHub always runs all.
+
+If the checks name files that are not in Git, stage them too, or the commit can fail on GitHub.
+
+### If a test becomes slow
+
+GitHub fails if the tests take too long, so that nobody finds out only after months. One slow run is only an anomaly, so it takes
+two:
+
+- **A file of tests** is over its limit, and it was so in one of the last 19 runs of `main`, or is so again when it runs alone.
+- **All tests together** are over their limit, and were so in one of the last 19 runs of `main`.
+
+This is the P95 of 20 runs, but a test that is fast again never fails.
+
+Make the test faster. Most often it starts Suco too many times, or waits for real seconds. `runAbility` in
+`tests/fixtures/run.ts` runs an ability in the process of the test, and its `speed` and `pauses` make the time go faster. If
+the test really needs the time, change its limit in `tools/check/times.ts`, and say why in the pull request.
 
 ## Add an ability to Suco
 

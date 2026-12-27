@@ -51,6 +51,8 @@ entry = "mise run check-affected"
 language = "system"
 pass_filenames = false
 always_run = true
+# How long it took is also good to know when it passes.
+verbose = true
 
 [[repos.hooks]]
 id = "commit-title"

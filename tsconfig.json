@@ -46,6 +46,7 @@
     ".agents/abilities/**/*.ts",
     "examples/.agents/abilities/**/*.ts",
     "tests/**/*.ts",
-    "plugins/**/*.ts"
+    "plugins/**/*.ts",
+    "tools/check/**/*.ts"
   ]
 }
