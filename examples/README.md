@@ -234,15 +234,15 @@ WorkingDirectory=%h/shop
 ExecStart=%h/.bun/bin/suco run report-broken-sites --input '{"repository":"acme/shop","sites":["https://shop.example/"]}'
 ```
 
-`WorkingDirectory` is the folder of the project. The [history](../docs/history.md) keeps which abilities each
-run called, so it knows on which days there was a broken website:
+`WorkingDirectory` is the folder of the project. `check-sites` has the line `keepResults: 30`, so Suco keeps its
+last 30 results, also if `report-broken-sites` calls it. So you see later which websites had a problem, and when:
 
 ```sh
 suco code '
-  const { runs } = await tools["inspect-runs"]({ ability: "report-broken-sites", limit: 30 });
-  return runs.map(({ steps }) => ({
-    day: steps[0].startedAt.slice(0, 10),
-    broken: steps.filter((step) => step.ability === "ensure-github-issue").length,
+  const { results } = await tools["read-results"]({ ability: "check-sites", limit: 30 });
+  return results.map(({ at, output }) => ({
+    day: at.slice(0, 10),
+    broken: output.sites.filter((site) => site.problem).map((site) => site.url),
   }));
 '
 ```
@@ -250,11 +250,15 @@ suco code '
 ```json
 {
   "value": [
-    { "day": "2026-12-28", "broken": 1 },
-    { "day": "2026-12-27", "broken": 1 }
+    { "day": "2026-12-26", "broken": [] },
+    { "day": "2026-12-27", "broken": ["https://shop.invalid/"] },
+    { "day": "2026-12-28", "broken": ["https://shop.invalid/"] }
   ]
 }
 ```
+
+[Kept results](../docs/state.md#kept-results) are plain text on your disk, with the addresses. So do not check an
+address that has a password or a key in it. `suco state check-sites --clear` removes them.
 
 ## What an ability did
 

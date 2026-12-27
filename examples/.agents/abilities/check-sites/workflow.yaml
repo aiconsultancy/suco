@@ -1,6 +1,7 @@
 description: >-
   Do these websites answer, how fast, and what is wrong with them? A certificate that ends in less
   than two weeks is a problem too.
+keepResults: 30
 input:
   sites: { type: array, items: { type: string } }
 steps:

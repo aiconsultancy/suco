@@ -146,6 +146,8 @@ const Step = Schema.Union([
 /** `workflow.yaml` or `workflow.jsonc`: an ability that needs no code. */
 export const Workflow = Schema.Struct({
   description: Schema.NonEmptyString,
+  /** As in the contract of an ability. */
+  keepResults: optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   input: optional(Schema.Record(Id, InputType)),
   steps: Schema.NonEmptyArray(Step),
   output: Schema.Record(Schema.String, Schema.Json),
