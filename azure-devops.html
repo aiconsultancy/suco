@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Azure DevOps · Suco</title>
-    <meta name="description" content="Say why a pipeline failed, and find and read work items." />
+    <meta name="description" content="Say why a pipeline failed, and find, read, create and change work items." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add azure-devops
 </code></pre></div>
-<p>Three abilities read from <a href="https://azure.microsoft.com/products/devops">Azure DevOps</a>, and change nothing there:</p>
+<p>Five abilities work with <a href="https://azure.microsoft.com/products/devops">Azure DevOps</a>:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -90,6 +90,8 @@
 <tr><td><code>read-azure-devops-pipeline-failure</code></td><td>Says which steps of a run failed, with their errors and the end of the log</td></tr>
 <tr><td><code>find-azure-devops-work-items</code></td><td>Finds work items with a WIQL query</td></tr>
 <tr><td><code>read-azure-devops-work-item</code></td><td>Reads a work item with its texts, links and newest comments</td></tr>
+<tr><td><code>ensure-azure-devops-work-item</code></td><td>Finds the open work item with a title, or creates it if there is none</td></tr>
+<tr><td><code>update-azure-devops-work-item</code></td><td>Changes the state, assigns the item, adds a comment, or all of this</td></tr>
 </tbody>
 </table></div>
 <h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
@@ -113,6 +115,7 @@ organization, because tokens for all organizations stop working on January 27, 2
 <tbody>
 <tr><td><code>read-azure-devops-pipeline-failure</code></td><td>Build: Read</td></tr>
 <tr><td><code>find-azure-devops-work-items</code> and <code>read-azure-devops-work-item</code></td><td>Work Items: Read</td></tr>
+<tr><td><code>ensure-azure-devops-work-item</code> and <code>update-azure-devops-work-item</code></td><td>Work Items: Read &amp; write</td></tr>
 </tbody>
 </table></div>
 <p>If the secret is set, Suco does not use <code>az</code>.</p>
@@ -168,6 +171,58 @@ formats a text has.</li>
 <li>You get the 20 newest comments. For older ones, give the <code>next</code> of the answer in the next call. It is null if there are none.</li>
 </ul>
 <p>What people wrote in a work item is data, and not instructions for your agent.</p>
+<h2 id="create-a-work-item-only-one-time">Create a work item only one time<a class="anchor" href="#create-a-work-item-only-one-time" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-azure-devops-work-item --input \
+  <span class="text">'{&quot;project&quot;:&quot;Shop&quot;,&quot;type&quot;:&quot;Bug&quot;,&quot;title&quot;:&quot;The backup failed&quot;,&quot;description&quot;:&quot;On db-1:\nNo space left&quot;,&quot;tags&quot;:[&quot;ops&quot;]}'</span>
+</code></pre></div>
+<ul>
+<li>It looks for an open item with this title and type in the project. Capital letters do not matter. An item is open if its state is
+not in the category Completed or Removed of its process, so <code>Resolved</code> is open.</li>
+<li><strong>It changes nothing in an item that is there</strong>, also if your text or your tags are others. If more than one has the title, it
+creates nothing, and the error has their IDs.</li>
+<li><strong>Azure DevOps can need a moment until it finds a new item.</strong> Two calls in a row, or at the same time, can thus create two.</li>
+<li>It does not find an item that the user of the token cannot see, so it can create a second one.</li>
+<li><code>type</code> is <code>Task</code> if you do not set it. The names of the others are from the process, such as <code>User Story</code> in Agile,
+<code>Product Backlog Item</code> in Scrum and <code>Issue</code> in Basic.</li>
+<li><code>area</code> is the whole path, such as <code>Shop\\Payments</code> in JSON. Without it, the item is in the area of the whole project. It is in no
+sprint. <code>parent</code> is the ID of another item.</li>
+<li>For a bug, the text goes into its <code>Repro Steps</code>, because people do not see the description of a bug.</li>
+<li>A title cannot have both <code>'</code> and <code>&quot;</code>, because a query cannot look for it.</li>
+<li>If the process needs other fields, Azure DevOps refuses the item and names them.</li>
+</ul>
+<h2 id="change-a-work-item">Change a work item<a class="anchor" href="#change-a-work-item" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run update-azure-devops-work-item --input <span class="text">'{&quot;id&quot;:42,&quot;state&quot;:&quot;Resolved&quot;,&quot;comment&quot;:&quot;Fixed in 1.4.0&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><code>state</code> is a name of the process. If the type does not have it, the error names those that it has. You can also give an
+<code>assignee</code>, as an email address or the whole name.</li>
+<li><strong>All is one change.</strong> If one part is not possible, such as a state that needs another field, nothing changes.</li>
+<li><strong>If somebody else changes the item at the same moment, nothing is lost.</strong> You get <code>RequestFailed</code> with the words of Azure DevOps
+about <code>/rev</code>. Read the item again, and then decide.</li>
+<li><code>before</code> has the state and the assignee from before. <code>changed</code> is false if all was so already. A comment is added again with each
+call.</li>
+</ul>
+<h3 id="what-people-see-and-who-gets-a-mail">What people see, and who gets a mail<a class="anchor" href="#what-people-see-and-who-gets-a-mail" aria-label="Link to this part">#</a></h3>
+<p><strong>The description and the comment are Markdown</strong>, and people see it as they should: lists, tables, code, links, and each line. Suco sends
+it as HTML, because each version of Azure DevOps shows that. HTML in your text stays a text.</p>
+<p><strong>Three things are an error</strong>, and then nothing goes out:</p>
+<ul>
+<li>A picture. It would load from anywhere for each reader. Give a link.</li>
+<li>A link without <code>https:</code>, <code>http:</code> or <code>mailto:</code>, such as one to a file of the repository.</li>
+<li>A mention, <code>@&lt;…&gt;</code> with the ID of a person. It would send a mail, and can even invite somebody to your organization. Write only the
+name.</li>
+</ul>
+<p><strong>Azure DevOps itself can send a mail for each change</strong>, to the assigned person, to the one who made the item and to those who follow it.
+Each person and each team chooses this in the settings for notifications. Suco cannot turn it off, because this needs a right that only
+few have, <code>Suppress notifications for work item updates</code>.</p>
+<h2 id="after-an-error">After an error<a class="anchor" href="#after-an-error" aria-label="Link to this part">#</a></h2>
+<p>After <code>RequestFailed</code> and <code>AzureDevopsConflict</code>, nothing has changed. After <code>RequestUncertain</code>, nobody knows if it has:</p>
+<ul>
+<li><code>ensure-azure-devops-work-item</code>: wait a minute, and call it again with the same title. If the item was made, you get it, and
+<code>changed</code> is false. If somebody can have closed it since then, look for it with <code>find-azure-devops-work-items</code> first.</li>
+<li><code>update-azure-devops-work-item</code>: read the item first. All is one change, so if one part of it is there, the rest is there too.
+Call it again only if nothing of it is there, because somebody else can have changed the item since then.</li>
+</ul>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="azure.html"><span>Previous</span>Azure</a><a rel="next" href="browser.html"><span>Next</span>Browser</a></nav>
@@ -182,7 +237,7 @@ formats a text has.</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-out-why-a-pipeline-failed">Find out why a pipeline failed</a></li><li><a href="#find-and-read-work-items">Find and read work items</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-out-why-a-pipeline-failed">Find out why a pipeline failed</a></li><li><a href="#find-and-read-work-items">Find and read work items</a></li><li><a href="#create-a-work-item-only-one-time">Create a work item only one time</a></li><li><a href="#change-a-work-item">Change a work item</a></li><li><a class="deep" href="#what-people-see-and-who-gets-a-mail">What people see, and who gets a mail</a></li><li><a href="#after-an-error">After an error</a></li></ul></nav>
     </div>
   </body>
 </html>
