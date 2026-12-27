@@ -1,8 +1,10 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- a file without an end needs `limitBytes`, and the Effect version is pinned
 import { Database } from "bun:sqlite";
 import { ByteSize, Effect, FileSystem, Path, Stream } from "effect";
+import { openCsv } from "./csv.ts";
 import {
   failed,
+  lettersOf,
   NOT_CALCULATED,
   type Row,
   type Sheet,
@@ -24,12 +26,6 @@ const MERGED = "Only the first cell of merged rows has the value";
 const WIDER = `Suco reads only the first ${MOST_COLUMNS} columns. Rows with more`;
 
 export const quote = (name: string) => `"${name.replaceAll('"', '""')}"`;
-/** 28 is AB. */
-const lettersOf = (column: number): string =>
-  column === 0
-    ? ""
-    : lettersOf(Math.floor((column - 1) / 26)) +
-      String.fromCharCode(65 + ((column - 1) % 26));
 /** SQLite can throw, for example if the disk is full. */
 const attempt = <A>(work: () => A) =>
   Effect.try({ try: work, catch: (cause) => failed(String(cause)) });
@@ -98,6 +94,9 @@ const headerIn = (start: ReadonlyArray<Row>) => {
   return start[widths.findIndex((width) => width >= widest * 0.75)]?.row ?? 0;
 };
 
+/** The place and the text of a cell such as `05.10.26`, `25%` or `5,00 €`. */
+const NOT_READ =
+  /^\S+ (?:\d{1,4}([./-])\d{1,2}\1\d{1,4}\b|[^\p{L}]*[\p{Sc}%][^\p{L}]*$)/u;
 const DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*";
 /** Make the table `name` of what is below the row `header`, and say what is in it. */
 const describe = (
@@ -158,10 +157,17 @@ const describe = (
   }));
   const mixed = known.flatMap((one) => {
     const [most, ...others] = one.kinds.filter(({ kind }) => kind !== "empty");
-    return others.map(
+    const notes = others.map(
       ({ kind, found, first }) =>
         `${one.name} is mostly ${most?.kind}. Cells with ${kind}: ${found}, first ${first}`,
     );
+    // With `>`, such a column gives wrong rows and no error.
+    return most?.kind === "text" && NOT_READ.test(most.first)
+      ? [
+          `${one.name} has numbers or dates that are only text, first ${most.first}`,
+          ...notes,
+        ]
+      : notes;
   });
   // The names can go further than the rows below them.
   const below = notes.filter(
@@ -199,17 +205,17 @@ export const makeLoad = Effect.gen(function* () {
       Stream.runCollect,
     );
     const type = chunks[0]?.slice(0, 4).toHex();
-    if (type !== ZIP) {
+    if (type === OLE) {
       return yield* failed(
-        type === OLE
-          ? "This is an old .xls, or it has a password. Save it as .xlsx without a password"
-          : "This is no .xlsx file",
+        "This is an old .xls, or it has a password. Save it as .xlsx without a password",
       );
     }
-    const all = yield* openXlsx(chunks);
+    const all = yield* type === ZIP
+      ? openXlsx(chunks)
+      : openCsv(chunks, source);
     const { sheet: wanted } = source;
     const sheets = all.filter(({ sheet }) => sheet === (wanted ?? sheet));
-    const names = all.map(({ sheet }) => sheet).join(", ");
+    const names = all.map(({ sheet }) => sheet ?? "none").join(", ");
     return sheets.length > 0
       ? sheets
       : yield* failed(`No such sheet. It has ${names}`);
@@ -230,12 +236,15 @@ export const makeLoad = Effect.gen(function* () {
      * Many files have a `Sheet1`, so with more than one file, the name of the file comes first. If two have
      * the same name in other folders, it is the path that the caller gave.
      */
-    const nameOf = (file: string, sheet: string) => {
+    const nameOf = (file: string, sheet: string | null) => {
       const plain = (path: string) => paths.parse(path).name.toLowerCase();
       const hasTwin = sources.some(
         (other) => other.file !== file && plain(other.file) === plain(file),
       );
       const name = hasTwin ? file : paths.parse(file).name;
+      if (sheet === null) {
+        return name;
+      }
       return sources.length === 1 ? sheet : `${name} ${sheet}`;
     };
     const tables = yield* Effect.forEach(sources, (source, at) =>
@@ -256,7 +265,8 @@ export const makeLoad = Effect.gen(function* () {
             const about = yield* attempt(() =>
               describe(db, grid, name, header, found),
             );
-            return { ...sheet, ...about, file };
+            const notes = [...sheet.unsure, ...about.notes];
+            return { ...sheet, ...about, notes, file };
           }),
         );
       }).pipe(
