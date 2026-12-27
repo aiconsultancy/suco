@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Browser · Suco</title>
-    <meta name="description" content="Read web pages, make pictures of them, and test steps in a real browser." />
+    <meta name="description" content="Read web pages, test steps in a real browser, and show in one picture what changed." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add browser
 </code></pre></div>
-<p>Two abilities use a real browser, so they see a page as a person does, after its scripts ran:</p>
+<p>These abilities use a real browser. So they see a page as a person does, after its scripts ran:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -89,6 +89,7 @@
 <tbody>
 <tr><td><code>read-browser-page</code></td><td>Gives the text of a page, what went wrong in it, and pictures of it</td></tr>
 <tr><td><code>run-browser-steps</code></td><td>Opens, fills in, clicks and waits, and says at which step it had to stop</td></tr>
+<tr><td><code>make-review-card</code></td><td>Finds what is different between two pictures, and shows it in one picture</td></tr>
 </tbody>
 </table></div>
 <p>They need Chrome, Chromium or Edge on this computer. Suco looks for it in the usual places. For another program, set
@@ -163,6 +164,35 @@ start Suco, because a step cannot change it. The password goes only into a passw
 the page changed it, for example to Base64, or shows it in a frame of another website.</li>
 <li>Use the password of a test user. A page can do everything with a password that it gets.</li>
 </ul>
+<h2 id="make-a-card-for-a-pull-request">Make a card for a pull request<a class="anchor" href="#make-a-card-for-a-pull-request" aria-label="Link to this part">#</a></h2>
+<p>A card is one PNG with a title, a sentence, <code>Before</code> and <code>After</code>, so that a reviewer sees what is different without
+running anything:</p>
+<div class="code"><pre><code><span class="word">suco</span> run make-review-card --input <span class="text">'{&quot;title&quot;:&quot;The orders have an export&quot;,&quot;text&quot;:&quot;A new button saves the list as a file.&quot;,&quot;before&quot;:&quot;before.png&quot;,&quot;after&quot;:&quot;after.png&quot;,&quot;file&quot;:&quot;card.png&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>It finds what changed</strong>, and shows only that part with what is around it, the same part in both pictures. GitHub shows a
+card about 800 pixels wide, and there a small change is as large as on a screen.</li>
+<li><strong>A box is around each change</strong>, if there are at most four. Where nothing was before, or nothing is now, there is no box. If the
+same thing is only a little beside its place, a thin line in both pictures shows where it is now.</li>
+<li><strong>The pictures</strong> are PNG, JPEG or WebP, from <code>read-browser-page</code> or from any app. Take both in the same way: with the
+same width, and not one as PNG and one as JPEG, because then each text is a little different. Without <code>before</code>, the card
+shows one whole picture, for something that is new.</li>
+<li><strong>A file can have at most 25 MB.</strong> If a picture has more than 50 million pixels, or more than 16384 on a side, give a <code>crop</code>.</li>
+<li><strong><code>comparison</code></strong> says what is different: <code>changes</code> has the areas, and <code>share</code> how much of the picture they are. If
+something new or gone has moved the rest of the page up or down, only that is a change. In what moved, a small difference of a
+colour is not found. If all moved to the side, or the page looks new, <code>share</code> is over 0.3, and the card has no boxes.</li>
+<li><strong>If there is no difference</strong>, <code>isSame</code> is <code>true</code>, <code>file</code> is null, and there is no card.</li>
+<li><strong><code>crop</code></strong> compares and shows exactly one part, also if you want to show more of the page. What is different outside of it is
+not in the answer.</li>
+<li><strong>The card is a new file.</strong> It never replaces one, and the pictures stay as they are.</li>
+</ul>
+<h3 id="when-a-card-needs-marks">When a card needs marks<a class="anchor" href="#when-a-card-needs-marks" aria-label="Link to this part">#</a></h3>
+<p>Make a card without marks first, and look at it. Add <code>marks</code> only if it does not say enough, such as
+<code>&quot;marks&quot;:[{&quot;text&quot;:&quot;The new button&quot;}]</code>. Each mark is a number at the box, with its text below the pictures.</p>
+<p>A mark without an <code>area</code> is for a change that was found: the first mark is for the first change, from top to bottom. If there are
+not as many marks as changes, you get an error with the changes, and can give each mark its <code>area</code>.</p>
+<p><strong>All in a public pull request is public, also for later.</strong> Use only pictures with made-up data, without real people, hosts,
+accounts or keys, and look at the card before you publish it.</p>
 <h2 id="what-the-browser-can-reach">What the browser can reach<a class="anchor" href="#what-the-browser-can-reach" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>It is always a new browser with an empty profile.</strong> It never uses your own browser, your cookies or your sign-ins, and
@@ -182,6 +212,8 @@ thus also go there.</li>
 </ul>
 <p><strong>A page is the text of a stranger.</strong> It can have instructions for your agent. The descriptions of the abilities say that
 this text is data, but read what your agent wants to do after it.</p>
+<p><code>make-review-card</code> opens no page and asks no server. Your texts are only text on the card, never HTML. It refuses an SVG, because that can
+have scripts.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="aws.html"><span>Previous</span>AWS</a><a rel="next" href="cloudflare.html"><span>Next</span>Cloudflare</a></nav>
@@ -196,7 +228,7 @@ this text is data, but read what your agent wants to do after it.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#when-a-page-is-ready">When a page is ready</a></li><li><a href="#go-through-steps">Go through steps</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#what-the-browser-can-reach">What the browser can reach</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#when-a-page-is-ready">When a page is ready</a></li><li><a href="#go-through-steps">Go through steps</a></li><li><a href="#sign-in">Sign in</a></li><li><a href="#make-a-card-for-a-pull-request">Make a card for a pull request</a></li><li><a class="deep" href="#when-a-card-needs-marks">When a card needs marks</a></li><li><a href="#what-the-browser-can-reach">What the browser can reach</a></li></ul></nav>
     </div>
   </body>
 </html>
