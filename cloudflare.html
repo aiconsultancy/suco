@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cloudflare · Suco</title>
+    <meta name="description" content="List zones, manage DNS records and purge cached URLs." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="cloudflare.html" aria-current="page">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="cloudflare">Cloudflare</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add cloudflare
+</code></pre></div>
+<p>These abilities work with your domains at <a href="https://www.cloudflare.com">Cloudflare</a>. Cloudflare calls a domain
+a <strong>zone</strong>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-cloudflare-zones</code></td><td>Lists your domains, and says if they are active</td></tr>
+<tr><td><code>read-cloudflare-dns-records</code></td><td>Lists the DNS records of a domain</td></tr>
+<tr><td><code>ensure-cloudflare-dns-record</code></td><td>Makes sure that a DNS record is there</td></tr>
+<tr><td><code>delete-cloudflare-dns-record</code></td><td>Deletes one DNS record by its id</td></tr>
+<tr><td><code>purge-cloudflare-cache</code></td><td>Asks Cloudflare to forget up to 30 addresses in its caches</td></tr>
+</tbody>
+</table></div>
+<p>They need the <a href="secrets.html">secret</a> <code>CLOUDFLARE_API_TOKEN</code>. Make it in the dashboard under <strong>My Profile &gt; API Tokens</strong>,
+only for the zones and with the rights that you need:</p>
+<ul>
+<li><code>Zone:Read</code> for all of them, because they find a domain by its name</li>
+<li><code>DNS:Read</code> to read records, and <code>DNS:Edit</code> to change them</li>
+<li><code>Cache Purge:Purge</code> for <code>purge-cloudflare-cache</code></li>
+</ul>
+<p>If a right is missing, the error has status 403 and the words of Cloudflare.</p>
+<h2 id="read">Read<a class="anchor" href="#read" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-cloudflare-zones
+<span class="word">suco</span> run read-cloudflare-dns-records --input <span class="text">'{&quot;zone&quot;:&quot;example.com&quot;,&quot;name&quot;:&quot;www.example.com&quot;}'</span>
+</code></pre></div>
+<p>They give at most 200 domains and 500 records. <code>more</code> is true if there are more.</p>
+<h2 id="make-sure-that-a-record-is-there">Make sure that a record is there<a class="anchor" href="#make-sure-that-a-record-is-there" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-cloudflare-dns-record --input \
+  <span class="text">'{&quot;zone&quot;:&quot;example.com&quot;,&quot;type&quot;:&quot;A&quot;,&quot;name&quot;:&quot;www.example.com&quot;,&quot;content&quot;:&quot;203.0.113.10&quot;,&quot;proxied&quot;:true}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Give the whole name</strong>, such as <code>www.example.com</code>, and not only <code>www</code> or <code>@</code>.</li>
+<li>If the record is there, it changes nothing, and <code>changed</code> is false. It knows that Cloudflare can write a value in
+another way: names in small letters, a short IPv6 address, or a TXT in quotes.</li>
+<li>If the name has no record that is in the way, it makes one.</li>
+<li><strong>It never replaces another record by itself.</strong> If the name has one of the same type, or one that Cloudflare does
+not allow beside it, it changes nothing. The error <code>CloudflareConflict</code> has these records with their ids. Then
+choose:
+<ul>
+<li><code>&quot;replaces&quot;: &quot;&lt;id&gt;&quot;</code> changes this record. Only what you give changes, and the rest stays as it is. <code>before</code> has the
+record as it was.</li>
+<li><code>&quot;beside&quot;: true</code> adds one more of the same type, for example a second <code>MX</code>.</li>
+</ul>
+</li>
+<li>It can make <code>A</code>, <code>AAAA</code>, <code>CNAME</code>, <code>MX</code>, <code>TXT</code>, <code>NS</code> and <code>PTR</code>. An <code>SRV</code> or a <code>CAA</code> has more parts, and is not possible yet.</li>
+</ul>
+<h2 id="delete-a-record">Delete a record<a class="anchor" href="#delete-a-record" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run delete-cloudflare-dns-record --input <span class="text">'{&quot;zone&quot;:&quot;example.com&quot;,&quot;recordId&quot;:&quot;023e105f4ecef8ad9ca31a8372d0c353&quot;}'</span>
+</code></pre></div>
+<p><code>before</code> in the answer is the record as it was, so that you can make it again. If somebody changed it at the same
+moment, Cloudflare deletes it all the same.</p>
+<h2 id="forget-addresses-in-the-cache">Forget addresses in the cache<a class="anchor" href="#forget-addresses-in-the-cache" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run purge-cloudflare-cache --input <span class="text">'{&quot;zone&quot;:&quot;example.com&quot;,&quot;urls&quot;:[&quot;https://example.com/index.html&quot;]}'</span>
+</code></pre></div>
+<p>All addresses must be in the domain. Cloudflare only says that it will do it, so the answer has them in <code>requested</code>.</p>
+<h2 id="errors">Errors<a class="anchor" href="#errors" aria-label="Link to this part">#</a></h2>
+<p>After <code>RequestFailed</code>, nothing has changed. After <code>RequestUncertain</code>, nobody knows that, or Cloudflare has made something
+else of the record. So look with <code>read-cloudflare-dns-records</code> before you try again.</p>
+<p>To use another address than <code>https://api.cloudflare.com/client/v4</code>, for example an emulator, set <code>CLOUDFLARE_API_URL</code>.
+Suco sends your token to that address.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="subspace.html"><span>Previous</span>Move to the Subspace collection</a><a rel="next" href="coding-agents.html"><span>Next</span>Coding agents</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/cloudflare.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read">Read</a></li><li><a href="#make-sure-that-a-record-is-there">Make sure that a record is there</a></li><li><a href="#delete-a-record">Delete a record</a></li><li><a href="#forget-addresses-in-the-cache">Forget addresses in the cache</a></li><li><a href="#errors">Errors</a></li></ul></nav>
+    </div>
+  </body>
+</html>
