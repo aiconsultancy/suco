@@ -24,7 +24,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `databases`      | [Inspect SQL schemas, read data and explain queries](databases.md)           |
 | `digitalocean`   | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`         | [Check containers, read logs and update Compose projects](docker.md)         |
-| `git`            | [Find work and merged branches, and compare command output](git.md)          |
+| `git`            | [Find work, run pre-commit checks, and compare command output](git.md)       |
 | `github-pages`   | [Publish a static website](github-pages.md)                                  |
 | `github`         | [Ensure issues, wait for checks and add PR evidence](github.md)              |
 | `gitlab`         | [Ensure issues and read failed pipelines](gitlab.md)                         |
