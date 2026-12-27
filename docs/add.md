@@ -14,15 +14,21 @@ suco add github-pages
 
 They fit the version of Suco that you have. After an update of Suco, run the command again to update them too.
 
-| Name           | What you get                                                                 |
-| -------------- | ---------------------------------------------------------------------------- |
-| `git`          | [Find uncommitted work and branches that are already merged](git.md)         |
-| `github-pages` | [Publish a static website](github-pages.md)                                  |
-| `linear`       | [Find and create issues](linear.md)                                          |
-| `proxmox`      | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
-| `ssh`          | [Run a script on one or more servers](ssh.md)                                |
-| `system`       | [See how full and how busy computers are](system.md)                         |
-| `tailscale`    | [List devices, check a connection and read settings](tailscale.md)           |
+| Name            | What you get                                                                 |
+| --------------- | ---------------------------------------------------------------------------- |
+| `coding-agents` | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
+| `git`           | [Find uncommitted work and branches that are already merged](git.md)         |
+| `github-pages`  | [Publish a static website](github-pages.md)                                  |
+| `gitlab`        | [Ensure issues and read failed pipelines](gitlab.md)                         |
+| `kubernetes`    | [Check workloads, read logs, restart and scale](kubernetes.md)               |
+| `launchd`       | [Start programs at set times on a Mac](launchd.md)                           |
+| `linear`        | [Find and create issues](linear.md)                                          |
+| `messages`      | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
+| `nix`           | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
+| `proxmox`       | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
+| `ssh`           | [Run a script on one or more servers](ssh.md)                                |
+| `system`        | [See how full and how busy computers are](system.md)                         |
+| `tailscale`     | [List devices, check a connection and read settings](tailscale.md)           |
 
 ## Abilities of other people
 

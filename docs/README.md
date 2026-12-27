@@ -37,9 +37,15 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [Git](git.md): Find uncommitted work and branches that are already merged.
 - [GitHub Pages](github-pages.md): Publish a static website.
+- [GitLab](gitlab.md): Ensure issues and read failed pipelines.
+- [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
+- [launchd](launchd.md): Start programs at set times on a Mac, and see if they work.
 - [Linear](linear.md): Find and create issues.
+- [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
+- [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [SSH](ssh.md): Run a script on one or more servers.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
