@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 /** Bump when the compile flags or binary layout change. */
-const FORMAT_VERSION = "suco-bin-v1";
+const FORMAT_VERSION = "suco-bin-v2";
 const FILES = ["bun.lock", "package.json", "tsconfig.json"] as const;
 /** All folders that can be in the binary. A change in another folder does not make a new binary. */
 const FOLDERS = ["packages", "providers"] as const;

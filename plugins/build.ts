@@ -19,6 +19,8 @@ const COMPILE_FLAGS = [
   "--bytecode",
   "--minify",
   "--splitting",
+  // Most code of a short command runs only a few times, so to optimise it takes longer than to run it.
+  "--compile-jit-policy=100",
   "--no-compile-autoload-dotenv",
   "--no-compile-autoload-bunfig",
   "--no-compile-autoload-tsconfig",
