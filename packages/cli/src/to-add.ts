@@ -8,6 +8,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "gitlab",
   "kubernetes",
   "launchd",
+  "letsencrypt",
   "linear",
   "messages",
   "nix",
