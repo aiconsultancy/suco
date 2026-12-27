@@ -67,6 +67,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
 - [Tailscale](tailscale.md): List devices, check a connection and read settings.
+- [Web pages](web-pages.md): Read a web page as Markdown, without a browser.
 
 ## Reference
 

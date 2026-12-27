@@ -46,6 +46,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `system`         | [See how full and how busy computers are](system.md)                         |
 | `tailscale`      | [List devices, check a connection and read settings](tailscale.md)           |
+| `web-pages`      | [Read a web page as Markdown, without a browser](web-pages.md)               |
 
 ## Abilities of other people
 
