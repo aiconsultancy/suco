@@ -223,16 +223,32 @@ test.skipIf(!hasBrowser)(
           expect((yield* read("picture.png")).length).toBeGreaterThan(0);
 
           // One process, such as the MCP server, takes many, also at the same time.
-          const names = ["1.png", "2.png", "3.png"];
-          yield* Effect.forEach(names, (name) => capture("/", name, ready), {
-            concurrency: "unbounded",
-          });
-          const copies = yield* Effect.forEach(names, read);
-          expect(
-            copies
-              .filter((copy) => !copy.equals(png))
-              .map((copy) => copy.toString("base64")),
-          ).toEqual([]);
+          const different: Array<string> = [];
+          for (const round of [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j",
+          ]) {
+            const names = [`${round}1.png`, `${round}2.png`, `${round}3.png`];
+            yield* Effect.forEach(names, (name) => capture("/", name, ready), {
+              concurrency: "unbounded",
+            });
+            for (const copy of yield* Effect.forEach(names, read)) {
+              if (!copy.equals(png)) {
+                different.push(
+                  `${round} ${copy.readUInt32BE(16)}x${copy.readUInt32BE(20)} ${copy.toString("base64")}`,
+                );
+              }
+            }
+          }
+          expect(different).toEqual([]);
 
           const again = yield* Effect.flip(capture("/never", "page.png"));
           expect(again._tag).toBe("FileExists");
