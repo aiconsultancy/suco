@@ -329,7 +329,16 @@ test("ensure-grafana-dashboard changes only what the caller has read", async () 
   });
   expect(world.stored.get("api")?.folderUid).toBe("new");
 
-  expect(await ensure({ uid: "a/b", title: "New" })).toMatchObject({
+  // Somebody deleted it after the caller read it.
+  const gone = { uid: "a/b", title: "New" };
+  expect(await ensure(gone, { version: 1 })).toMatchObject({
+    error: {
+      _tag: "DashboardConflict",
+      reason: expect.stringContaining("not there any more"),
+    },
+  });
+  expect(world.stored.has("a/b")).toBe(false);
+  expect(await ensure(gone)).toMatchObject({
     version: 1,
     changed: true,
   });
@@ -395,7 +404,7 @@ test("ensure-grafana-dashboard says if it comes from a file, or if nobody knows 
     error: {
       _tag: "DashboardConflict",
       provisioned: true,
-      reason: expect.stringContaining("read-grafana-dashboard"),
+      reason: expect.stringContaining("make the change in that file"),
     },
   });
   expect(JSON.stringify(fileConflict)).not.toContain("From a file");
@@ -474,10 +483,13 @@ test("silence-grafana-alert silences exact labels, and says how many alerts have
     { ...other, id: "regex", matchers: [{ ...exact, isRegex: true }] },
     { ...other, id: "not", matchers: [{ ...exact, isEqual: false }] },
     { ...other, id: "more", matchers: [exact, { ...exact, name: "env" }] },
-    { ...other, id: "why", comment: "Other", matchers: [exact] },
     { ...other, id: "old", status: { state: "expired" }, matchers: [exact] },
   ];
   world.silences = [...others];
+  // What a person made stays as it is, and is enough if it lasts long enough.
+  const person = { ...other, id: "person", comment: "Mine" };
+  const soon = new Date(Date.now() + 600_000).toISOString();
+  world.silences.push({ ...person, matchers: [exact], endsAt: soon });
   const first = await silenceFor(30, errors, { createdBy: "ops" });
   expect(first).toMatchObject({
     id: "silence-6",
@@ -487,25 +499,30 @@ test("silence-grafana-alert silences exact labels, and says how many alerts have
   expect(world.posts).toMatchObject([
     { matchers: [exact], createdBy: "ops", comment: "Deploy" },
   ]);
+  expect(world.silences.find(({ id }) => id === "person")?.endsAt).toBe(soon);
 
   // Its alerts are silenced now, but they still have these labels.
   const same = { ...Object(first), changed: false };
   expect(await silenceFor(30, errors)).toEqual(same);
-  expect(await silenceFor(1, errors)).toEqual(same);
+  expect(await silenceFor(1, errors)).toMatchObject({
+    id: "person",
+    changed: false,
+  });
   expect(world.posts).toHaveLength(1);
-  // It ends before the caller wants that, so it becomes longer.
+  // It ends before the caller wants that, so there is one more, and nobody loses the first.
   const start = Date.now();
   const longer = Schema.decodeUnknownSync(
     Schema.Struct({ id: Schema.String, endsAt: Schema.String }),
   )(await silenceFor(60, errors));
-  expect(longer.id).toBe("silence-6");
+  expect(longer.id).toBe("silence-7");
   expect(Date.parse(longer.endsAt) - start).toBeGreaterThanOrEqual(3_600_000);
-  expect(world.silences).toHaveLength(6);
+  expect(world.silences).toHaveLength(7);
+  expect(await silenceFor(45, errors)).toMatchObject({
+    id: "silence-7",
+    changed: false,
+  });
 
   expect(await silenceFor(10_080, { ...errors, env: "prod" })).toMatchObject({
-    silencesAlerts: 1,
-  });
-  expect(await silenceFor(5, { ...errors, env: "" })).toMatchObject({
     silencesAlerts: 1,
   });
   expect(await silenceFor(5, { alertname: "Error" })).toMatchObject({
@@ -514,6 +531,8 @@ test("silence-grafana-alert silences exact labels, and says how many alerts have
   for (const [minutes, labels] of [
     [30, { env: "prod" }],
     [30, { alertname: "" }],
+    // For Grafana, this fits to each alert without the label.
+    [30, { ...errors, env: "" }],
     [10_081, errors],
     [0, errors],
   ] as const) {

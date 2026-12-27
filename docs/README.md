@@ -37,6 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [DigitalOcean](digitalocean.md): List, create and delete droplets.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
@@ -46,6 +47,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
 - [Grafana](grafana.md): Find and update dashboards, read alerts and silence alerts.
 - [Hetzner Cloud](hetzner.md): List, create and delete servers.
+- [Home Assistant](home-assistant.md): See and control the devices of a home.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
 - [launchd](launchd.md): Start programs at set times on a Mac, and see if they work.
 - [Let's Encrypt](letsencrypt.md): Get and renew TLS certificates.

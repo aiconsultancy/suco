@@ -4,10 +4,12 @@ import { FindMergedBranches, MainBranchNotFound } from "./contract.ts";
 
 const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 const refOf = (name: string) => `refs/heads/${name}`;
+/**
+ * Settings that replace each merge program with one that fails, so that Git runs none. They come through
+ * the environment and not with `-c`, because the name of a program can have a `=`.
+ */
 const driverEnv = (stdout: string): Record<string, string> => {
-  const names = stdout
-    .split("\0")
-    .filter((name) => name !== "" && name !== "merge.union.driver");
+  const names = stdout.split("\0").filter(Boolean);
   const pairs: ReadonlyArray<readonly [string, string]> = [
     ["merge.default", "text"],
     ["merge.union.driver", "false"],
@@ -80,8 +82,11 @@ export const FindMergedBranchesImplementation = FindMergedBranches.implement(
 
       /** Its work is in the main branch, but in other commits. */
       const isSquashed = Effect.fnUntraced(function* (from: string) {
+        if (same.exitCode !== 0) {
+          return false;
+        }
         const base = yield* git(["merge-base", into, from], [0, 1]);
-        if (same.exitCode !== 0 || base.exitCode !== 0) {
+        if (base.exitCode !== 0) {
           return false;
         }
         const work = yield* git(

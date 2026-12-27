@@ -1,18 +1,18 @@
 import { Schema } from "effect";
 import { Ability, SecretMissing } from "suco";
 import { RequestFailed, RequestUncertain } from "suco/http";
-import { GRAFANA_SECRETS, Labels } from "../_grafana/index.ts";
+import { GRAFANA_SECRETS } from "../_grafana/index.ts";
 
 const { Int, NonEmptyString, String } = Schema;
 
 export class SilenceGrafanaAlert extends Ability("silence-grafana-alert", {
   description:
-    "Send no messages for alerts of Grafana with exactly these labels, from now on for some minutes, and for 7 days at most. The same call again makes the silence longer, and never shorter.",
+    "Send no messages for alerts of Grafana with exactly these labels, from now on for some minutes, and for 7 days at most. If there is one with these labels that lasts long enough, it changes nothing.",
   effect: "destroys",
   input: {
     labels: Schema.StructWithRest(
       Schema.Struct({ alertname: NonEmptyString }),
-      [Labels],
+      [Schema.Record(String, NonEmptyString)],
     ).annotate({ description: "With more labels, it silences fewer alerts" }),
     durationMinutes: Int.check(
       Schema.isBetween({ minimum: 1, maximum: 10_080 }),

@@ -39,10 +39,17 @@ export const EnsureGrafanaDashboardImplementation =
           if (version !== meta.version) {
             return yield* DashboardConflict.make({
               provisioned: meta.provisioned,
-              reason:
-                "Read it with `read-grafana-dashboard`, make the change in that one, and give its `version`",
+              reason: meta.provisioned
+                ? "It comes from a file, so make the change in that file"
+                : "Read it with `read-grafana-dashboard`, make the change in that one, and give its `version`",
             });
           }
+        } else if (version !== undefined) {
+          return yield* DashboardConflict.make({
+            provisioned: false,
+            reason:
+              "It is not there any more. To make it again, leave out `version`",
+          });
         }
         const saved = yield* grafana.post(
           "/api/dashboards/db",

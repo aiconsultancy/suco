@@ -76,10 +76,11 @@ JSON
 - **It never replaces a dashboard that you did not read.** If there is another one with this `uid`, the error
   `DashboardConflict` changes nothing and tells you to read it with `read-grafana-dashboard`, make the change in that
   one, and give its `version`.
-- If somebody changed it in between, Grafana refuses it. The old versions stay in Grafana.
+- If somebody changed it in between, Grafana refuses it. If somebody deleted it, it does not come back. The old versions
+  stay in Grafana.
 - It stays in its folder, but `folderUid` moves it to another one.
-- **If a dashboard comes from a file, only the file can change it.** Then `provisioned` is true in
-  `read-grafana-dashboard` and in `DashboardConflict`, and Grafana says `Cannot save provisioned dashboard`.
+- **If `provisioned` is true, the dashboard comes from a file, and only the file can change it.** It is false for one
+  from a file with `allowUiUpdates`, because Grafana lets you change that one.
 
 ## Silence an alert
 
@@ -92,7 +93,8 @@ suco run silence-grafana-alert --input \
   you first.
 - The labels are exact, and `alertname` must be one of them. With more labels, it silences fewer alerts.
 - `silencesAlerts` says how many alerts that fire now have these labels. If it is 0, look if the labels are right.
-- It takes 7 days at most. The same labels with the same `comment` again make the silence longer, but never shorter.
+- It takes 7 days at most. If there is a silence with the same labels that lasts long enough, also from a person, it
+  changes nothing. If not, it makes one more, and leaves the others as they are.
 
 ## Errors
 

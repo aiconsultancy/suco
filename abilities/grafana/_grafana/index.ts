@@ -17,7 +17,7 @@ const Alerts = Schema.Array(
     status: Schema.Struct({ state: Schema.String }),
   }),
 );
-export const Existing = Schema.Struct({
+const Existing = Schema.Struct({
   meta: Schema.Struct({
     url: Schema.String,
     version: Schema.Int,

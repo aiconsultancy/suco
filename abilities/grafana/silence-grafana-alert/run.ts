@@ -13,7 +13,6 @@ const Silence = Struct({
   id: String,
   startsAt: String,
   endsAt: Schema.DateTimeUtcFromString,
-  comment: String,
   status: Struct({ state: String }),
   matchers: Schema.Array(Matcher),
 });
@@ -32,44 +31,34 @@ export const SilenceGrafanaAlertImplementation = SilenceGrafanaAlert.implement(
         isEqual: true,
       }));
       const silencesAlerts = (yield* grafana.alerts).filter((alert) =>
-        // For Grafana, an empty label is the same as none.
-        matchers.every(
-          ({ name, value }) => value === (alert.labels[name] ?? ""),
-        ),
+        matchers.every(({ name, value }) => value === alert.labels[name]),
       ).length;
-      const old = (yield* grafana.get(PATH, Schema.Array(Silence))).find(
+      const now = yield* DateTime.now;
+      const end = DateTime.add(now, { minutes: durationMinutes });
+      const all = yield* grafana.get(PATH, Schema.Array(Silence));
+      const old = all.find(
         (one) =>
           one.status.state === "active" &&
-          one.comment === comment &&
+          // The same call can come again some moments later.
+          DateTime.isLessThan(end, DateTime.add(one.endsAt, { minutes: 1 })) &&
           one.matchers.length === matchers.length &&
           matchers.every((wanted) =>
             one.matchers.some((matcher) => Equal.equals(matcher, wanted)),
           ),
       );
-      const now = yield* DateTime.now;
-      const end = DateTime.add(now, { minutes: durationMinutes });
-      const { id, startsAt = DateTime.formatIso(now) } = old ?? {};
-      // The same call can come again some moments later.
-      if (
-        old &&
-        DateTime.isLessThan(end, DateTime.add(old.endsAt, { minutes: 1 }))
-      ) {
+      if (old) {
+        const { id, startsAt } = old;
         const endsAt = DateTime.formatIso(old.endsAt);
-        return { id: old.id, startsAt, endsAt, silencesAlerts, changed: false };
+        return { id, startsAt, endsAt, silencesAlerts, changed: false };
       }
+      const startsAt = DateTime.formatIso(now);
       const endsAt = DateTime.formatIso(end);
-      const saved = yield* grafana.post(
+      const { silenceID: id } = yield* grafana.post(
         PATH,
-        { id, matchers, startsAt, endsAt, createdBy, comment },
+        { matchers, startsAt, endsAt, createdBy, comment },
         Saved,
       );
-      return {
-        id: saved.silenceID,
-        startsAt,
-        endsAt,
-        silencesAlerts,
-        changed: true,
-      };
+      return { id, startsAt, endsAt, silencesAlerts, changed: true };
     }),
   ),
 );

@@ -26,11 +26,11 @@ export const ReadKubernetesLogsImplementation = ReadKubernetesLogs.implement(
       const bytes = Buffer.from(all);
       const cut = bytes.length - LONGEST;
       if (cut <= 0) {
-        return { logs: all, truncated: false };
+        return { log: all, truncated: false };
       }
       const newline = bytes.indexOf("\n", cut - 1);
       return {
-        logs: newline < 0 ? "" : bytes.toString("utf8", newline + 1),
+        log: newline < 0 ? "" : bytes.toString("utf8", newline + 1),
         truncated: true,
       };
     }),
