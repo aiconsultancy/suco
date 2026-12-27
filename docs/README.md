@@ -45,6 +45,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [GitHub](github.md): Ensure issues and wait for pull request checks.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [GitLab](gitlab.md): Ensure issues and read failed pipelines.
+- [Grafana](grafana.md): Find and update dashboards, read alerts and silence alerts.
 - [Hetzner Cloud](hetzner.md): List, create and delete servers.
 - [Home Assistant](home-assistant.md): See and control the devices of a home.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.

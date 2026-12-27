@@ -24,6 +24,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `github-pages`   | [Publish a static website](github-pages.md)                                  |
 | `github`         | [Ensure issues and wait for pull request checks](github.md)                  |
 | `gitlab`         | [Ensure issues and read failed pipelines](gitlab.md)                         |
+| `grafana`        | [Find and update dashboards, read alerts and silence alerts](grafana.md)     |
 | `hetzner`        | [List, create and delete servers](hetzner.md)                                |
 | `home-assistant` | [See and control the devices of a home](home-assistant.md)                   |
 | `kubernetes`     | [Check workloads, read logs, restart and scale](kubernetes.md)               |
