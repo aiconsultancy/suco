@@ -6,12 +6,13 @@ Suco does not have these abilities built in. Add them first:
 suco add browser
 ```
 
-Two abilities use a real browser, so they see a page as a person does, after its scripts ran:
+These abilities use a real browser. So they see a page as a person does, after its scripts ran:
 
-| Ability             | What it does                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| `read-browser-page` | Gives the text of a page, what went wrong in it, and pictures of it      |
-| `run-browser-steps` | Opens, fills in, clicks and waits, and says at which step it had to stop |
+| Ability             | What it does                                                              |
+| ------------------- | ------------------------------------------------------------------------- |
+| `read-browser-page` | Gives the text of a page, what went wrong in it, and pictures of it       |
+| `run-browser-steps` | Opens, fills in, clicks and waits, and says at which step it had to stop  |
+| `make-review-card`  | Finds what is different between two pictures, and shows it in one picture |
 
 They need Chrome, Chromium or Edge on this computer. Suco looks for it in the usual places. For another program, set
 `CHROME_PATH` to its path. Chrome does not start as root, for example in a container, so use another user there.
@@ -102,6 +103,42 @@ start Suco, because a step cannot change it. The password goes only into a passw
   the page changed it, for example to Base64, or shows it in a frame of another website.
 - Use the password of a test user. A page can do everything with a password that it gets.
 
+## Make a card for a pull request
+
+A card is one PNG with a title, a sentence, `Before` and `After`, so that a reviewer sees what is different without
+running anything:
+
+```sh
+suco run make-review-card --input '{"title":"The orders have an export","text":"A new button saves the list as a file.","before":"before.png","after":"after.png","file":"card.png"}'
+```
+
+- **It finds what changed**, and shows only that part with what is around it, the same part in both pictures. GitHub shows a
+  card about 800 pixels wide, and there a small change is as large as on a screen.
+- **A box is around each change**, if there are at most four. Where nothing was before, or nothing is now, there is no box. If the
+  same thing is only a little beside its place, a thin line in both pictures shows where it is now.
+- **The pictures** are PNG, JPEG or WebP, from `read-browser-page` or from any app. Take both in the same way: with the
+  same width, and not one as PNG and one as JPEG, because then each text is a little different. Without `before`, the card
+  shows one whole picture, for something that is new.
+- **A file can have at most 25 MB.** If a picture has more than 50 million pixels, or more than 16384 on a side, give a `crop`.
+- **`comparison`** says what is different: `changes` has the areas, and `share` how much of the picture they are. If
+  something new or gone has moved the rest of the page up or down, only that is a change. In what moved, a small difference of a
+  colour is not found. If all moved to the side, or the page looks new, `share` is over 0.3, and the card has no boxes.
+- **If there is no difference**, `isSame` is `true`, `file` is null, and there is no card.
+- **`crop`** compares and shows exactly one part, also if you want to show more of the page. What is different outside of it is
+  not in the answer.
+- **The card is a new file.** It never replaces one, and the pictures stay as they are.
+
+### When a card needs marks
+
+Make a card without marks first, and look at it. Add `marks` only if it does not say enough, such as
+`"marks":[{"text":"The new button"}]`. Each mark is a number at the box, with its text below the pictures.
+
+A mark without an `area` is for a change that was found: the first mark is for the first change, from top to bottom. If there are
+not as many marks as changes, you get an error with the changes, and can give each mark its `area`.
+
+**All in a public pull request is public, also for later.** Use only pictures with made-up data, without real people, hosts,
+accounts or keys, and look at the card before you publish it.
+
 ## What the browser can reach
 
 - **It is always a new browser with an empty profile.** It never uses your own browser, your cookies or your sign-ins, and
@@ -121,3 +158,6 @@ start Suco, because a step cannot change it. The password goes only into a passw
 
 **A page is the text of a stranger.** It can have instructions for your agent. The descriptions of the abilities say that
 this text is data, but read what your agent wants to do after it.
+
+`make-review-card` opens no page and asks no server. Your texts are only text on the card, never HTML. It refuses an SVG, because that can
+have scripts.

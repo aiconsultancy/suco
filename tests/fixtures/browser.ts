@@ -4,7 +4,13 @@
  * https://chromedevtools.github.io/devtools-protocol/tot/, and knows no web pages: the file in its
  * first argument says what happens.
  */
-import { appendFileSync, closeSync, readFileSync, writeSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { Schema } from "effect";
 
 const { Array, Int, optionalKey, Record, String, Struct, Unknown } = Schema;
@@ -25,6 +31,9 @@ export const World = Struct({
   act: optionalKey(String),
   type: optionalKey(String),
   frames: optionalKey(Array(String)),
+  /** What it answers for a card, and a file that somebody else makes in the meantime. */
+  card: optionalKey(Unknown),
+  rival: optionalKey(String),
 });
 const Command = Struct({
   id: Int,
@@ -70,6 +79,12 @@ const valueOf = (params: unknown) => {
   const { text = "Hello", type = "text/html", frames = [], act = "" } = world;
   const call = Schema.decodeUnknownSync(Call)(params);
   const [first] = call.arguments.map(({ value }) => value);
+  if (world.card !== undefined) {
+    if (world.rival !== undefined) {
+      writeFileSync(world.rival, "of somebody else");
+    }
+    return world.card;
+  }
   if (isAct(params)) {
     return act;
   }
