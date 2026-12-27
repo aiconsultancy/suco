@@ -34,4 +34,5 @@ export const TO_ADD: ReadonlyArray<string> = [
   "ssh",
   "system",
   "tailscale",
+  "web-pages",
 ];
