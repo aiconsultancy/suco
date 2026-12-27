@@ -245,6 +245,18 @@ test("a native histogram is no number, and the error says what to ask for", asyn
   }
 }, 60_000);
 
+test("a series without a value is no answer", async () => {
+  for (const resultType of ["vector", "matrix"]) {
+    world.answers = { query: { resultType, result: [{ metric: up }] } };
+    expect(await ask({})).toMatchObject({
+      error: {
+        _tag: "RequestFailed",
+        reason: expect.stringContaining("has no value"),
+      },
+    });
+  }
+}, 60_000);
+
 test("a query for a time gives the lowest and the highest of all points", async () => {
   const matrix = (values: ReadonlyArray<string>) => ({
     query_range: {

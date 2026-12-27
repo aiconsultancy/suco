@@ -16,11 +16,12 @@ const Series = Struct({
   histogram: optionalKey(Json),
   histograms: optionalKey(Json),
 }).check(
-  Schema.makeFilter(
-    ({ histogram, histograms }) =>
-      (histogram ?? histograms) === undefined ||
-      "This is a native histogram. Ask for a number of it, such as histogram_avg(…) or histogram_quantile(0.95, …)",
-  ),
+  Schema.makeFilter(({ value, values, histogram, histograms }) => {
+    if ((histogram ?? histograms) !== undefined) {
+      return "This is a native histogram. Ask for a number of it, such as histogram_avg(…) or histogram_quantile(0.95, …)";
+    }
+    return (value ?? values) !== undefined || "This series has no value";
+  }),
 );
 const LIST = { result: Schema.Array(Series) };
 const Data = Union([
