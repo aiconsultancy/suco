@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Docker · Suco</title>
+    <meta name="description" content="Check containers, read logs, restart containers and update Compose projects." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="docker.html" aria-current="page">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="docker">Docker</h1>
+<p>Add the Docker first-party abilities:</p>
+<div class="code"><pre><code><span class="word">suco</span> add docker
+</code></pre></div>
+<p>Each host needs Docker Engine and the Docker CLI. For an update, it also needs Docker Compose 2.21
+or later. Podman is not supported. Run on this computer by leaving out <code>hosts</code>. For SSH,
+give each host a <code>name</code> for the result and its <code>address</code> or SSH alias. If only root can use Docker, set
+<code>&quot;sudo&quot;:true</code>. This uses <code>sudo -n sh</code>, which must not ask for a password.</p>
+<h2 id="check-containers-and-disk-use">Check containers and disk use<a class="anchor" href="#check-containers-and-disk-use" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-docker-inventory --input <span class="text">'{&quot;hosts&quot;:[{&quot;name&quot;:&quot;workshop&quot;,&quot;address&quot;:&quot;workshop&quot;},{&quot;name&quot;:&quot;shed&quot;,&quot;address&quot;:&quot;shed&quot;}]}'</span>
+</code></pre></div>
+<p>This lists at most 100 containers per host, including stopped containers. <code>more</code> means more
+containers exist. A null <code>project</code> means the container has no Compose project. A null <code>health</code> means
+Docker has no health status for it. The disk summary covers the whole Docker Engine.</p>
+<h2 id="read-recent-logs">Read recent logs<a class="anchor" href="#read-recent-logs" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-docker-logs --input <span class="text">'{&quot;container&quot;:&quot;web&quot;,&quot;lines&quot;:20}'</span>
+</code></pre></div>
+<p>Give the exact container name. The result includes both output streams, with at most 100 lines and
+8000 bytes from each host. <code>truncated</code> means the result leaves out older output. Logs can contain secrets
+that Suco cannot hide. Only read them when needed and do not share them. These abilities do not read
+container environment variables.</p>
+<h2 id="restart-a-container">Restart a container<a class="anchor" href="#restart-a-container" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run restart-docker-container --input <span class="text">'{&quot;container&quot;:&quot;web&quot;,&quot;observeSeconds&quot;:10}'</span>
+</code></pre></div>
+<p>The restart interrupts the container. <code>stayedUp</code> checks that the new process still runs after the
+specified time. Check <code>health</code> separately to see whether the application is ready.</p>
+<h2 id="update-a-compose-project">Update a Compose project<a class="anchor" href="#update-a-compose-project" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run update-docker-compose --input <span class="text">'{&quot;project&quot;:&quot;shop&quot;,&quot;waitSeconds&quot;:90}'</span>
+</code></pre></div>
+<p>The project must already have containers. Compose writes in their labels which files and folder they come
+from, and the ability uses those. It changes nothing if the containers come from different files. It updates only
+the services that have a container, so a service of a profile that is off stays off. It does not build images or
+remove orphans, and it can interrupt services.</p>
+<p><code>ready</code> is true if each service runs, is healthy if it has a health check, or has ended with code zero. If a pull or
+the start fails, <code>problem</code> has what Compose said. After a failed pull, some image tags may already point to new
+images, but no container has changed. <code>images</code> has the image ID of each service before and after. No rollback runs
+automatically. If an old image is still on the host, tag it and point a Compose override at that tag. This does not
+undo changes to data or to your Compose file.</p>
+<p>The <code>failed</code> list shows hosts that could not complete the request. With <code>not reached</code>, the script
+did not start. With <code>connection lost</code> or <code>time is up</code>, it can still run on the host. Check the host
+first. Do not retry a change at once.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="coding-agents.html"><span>Previous</span>Coding agents</a><a rel="next" href="git.html"><span>Next</span>Git</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/docker.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#check-containers-and-disk-use">Check containers and disk use</a></li><li><a href="#read-recent-logs">Read recent logs</a></li><li><a href="#restart-a-container">Restart a container</a></li><li><a href="#update-a-compose-project">Update a Compose project</a></li></ul></nav>
+    </div>
+  </body>
+</html>
