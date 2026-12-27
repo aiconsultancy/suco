@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -68,7 +69,7 @@ if (name === "launchctl") {
   if (what === "print-disabled") console.log('disabled services = {\\n\\t"suco.backup.old" => disabled\\n\\t"suco.backup" => ' + (has("disabled") ? "disabled" : "enabled") + "\\n}");
   if (what === "list") {
     // The program needs some time to end.
-    if (has("ending") && Date.now() - statSync(fakes + "/ending").mtimeMs > 700) {
+    if (has("ending") && Date.now() - statSync(fakes + "/ending").mtimeMs > 120) {
       rmSync(jobs + "suco.backup");
       rmSync(fakes + "/ending");
     }
@@ -136,14 +137,10 @@ const env = {
   FAKES: join(home, "fakes"),
   SUCO_DATA: "memory",
 };
-const suco = (ability: string, input: object) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    commandFor(ability, input),
-    { cwd: home, env, timeout: 50_000 },
-  );
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
-  return output;
-};
+const suco = async (ability: string, input: object, how?: typeof asProgram) =>
+  // It looks each 500 ms if a program has ended.
+  (await runAbility(ability, input, { folder: home, env, speed: 10 }, how))
+    .output;
 const refused = (reason: string) => ({
   error: { _tag: "LaunchdFailed", reason: expect.stringContaining(reason) },
 });
@@ -153,8 +150,22 @@ const changes = () =>
     .split("\n")
     .filter((line) => line.startsWith("launchctl boot"));
 
+beforeAll(() => {
+  addFor(home, "launchd");
+});
 beforeEach(() => {
-  rmSync(home, { recursive: true, force: true });
+  for (const name of [
+    "mac.js",
+    "bin",
+    "fakes",
+    "Library",
+    "logs",
+    "not-a-program",
+    "private",
+    "elsewhere",
+  ]) {
+    rmSync(join(home, name), { recursive: true, force: true });
+  }
   write("mac.js", MAC);
   for (const name of ["id", "launchctl", "plutil"]) {
     program(
@@ -164,7 +175,6 @@ beforeEach(() => {
   }
   write("fakes/log");
   mkdirSync(join(home, "fakes/jobs"));
-  addFor(home, "launchd");
 });
 afterAll(() => {
   rmSync(home, { recursive: true, force: true });
@@ -190,8 +200,10 @@ const readLog = (input: object = {}) =>
   suco("read-launchd-log", { label: LABEL, ...input });
 const isLoaded = () => existsSync(join(home, "fakes/jobs", LABEL));
 
-test("the services of the user are listed, with what launchd and their files say", () => {
-  expect(services()).toEqual({ services: [] });
+test("the services of the user are listed, with what launchd and their files say", async () => {
+  expect(await suco("read-launchd-services", {}, asProgram)).toEqual({
+    services: [],
+  });
   // From https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup.
   agent(
     "com.example.happybirthday",
@@ -210,7 +222,7 @@ test("the services of the user are listed, with what launchd and their files say
   job("com.example.web", "731\t-15");
   job("com.example.old", "-\t78");
   job("com.apple.Finder", "612\t0");
-  expect(services()).toEqual({
+  expect(await services()).toEqual({
     services: [
       {
         label: "com.example.happybirthday",
@@ -239,26 +251,26 @@ test("the services of the user are listed, with what launchd and their files say
   expect(changes()).toEqual([]);
 }, 60_000);
 
-test("on another system or in another session, nothing happens", () => {
+test("on another system or in another session, nothing happens", async () => {
   write("fakes/ssh");
   for (const ability of [services, ensure, remove, readLog]) {
-    expect(ability()).toMatchObject(refused("Here it is: Background"));
+    expect(await ability()).toMatchObject(refused("Here it is: Background"));
   }
   rmSync(join(home, "bin/launchctl"));
   for (const ability of [services, ensure, remove, readLog]) {
-    expect(ability()).toMatchObject(refused("This needs a Mac"));
+    expect(await ability()).toMatchObject(refused("This needs a Mac"));
   }
   expect(existsSync(AGENTS)).toBe(false);
 }, 60_000);
 
-test("a line in another form is an error, and does not mean that a service is not loaded", () => {
+test("a line in another form is an error, and does not mean that a service is not loaded", async () => {
   for (const [file, line] of [
     ["head", "{"],
     ["row", '"Label" = "suco.backup";'],
   ]) {
     write(`fakes/${file}`);
     job("com.example.good");
-    for (const output of [services(), ensure(), remove()]) {
+    for (const output of [await services(), await ensure(), await remove()]) {
       expect(output).toMatchObject(refused(`launchctl list: ${line}`));
     }
     rmSync(join(home, `fakes/${file}`));
@@ -267,10 +279,10 @@ test("a line in another form is an error, and does not mean that a service is no
   expect(existsSync(AGENTS)).toBe(false);
 }, 60_000);
 
-test("a service is written and loaded once, and again if it is another one", () => {
+test("a service is written and loaded once, and again if it is another one", async () => {
   const result = { file: join(home, FILE), logFile: LOG_FILE };
   agent("com.example.mine", label("com.example.mine"));
-  expect(ensure()).toEqual({ changed: true, ...result });
+  expect(await ensure()).toEqual({ changed: true, ...result });
   const first = read(FILE);
   expect(first).toContain(
     `<dict><key>Label</key><string>${LABEL}</string><key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>echo '&lt;done&gt;' &amp; true</string></array><key>StartCalendarInterval</key><array><dict><key>Minute</key><integer>30</integer><key>Hour</key><integer>3</integer></dict><dict><key>Minute</key><integer>0</integer><key>Weekday</key><integer>0</integer></dict></array><key>StandardOutPath</key><string>${LOG_FILE}</string><key>StandardErrorPath</key><string>${LOG_FILE}</string></dict>`,
@@ -281,17 +293,17 @@ test("a service is written and loaded once, and again if it is another one", () 
   const load = `launchctl bootstrap gui/501 ${join(home, FILE)}`;
   expect(changes()).toEqual([load]);
 
-  expect(ensure()).toEqual({ changed: false, ...result });
+  expect(await ensure()).toEqual({ changed: false, ...result });
   expect(changes()).toHaveLength(1);
 
   // Somebody has unloaded it.
   rmSync(join(home, "fakes/jobs", LABEL));
-  expect(ensure()).toEqual({ changed: true, ...result });
+  expect(await ensure()).toEqual({ changed: true, ...result });
   expect(read(FILE)).toBe(first);
   expect(changes()).toEqual([load, load]);
 
   const next = { at: undefined, everySeconds: 60, keepRunning: true };
-  expect(ensure(next)).toEqual({ changed: true, ...result });
+  expect(await ensure(next)).toEqual({ changed: true, ...result });
   expect(read(FILE)).toContain(
     "<key>StartInterval</key><integer>60</integer><key>KeepAlive</key><true/>",
   );
@@ -302,9 +314,9 @@ test("a service is written and loaded once, and again if it is another one", () 
   expect(readdirSync(AGENTS).toSorted()).toEqual(files);
 }, 60_000);
 
-test("a wrong service changes nothing", () => {
+test("a wrong service changes nothing", async () => {
   const never = { at: undefined, atLogin: false };
-  expect(ensure(never)).toMatchObject(refused("Say when it starts"));
+  expect(await ensure(never)).toMatchObject(refused("Say when it starts"));
   write("not-a-program");
   for (const program of [
     "/bin/gone",
@@ -313,7 +325,9 @@ test("a wrong service changes nothing", () => {
     "~/backup",
     join(home, "not-a-program"),
   ]) {
-    expect(ensure({ command: [program] })).toMatchObject(refused(program));
+    expect(await ensure({ command: [program] })).toMatchObject(
+      refused(program),
+    );
   }
   for (const wrong of [
     { command: [] },
@@ -322,19 +336,21 @@ test("a wrong service changes nothing", () => {
     { at: [] },
     { everySeconds: 0 },
   ]) {
-    expect(ensure(wrong)).toMatchObject({ _tag: "InvalidAbilityInput" });
+    expect(await ensure(wrong)).toMatchObject({ _tag: "InvalidAbilityInput" });
   }
   write("fakes/broken");
-  expect(ensure()).toMatchObject(refused("plutil is broken"));
+  expect(await ensure()).toMatchObject(refused("plutil is broken"));
   expect(readdirSync(AGENTS)).toEqual([]);
   rmSync(join(home, "fakes/broken"));
   write("fakes/disabled");
-  expect(ensure()).toMatchObject(refused(`launchctl enable gui/501/${LABEL}`));
+  expect(await ensure()).toMatchObject(
+    refused(`launchctl enable gui/501/${LABEL}`),
+  );
   expect(changes()).toEqual([]);
   expect(readdirSync(AGENTS)).toEqual([]);
 }, 60_000);
 
-test("Suco changes only services that it made", () => {
+test("Suco changes only services that it made", async () => {
   agent("com.example.web", label("com.example.web"));
   job("com.example.web");
   // A Mac usually has one file for the last one and `suco.backup`.
@@ -344,7 +360,7 @@ test("Suco changes only services that it made", () => {
     "suco./../x",
     "suco.Backup",
   ]) {
-    for (const output of [ensure({ label: name }), remove(name)]) {
+    for (const output of [await ensure({ label: name }), await remove(name)]) {
       expect(output).toMatchObject({
         _tag: "InvalidAbilityInput",
         issue: expect.stringContaining("only services that it made"),
@@ -355,7 +371,7 @@ test("Suco changes only services that it made", () => {
   agent(LABEL, label("com.example.web"));
   const before = read(FILE);
   for (const ability of [ensure, remove]) {
-    expect(ability()).toMatchObject(refused("It has another label"));
+    expect(await ability()).toMatchObject(refused("It has another label"));
   }
   expect(read(FILE)).toBe(before);
   // On a Mac, this is usually the same file as the one of Suco.
@@ -363,25 +379,27 @@ test("Suco changes only services that it made", () => {
   for (const name of ["suco.Backup.plist", "suco.backup.PLIST"]) {
     write(`Library/LaunchAgents/${name}`, plist(label(LABEL)));
     for (const ability of [ensure, remove]) {
-      expect(ability()).toMatchObject(refused("It has another label or name"));
+      expect(await ability()).toMatchObject(
+        refused("It has another label or name"),
+      );
     }
     rmSync(join(AGENTS, name));
   }
   expect(changes()).toEqual([]);
 }, 60_000);
 
-test("Suco follows no link", () => {
+test("Suco follows no link", async () => {
   write("private", plist(label(LABEL)));
   mkdirSync(AGENTS, { recursive: true });
   symlinkSync(join(home, "private"), join(home, FILE));
   for (const ability of [ensure, remove]) {
-    expect(ability()).toMatchObject(refused(`${FILE} is a link`));
+    expect(await ability()).toMatchObject(refused(`${FILE} is a link`));
   }
   rmSync(AGENTS, { recursive: true });
   mkdirSync(join(home, "elsewhere"));
   symlinkSync(join(home, "elsewhere"), AGENTS);
   for (const ability of [ensure, remove]) {
-    expect(ability()).toMatchObject(refused("LaunchAgents is a link"));
+    expect(await ability()).toMatchObject(refused("LaunchAgents is a link"));
   }
   expect(read("private")).toBe(plist(label(LABEL)));
   expect(readdirSync(join(home, "elsewhere"))).toEqual([]);
@@ -392,16 +410,16 @@ const uncertain = (reason: RegExp) => ({
   error: { _tag: "LaunchdUncertain", reason: expect.stringMatching(reason) },
 });
 
-test("if launchd refuses the new definition, the old one is back", () => {
+test("if launchd refuses the new definition, the old one is back", async () => {
   const wrong = { everySeconds: 13 };
   const reason = "5: Input/output error. All is as it was before";
-  expect(ensure(wrong)).toMatchObject(refused(reason));
+  expect(await ensure(wrong)).toMatchObject(refused(reason));
   expect(readdirSync(AGENTS)).toEqual([]);
 
-  ensure({ atLogin: true });
+  await ensure({ atLogin: true });
   const before = read(FILE);
   chmodSync(join(home, FILE), 0o644);
-  expect(ensure(wrong)).toMatchObject(refused(reason));
+  expect(await ensure(wrong)).toMatchObject(refused(reason));
   expect(read(FILE)).toBe(before);
   expect(statSync(join(home, FILE)).mode & 0o777).toBe(0o644);
   expect(isLoaded()).toBe(true);
@@ -409,26 +427,26 @@ test("if launchd refuses the new definition, the old one is back", () => {
 
   // Launchd refuses the old one too.
   write("fakes/refuses");
-  expect(ensure(wrong)).toMatchObject(
+  expect(await ensure(wrong)).toMatchObject(
     uncertain(/5: Input.* not put the old one back.*5: /su),
   );
   expect(read(FILE)).toBe(before);
   expect(readdirSync(AGENTS)).toEqual([`${LABEL}.plist`]);
 }, 60_000);
 
-test("the way back is checked, before an error says that all is as it was", () => {
+test("the way back is checked, before an error says that all is as it was", async () => {
   const wrong = { everySeconds: 13 };
   // Launchd refuses the definition, and has the service.
   write("fakes/liar");
-  expect(ensure(wrong)).toMatchObject(
+  expect(await ensure(wrong)).toMatchObject(
     uncertain(/5: Input.* not put the old one back.* it is still there/su),
   );
   rmSync(join(home, "fakes/liar"));
-  remove();
+  await remove();
   // Launchd takes the old one again, and does not have it then.
-  ensure();
+  await ensure();
   write("fakes/silent");
-  expect(ensure(wrong)).toMatchObject(
+  expect(await ensure(wrong)).toMatchObject(
     uncertain(/5: Input.* not put the old one back.* it is not there/su),
   );
 }, 60_000);
@@ -438,36 +456,36 @@ test.each([
   ["blind", /can have .* does not know this line/su],
 ])(
   "if launchd took a definition, and the list is %s, the definition stays",
-  (flag, reason) => {
+  async (flag, reason) => {
     // There was no service, then one that was not loaded, and then another one.
     write(`fakes/${flag}`);
     const again = () => {
       rmSync(join(home, "fakes/head"), { force: true });
     };
-    expect(ensure()).toMatchObject(uncertain(reason));
+    expect(await ensure()).toMatchObject(uncertain(reason));
     const first = read(FILE);
     again();
     job("com.example.web");
     rmSync(join(home, "fakes/jobs", LABEL), { force: true });
-    expect(ensure()).toMatchObject(uncertain(reason));
+    expect(await ensure()).toMatchObject(uncertain(reason));
     expect(read(FILE)).toBe(first);
     again();
     job(LABEL);
-    expect(ensure({ atLogin: true })).toMatchObject(uncertain(reason));
+    expect(await ensure({ atLogin: true })).toMatchObject(uncertain(reason));
     expect(read(FILE)).toContain("RunAtLoad");
     expect(readdirSync(AGENTS)).toEqual([`${LABEL}.plist`]);
   },
   60_000,
 );
 
-test("an error of bootout is no success, also if the service is gone", () => {
-  ensure();
+test("an error of bootout is no success, also if the service is gone", async () => {
+  await ensure();
   const before = read(FILE);
   const unknown = uncertain(/36: Operation now in progress/u);
   for (const change of [() => ensure({ atLogin: true }), remove]) {
     job(LABEL);
     write("fakes/stuck");
-    expect(change()).toMatchObject(unknown);
+    expect(await change()).toMatchObject(unknown);
     expect(isLoaded()).toBe(false);
     expect(read(FILE)).toBe(before);
   }
@@ -479,7 +497,7 @@ test.each([
 ])(
   "%s comes to its end after bootout, also if Suco must stop",
   async (ability, input, left) => {
-    ensure();
+    await ensure();
     const running = Bun.spawn(commandFor(ability, input), {
       cwd: home,
       env,
@@ -500,50 +518,50 @@ test.each([
   60_000,
 );
 
-test("a service that is removed has stopped, and its file is gone", () => {
-  expect(remove()).toEqual({ changed: false });
+test("a service that is removed has stopped, and its file is gone", async () => {
+  expect(await remove()).toEqual({ changed: false });
   agent("com.example.web", label("com.example.web"));
   job("com.example.web");
-  ensure();
-  expect(remove()).toEqual({ changed: true });
+  await ensure();
+  expect(await remove()).toEqual({ changed: true });
   expect(readdirSync(AGENTS)).toEqual(["com.example.web.plist"]);
   expect(readdirSync(join(home, "fakes/jobs"))).toEqual(["com.example.web"]);
-  expect(remove()).toEqual({ changed: false });
+  expect(await remove()).toEqual({ changed: false });
   expect(changes().slice(1)).toEqual([`launchctl bootout gui/501/${LABEL}`]);
   // One that is not loaded has only a file, and one can also have no file.
-  ensure();
+  await ensure();
   rmSync(join(home, "fakes/jobs", LABEL));
-  expect(remove()).toEqual({ changed: true });
+  expect(await remove()).toEqual({ changed: true });
   job(LABEL);
-  expect(remove()).toEqual({ changed: true });
+  expect(await remove()).toEqual({ changed: true });
   expect(isLoaded()).toBe(false);
 }, 60_000);
 
-test("the end of the log comes from the file in the one clear definition", () => {
+test("the end of the log comes from the file in the one clear definition", async () => {
   const out = join(home, "logs/out log");
   const errors = join(home, "logs/errors");
   const names = (key: string, file: string) =>
     `<key>Standard${key}Path</key><string>${file}</string>`;
   agent("x", label("com.example.x") + names("Out", out));
   const ofX = { label: "com.example.x" };
-  expect(readLog(ofX)).toMatchObject(refused("NotFound"));
+  expect(await readLog(ofX)).toMatchObject(refused("NotFound"));
   write(
     "logs/out log",
     Array.from({ length: 150 }, (_, line) => `line ${String(line + 1)}\n`).join(
       "",
     ),
   );
-  expect(readLog({ ...ofX, lines: 2 })).toEqual({
+  expect(await readLog({ ...ofX, lines: 2 })).toEqual({
     logFile: out,
     log: "line 149\nline 150\n",
     truncated: true,
   });
-  expect(readLog(ofX)).toMatchObject({
+  expect(await readLog(ofX)).toMatchObject({
     log: expect.stringMatching(/^line 51\n/u),
     truncated: true,
   });
   write("logs/out log", `${"x".repeat(150_000)}end`);
-  expect(readLog(ofX)).toMatchObject({
+  expect(await readLog(ofX)).toMatchObject({
     log: `${"x".repeat(65_533)}end`,
     truncated: true,
   });
@@ -553,19 +571,19 @@ test("the end of the log comes from the file in the one clear definition", () =>
     label("com.example.x") + names("Out", out) + names("Error", errors),
   );
   write("logs/errors", "bad\n");
-  expect(readLog(ofX)).toEqual({
+  expect(await readLog(ofX)).toEqual({
     logFile: errors,
     log: "bad\n",
     truncated: false,
   });
   rmSync(errors);
   Bun.spawnSync(["mkfifo", errors]);
-  expect(readLog(ofX)).toMatchObject(refused("is not a normal file"));
+  expect(await readLog(ofX)).toMatchObject(refused("is not a normal file"));
 
   const unclear = refused("not one clear definition");
   agent("y", label("com.example.x") + names("Out", out));
-  expect(readLog(ofX)).toMatchObject(unclear);
+  expect(await readLog(ofX)).toMatchObject(unclear);
   agent("z", label("com.example.z"));
-  expect(readLog({ label: "com.example.z" })).toMatchObject(unclear);
-  expect(readLog({ label: "gone" })).toMatchObject(unclear);
+  expect(await readLog({ label: "com.example.z" })).toMatchObject(unclear);
+  expect(await readLog({ label: "gone" })).toMatchObject(unclear);
 }, 60_000);

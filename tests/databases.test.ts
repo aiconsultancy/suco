@@ -15,6 +15,7 @@ import { serverValue } from "../abilities/databases/_databases/server.ts";
 import { pageOf } from "../abilities/databases/query-database/run.ts";
 import { TABLES } from "../abilities/databases/read-database-schema/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -40,28 +41,14 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const run = async (name: string, input: object, address = SQLITE) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
-      env: {
-        PATH: process.env["PATH"],
-        HOME: home,
-        SUCO_DATA: "memory",
-        SUCO_DATABASE: address,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-  return output;
+const run = async (
+  name: string,
+  input: object,
+  address = SQLITE,
+  suco?: typeof asProgram,
+) => {
+  const around = { folder: home, env: { SUCO_DATABASE: address } };
+  return (await runAbility(name, input, around, suco)).output;
 };
 const ask = (sql: string, more = {}, address?: string) =>
   run("query-database", { sql, ...more }, address);
@@ -71,9 +58,14 @@ const failure = (reason: string) => ({
 
 test("a value stays exact, and a number is a number if JSON can have it", async () => {
   expect(
-    await ask(
-      "SELECT ? AS x, ? AS y, 9007199254740993 AS big, 0.1 AS f, 9e999 AS inf, NULL AS n, x'00ff' AS bytes, ? AS z",
-      { parameters: ["' OR 1=1; --", 5, null] },
+    await run(
+      "query-database",
+      {
+        sql: "SELECT ? AS x, ? AS y, 9007199254740993 AS big, 0.1 AS f, 9e999 AS inf, NULL AS n, x'00ff' AS bytes, ? AS z",
+        parameters: ["' OR 1=1; --", 5, null],
+      },
+      SQLITE,
+      asProgram,
     ),
   ).toEqual({
     columns: ["x", "y", "big", "f", "inf", "n", "bytes", "z"],
@@ -427,25 +419,35 @@ test("MySQL and MariaDB binary flags do not turn valid text into hex", () => {
 
 test("the time is up, also in a query of SQLite and with a silent server", async () => {
   const start = Date.now();
-  expect(
-    await ask(
-      "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n",
-      { timeoutSeconds: 1 },
-    ),
-  ).toMatchObject(failure("No answer in 1 seconds"));
   const silent = Bun.listen({
     hostname: "127.0.0.1",
     port: 0,
     socket: { data: () => {} },
   });
-  for (const protocol of ["postgres", "mysql"]) {
-    const address = `${protocol}://me:p%40ss@127.0.0.1:${String(silent.port)}/shop`;
-    expect(await ask("SELECT 1", { timeoutSeconds: 1 }, address)).toMatchObject(
-      failure("No answer in 1 seconds"),
-    );
+  try {
+    const [sqliteResult, pgResult, mysqlResult] = await Promise.all([
+      ask(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n",
+        { timeoutSeconds: 1 },
+      ),
+      ask(
+        "SELECT 1",
+        { timeoutSeconds: 1 },
+        `postgres://me:p%40ss@127.0.0.1:${String(silent.port)}/shop`,
+      ),
+      ask(
+        "SELECT 1",
+        { timeoutSeconds: 1 },
+        `mysql://me:p%40ss@127.0.0.1:${String(silent.port)}/shop`,
+      ),
+    ]);
+    expect(sqliteResult).toMatchObject(failure("No answer in 1 seconds"));
+    expect(pgResult).toMatchObject(failure("No answer in 1 seconds"));
+    expect(mysqlResult).toMatchObject(failure("No answer in 1 seconds"));
+    expect(Date.now() - start).toBeLessThan(10_000);
+  } finally {
+    silent.stop(true);
   }
-  expect(Date.now() - start).toBeLessThan(10_000);
-  silent.stop(true);
 }, 60_000);
 
 /** A message of PostgreSQL: https://www.postgresql.org/docs/current/protocol-message-formats.html. */

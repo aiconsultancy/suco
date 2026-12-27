@@ -239,14 +239,17 @@ test("a script that did not arrive as a whole does nothing", () => {
   expect(run(script)).toEqual(["written", "written"]);
 }, 60_000);
 
-const withServer = (name: string, body: (s: SshServer) => void) =>
+const withServer = (
+  name: string,
+  body: (s: SshServer) => void | Promise<void>,
+) =>
   test.skipIf(SSHD === null)(
     name,
     () => {
       if (server === undefined) {
         throw new Error("There is no SSH server");
       }
-      body(server);
+      return body(server);
     },
     60_000,
   );
@@ -254,12 +257,16 @@ const trusted = (s: SshServer) => ({
   hostKeys: [read(`${s.folder}/host.pub`).split(" ").slice(0, 2).join(" ")],
 });
 /** Use another program for `ssh` during `body`. */
-const withSsh = (s: SshServer, text: string, body: () => void) => {
+const withSsh = async (
+  s: SshServer,
+  text: string,
+  body: () => void | Promise<void>,
+) => {
   const path = join(s.folder, "bin", "ssh");
   const original = read(path);
   program(path, text);
   try {
-    body();
+    await body();
   } finally {
     writeFileSync(path, original);
   }
@@ -306,30 +313,34 @@ withServer(
   },
 );
 
-withServer("copy-to-hosts can use sudo", (s) => {
+withServer("copy-to-hosts can use sudo", async (s) => {
   const log = join(s.folder, "sudo.log");
   program(
     join(s.folder, "bin", "sudo"),
     `echo "$*" >>'${log}'\n[ "$1" = -n ] && shift\nexec "$@"`,
   );
-  withSsh(s, `while [ "$1" != -- ]; do shift; done\nexec sh -c "$3"`, () => {
-    expect(
-      s.run("copy-to-hosts", {
-        hosts: [s.here("web")],
-        files: files(s, "by root"),
-        sudo: true,
-      }),
-    ).toMatchObject({ hosts: [{ files: [{ status: "written" }] }] });
-  });
+  await withSsh(
+    s,
+    `while [ "$1" != -- ]; do shift; done\nexec sh -c "$3"`,
+    () => {
+      expect(
+        s.run("copy-to-hosts", {
+          hosts: [s.here("web")],
+          files: files(s, "by root"),
+          sudo: true,
+        }),
+      ).toMatchObject({ hosts: [{ files: [{ status: "written" }] }] });
+    },
+  );
   expect(read(log)).toStartWith("-n sh ");
 });
 
 withServer(
   "copy-to-hosts does not guess about a file if the answer is not whole",
-  (s) => {
+  async (s) => {
     const input = { hosts: [s.here("web")], files: files(s, "a", "b") };
     const written = String.raw`printf 'suco-started\n{"status":"written","reason":""}\n'`;
-    withSsh(s, `${written}; echo closed >&2; exit 255`, () => {
+    await withSsh(s, `${written}; echo closed >&2; exit 255`, () => {
       expect(s.run("copy-to-hosts", input)).toEqual({
         hosts: [],
         failed: [
@@ -341,7 +352,7 @@ withServer(
         ],
       });
     });
-    withSsh(s, written, () => {
+    await withSsh(s, written, () => {
       expect(s.run("copy-to-hosts", input)).toMatchObject({
         hosts: [
           {
@@ -359,14 +370,14 @@ withServer(
   },
 );
 
-withServer("copy-to-hosts checks the files before it connects", (s) => {
+withServer("copy-to-hosts checks the files before it connects", async (s) => {
   const [one = { source: "", destination: "" }] = files(s, "never");
   const big = (name: string, mode: number) => {
     const source = join(s.folder, name);
     writeFileSync(source, Buffer.alloc(3 * 1024 * 1024), { mode });
     return { source, destination: one.destination };
   };
-  withSsh(s, `touch '${s.folder}/connected'; exit 255`, () => {
+  await withSsh(s, `touch '${s.folder}/connected'; exit 255`, () => {
     for (const [given, reason] of [
       [Array.from({ length: 21 }, () => one), "files"],
       // Nobody can read the second, so it looks at the size first.
@@ -391,25 +402,31 @@ withServer("copy-to-hosts checks the files before it connects", (s) => {
 
 withServer(
   "wait-for-host waits for another boot id, and says what is wrong",
-  (s) => {
+  async (s) => {
     const host = s.here("web", trusted(s));
     const wait = (more: Record<string, unknown>) =>
-      s.run("wait-for-host", { host, timeoutSeconds: 1, ...more });
-    const { bootId, ...first } = decodeWait(wait({ timeoutSeconds: 10 }));
+      s.runHere("wait-for-host", { host, ...more }, 3);
+    const { bootId, ...first } = decodeWait(
+      s.run("wait-for-host", { host, timeoutSeconds: 10 }),
+    );
     expect(first).toEqual({ name: "web", ok: true });
     expect(bootId).toMatch(/^\S+$/u);
-    expect(wait({ timeoutSeconds: 10, since: "another" })).toEqual({
+    expect(
+      s.run("wait-for-host", { host, timeoutSeconds: 10, since: "another" }),
+    ).toEqual({
       name: "web",
       ok: true,
       bootId,
     });
-    expect(wait({ timeoutSeconds: 3, since: bootId })).toEqual({
+    expect(await wait({ timeoutSeconds: 3, since: bootId })).toEqual({
       name: "web",
       ok: false,
       bootId,
       problem: "It has not restarted",
     });
-    expect(wait({ timeoutSeconds: 3, host: { ...host, port: 1 } })).toEqual({
+    expect(
+      await wait({ timeoutSeconds: 3, host: { ...host, port: 1 } }),
+    ).toEqual({
       name: "web",
       ok: false,
       bootId: null,
@@ -420,14 +437,16 @@ withServer(
 
 withServer(
   "wait-for-host tries again after a try that hangs, but ends in time",
-  (s) => {
+  async (s) => {
     const marker = join(s.folder, "second try");
     const first = `[ -e '${marker}' ] || { touch '${marker}'; exec sleep 60; }`;
     const answer = String.raw`printf 'suco-started\nboot-2\n'`;
-    withSsh(s, `${first}\n${answer}`, () => {
+    await withSsh(s, `${first}\n${answer}`, async () => {
       const input = { host: s.here("web"), since: "boot-1" };
       const started = Date.now();
-      expect(s.run("wait-for-host", { ...input, timeoutSeconds: 1 })).toEqual({
+      expect(
+        await s.runHere("wait-for-host", { ...input, timeoutSeconds: 1 }, 10),
+      ).toEqual({
         name: "web",
         ok: false,
         bootId: null,
@@ -436,7 +455,7 @@ withServer(
       expect(Date.now() - started).toBeLessThan(5000);
       rmSync(marker);
       expect(
-        s.run("wait-for-host", { ...input, timeoutSeconds: 30 }),
+        await s.runHere("wait-for-host", { ...input, timeoutSeconds: 30 }, 10),
       ).toMatchObject({ ok: true, bootId: "boot-2" });
     });
   },

@@ -10,6 +10,7 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./add.ts";
+import { runAbility } from "./run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../../packages/cli/src/main.ts", import.meta.url),
@@ -52,6 +53,12 @@ export interface SshServer {
     ability: string,
     input: Readonly<Record<string, unknown>>,
   ) => CallResult;
+  /** The same in the process of the test, where the time goes this many times faster. */
+  readonly runHere: (
+    ability: string,
+    input: Readonly<Record<string, unknown>>,
+    speed: number,
+  ) => Promise<unknown>;
   readonly stop: () => void;
 }
 
@@ -150,6 +157,14 @@ export const startSshServer = async (): Promise<SshServer | undefined> => {
     identityFile: join(folder, "user"),
     ...more,
   });
+  const env = {
+    PATH: `${folder}/bin:${process.env["PATH"] ?? ""}`,
+    HOME: folder,
+    TMPDIR: folder,
+    SUCO_DATA: "memory",
+    SSH_ASKPASS: join(folder, "yes"),
+    SSH_ASKPASS_REQUIRE: "force",
+  };
   const call = (
     ability: string,
     input: Readonly<Record<string, unknown>>,
@@ -158,14 +173,7 @@ export const startSshServer = async (): Promise<SshServer | undefined> => {
       [process.execPath, MAIN, "run", ability, "--input", "-"],
       {
         cwd: folder,
-        env: {
-          PATH: `${folder}/bin:${process.env["PATH"] ?? ""}`,
-          HOME: folder,
-          TMPDIR: folder,
-          SUCO_DATA: "memory",
-          SSH_ASKPASS: join(folder, "yes"),
-          SSH_ASKPASS_REQUIRE: "force",
-        },
+        env,
         stdin: new TextEncoder().encode(JSON.stringify(input)),
       },
     );
@@ -187,6 +195,8 @@ export const startSshServer = async (): Promise<SshServer | undefined> => {
     here,
     run,
     call,
+    runHere: async (ability, input, speed) =>
+      (await runAbility(ability, input, { folder, env, speed })).output,
     stop: () => {
       server.kill();
       rmSync(folder, { recursive: true, force: true });

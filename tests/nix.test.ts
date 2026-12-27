@@ -19,16 +19,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 // Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
 setDefaultTimeout(60_000);
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 
 /**
  * It runs the script here. The computer with the name `web` has its files in the folder `web`, so
@@ -182,28 +178,14 @@ const makeSystem = (
   write(web(join(path, "kernel-params")), "loglevel=4");
 };
 
-const suco = (args: ReadonlyArray<string>, stdin = "") => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, ...args],
-    {
-      cwd: folder,
-      env: {
-        PATH: `${folder}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
-        FAKES: folder,
-        SUCO_DATA: "memory",
-      },
-      stdin: new TextEncoder().encode(stdin),
-    },
-  );
-  return String(exitCode === 0 ? stdout : stderr);
-};
-const run = (ability: string, input: Readonly<Record<string, unknown>>) => {
-  const output: unknown = JSON.parse(
-    suco(["run", ability, "--input", "-"], JSON.stringify(input)),
-  );
-  return output;
-};
+const around = () => ({
+  folder,
+  env: { PATH: `${folder}:${process.env["PATH"] ?? ""}`, FAKES: folder },
+});
+const run = async (ability: string, input: object, suco = here) =>
+  (await runAbility(ability, input, around(), suco)).output;
+const show = async (ability: string) =>
+  (await here(["show", ability], around())).stdout;
 const host = { name: "web", address: "web" };
 const failure = (reason: string) => ({
   error: { _tag: "NixFailed", reason: expect.stringContaining(reason) },
@@ -256,10 +238,10 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-test("find-nix-packages asks Nix, and changes and builds nothing", () => {
-  expect(run("find-nix-packages", { words: ["JSON", "processor"] })).toEqual(
-    FOUND,
-  );
+test("find-nix-packages asks Nix, and changes and builds nothing", async () => {
+  expect(
+    await run("find-nix-packages", { words: ["JSON", "processor"] }, asProgram),
+  ).toEqual(FOUND);
   const args = readFileSync(join(folder, "args"), "utf8");
   for (const part of [
     '"--extra-experimental-features","nix-command flakes"',
@@ -274,13 +256,17 @@ test("find-nix-packages asks Nix, and changes and builds nothing", () => {
 
   const input = { words: ["requests"], set: "python3Packages" };
   for (const nixpkgs of ["nixos-26.11", "release-26.11", "master"]) {
-    expect(run("find-nix-packages", { ...input, nixpkgs })).toEqual(FOUND);
+    expect(await run("find-nix-packages", { ...input, nixpkgs })).toEqual(
+      FOUND,
+    );
     const more = readFileSync(join(folder, "args"), "utf8");
     expect(more).toContain(`"github:NixOS/nixpkgs/${nixpkgs}#pkgs"`);
     expect(more).toContain(String.raw`\"python3Packages\"`);
   }
 
-  expect(run("find-nix-packages", { ...input, nixpkgs: "nixos-1.0" })).toEqual({
+  expect(
+    await run("find-nix-packages", { ...input, nixpkgs: "nixos-1.0" }),
+  ).toEqual({
     _tag: "AbilityFailed",
     ability: "find-nix-packages",
     error: {
@@ -290,36 +276,42 @@ test("find-nix-packages asks Nix, and changes and builds nothing", () => {
   });
 });
 
-test("find-nix-packages does not say that a set has no such package", () => {
+test("find-nix-packages does not say that a set has no such package", async () => {
   const words = ["http", "library"];
   expect(
-    run("find-nix-packages", { words, set: "python3Packages" }),
+    await run("find-nix-packages", { words, set: "python3Packages" }),
   ).toMatchObject(failure("did not read the descriptions there"));
   // It has looked at the descriptions of the main packages.
-  expect(run("find-nix-packages", { words })).toMatchObject({ packages: [] });
+  expect(await run("find-nix-packages", { words })).toMatchObject({
+    packages: [],
+  });
 });
 
-test("find-nix-packages gives null for what Nix could not evaluate", () => {
-  expect(run("find-nix-packages", { words: ["unreadable"] })).toMatchObject({
+test("find-nix-packages gives null for what Nix could not evaluate", async () => {
+  expect(
+    await run("find-nix-packages", { words: ["unreadable"] }),
+  ).toMatchObject({
     packages: [UNREADABLE],
   });
-  expect(suco(["show", "find-nix-packages"])).toContain(
+  expect(await show("find-nix-packages")).toContain(
     "Null is what Nix could not evaluate",
   );
 });
 
-test("find-nix-packages says that its list can miss a package", () => {
-  expect(suco(["show", "find-nix-packages"])).toContain(
+test("find-nix-packages says that its list can miss a package", async () => {
+  expect(await show("find-nix-packages")).toContain(
     "missing here if the words are only in its description",
   );
 });
 
-test("find-nix-packages says it shortly if there is no nix", () => {
+test("find-nix-packages says it shortly if there is no nix", async () => {
   const nix = join(folder, "nix");
   write(nix, "#!/bin/sh\nkill -9 $$\n");
-  const { length } = JSON.stringify(run("find-nix-packages", { words: ["a"] }));
+  const { length } = JSON.stringify(
+    await run("find-nix-packages", { words: ["a"] }),
+  );
   write(nix, "#!/does/not/exist\n");
-  expect(run("find-nix-packages", { words: ["a"] })).toMatchObject(
+  expect(await run("find-nix-packages", { words: ["a"] })).toMatchObject(
     failure("Get it at https://nixos.org/download"),
   );
   write(nix, NIX);
@@ -327,7 +319,7 @@ test("find-nix-packages says it shortly if there is no nix", () => {
   expect(length).toBeLessThan(300);
 });
 
-test("find-nix-packages takes no text that Nix would run, and no other source", () => {
+test("find-nix-packages takes no text that Nix would run, and no other source", async () => {
   const words = ["a"];
   for (const input of [
     { words: [] },
@@ -347,13 +339,13 @@ test("find-nix-packages takes no text that Nix would run, and no other source", 
     { words, nixpkgs: "nixos-26.11/../a70507a5bf7d" },
     { words, nixpkgs: "/home/me/nixpkgs" },
   ]) {
-    expect(run("find-nix-packages", input)).toMatchObject({
+    expect(await run("find-nix-packages", input)).toMatchObject({
       _tag: "InvalidAbilityInput",
     });
   }
 });
 
-test("read-nixos-systems gives the state of each computer and its generations", () => {
+test("read-nixos-systems gives the state of each computer and its generations", async () => {
   write(
     web("failed"),
     "shop.service loaded failed failed The shop\ndev-disk-by\\x2dlabel-a.swap loaded failed failed Swap\n",
@@ -372,7 +364,7 @@ test("read-nixos-systems gives the state of each computer and its generations", 
       { number: 9, time, ...NEW },
     ],
   };
-  expect(run("read-nixos-systems", { hosts: [host, off] })).toEqual({
+  expect(await run("read-nixos-systems", { hosts: [host, off] })).toEqual({
     hosts: [state],
     failed: [
       {
@@ -385,21 +377,23 @@ test("read-nixos-systems gives the state of each computer and its generations", 
 
   const read = () => run("read-nixos-systems", { hosts: [host] });
   link("nix/var/nix/profiles/system", "system-9-link");
-  expect(read()).toMatchObject({
+  expect(await read()).toMatchObject({
     hosts: [{ running: OLD, profile: NEW, needsRestart: true }],
   });
   // Without one of the parts, nobody knows, also if only its link is left.
   for (const part of ["nix/store/linux-6.18/initrd", "kernel-params"]) {
     const file = web(part.includes("/") ? part : join(NEW.path, part));
     rmSync(file);
-    expect(read()).toMatchObject({ hosts: [{ needsRestart: null }] });
+    expect(await read()).toMatchObject({ hosts: [{ needsRestart: null }] });
     write(file, "loglevel=4");
   }
   link("nix/var/nix/profiles/system", "system-10-link");
-  expect(read()).toMatchObject({ hosts: [{ needsRestart: false }] });
+  expect(await read()).toMatchObject({ hosts: [{ needsRestart: false }] });
   // This is how `nixos-version` ends if the configuration does not say its commit.
   write(web(join(OLD.path, "sw/bin/nixos-version")), "#!/bin/sh\nexit 1\n");
-  expect(read()).toMatchObject({ hosts: [{ running: OLD, revision: null }] });
+  expect(await read()).toMatchObject({
+    hosts: [{ running: OLD, revision: null }],
+  });
   // Another system with the same kernel can start it with other parameters.
   for (const [params, needsRestart] of [
     ["loglevel=4", false],
@@ -409,45 +403,51 @@ test("read-nixos-systems gives the state of each computer and its generations", 
     makeSystem(other, "linux-6.12", {});
     write(web(join(other.path, "kernel-params")), params);
     link("nix/var/nix/profiles/system", web(other.path));
-    expect(read()).toMatchObject({ hosts: [{ profile: other, needsRestart }] });
+    expect(await read()).toMatchObject({
+      hosts: [{ profile: other, needsRestart }],
+    });
   }
   rmSync(web("run/booted-system"));
-  expect(read()).toMatchObject({ hosts: [{ needsRestart: null }] });
+  expect(await read()).toMatchObject({ hosts: [{ needsRestart: null }] });
 });
 
-test("a computer that cannot give an answer is not one without a problem", () => {
+test("a computer that cannot give an answer is not one without a problem", async () => {
   const read = () => run("read-nixos-systems", { hosts: [host] });
   write(web("failed"), "0 loaded units listed.\n");
-  expect(read()).toMatchObject(failedHost("failedUnits"));
+  expect(await read()).toMatchObject(failedHost("failedUnits"));
   write(web("no-bus"), "");
-  expect(read()).toMatchObject(failedHost("Failed to connect to bus"));
+  expect(await read()).toMatchObject(failedHost("Failed to connect to bus"));
   rmSync(web("nix/var/nix/profiles/system"));
-  expect(read()).toMatchObject(failedHost("profiles/system: No such file"));
+  expect(await read()).toMatchObject(
+    failedHost("profiles/system: No such file"),
+  );
   write(web("elsewhere/nixos-version"), "1");
   link("nix/var/nix/profiles/system", web("elsewhere"));
   rmSync(web("no-bus"));
   rmSync(web("failed"));
-  expect(read()).toMatchObject(failedHost('at ["profile"]["path"]'));
+  expect(await read()).toMatchObject(failedHost('at ["profile"]["path"]'));
   rmSync(web("run/current-system"));
-  expect(read()).toMatchObject(failedHost("This computer does not run NixOS"));
+  expect(await read()).toMatchObject(
+    failedHost("This computer does not run NixOS"),
+  );
 });
 
 test.skipIf(existsSync("/run/current-system"))(
   "read-nixos-systems asks this computer without hosts",
-  () => {
+  async () => {
     const reason = "This computer does not run NixOS";
-    expect(run("read-nixos-systems", {})).toEqual({
+    expect(await run("read-nixos-systems", {})).toEqual({
       hosts: [],
       failed: [{ name: "this computer", reason }],
     });
   },
 );
 
-test("compare-nixos-system builds, says what is different, and activates nothing", () => {
+test("compare-nixos-system builds, says what is different, and activates nothing", async () => {
   const flake = "github:me/config?dir=nixos&ref=main#web";
   const { hosts } = Schema.decodeUnknownSync(
     Schema.Struct({ hosts: Schema.Array(Schema.Unknown) }),
-  )(run("compare-nixos-system", { hosts: [host], flake }));
+  )(await run("compare-nixos-system", { hosts: [host], flake }));
   expect(hosts[0]).toEqual({
     name: "web",
     built: NEW,
@@ -479,15 +479,15 @@ test("compare-nixos-system builds, says what is different, and activates nothing
   expect(existsSync(readFileSync(web("built-in"), "utf8").trim())).toBe(false);
 
   // It never builds as root.
-  run("compare-nixos-system", { hosts: [host], sudo: true });
-  expect(run("compare-nixos-system", { hosts: [host] })).toMatchObject({
+  await run("compare-nixos-system", { hosts: [host], sudo: true });
+  expect(await run("compare-nixos-system", { hosts: [host] })).toMatchObject({
     hosts: [{ built: NEW }],
   });
   expect(logged()).toContain("accept-flake-config false\n");
   expect(logged()).not.toContain("sudo");
 });
 
-test("compare-nixos-system knows where the links of units lead", () => {
+test("compare-nixos-system knows where the links of units lead", async () => {
   const units = "etc/systemd/system";
   for (const [name, before, after] of [
     ["gone.service", "nowhere", "nowhere"],
@@ -516,7 +516,7 @@ test("compare-nixos-system knows where the links of units lead", () => {
     write(web(join(has.path, units, name)), "1");
     link(join(hasNot.path, units, name), `gone/${name}`);
   }
-  expect(run("compare-nixos-system", { hosts: [host] })).toMatchObject({
+  expect(await run("compare-nixos-system", { hosts: [host] })).toMatchObject({
     hosts: [
       {
         units: {
@@ -540,30 +540,30 @@ test("compare-nixos-system knows where the links of units lead", () => {
   });
 });
 
-test("compare-nixos-system does not hide what it cannot compare", () => {
+test("compare-nixos-system does not hide what it cannot compare", async () => {
   const compare = (more = {}) =>
     run("compare-nixos-system", { hosts: [host], ...more });
   rmSync(web("run/booted-system"));
-  expect(compare()).toMatchObject({
+  expect(await compare()).toMatchObject({
     hosts: [{ built: NEW, needsRestart: null }],
   });
-  expect(compare({ flake: "/nothing" })).toMatchObject(
+  expect(await compare({ flake: "/nothing" })).toMatchObject(
     failedHost("result: No such file"),
   );
   // A link that leads to nothing has no content to compare.
   const file = "etc/systemd/system/same.service.d/gone.conf";
   write(web(join(OLD.path, file)), "1");
   link(join(NEW.path, file), "nowhere");
-  expect(compare()).toMatchObject(failedHost("gone.conf: No such file"));
+  expect(await compare()).toMatchObject(failedHost("gone.conf: No such file"));
   write(web(join(NEW.path, file)).replace("gone", "same"), "1");
   rmSync(web(join(OLD.path, file)));
   write(web("bin/nix"), "#!/bin/sh\necho 'error: no space' >&2\nexit 1\n");
-  expect(compare()).toMatchObject(failedHost("error: no space"));
+  expect(await compare()).toMatchObject(failedHost("error: no space"));
   write(web("bin/nix"), "#!/bin/sh\necho 'jq from 1.8.1 to 1.8.2'\n");
-  expect(compare()).toMatchObject(failedHost("packages"));
+  expect(await compare()).toMatchObject(failedHost("packages"));
 });
 
-test("compare-nixos-system stops at each program that fails", () => {
+test("compare-nixos-system stops at each program that fails", async () => {
   for (const { path } of [OLD, NEW]) {
     link(join(path, "etc/systemd/system/alias.service"), "same.service");
   }
@@ -583,20 +583,20 @@ case $* in ${when}) echo "${program} ${when} failed" >&2; exit 2 ;; esac
 exec ${Bun.which(program) ?? ""} "$@"
 `,
     );
-    expect(run("compare-nixos-system", { hosts: [host] })).toMatchObject(
+    expect(await run("compare-nixos-system", { hosts: [host] })).toMatchObject(
       failedHost(`${program} ${when} failed`),
     );
     rmSync(web(`bin/${program}`));
   }
 });
 
-test("compare-nixos-system gives only the end of the error that is the reason", () => {
+test("compare-nixos-system gives only the end of the error that is the reason", async () => {
   const input = { hosts: [host], flake: "/etc/nixos#broken" };
   const { failed } = Schema.decodeUnknownSync(
     Schema.Struct({
       failed: Schema.Tuple([Schema.Struct({ reason: Schema.String })]),
     }),
-  )(run("compare-nixos-system", input));
+  )(await run("compare-nixos-system", input));
   const [{ reason }] = failed;
   expect(reason).toEndWith(
     "> line 200 of the log\n       > main.c:3: error: no such thing",
@@ -604,7 +604,7 @@ test("compare-nixos-system gives only the end of the error that is the reason", 
   expect(reason.length).toBeLessThanOrEqual(2000);
 });
 
-test("compare-nixos-system takes no address with a key, and no text for the shell", () => {
+test("compare-nixos-system takes no address with a key, and no text for the shell", async () => {
   for (const flake of [
     ".",
     "x'; reboot '",
@@ -616,11 +616,11 @@ test("compare-nixos-system takes no address with a key, and no text for the shel
     "git+https://example.com/config#web?token=secret",
     `/${"a".repeat(500)}`,
   ]) {
-    expect(run("compare-nixos-system", { hosts: [host], flake })).toMatchObject(
-      {
-        _tag: "InvalidAbilityInput",
-      },
-    );
+    expect(
+      await run("compare-nixos-system", { hosts: [host], flake }),
+    ).toMatchObject({
+      _tag: "InvalidAbilityInput",
+    });
   }
   expect(logged()).toBe("");
 });

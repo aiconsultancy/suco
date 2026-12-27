@@ -9,9 +9,13 @@ import { failed } from "./schemas.ts";
  */
 export const readSettings = Effect.gen(function* () {
   const paths = yield* Path.Path;
+  // The same as `homedir()`, but a test can set it.
+  const home = yield* Config.String(
+    paths.sep === "/" ? "HOME" : "USERPROFILE",
+  ).pipe(Config.withDefault(homedir()));
   const { folder, ...settings } = yield* Config.all({
     folder: Config.String("LETSENCRYPT_FOLDER").pipe(
-      Config.withDefault(paths.join(homedir(), ".letsencrypt")),
+      Config.withDefault(paths.join(home, ".letsencrypt")),
     ),
     dns: Config.String("LETSENCRYPT_DNS").pipe(Config.option),
     server: Config.String("LETSENCRYPT_URL").pipe(Config.option),

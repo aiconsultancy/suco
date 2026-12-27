@@ -2,16 +2,13 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import type { ServerWebSocket } from "bun";
 import { ConfigProvider, Effect, Fiber, Redacted, Schema } from "effect";
 import { TestClock } from "effect/testing";
 import { makeConnect } from "../abilities/home-assistant/_home-assistant/index.ts";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const TOKEN = "a-long-lived-access-token";
 const TIME = "2026-12-26T20:00:00.000000+00:00";
 
@@ -264,7 +261,7 @@ const server = Bun.serve<{ isReady: boolean }>({
       if (command.type === "auth") {
         world.tokens += 1;
         noise(socket, 1);
-        await Bun.sleep(20);
+        await Bun.sleep(1);
         if (command.access_token === TOKEN) {
           socket.data.isReady = true;
           reply(socket, { type: "auth_ok", ha_version: "2026.12.3" });
@@ -358,30 +355,18 @@ const run = async (
   name: string,
   input: unknown,
   env: Readonly<Record<string, string>> = {},
+  suco = here,
 ) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      cwd: folder,
-      env: {
-        PATH: process.env["PATH"],
-        HOME: folder,
-        SUCO_DATA: "memory",
-        HOME_ASSISTANT_URL: URL_OF_SERVER,
-        HOME_ASSISTANT_TOKEN: TOKEN,
-        ...env,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
+  const around = {
+    folder,
+    env: {
+      HOME_ASSISTANT_URL: URL_OF_SERVER,
+      HOME_ASSISTANT_TOKEN: TOKEN,
+      ...env,
     },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-  return output;
+    speed: 10,
+  };
+  return (await runAbility(name, input, around, suco)).output;
 };
 const failure = (reason: string | RegExp) => ({
   error: {
@@ -401,7 +386,14 @@ const ids = (...all: ReadonlyArray<string>) => ({
 });
 
 test("entities are found by kind, area, state and words", async () => {
-  expect(await find({ domain: "light" })).toEqual({
+  expect(
+    await run(
+      "find-home-assistant-entities",
+      { domain: "light" },
+      {},
+      asProgram,
+    ),
+  ).toEqual({
     entities: [
       {
         id: "light.attic",
@@ -641,7 +633,8 @@ const act = (input: unknown, env?: Readonly<Record<string, string>>) =>
   run("run-home-assistant-action", input, env);
 
 test("an action is for exact entities, and says what has changed", async () => {
-  world.slow = 700;
+  // The ability looks after 50 and 100 ms.
+  world.slow = 70;
   const off = {
     action: "light.turn_off",
     entities: ["light.lamp", "light.sofa"],
@@ -672,9 +665,14 @@ test("an action is for exact entities, and says what has changed", async () => {
       target: { entity_id: ["light.lamp", "light.sofa"] },
     }),
   ]);
+  world.asked = [];
   expect(await act(off)).toMatchObject({
     entities: [{ changed: false }, { changed: false }],
   });
+  // Once before it, once after it, and then six times more.
+  expect(world.asked.filter(({ type }) => type === "get_states")).toHaveLength(
+    8,
+  );
 
   world.slow = 0;
   const on = { action: "light.turn_on", entities: ["light.lamp"] };
@@ -761,11 +759,10 @@ test("nothing is done if it is not clear what to do", async () => {
     expect(await act(input)).toHaveProperty("entities");
   }
   expect(calls()).toHaveLength(4);
-  const { stdout } = Bun.spawnSync(
-    [process.execPath, MAIN, "show", "run-home-assistant-action"],
-    { cwd: folder, env: { HOME: folder, SUCO_DATA: "memory" } },
-  );
-  expect(String(stdout)).toContain(
+  const { stdout } = await here(["show", "run-home-assistant-action"], {
+    folder,
+  });
+  expect(stdout).toContain(
     "A script, a scene or an automation can also change other things",
   );
 }, 60_000);
