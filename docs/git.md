@@ -102,3 +102,39 @@ fast for a large repository too.
 - Hooks of Git do not run when the copy is made. Files of Git LFS are there if you have the program and the old files.
 - It does not work in a clone with `--filter` that does not have the old files, or if a shallow clone does not have the commit.
 - It needs `sh`. Colours are taken out, and there is no terminal and no input.
+
+## Check before you commit
+
+`run-pre-commit-checks` says if a commit would pass the pre-commit checks, and commits nothing. Stage your files first:
+
+```sh
+suco run run-pre-commit-checks --input '{"folder":"."}'
+```
+
+- **`passed`** is true only if all passed, and no file was changed or staged. If a formatter changed one, look at it, stage it, and run this
+  again, because the checks before it saw the old text. A tool can also stage its changes itself, as in a commit.
+- **`checks`** has the time of each check, and the output of those that failed. For lefthook and for a Git hook it is one check
+  with the whole text, in which lefthook gives the time of each job. An output has at most its last 3000 characters.
+- **`changedFiles`** also has a file that a check only staged, or that you or your editor changed during the run.
+- `allFiles` checks each file in Git, and not only what is staged. A Git hook cannot do this.
+- `timeoutSeconds` is for all checks together. The default is 180. The first run of prek or pre-commit can need more, because it
+  installs the checks.
+
+It takes the first of these that your repository has a file for, and that is installed: `prek`, `pre-commit`, `lefthook`, and then
+the pre-commit hook of Git, such as of husky. That needs Git 2.36. If nothing is staged, the tool has no check for a commit, or the
+time is over, you get the error `ChecksNotRun`. If no check is for your files, each is `skipped`, and `passed` is true, because the
+commit passes too.
+
+**During the run, prek and pre-commit take changes that are not staged out of your files.** If the time is over or you break the
+call off, they put them back, which can take 15 seconds. If a file is not as before after the time limit, the error names it, and
+the `git apply` that brings your changes back. If Suco or the tool was stopped by force, look for the patch in
+`~/.cache/prek/patches` or `~/.cache/pre-commit`.
+
+**The checks are programs of the repository, and run with your rights**, also if nobody installed them as a hook yet. In a
+repository that you do not know, read its configuration first.
+
+### Make the checks faster
+
+- **Use [prek](https://prek.j178.dev) in place of pre-commit.** It reads the same file, and this ability takes it if it is installed.
+- **Let slow checks run at the same time.** In prek, give them the same `priority`. In lefthook, set `parallel: true`.
+- Look at `seconds`: a check that needs most of the time is often better in the checks of a pull request.
