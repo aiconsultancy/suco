@@ -157,18 +157,15 @@ one, and an agent must tell you about them.</p>
 <tr><td><code>05.10.2026</code></td><td>A date in October, because with dots the day is first. With <code>dates</code> <code>mdy</code>, it is in May</td></tr>
 <tr><td><code>05/10/2026</code></td><td><strong>Not sure.</strong> Set <code>dates</code> to <code>dmy</code> or <code>mdy</code></td></tr>
 <tr><td><code>01067</code>, <code>80331</code></td><td>Text, because of the zero in front. So is a number with 16 digits or more</td></tr>
-<tr><td><code>5,00 €</code>, <code>$5</code>, <code>CHF 12.50</code></td><td>Numbers, if all have the same currency</td></tr>
+<tr><td><code>5,00 €</code>, <code>$5</code>, <code>CHF 12.50</code></td><td>Numbers. For two currencies in one column, see <a href="#currencies">below</a></td></tr>
 <tr><td><code>25%</code></td><td>A number, <code>0.25</code></td></tr>
 <tr><td><code>5/10/26</code>, <code>5-6 €</code></td><td>Text, and <code>notes</code> says it</td></tr>
 </tbody>
 </table></div>
-<p><strong>Never two currencies in one sum without a word.</strong> <code>notes</code> says which currency a column has:</p>
+<p>A sign of a currency has some rules of its own:</p>
 <ul>
-<li>If all amounts have the same one, they are numbers. A few cells without a currency are numbers too, because somebody has typed them.</li>
-<li>If there are two, or if most cells have none, an amount with a currency stays a text. A sum of the column fails.</li>
 <li><code>₹12,34,567</code> is a number. <code>12,34,567</code> without a currency stays a text, because it can be a list.</li>
 <li><code>PEN 12</code> stays a text, because it can be a product. <code>PEN 12.00</code> is a number.</li>
-<li>If another column says the currency, such as <code>USD</code> or <code>CAD</code>, <code>notes</code> does not name it. Group by that column then.</li>
 <li><code>($5.00)</code> is minus 5, as in English accounting. <code>(5.00)</code> without a currency stays a text.</li>
 </ul>
 <p>If Suco is not sure, the column stays text, and <code>notes</code> says why. The row with the names, and what is above it, does not count. If it is
@@ -182,13 +179,40 @@ with something else is taken for Windows-1252.</p>
 <code>Paid, EUR</code>, but a row below has one, a query fails until you set <code>separator</code>. Without names (<code>&quot;header&quot;:0</code>), the same is true if
 the first row has no comma, or if each row can be one number, such as <code>1,23</code>. For a file with only one column, write <code>;</code>. If there
 is only a title above the names, give <code>header</code>.</p>
+<h2 id="currencies">Currencies<a class="anchor" href="#currencies" aria-label="Link to this part">#</a></h2>
+<p><strong>This part is alpha: check a sum that matters.</strong></p>
+<p><strong>Never two currencies in one number without a word.</strong> In an <code>.xlsx</code>, the currency is in the format of a cell, and in a CSV in its text.
+<code>notes</code> says which one a column has.</p>
+<ul>
+<li><strong>With one currency, all amounts are numbers in one column.</strong> Some of them can have no sign, because in accounting often only the first
+and the last amount have one. <code>notes</code> says how many, and a sum takes them as the same currency.</li>
+<li><strong>With two, each has a column of its own.</strong> In place of <code>Paid</code>, there are <code>&quot;Paid €&quot;</code> and <code>&quot;Paid $&quot;</code>, and <code>&quot;Paid without a sign&quot;</code> for all
+the rest, if there is any. A query with <code>Paid</code> is an error that has these names:</li>
+</ul>
+<div class="code"><pre><code>SELECT Customer, SUM(&quot;Paid €&quot;), SUM(&quot;Paid $&quot;) FROM Orders GROUP BY Customer
+</code></pre></div>
+<ul>
+<li>The same is true for <code>25%</code> and <code>25</code> in one column of a CSV.</li>
+<li>If another column says the currency, such as <code>USD</code> or <code>CAD</code>, <code>notes</code> does not name it. Group by that column then.</li>
+</ul>
+<p>What Suco cannot know:</p>
+<ul>
+<li>Some formats of Excel mean the currency of the computer that opens the file (5 to 8, 42 and 44, if the file does not say more). Such an
+amount is <code>in local currency</code>, and beside <code>€</code>, it has a column of its own.</li>
+<li>The dollars of the USA and of Canada are both <code>$</code>.</li>
+<li>A sign that Suco does not know, such as <code>&quot;K&quot;</code> for the kwacha of Zambia, can also be a unit. It counts as no sign.</li>
+<li><code>Ft</code>, <code>R</code> and <code>TOP</code> are a currency only in a format of Excel such as <code>[$Ft-40E]</code>, because <code>12 Ft</code> can be feet. <code>12 PEN</code> is taken for an
+amount.</li>
+<li>A row of totals without a word such as <code>Total</code> counts as a row like the others, as before.</li>
+<li>If a format has a condition, <code>notes</code> can name the currency of another section of it.</li>
+<li>A file with very many columns and currencies can have more columns than SQLite allows. Then there is an error.</li>
+</ul>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>All work together has two minutes.</strong> A workbook with a million rows took 8 seconds, and a CSV of 136 MB took 20.</li>
 <li>A file can have 500 MB, and each part of an <code>.xlsx</code> 1 GB after it is unpacked. Then there is an error, and no part of an answer.</li>
 <li>Suco reads the first 1000 columns of a sheet, up to <code>ALL</code>. If a row has more, <code>notes</code> says it.</li>
 <li>An old <code>.xls</code>, an <code>.ods</code> and a file with a password give an error that says what to do.</li>
-<li><strong>Suco does not see the currency of a cell in an <code>.xlsx</code>.</strong> If a column has € and $, a sum has both, and <code>notes</code> does not say it.</li>
 <li>Suco does not show charts, images, comments, colours, or that a filter hides rows. Those rows are in each sum.</li>
 <li>While it works, a copy of the tables is in a temporary folder that only you can read.</li>
 </ul>
@@ -207,7 +231,7 @@ is only a title above the names, give <code>header</code>.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#ask-with-sql">Ask with SQL</a></li><li><a href="#numbers-and-dates-in-a-csv">Numbers and dates in a CSV</a></li><li><a href="#limits">Limits</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#ask-with-sql">Ask with SQL</a></li><li><a href="#numbers-and-dates-in-a-csv">Numbers and dates in a CSV</a></li><li><a href="#currencies">Currencies</a></li><li><a href="#limits">Limits</a></li></ul></nav>
     </div>
   </body>
 </html>
