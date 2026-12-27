@@ -20,6 +20,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `github-pages`  | [Publish a static website](github-pages.md)                                  |
 | `gitlab`        | [Ensure issues and read failed pipelines](gitlab.md)                         |
 | `kubernetes`    | [Check workloads, read logs, restart and scale](kubernetes.md)               |
+| `launchd`       | [Start programs at set times on a Mac](launchd.md)                           |
 | `linear`        | [Find and create issues](linear.md)                                          |
 | `messages`      | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `nix`           | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
