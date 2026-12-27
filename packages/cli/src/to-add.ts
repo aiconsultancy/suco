@@ -3,6 +3,7 @@
  * `abilities/`, which a compiled Suco does not have.
  */
 export const TO_ADD: ReadonlyArray<string> = [
+  "github",
   "github-pages",
   "kubernetes",
   "linear",

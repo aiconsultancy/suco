@@ -37,6 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [GitHub](github.md): Ensure issues and wait for pull request checks.
 - [GitHub Pages](github-pages.md): Publish a static website.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
 - [Linear](linear.md): Find and create issues.
