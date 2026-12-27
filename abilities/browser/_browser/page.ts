@@ -143,6 +143,7 @@ export const makeOpenBrowser = Effect.gen(function* () {
     }).pipe(until(10));
 
     return {
+      ask,
       evaluate,
       settle,
       /** Press the Enter key in the field that was filled in. The browser then does what it does for a person. */

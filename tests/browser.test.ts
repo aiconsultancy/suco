@@ -7,11 +7,13 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  truncateSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
 import type { World } from "./fixtures/browser.ts";
@@ -52,6 +54,7 @@ const inTurn = async <A>(work: () => Promise<A>) => {
   return turn.finally(() => running.delete(ended));
 };
 
+type Input = Readonly<Record<string, unknown>>;
 type Env = Readonly<Record<string, string>>;
 /** Run the abilities with a temporary folder of their own. */
 const makeRun = (env: Env) => {
@@ -87,16 +90,16 @@ const makeRun = (env: Env) => {
     "CHROME_PATH" in env
       ? start(name, input)
       : inTurn(() => start(name, input));
+  const read = (input: Input = {}) =>
+    run("read-browser-page", { url: `${SHOP}/`, ...input });
+  const makeCard = (input: Input) =>
+    run("make-review-card", { title: "A title", text: "A text", ...input });
   /** What stays there, without the pictures. */
   const left = () =>
     readdirSync(temporary).filter((name) => !name.startsWith("suco-page-"));
-  return {
-    read: (input: object = {}) =>
-      run("read-browser-page", { url: `${SHOP}/`, ...input }),
-    go: (steps: ReadonlyArray<object>, input: object = {}) =>
-      run("run-browser-steps", { steps, ...input }),
-    left,
-  };
+  const go = (steps: ReadonlyArray<object>, input: object = {}) =>
+    run("run-browser-steps", { steps, ...input });
+  return { read, go, makeCard, left };
 };
 const failure = (reason: string) => ({
   error: { _tag: "BrowserFailed", reason: expect.stringContaining(reason) },
@@ -785,6 +788,408 @@ test.concurrent.skipIf(!hasBrowser)(
     );
     expect(left()).toEqual([]);
     await server.stop(true);
+  },
+  120_000,
+);
+
+/** A folder with two files, whose names would mean something else in an address. */
+const makePictures = () => {
+  const folder = mkdtempSync(join(home, "p"));
+  const [before, after] = ["a b%20#1?.png", "nachher 後.png"].map((name) =>
+    join(folder, name),
+  );
+  return { folder, before: before ?? "", after: after ?? "" };
+};
+const SIZE = { width: 900, height: 700 };
+const COMPARED = {
+  isSame: false,
+  changes: [{ x: 8, y: 8, width: 8, height: 8 }],
+  more: false,
+  share: 0.1,
+};
+
+test.concurrent("a card is a new file, and the pictures go to the browser as data", async () => {
+  const { folder, before, after } = makePictures();
+  writeFileSync(before, "one");
+  writeFileSync(after, "two");
+  const world = inWorld({ card: { comparison: COMPARED, size: SIZE } });
+  const file = join(folder, "new", "card.png");
+  const input = { before, after, file, title: "</style><script>" };
+  expect(await world.makeCard(input)).toEqual({ file, comparison: COMPARED });
+  expect(readFileSync(file, "utf8")).toBe("a picture");
+  expect(readdirSync(join(folder, "new"))).toEqual(["card.png"]);
+  expect(readFileSync(after, "utf8")).toBe("two");
+  expect(world.paramsOf("Page.captureScreenshot")).toMatchObject([
+    { format: "png", clip: { x: 0, y: 0, ...SIZE } },
+  ]);
+  const [call] = world.paramsOf("Runtime.callFunctionOn");
+  expect(call).toMatchObject({
+    arguments: [
+      { value: { title: input.title, files: [btoa("two"), btoa("one")] } },
+    ],
+    // What comes from outside is only in the arguments.
+    functionDeclaration: expect.not.stringContaining(input.title),
+  });
+  expect(world.paramsOf("Page.navigate")).toEqual([]);
+  expect(world.left()).toEqual([]);
+}, 60_000);
+
+test.concurrent("without a card, there is no file", async () => {
+  const { folder, before, after } = makePictures();
+  const file = join(folder, "card.png");
+  writeFileSync(before, "one");
+  const input = { after: before, file };
+  const made = { comparison: null, size: SIZE };
+
+  const same = { isSame: true, changes: [], more: false, share: 0 };
+  const quiet = inWorld({ card: { comparison: same } });
+  expect(await quiet.makeCard(input)).toEqual({ file: null, comparison: same });
+  expect(quiet.paramsOf("Page.captureScreenshot")).toEqual([]);
+
+  const wrong = inWorld({ card: { problem: "The crop is wrong" } });
+  expect(await wrong.makeCard(input)).toMatchObject(
+    failure("The crop is wrong"),
+  );
+  const data = Buffer.alloc(10_000_001).toString("base64");
+  const large = inWorld({
+    card: made,
+    results: { "Page.captureScreenshot": { data } },
+  });
+  expect(await large.makeCard(input)).toMatchObject(failure("at most 10 MB"));
+  const none = inWorld({ card: made });
+  const long = join(home, "long.png");
+  writeFileSync(long, "");
+  truncateSync(long, 25_000_001);
+  const invalid = { _tag: "InvalidAbilityInput" };
+  await Promise.all(
+    (
+      [
+        [{ after }, failure(after)],
+        [{ after: long }, failure(`${long} is no file of at most 25 MB`)],
+        // This one never ends.
+        [{ after: "/dev/zero" }, failure("/dev/zero is no file")],
+        [{ file: join(folder, "card.jpg") }, invalid],
+        [{ marks: Array.from({ length: 5 }, () => ({ text: "x" })) }, invalid],
+        [{ crop: { x: 0, y: 0, width: 0, height: 9 } }, invalid],
+      ] as const
+    ).map(async ([more, error]) => {
+      expect(await none.makeCard({ ...input, ...more })).toMatchObject(error);
+    }),
+  );
+  expect(readdirSync(folder)).toHaveLength(1);
+
+  // Somebody else can also make the file while the browser draws.
+  const rival = inWorld({ card: made, rival: file });
+  expect(await rival.makeCard(input)).toMatchObject(failure("AlreadyExists"));
+  expect(readFileSync(file, "utf8")).toBe("of somebody else");
+  expect(readdirSync(folder)).toHaveLength(2);
+  // This was clear before a browser started.
+  expect(none.commands()).toEqual([]);
+}, 60_000);
+
+type Area = Readonly<Record<"x" | "y" | "width" | "height", number>>;
+const at = (x: number, y: number, width: number, height: number): Area => ({
+  x,
+  y,
+  width,
+  height,
+});
+type Colour = readonly [number, number, number, number?];
+const grey = (light: number): Colour => [light, light, light];
+/** Save a PNG with these areas in one colour. */
+const paint = async (
+  file: string,
+  areas: ReadonlyArray<Area & { readonly colour?: Colour }>,
+  light = 40,
+  [width, height]: readonly [number, number] = [800, 600],
+  background: Colour = grey(255),
+) => {
+  const row = 1 + width * 4;
+  const pixels = Buffer.alloc(row * height);
+  const whole = { ...at(0, 0, width, height), colour: background };
+  for (const { x, y, colour = grey(light), ...area } of [whole, ...areas]) {
+    const [red, green, blue, alpha = 255] = colour;
+    const line = Buffer.alloc(area.width * 4);
+    line.fill(Buffer.from([red, green, blue, alpha]));
+    for (let down = y; down < Math.min(y + area.height, height); down += 1) {
+      pixels.set(line, down * row + 1 + x * 4);
+    }
+  }
+  const part = (name: string, data: Uint8Array) => {
+    const all = Buffer.concat([Buffer.alloc(4), Buffer.from(name), data]);
+    all.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc32(all.subarray(4)));
+    return Buffer.concat([all, sum]);
+  };
+  const head = Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0]);
+  head.writeUInt32BE(width);
+  head.writeUInt32BE(height, 4);
+  const png = [
+    Buffer.from("\x89PNG\r\n\x1a\n", "latin1"),
+    part("IHDR", head),
+    part("IDAT", deflateSync(pixels)),
+    part("IEND", Buffer.alloc(0)),
+  ];
+  await Bun.write(file, Buffer.concat(png));
+};
+/** A menu, and rows of 40 pixels with texts of different lengths. A new row can move those below it. */
+const MENU = [0, 1, 2, 3].map((index) =>
+  at(24, 100 + index * 30, 60 + index * 7, 12),
+);
+const rows = (from: number, down = 0) =>
+  Array.from({ length: 8 }, (_, index) => index)
+    .filter((index) => index >= from)
+    .flatMap((index) => [
+      at(200, 100 + index * 40 + down, 31 + index * 11, 14),
+      at(500, 100 + index * 40 + down, 90 - index * 9, 14),
+    ]);
+const Card = Schema.Struct({ file: Schema.String });
+/** The size of a card, its colour, and where it has the colour of the marks. */
+const lookAt = async (answer: unknown) => {
+  const { file } = Schema.decodeUnknownSync(Card)(answer);
+  const png = readFileSync(file);
+  const { width } = await new Bun.Image(png).metadata();
+  const parts: Array<Buffer> = [];
+  for (let at = 8; at < png.length; at += png.readUInt32BE(at) + 12) {
+    if (png.toString("latin1", at + 4, at + 8) === "IDAT") {
+      parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+    }
+  }
+  // In a PNG, each row starts with the way in which its bytes depend on those beside them.
+  const data = inflateSync(Buffer.concat(parts));
+  const row = width * 3 + 1;
+  const marks: Array<{ readonly x: number; readonly y: number }> = [];
+  for (let at = 0; at < data.length; at += 1) {
+    const [y, x] = [Math.floor(at / row), (at % row) - 1];
+    const byte = (back: number, isThere: boolean) =>
+      isThere ? (data[at - back] ?? 0) : 0;
+    const left = byte(3, x >= 3);
+    const up = byte(row, y > 0);
+    const corner = byte(row + 3, x >= 3 && y > 0);
+    const far = (one: number) => Math.abs(left + up - corner - one);
+    const nearest = [up, corner].reduce(
+      (best, one) => (far(one) < far(best) ? one : best),
+      left,
+    );
+    const ways = [0, left, up, Math.floor((left + up) / 2), nearest];
+    if (x >= 0) {
+      data[at] = (data[at] ?? 0) + (ways[data[y * row] ?? 0] ?? 0);
+    }
+    if (x % 3 === 2 && data.readUIntBE(at - 2, 3) === 0xc4_00_5f) {
+      marks.push({ x: (x - 2) / 3, y });
+    }
+  }
+  return {
+    width,
+    height: data.length / row,
+    background: data.readUIntBE(1, 3),
+    marks,
+  };
+};
+/** How high the highest line of a mark is in this part of a card. */
+const highest = (
+  marks: ReadonlyArray<{ readonly x: number }>,
+  from: number,
+  to: number,
+) =>
+  Math.max(
+    0,
+    ...Map.groupBy(marks, ({ x }) => x)
+      .entries()
+      .filter(([x]) => x >= from && x < to)
+      .map(([, { length }]) => length),
+  );
+
+test.concurrent.skipIf(!hasBrowser)(
+  "a real browser finds what changed, and draws a card that loads nothing",
+  async () => {
+    const asked: Array<string> = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch: ({ url }) => {
+        asked.push(url);
+        return new Response("");
+      },
+    });
+    const { folder, before, after } = makePictures();
+    await paint(before, [...MENU, ...rows(0)]);
+    const { makeCard } = makeRun({});
+    let count = 0;
+    /** Compare `before` with another picture. */
+    const compare = async (areas: ReadonlyArray<Area>, more: Input = {}) => {
+      await paint(after, areas);
+      const file = join(folder, `${(count += 1)}.png`);
+      const answer = await makeCard({ before, after, file, ...more });
+      expect(existsSync(started)).toBe(false);
+      return answer;
+    };
+    const found = (...changes: ReadonlyArray<Area>) => ({
+      comparison: { isSame: false, changes, more: false },
+    });
+
+    // A small change is shown 2 times as large. Its texts are only texts.
+    const button = at(640, 40, 80, 32);
+    const html = `<img src="http://127.0.0.1:${String(server.port)}/x">`;
+    const small = await compare([...MENU, ...rows(0), button], {
+      title: html,
+      text: html,
+      marks: [{ text: html }],
+    });
+    expect(small).toMatchObject(found(button));
+    // A box is only where the button is, with a small space around it. The other half is `Before`.
+    const card = await lookAt(await compare([...MENU, ...rows(0), button]));
+    expect(card.width).toBe(1600);
+    expect(highest(card.marks, 0, 800)).toBe(0);
+    expect(highest(card.marks, 800, 1600)).toBeWithin(60, 85);
+    // What is 2 pixels beside its place gets a line in both pictures.
+    await paint(before, [...MENU, ...rows(0), at(642, 40, 80, 32)]);
+    const { marks } = await lookAt(
+      await compare([...MENU, ...rows(0), button]),
+    );
+    expect(highest(marks, 0, 800)).toBeGreaterThan(200);
+    expect(highest(marks, 800, 1600)).toBe(highest(marks, 0, 800));
+    await paint(before, [...MENU, ...rows(0)]);
+
+    // What only moved is no change, and a row that is gone has no height.
+    const added = [at(300, 180, 57, 14), at(600, 180, 44, 14)];
+    const longer = [...MENU, ...rows(0).slice(0, 4), ...added, ...rows(2, 40)];
+    expect(await compare(longer)).toMatchObject(found(at(200, 180, 444, 14)));
+    const shorter = [...MENU, ...rows(0).slice(0, 4), ...rows(3, -40)];
+    expect(await compare(shorter)).toMatchObject({
+      comparison: { changes: [{ y: 167, height: 0 }], more: false },
+    });
+
+    // Only the crop counts, and then there is no difference.
+    const crop = at(0, 300, 800, 200);
+    expect(
+      await compare([...MENU, ...rows(0), button], { crop }),
+    ).toMatchObject({
+      file: null,
+      comparison: { isSame: true, changes: [] },
+    });
+    // Each text is only a little lighter.
+    await paint(before, [...MENU, ...rows(0)], 43);
+    expect(await compare([...MENU, ...rows(0)])).toMatchObject({
+      comparison: { isSame: false },
+    });
+    const large = [at(0, 0, 800, 400)];
+    for (const [areas, more, reason] of [
+      [large, { marks: [{ text: "All" }] }, "most of it is different"],
+      [large, { crop: at(0, 0, 801, 9) }, "has 800 x 600 pixels"],
+      [
+        large,
+        { marks: [{ text: "x", area: at(799, 0, 9, 9) }] },
+        "area of a mark",
+      ],
+    ] as const) {
+      expect(await compare(areas, more)).toMatchObject(failure(reason));
+    }
+
+    const drawing = join(folder, "drawing.png");
+    writeFileSync(
+      drawing,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">${html}</svg>`,
+    );
+    expect(await compare([], { after: drawing })).toMatchObject(
+      failure(`${drawing} is no PNG, JPEG or WebP`),
+    );
+    expect(asked).toEqual([]);
+    await server.stop(true);
+  },
+  120_000,
+);
+
+test.concurrent.skipIf(!hasBrowser)(
+  "a card is right at each edge, and in each colour",
+  async () => {
+    const { folder, before, after } = makePictures();
+    const { makeCard } = makeRun({});
+    let count = 0;
+    type Painted = Parameters<typeof paint>[1];
+    const compare = async (
+      size: readonly [number, number],
+      [one, two]: readonly [Painted, Painted],
+      background?: Colour,
+      more: Input = {},
+    ) => {
+      await paint(before, one, 40, size, background);
+      await paint(after, two, 40, size, background);
+      const file = join(folder, `${(count += 1)}.png`);
+      return makeCard({ before, after, file, ...more });
+    };
+
+    // A new red row, up to the last column of 803, and a red button at the edge. Nearly black has as much green.
+    const red: Colour = [220, 20, 20];
+    const row = (index: number) =>
+      [at(48, 60 + index * 40, 90 + index * 9, 14)].concat(
+        at(690 + index * 7, 60 + index * 40, 113 - index * 7, 14),
+      );
+    const texts = (from: number, down: number) =>
+      [0, 1, 2, 3, 4]
+        .filter((index) => index >= from)
+        .flatMap(row)
+        .map((one) => ({ ...one, y: one.y + down, colour: grey(200) }));
+    const added = [
+      { ...at(48, 140, 300, 14), colour: red },
+      { ...at(500, 140, 303, 14), colour: red },
+      { ...at(763, 10, 40, 20), colour: red },
+    ];
+    const dark = await compare(
+      [803, 300],
+      [texts(0, 0), [...texts(0, 0).slice(0, 4), ...added, ...texts(2, 40)]],
+      grey(20),
+      { marks: [{ text: "Button" }, { text: "Row" }] },
+    );
+    expect(dark).toMatchObject({
+      comparison: { changes: [at(763, 10, 40, 20), at(48, 140, 755, 14)] },
+    });
+    const card = await lookAt(dark);
+    expect(card.background).toBe(0x21_27_30);
+    // `Before` has none of them, so all marks are in the lower half.
+    expect(Math.min(...card.marks.map(({ y }) => y))).toBeGreaterThan(
+      card.height * 0.45,
+    );
+    // The picture ends at 1536, and the number of the button is at its left.
+    const right = card.marks.filter(({ x }) => x > 1390 && x < 1460);
+    expect(highest(right, 0, 1600)).toBeGreaterThan(30);
+    expect(
+      Math.max(
+        ...card.marks
+          .filter(({ y }) => y < card.height / 2 + 120)
+          .map(({ x }) => x),
+      ),
+    ).toBeLessThan(1545);
+
+    // Yellow in place of grey, and only one light pixel in the last corner. Transparent is as white.
+    const yellow = { ...at(8, 8, 16, 16), colour: [255, 255, 0] as const };
+    const corner = { ...at(96, 96, 1, 1), colour: grey(250) };
+    const light = await compare(
+      [97, 97],
+      [[at(8, 8, 16, 16)], [yellow, corner]],
+      [0, 0, 0, 0],
+    );
+    expect(light).toMatchObject({
+      comparison: { changes: [at(8, 8, 16, 16), at(96, 96, 1, 1)] },
+    });
+    const { background, marks } = await lookAt(light);
+    expect(background).toBe(0xf3_f5_f8);
+    // `After` starts at 258, and the yellow is 16 beside that.
+    expect(highest(marks, 262, 312)).toBeGreaterThan(20);
+
+    // A very narrow picture, one that is too wide, and a card that would be too high.
+    await paint(before, [], 40, [4, 40]);
+    await paint(after, [], 40, [4, 60]);
+    expect(
+      await makeCard({ before, after, file: join(folder, "narrow.png") }),
+    ).toMatchObject({ comparison: { changes: [at(0, 40, 4, 20)] } });
+    await paint(after, [], 40, [16_385, 1]);
+    expect(
+      await makeCard({ after, file: join(folder, "wide.png") }),
+    ).toMatchObject(failure("is too large: 16385 x 1 pixels"));
+    expect(
+      await compare([100, 9000], [[], [at(0, 0, 100, 9000)]]),
+    ).toMatchObject(failure("pixels high. Give a crop"));
   },
   120_000,
 );
