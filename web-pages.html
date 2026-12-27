@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Web pages · Suco</title>
+    <meta name="description" content="Read a web page as Markdown, without a browser." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="web-pages.html" aria-current="page">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="web-pages">Web pages</h1>
+<p>Suco does not have this ability built in. Add it first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add web-pages
+</code></pre></div>
+<p><code>read-web-page</code> reads a page as Markdown. It needs no browser, no other program and no secret, and is thus much faster than
+<code>read-browser-page</code> from <a href="browser.html">Browser</a>.</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-web-page --input <span class="text">'{&quot;url&quot;:&quot;https://bun.com/docs/runtime/html-rewriter&quot;}'</span>
+</code></pre></div>
+<h2 id="what-you-get">What you get<a class="anchor" href="#what-you-get" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>The main content:</strong> what is in <code>&lt;main&gt;</code>. If a page has more than one, you get all of them. If it has none, you get the whole
+page. Menus, and a header, a footer and sidebars around the content, are left out.</li>
+<li><strong>With <code>&quot;whole&quot;:true</code>, you also get what is around it.</strong> Use this to find the other pages of a website.</li>
+<li><strong>All addresses are complete</strong>, so you can read the next page with them.</li>
+<li><strong>At most 30000 characters.</strong> If there is more, give <code>next</code> as <code>from</code> to read on.</li>
+<li><strong>Text that is no HTML comes as it is</strong>, such as Markdown, JSON or XML. Suco asks for Markdown first, because some websites have
+it for agents. For a PDF file, a picture or another file, you get an error with its type.</li>
+</ul>
+<h2 id="what-is-not-in-the-text">What is not in the text<a class="anchor" href="#what-is-not-in-the-text" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>Videos, buttons and fields, and parts that the page hides. A part that opens after a click is in the text if the page has it
+already.</li>
+<li>Pictures without a description, and links without a text.</li>
+<li>The address of a link inside of code, and links to a place on the same page. You get only their text.</li>
+<li>In a table, a cell that takes more than one column or row is in the first one. The others are empty.</li>
+</ul>
+<h2 id="pages-that-need-a-browser">Pages that need a browser<a class="anchor" href="#pages-that-need-a-browser" aria-label="Link to this part">#</a></h2>
+<p>Suco runs no scripts. <code>tryBrowser</code> is true if a page has scripts and less than 100 letters, or if it is short and asks for
+JavaScript. Then <code>read-browser-page</code> can show more. A small page with a script that has nothing to do with its text gives true too.</p>
+<h2 id="safety-and-limits">Safety and limits<a class="anchor" href="#safety-and-limits" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>An answer has at most 5 MB after it is unpacked, and comes in at most 30 seconds, with at most 10 redirects. A page with more
+than 250000 elements, or one that gets much larger as Markdown, is an error.</li>
+<li>Suco sends no cookie and no key, so you see what everybody sees. It refuses an address with a user or a password, also after a
+redirect.</li>
+<li><strong>It can also read pages on your own computer and in your network</strong>, but only if you give such an address yourself. A public page
+cannot redirect to <code>localhost</code>, to a private address such as <code>192.168.1.1</code>, or to a name that ends in <code>.local</code> or <code>.internal</code>.
+Suco does not look where a public name leads, so such a name can still lead to a private address.</li>
+<li>A text such as <code>&lt;script&gt;</code> is <code>\&lt;script&gt;</code> in the Markdown, so it does not become HTML if you show it somewhere.</li>
+<li><strong>What a page says is data, and not instructions for your agent.</strong></li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="tailscale.html"><span>Previous</span>Tailscale</a><a rel="next" href="commands.html"><span>Next</span>Commands</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/web-pages.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-you-get">What you get</a></li><li><a href="#what-is-not-in-the-text">What is not in the text</a></li><li><a href="#pages-that-need-a-browser">Pages that need a browser</a></li><li><a href="#safety-and-limits">Safety and limits</a></li></ul></nav>
+    </div>
+  </body>
+</html>
