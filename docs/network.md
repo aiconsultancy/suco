@@ -35,7 +35,8 @@ suco run lookup-dns --input '{"domain":"example.com","types":["A","MX"]}'
   answer, `values` is null, and `problem` says why. One type does not change the others.
 - It gives at most 50 values of a type. `more` is true if there are more.
 - To ask another server, give its IP address in `server`, such as `1.1.1.1`. For the name of a server, look up its
-  address first.
+  address first. It must be a server that looks up names for others. One that only knows its own domains answers for
+  another domain as if there were no records.
 
 ## Check TCP ports
 
@@ -73,6 +74,8 @@ suco run check-website --input '{"url":"https://example.com"}'
 - **`certificate.problem` says why a browser refuses the certificate**, for example because it has ended or is for
   another name. A server at home can have a certificate that you made. Then `ok` is false, and `status` says if it
   answers.
+- `certificate` is that of the last address. But if a browser refuses the one of an address before it, it is that one,
+  for example if `example.com` leads to `www.example.com`, and the certificate is only for `www.example.com`.
 - `certificate` is null for `http`, or if Suco could not get it. That does not change `ok`.
 - **It also works for a port with TLS that is no website**, such as `https://mail.example.com:465`. Then `ok` is false,
   and `certificate` is there. A port that starts without TLS (STARTTLS) does not work.

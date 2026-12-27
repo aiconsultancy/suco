@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createSecureServer } from "node:http2";
-import { createServer as createTcpServer } from "node:net";
+import { connect, createServer as createTcpServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -582,3 +582,55 @@ test("check-website gives the certificate, and is not ok if a browser refuses it
   });
   mail.stop(true);
 }, 60_000);
+
+test("check-website is not ok if a browser refuses the certificate before a redirect", async () => {
+  const wrong = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    tls: {
+      key: Bun.file(join(home, "mismatch-key.pem")),
+      cert: Bun.file(join(home, "mismatch-cert.pem")),
+    },
+    fetch: () => Response.redirect(`https://127.0.0.1:${String(tlsPort)}/`),
+  });
+  expect(
+    await visit(`https://127.0.0.1:${String(wrong.port)}/`, {
+      NODE_EXTRA_CA_CERTS: certPath,
+    }),
+  ).toMatchObject({
+    ok: false,
+    status: 200,
+    redirects: [`https://127.0.0.1:${String(tlsPort)}/`],
+    certificate: { names: ["other.example"], problem: expect.any(String) },
+  });
+  await wrong.stop(true);
+}, 60_000);
+
+test("check-website does not wait for ever for a certificate", async () => {
+  // Only the first connection gets an answer. After that, the server is silent.
+  let connections = 0;
+  const server = createTcpServer((socket) => {
+    connections += 1;
+    if (connections === 1) {
+      const real = connect(tlsPort, "127.0.0.1");
+      socket.pipe(real);
+      real.pipe(socket);
+      real.on("error", () => {});
+    }
+    socket.on("error", () => {});
+  });
+  const port = await new Promise<number>((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      resolve(typeof address === "object" ? (address?.port ?? 0) : 0);
+    });
+  });
+  const start = Date.now();
+  expect(await visit(`https://127.0.0.1:${String(port)}/`)).toMatchObject({
+    ok: true,
+    status: 200,
+    certificate: null,
+  });
+  expect(Date.now() - start).toBeLessThan(20_000);
+  server.close();
+}, 40_000);

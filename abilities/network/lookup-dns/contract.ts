@@ -24,7 +24,7 @@ export class LookupDns extends Ability("lookup-dns", {
       .pipe(Schema.optionalKey),
     server: Schema.NonEmptyString.annotate({
       description:
-        "The IP address of the server to ask, such as 1.1.1.1 or [::1]:53. Default: that of this computer",
+        "The IP address of the server to ask, such as 1.1.1.1 or [::1]:53. It must look up names for others. Default: that of this computer",
     }).pipe(Schema.optionalKey),
   },
   output: {

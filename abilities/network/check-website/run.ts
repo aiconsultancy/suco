@@ -49,8 +49,11 @@ const readCertificate = Effect.fnUntraced(function* (address: string) {
   if (url?.protocol !== "https:") {
     return null;
   }
-  const socket = yield* Effect.acquireRelease(connectTo(url), (it) =>
-    Effect.sync(() => it.destroy()),
+  const socket = yield* Effect.acquireRelease(
+    connectTo(url),
+    (it) => Effect.sync(() => it.destroy()),
+    // A server can be silent. The time limit must also end this, and then `connectTo` cleans up.
+    { interruptible: true },
   );
   const x509 = socket.getPeerX509Certificate();
   if (x509 === undefined) {
@@ -115,10 +118,21 @@ export const CheckWebsiteImplementation = CheckWebsite.implement(
         Effect.result,
         Effect.timed,
       );
-      const certificate = yield* readCertificate(redirects.at(-1) ?? url).pipe(
-        Effect.timeout("10 seconds"),
-        Effect.orElseSucceed(() => null),
+      // A browser also stops at a wrong certificate before a redirect.
+      const servers = [url, ...redirects].map((one) => URL.parse(one)?.origin);
+      const certificates = yield* Effect.forEach(
+        new Set(servers.toReversed()),
+        (server = "") =>
+          readCertificate(server).pipe(
+            Effect.timeout("10 seconds"),
+            Effect.orElseSucceed(() => null),
+          ),
+        { concurrency: "unbounded" },
       );
+      const certificate =
+        certificates.find((one) => one?.problem !== undefined) ??
+        certificates[0] ??
+        null;
       const status = answer.pipe(Result.getSuccess, Option.getOrNull);
       const isFine = status !== null && status >= 200 && status < 300;
       return {

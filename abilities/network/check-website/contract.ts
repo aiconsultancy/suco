@@ -32,7 +32,8 @@ export class CheckWebsite extends Ability("check-website", {
     }),
     durationMs: Schema.Int,
     certificate: Schema.NullOr(Certificate).annotate({
-      description: "Null for http, or if Suco could not get it",
+      description:
+        "Of the last address, or of one before it if a browser refuses that. Null for http, or if Suco could not get it",
     }),
     problem: Schema.optionalKey(
       Schema.String.annotate({ description: "Why there is no status" }),
