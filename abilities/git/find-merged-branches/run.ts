@@ -1,8 +1,7 @@
 import { Effect, Path } from "effect";
-import { makeGit } from "../_git/index.ts";
+import { makeGit, quote } from "../_git/index.ts";
 import { FindMergedBranches, MainBranchNotFound } from "./contract.ts";
 
-const quote = (text: string) => `'${text.replaceAll("'", "'\\''")}'`;
 const refOf = (name: string) => `refs/heads/${name}`;
 /**
  * Settings that replace each merge program with one that fails, so that Git runs none. They come through
