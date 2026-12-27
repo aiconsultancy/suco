@@ -2,6 +2,7 @@
 import { Database } from "bun:sqlite";
 import { ByteSize, Effect, FileSystem, Path, Stream } from "effect";
 import { openCsv } from "./csv.ts";
+import { partsOf, type Signed } from "./currency.ts";
 import {
   failed,
   lettersOf,
@@ -9,6 +10,7 @@ import {
   type Row,
   type Sheet,
   type Source,
+  type Value,
 } from "./index.ts";
 import { openXlsx } from "./xlsx.ts";
 
@@ -41,9 +43,11 @@ const fill = Effect.fnUntraced(function* (
   const last: Array<Row> = [];
   /** The last row with something in it, for each column. */
   const ends: Array<number> = [];
-  db.run(`CREATE TABLE ${grid} (row INTEGER PRIMARY KEY, cells)`);
+  /** The columns with a currency. */
+  const signed = new Set<number>();
+  db.run(`CREATE TABLE ${grid} (row INTEGER PRIMARY KEY, cells, signs)`);
 
-  const add = ({ row, cells: all, merged }: Row) => {
+  const add = ({ row, cells: all, signs: found = [], merged }: Row) => {
     if (merged) {
       notes.push({ row, what: MERGED, place: merged });
     }
@@ -68,22 +72,26 @@ const fill = Effect.fnUntraced(function* (
     cells.forEach((value, at) => {
       ends[at] = value === null ? (ends[at] ?? 0) : row;
     });
+    const signs = found.some(Boolean)
+      ? cells.map((_, at) => found[at] || null)
+      : [];
+    signs.forEach((sign, at) => sign && signed.add(at));
     if (start.length < LOOK) {
       start.push({ row, cells });
     }
     last.splice(0, last.length - 2);
     last.push({ row, cells });
-    const places = cells.map(() => "?").join();
+    const listOf = (some: ReadonlyArray<Value>) =>
+      `json_array(${some.map(() => "?").join()})`;
     // Bun keeps the statement for each number of cells.
-    db.query(`INSERT INTO ${grid} VALUES (?, json_array(${places}))`).run(
-      row,
-      ...cells,
-    );
+    db.query(
+      `INSERT INTO ${grid} VALUES (?, ${listOf(cells)}, ${listOf(signs)})`,
+    ).run(row, ...cells, ...signs);
   };
   yield* Stream.runForEachArray(rows, (some) =>
     attempt(() => some.forEach(add)),
   );
-  return { start, last, ends, notes };
+  return { start, last, ends, notes, signed };
 });
 /** The first row that is nearly as wide as the widest. A title above a table has only one or two cells. */
 const headerIn = (start: ReadonlyArray<Row>) => {
@@ -97,6 +105,17 @@ const headerIn = (start: ReadonlyArray<Row>) => {
 /** The place and the text of a cell such as `05.10.26`, `25%` or `5,00 €`. */
 const NOT_READ =
   /^\S+ (?:\d{1,4}([./-])\d{1,2}\1\d{1,4}\b|[^\p{L}]*[\p{Sc}%][^\p{L}]*$)/u;
+/** How many numbers a column of `grid` has for each sign, below the row `header`. */
+const signsIn = (db: Database, grid: string, header: number, at: number) => {
+  const isNumber = `typeof(cells ->> ${at}) IN ('integer', 'real')`;
+  return db
+    .query<Signed, []>(
+      `SELECT coalesce(signs ->> ${at}, '') AS sign, count(iif(${isNumber}, 1, NULL)) AS numbers, min(iif(${isNumber}, row, NULL)) AS first
+        FROM ${grid} WHERE row > ${header} AND cells ->> ${at} IS NOT NULL GROUP BY 1 ORDER BY min(row)`,
+    )
+    .all();
+};
+
 const DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*";
 /** Make the table `name` of what is below the row `header`, and say what is in it. */
 const describe = (
@@ -104,9 +123,9 @@ const describe = (
   grid: string,
   name: string,
   header: number,
-  found: Effect.Success<ReturnType<typeof fill>> & Pick<Sheet, "currencies">,
+  found: Effect.Success<ReturnType<typeof fill>>,
 ) => {
-  const { start, last, ends, notes, currencies } = found;
+  const { start, last, ends, notes, signed } = found;
   const names = start.find(({ row }) => row === header)?.cells ?? [];
   const texts = ends.map((_, at) =>
     String(names[at] ?? "")
@@ -122,25 +141,45 @@ const describe = (
     if (text === "" && end <= header) {
       return [];
     }
-    let column = text;
-    // A name that Suco makes must not be the one of another column in the file.
-    while (
-      taken.has(column.toLowerCase()) ||
-      (column !== text && ofFile.has(column.toLowerCase()))
-    ) {
-      column = `${column} ${letters}`.trim();
+    const nameOf = (wanted: string) => {
+      let column = wanted;
+      // A name that Suco makes must not be the one of another column in the file.
+      while (
+        taken.has(column.toLowerCase()) ||
+        (column !== text && ofFile.has(column.toLowerCase()))
+      ) {
+        column = `${column} ${letters}`.trim();
+      }
+      taken.add(column.toLowerCase());
+      return column;
+    };
+    // For SQLite, 5 / 2 is 2. In a spreadsheet, it is 2.5.
+    const value = `iif(typeof(cells ->> ${at}) = 'integer', CAST(cells ->> ${at} AS REAL), cells ->> ${at})`;
+    const { parts, what } = partsOf(
+      signed.has(at) ? signsIn(db, grid, header, at) : [],
+      letters,
+    );
+    // Also if it is split, because no other column may have this name then.
+    const column = nameOf(text);
+    const note = what && `${column} has amounts ${what}`;
+    if (parts.length === 0) {
+      return [{ letters, column, value, note }];
     }
-    taken.add(column.toLowerCase());
-    return [{ at, letters, column }];
+    // So no sum, filter or order can take 5 $ for 5 €, and a query with the name in the file is an error.
+    const own = parts.map(({ sign }) => ({
+      letters,
+      column: nameOf(`${column} ${sign || "without a sign"}`),
+      value: `iif(coalesce(signs ->> ${at}, '') = '${sign.replaceAll("'", "''")}', ${value}, NULL)`,
+    }));
+    const all = own.map((one) => quote(one.column)).join(", ");
+    return own.map((one, index) => ({
+      ...one,
+      note: index === 0 ? `${note}. Each has a column of its own: ${all}` : "",
+    }));
   });
-  // For SQLite, 5 / 2 is 2. In a spreadsheet, it is 2.5.
-  const values = columns.map(
-    ({ at, column }) =>
-      `iif(typeof(cells ->> ${at}) = 'integer', CAST(cells ->> ${at} AS REAL), cells ->> ${at}) AS ${quote(column)}`,
-  );
   const table = quote(name);
   db.run(
-    `CREATE TABLE ${table} AS SELECT ${["row AS _row", ...values].join()} FROM ${grid} WHERE row > ${header}`,
+    `CREATE TABLE ${table} AS SELECT ${["row AS _row", ...columns.map(({ value, column }) => `${value} AS ${quote(column)}`)].join()} FROM ${grid} WHERE row > ${header}`,
   );
   const kindsOf = (column: string, letters: string) =>
     db
@@ -170,10 +209,7 @@ const describe = (
         ]
       : notes;
   });
-  const amounts = columns.flatMap(({ at, column }) => {
-    const what = currencies.get(at);
-    return what ? [`${column} has amounts ${what}`] : [];
-  });
+  const amounts = columns.map(({ note }) => note).filter(Boolean);
   // The names can go further than the rows below them.
   const below = notes.filter(
     ({ row, what }) => row > header || (row === header && what === WIDER),
@@ -268,7 +304,7 @@ export const makeLoad = Effect.gen(function* () {
               );
             }
             const about = yield* attempt(() =>
-              describe(db, grid, name, header, { ...found, ...sheet }),
+              describe(db, grid, name, header, found),
             );
             const notes = [...sheet.unsure, ...about.notes];
             return { ...sheet, ...about, notes, file };

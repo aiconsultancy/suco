@@ -1024,6 +1024,13 @@ test("an amount with a currency is a number in each form that Excel and LibreOff
     // Without a currency, this can be a list. And no version is a date.
     "10,20,300",
     "R12.1.2023",
+    "RM12.1.2023",
+    // Feet, a version and a word can look like the currencies of Hungary, South Africa and Tonga.
+    "12 Ft",
+    "12.50 Ft",
+    "R12.15",
+    "12 R",
+    "12 TOP",
     "€12345678901234567",
     "$5 USD",
     `5${" ".repeat(50_000)}€ x`,
@@ -1045,42 +1052,209 @@ test("no sum has two currencies without a word", async () => {
     tables: [{ notes }],
   });
   expect(await sum("5,00 €", "7,50 €")).toMatchObject(
-    answer(12.5, "Paid has amounts in €: 2, first B2 5,00 €"),
+    answer(12.5, "Paid has amounts in €: 2, first B2"),
   );
-  // Somebody has typed the last one.
+  // Somebody has typed the last one, or Excel has written the CSV from a sheet in the style of accounting.
   expect(await sum("5,00 €", "7,50 €", "1,50")).toMatchObject(
     answer(
       14,
-      "Paid has amounts in €: 2, first B2 5,00 €, with no sign: 1, first B4 1,50. A sum takes all as €",
+      "Paid has amounts in €: 2, first B2, with no sign: 1, first B4. A sum takes all as €",
+    ),
+  );
+  expect(await sum("$5", "7,50", "8,50")).toMatchObject(
+    answer(
+      21,
+      "Paid has amounts in $: 1, first B2, with no sign: 2, first B3. A sum takes all as $",
     ),
   );
   expect(await sum("25%", "50%")).toMatchObject(answer(0.75));
   expect(await sum("25%", "05%")).toMatchObject(failure('the text "05%"'));
   for (const cells of [
     ["5,00 €", "7,50 €", "$5"],
-    ["5,00 €", "7,50"],
-    ["$5", "7,50", "8,50"],
     ["25%", "50%", "25"],
     ["25%", "50%", "5,00 €"],
   ]) {
-    expect(await sum(...cells)).toMatchObject(
-      failure(
-        "Only if the column has numbers too, you can leave the texts out",
-      ),
-    );
+    expect(await sum(...cells)).toMatchObject(failure("no such column: Paid"));
   }
-  expect(await read("amounts.csv")).toMatchObject({
+  expect(
+    await ask(
+      'SELECT SUM("Paid %"), SUM("Paid €") FROM amounts',
+      "amounts.csv",
+    ),
+  ).toMatchObject({
+    rows: [[0.75, 5]],
     tables: [
       {
-        notes: expect.arrayContaining([
-          "Paid has amounts in %: 2, first B2 25%, in €: 1, first B4 5,00 €. Those with a sign are texts, so that no sum mixes them",
-        ]),
+        notes: [
+          'Paid has amounts in %: 2, first B2, in €: 1, first B4. Each has a column of its own: "Paid %", "Paid €"',
+        ],
       },
     ],
   });
   expect(await sum("1,234 €")).toMatchObject(
     failure('B2 1,234 € is 1234 with `decimal` ".", or 1.234 with ","'),
   );
+});
+
+/** One column for each format of Excel, with the currency that is in it, or nothing. */
+const FORMATS: ReadonlyArray<readonly [string | number, string?]> = [
+  ['#,##0.00\\ "€"', "€"],
+  ['_-* #,##0.00\\ "€"_-;\\-* #,##0.00\\ "€"_-;_-* "-"??\\ "€"_-;_-@_-', "€"],
+  ["#,##0.00\\ [$€-407];[Red]\\-#,##0.00\\ [$€-407]", "€"],
+  ["[$€-x-euro2]\\ #,##0.00", "€"],
+  ["\\€0.00", "€"],
+  ['General" €"', "€"],
+  ["[$$-409]#,##0.00", "$"],
+  ["$#,##0.00", "$"],
+  ['_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', "$"],
+  ["[$CHF-807]\\ #,##0.00", "CHF"],
+  ['0.00" USD"', "USD"],
+  ['"CHF "0.00', "CHF"],
+  ["#,##0.00\\ [$kr.-406]", "kr"],
+  ["[$₹-en-IN]\\ #,##0", "₹"],
+  ["[$S/.-280A]\\ 0", "S/."],
+  // They show millions and thousands, but the value is in € and $.
+  ['0.0,,"M€"', "€"],
+  ['$0.0,"K"', "$"],
+  ["[$-409]#,##0.00"],
+  ["[Red]0.00"],
+  ["[$Ft-40E]\\ 0", "Ft"],
+  ["0.00%"],
+  ['0" days"'],
+  ['0" Ft"'],
+  ['0.00" €/kg"'],
+  // Without a code in the file, nobody knows which currency they show.
+  ...[5, 6, 7, 8, 42, 44].map((id) => [id, "local currency"] as const),
+  ...[37, 38, 39, 40, 41, 43].map((id) => [id] as const),
+];
+test("the currency in the format of a cell is in the notes, and the number stays", async () => {
+  const names = FORMATS.map((_, at) => text(`c${at}`));
+  const values = FORMATS.map((_, at) => number(5, at + 1));
+  await workbook(
+    "formats.xlsx",
+    [{ name: "All", rows: row(...names) + row(...values) }],
+    { formats: FORMATS.map(([format]) => format) },
+  );
+  const letters = (at: number) =>
+    `${at < 26 ? "" : "A"}${String.fromCharCode(65 + (at % 26))}`;
+  expect(await read("formats.xlsx")).toMatchObject({
+    tables: [
+      {
+        last: { 1: { cells: FORMATS.map(() => 5) } },
+        notes: FORMATS.flatMap(([, sign], at) =>
+          sign ? `c${at} has amounts in ${sign}: 1, first ${letters(at)}2` : [],
+        ),
+      },
+    ],
+  });
+});
+
+test("each currency of an .xlsx has a column of its own, and one can have amounts without a sign", async () => {
+  const formats = ['0.00\\ "€"', "[$$-409]0.00", "0.00", 14, "[$O'K-409]0.00"];
+  const [EUR, USD, PLAIN, DAY, OK] = formats.map((_, at) => at + 1);
+  // The title has another currency, and the names have the format of the amounts.
+  const all = [
+    row(text("Budget"), number(5000, USD)),
+    row(),
+    row(
+      text("Who"),
+      text("Paid"),
+      number(2026, EUR),
+      text("Fee"),
+      text("Paid €"),
+      text("Mix"),
+    ),
+    row(
+      text("A"),
+      number(5.5, EUR),
+      number(5, EUR),
+      number(1, EUR),
+      text("x"),
+      number(4, OK),
+    ),
+    row(
+      text("B"),
+      number(300, USD),
+      number(7),
+      number(2, PLAIN),
+      text("y"),
+      number(4, EUR),
+    ),
+    row(text("C"), number(7), number(-1, PLAIN), number(3)),
+    row(text("D"), number(-2, EUR), '<c s="1"/>', "<c/>"),
+    row(text("E"), number(46_300, DAY), "<c/>", "<c/>"),
+    row(text("F"), '<c s="1"><f>B1</f></c>'),
+  ];
+  const file = await workbook(
+    "money.xlsx",
+    [{ name: "Money", rows: all.join("") }],
+    { formats },
+  );
+  // As texts such as `5.5 €`, only the first of these was an error, and the others gave a wrong answer.
+  for (const sql of [
+    "SELECT SUM(Paid) FROM Money",
+    "SELECT SUM(Paid * 2) FROM Money",
+    "SELECT MAX(Paid) FROM Money",
+    "SELECT Who FROM Money WHERE Paid > 100",
+    "SELECT Who FROM Money ORDER BY Paid",
+  ]) {
+    expect(await ask(sql, file)).toMatchObject(
+      failure(
+        'no such column: Paid. The tables are "Money" ("Who", "Paid € B", "Paid $", "Paid without a sign", "2026", "Fee", "Paid €"',
+      ),
+    );
+  }
+  expect(
+    await ask(
+      `SELECT SUM("Paid € B"), MAX("Paid $"), SUM("2026"), SUM(Fee), COUNT("2026"), SUM("Mix O'K") FROM Money`,
+      file,
+    ),
+  ).toEqual(rows([3.5, 300, 11, 6, 3, 4]));
+  expect(await ask('SELECT Who FROM Money WHERE "Paid $" > 100', file)).toEqual(
+    rows(["B"]),
+  );
+  expect(
+    await ask(
+      'SELECT "Paid without a sign" FROM Money WHERE "Paid without a sign" NOT NULL',
+      file,
+    ),
+  ).toEqual(rows([7], ["2026-10-05"], ["#NOT CALCULATED"]));
+  expect(await read(file)).toMatchObject({
+    tables: [
+      {
+        header: 3,
+        first: { 2: { cells: ["A", 5.5, 5, 1, "x", 4] } },
+        // The title and the names are no amounts of the table.
+        notes: expect.arrayContaining([
+          'Paid has amounts in €: 2, first B4, in $: 1, first B5, with no sign: 1, first B6. Each has a column of its own: "Paid € B", "Paid $", "Paid without a sign"',
+          "2026 has amounts in €: 1, first C4, with no sign: 2, first C5. A sum takes all as €",
+          "Fee has amounts in €: 1, first D4, with no sign: 2, first D5. A sum takes all as €",
+        ]),
+      },
+    ],
+  });
+});
+
+test("no other column gets the name of one that is split", async () => {
+  const notThere = failure("no such column: Paid. The tables are");
+  const first = put("first.csv", "Paid;Id;Paid\n10,00 €;1;4\n$20;2;5\n");
+  expect(await ask("SELECT SUM(Paid) FROM first", first)).toMatchObject(
+    notThere,
+  );
+  expect(
+    await ask(
+      'SELECT SUM("Paid €"), SUM("Paid $"), SUM("Paid C") FROM first',
+      first,
+    ),
+  ).toEqual(rows([10, 20, 9]));
+  // The first one keeps its name, as always, and the other one is C in all of its parts.
+  const last = put("last.csv", "Paid;Id;Paid\n4;1;10,00 €\n5;2;$20\n");
+  expect(
+    await ask(
+      'SELECT SUM(Paid), SUM("Paid C €"), SUM("Paid C $") FROM last',
+      last,
+    ),
+  ).toEqual(rows([9, 10, 20]));
 });
 
 test("a CSV can have each separator and each encoding", async () => {

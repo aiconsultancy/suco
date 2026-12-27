@@ -1,12 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import { Effect, Stream } from "effect";
 import { Csv } from "effect/encoding";
-import {
-  amountOf,
-  isOneCurrency,
-  sayCurrencies,
-  type Signs,
-} from "./currency.ts";
+import { amountOf } from "./currency.ts";
 import {
   bytesOf,
   failed,
@@ -60,7 +55,7 @@ const waysOf = (
     ...numberIn(text, decimal ?? ".", sign),
     ...numberIn(text, decimal ?? ",", sign),
   ];
-  // With a currency, it is no date, but a version such as R12.1.2026.
+  // With a currency, it is no date, but a version such as RM12.1.2026.
   return sign
     ? numbers
     : [
@@ -150,21 +145,12 @@ export const openCsv = Effect.fnUntraced(function* (
   /** The columns with a code. All of such a column stays text. */
   const codes = new Set<number>();
   const doubts = new Map<number, string>();
-  const columns = new Map<number, Signs>();
   const look = (cell: string, at: number, row: number) => {
     const text = cell.trim();
     const amount = amountOf(text);
-    const { sign, number } = amount;
     const [one, other = one] = waysOf(amount, source);
-    const place = () => `${lettersOf(at + 1)}${row} ${text}`;
-    if (typeof one === "number") {
-      const signs: Signs = columns.get(at) ?? new Map();
-      const found = signs.get(sign) ?? { count: 0, first: place() };
-      found.count++;
-      columns.set(at, signs.set(sign, found));
-    }
     // One 05% makes no codes of the others.
-    if (sign !== "%" && CODE.test(number)) {
+    if (amount.sign !== "%" && CODE.test(amount.number)) {
       codes.add(at);
     } else if (one !== other && !doubts.has(at)) {
       const [first, second] =
@@ -173,7 +159,7 @@ export const openCsv = Effect.fnUntraced(function* (
           : ['`dates` "dmy"', '"mdy"'];
       doubts.set(
         at,
-        `${place()} is ${one} with ${first}, or ${other} with ${second}`,
+        `${lettersOf(at + 1)}${row} ${text} is ${one} with ${first}, or ${other} with ${second}`,
       );
     }
   };
@@ -192,15 +178,10 @@ export const openCsv = Effect.fnUntraced(function* (
     }),
   );
   const isText = (at: number) => codes.has(at) || doubts.has(at);
-  /** In these columns, an amount stays text. */
-  const mixed = new Set(
-    [...columns].flatMap(([at, signs]) => (isOneCurrency(signs) ? [] : at)),
-  );
-  const valueOf = (cell: string, at: number) => {
+  const read = (cell: string, at: number) => {
     const amount = amountOf(cell.trim());
-    return isText(at) || (amount.sign && mixed.has(at))
-      ? cell
-      : (waysOf(amount, source)[0] ?? cell);
+    const [value = cell] = isText(at) ? [] : waysOf(amount, source);
+    return { value, sign: typeof value === "number" ? amount.sign : "" };
   };
   const sheet: Sheet = {
     sheet: null,
@@ -209,16 +190,17 @@ export const openCsv = Effect.fnUntraced(function* (
       cut !== undefined && (isOneName || areNumbers)
         ? [cut]
         : [...doubts].flatMap(([at, doubt]) => (codes.has(at) ? [] : doubt)),
-    currencies: new Map(
-      [...columns].map(([at, signs]) => [
-        at,
-        isText(at) ? "" : sayCurrencies(signs),
-      ]),
-    ),
-    rows: Stream.map(rows, ({ row, cells }) => ({
-      row,
-      cells: row > header ? cells.map(valueOf) : cells,
-    })),
+    rows: Stream.map(rows, ({ row, cells }) => {
+      if (row <= header) {
+        return { row, cells };
+      }
+      const all = cells.map(read);
+      return {
+        row,
+        cells: all.map(({ value }) => value),
+        signs: all.map(({ sign }) => sign),
+      };
+    }),
   };
   return [sheet];
 });
