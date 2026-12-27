@@ -25,7 +25,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `docker`         | [Check containers, read logs and update Compose projects](docker.md)         |
 | `git`            | [Find work and merged branches, and compare command output](git.md)          |
 | `github-pages`   | [Publish a static website](github-pages.md)                                  |
-| `github`         | [Ensure issues and wait for pull request checks](github.md)                  |
+| `github`         | [Ensure issues, wait for checks and add PR evidence](github.md)              |
 | `gitlab`         | [Ensure issues and read failed pipelines](gitlab.md)                         |
 | `grafana`        | [Find and update dashboards, read alerts and silence alerts](grafana.md)     |
 | `hetzner`        | [List, create and delete servers](hetzner.md)                                |
