@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DigitalOcean · Suco</title>
+    <meta name="description" content="List, create and delete droplets." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html" aria-current="page">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="digitalocean">DigitalOcean</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add digitalocean
+</code></pre></div>
+<p>Three abilities work with the droplets of a <a href="https://www.digitalocean.com">DigitalOcean</a> account:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-digitalocean-droplets</code></td><td>Lists the droplets, with their price for each month</td></tr>
+<tr><td><code>ensure-digitalocean-droplet</code></td><td>Creates a droplet if its name is not there, and waits until it is active</td></tr>
+<tr><td><code>delete-digitalocean-droplet</code></td><td>Deletes a droplet by its exact name and id</td></tr>
+</tbody>
+</table></div>
+<p>They need the <a href="secrets.html">secret</a> <code>DIGITALOCEAN_API_TOKEN</code>. Make it in the DigitalOcean control
+panel, under <strong>API &gt; Tokens</strong>, with read and write access.</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-digitalocean-droplets --input <span class="text">'{}'</span>
+</code></pre></div>
+<p>The result has each droplet with its state, size, region, addresses, tags and price for each month
+in US dollars. It reads all pages, up to 200 droplets. If the list is cut, <code>more</code> is true. The list
+has no GPU droplets.</p>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-digitalocean-droplet --input \
+  <span class="text">'{&quot;name&quot;:&quot;web-1&quot;,&quot;size&quot;:&quot;s-1vcpu-1gb&quot;,&quot;image&quot;:&quot;ubuntu-24-04-x64&quot;,&quot;region&quot;:&quot;nyc3&quot;,&quot;sshKeys&quot;:[289794]}'</span>
+</code></pre></div>
+<p><strong>A droplet costs money each month.</strong> <code>ensure-digitalocean-droplet</code> creates the droplet only if the account has
+none with this exact name. If there is one, it changes nothing and gives <code>changed: false</code>, and <code>sizeMatches</code> is
+false if that droplet has another size. In both cases it waits until the droplet is ready, for 300 seconds
+unless you set <code>timeoutSeconds</code>.</p>
+<p>It needs at least one SSH key in <code>sshKeys</code>, as an id or a fingerprint. Without one, DigitalOcean
+sends a password by email, and an agent cannot log in.</p>
+<p><strong>Do not put secrets in <code>userData</code>.</strong> DigitalOcean keeps <code>userData</code>, and each program on the server
+can read it.</p>
+<p>DigitalOcean allows more than one droplet with the same name. If there are some already, the ability changes
+nothing and fails with <code>DigitalOceanNameConflict</code>. Two calls at the same moment can also make two. So it looks
+again after it made one, and fails with the same error and all ids. It never deletes one of them.</p>
+<div class="code"><pre><code><span class="word">suco</span> run delete-digitalocean-droplet --input <span class="text">'{&quot;name&quot;:&quot;web-1&quot;,&quot;id&quot;:123456}'</span>
+</code></pre></div>
+<p>The name and the id must belong to the same droplet. <strong>Everything on the droplet is lost.</strong> The ability waits
+until the droplet is gone, for 120 seconds unless you set <code>timeoutSeconds</code>.</p>
+<p><code>RequestFailed</code> means that DigitalOcean did not do it. After <code>RequestUncertain</code>, the droplet can be there or can
+be gone, so look with <code>read-digitalocean-droplets</code> before you try again. If DigitalOcean accepted the change
+already, the reason has the id of the droplet.</p>
+<p>To use another address than <code>https://api.digitalocean.com/v2</code>, for example an emulator, set
+<code>DIGITALOCEAN_API_URL</code>. Suco sends your token to that address.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="coding-agents.html"><span>Previous</span>Coding agents</a><a rel="next" href="docker.html"><span>Next</span>Docker</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/digitalocean.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"></nav>
+    </div>
+  </body>
+</html>
