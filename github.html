@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>GitHub · Suco</title>
-    <meta name="description" content="Ensure issues and wait for pull request checks." />
+    <meta name="description" content="Ensure issues, wait for pull request checks and add pull request evidence." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add github
 </code></pre></div>
-<p>Two abilities cover multi-step GitHub tasks with <code>gh</code>:</p>
+<p>Three abilities cover multi-step GitHub tasks with <code>gh</code>:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -89,17 +89,43 @@
 <tbody>
 <tr><td><code>ensure-github-issue</code></td><td>Finds an open issue by exact title (case insensitive), or creates it if none exists</td></tr>
 <tr><td><code>wait-for-github-checks</code></td><td>Polls pull request checks until they settle, a new commit arrives, or the time limit is reached</td></tr>
+<tr><td><code>add-pull-request-evidence</code></td><td>Shows in the text of a pull request what is different, with pictures and Markdown</td></tr>
 </tbody>
 </table></div>
 <p>For simple reads such as listing pull requests or inspecting failed runs, call <code>gh</code> directly (<code>gh pr list</code>, <code>gh run view &lt;id&gt; --log-failed</code>).</p>
 <h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
-<p>Install <a href="https://cli.github.com"><code>gh</code></a> and sign in with <code>gh auth login</code>. Both abilities always talk to <code>github.com</code> (<code>GH_HOST=github.com</code>), even inside a repository with another remote.</p>
+<p>Install <a href="https://cli.github.com"><code>gh</code></a> and sign in with <code>gh auth login</code>. For pictures, <code>add-pull-request-evidence</code> needs <code>gh</code> 2.99 or newer, and you need write access to the repository. All abilities always talk to <code>github.com</code> (<code>GH_HOST=github.com</code>), even inside a repository with another remote.</p>
 <h2 id="examples">Examples<a class="anchor" href="#examples" aria-label="Link to this part">#</a></h2>
 <p>Ensure an open issue exists without creating duplicates:</p>
 <div class="code"><pre><code><span class="word">suco</span> run ensure-github-issue --input <span class="text">'{&quot;repository&quot;:&quot;aiconsultancy/suco&quot;,&quot;title&quot;:&quot;Disk is full&quot;,&quot;body&quot;:&quot;Observed on db-1&quot;}'</span>
 </code></pre></div>
 <p>Wait for pull request checks, requiring <code>Quality checks</code> to appear before passing:</p>
 <div class="code"><pre><code><span class="word">suco</span> run wait-for-github-checks --input <span class="text">'{&quot;repository&quot;:&quot;aiconsultancy/suco&quot;,&quot;number&quot;:82,&quot;expected&quot;:[&quot;Quality checks&quot;],&quot;timeoutSeconds&quot;:300}'</span>
+</code></pre></div>
+<h2 id="show-what-is-different-in-a-pull-request">Show what is different in a pull request<a class="anchor" href="#show-what-is-different-in-a-pull-request" aria-label="Link to this part">#</a></h2>
+<p><code>add-pull-request-evidence</code> puts pictures and Markdown into one section <code>Evidence</code> in the text of a pull request, so that a reviewer sees what is different without running anything:</p>
+<div class="code"><pre><code><span class="word">suco</span> run add-pull-request-evidence --input <span class="text">'{&quot;repository&quot;:&quot;aiconsultancy/suco&quot;,&quot;number&quot;:82,&quot;commit&quot;:&quot;1a2b3c4&quot;,&quot;items&quot;:[{&quot;title&quot;:&quot;The orders have an export&quot;,&quot;file&quot;:&quot;card.png&quot;},{&quot;title&quot;:&quot;The checks&quot;,&quot;markdown&quot;:&quot;`bun test`: 42 tests pass&quot;}]}'</span>
+</code></pre></div>
+<p><strong>Look at each picture and text first.</strong> Everything in a public repository is public, and an uploaded picture stays, also if you delete it from the text. Use only made-up data: no real people, hosts, accounts or tokens. <code>isPublic</code> in the answer says if the repository is public.</p>
+<ul>
+<li>Each item has a <code>title</code> and <code>markdown</code>, a <code>file</code> or both. The <code>markdown</code> of <code>compare-command-output</code> (<a href="git.html">Git</a>) and the <code>file</code> of <code>make-review-card</code> fit without a change. The <code>title</code> is also the text for somebody who cannot see the picture.</li>
+<li><strong><code>commit</code> is what the evidence shows.</strong> If the pull request has a newer one, nothing changes. So push first, and then make the evidence.</li>
+<li>The next call replaces the section, and leaves the rest of the text as it is. The section is between two comments, <code>&lt;!-- suco-evidence … --&gt;</code> and <code>&lt;!-- /suco-evidence … --&gt;</code>, so leave these where they are. If one of them is missing, the ability changes nothing.</li>
+<li>The same call again uploads nothing and answers <code>changed: false</code>. If something is different, it uploads all pictures again.</li>
+<li><strong>After <code>GithubUncertain</code>, the reason says what is there now.</strong> If one of several pictures did not come through, <code>gh</code> saves the text with the others. The same call repairs it.</li>
+<li>A block of code or a comment without an end would hide what comes after it, so it is an error.</li>
+<li>Put the output of a program into a block of code. Outside of one, and in a title, <code>@name</code> tells somebody, and <code>Fixes #12</code> closes an issue when the pull request merges.</li>
+<li>If somebody else changes the text at the same moment, that change is lost.</li>
+</ul>
+<p>GitHub draws a <code>mermaid</code> block. Show in one diagram what is new in green and what is gone in red:</p>
+<div class="code"><pre><code>```mermaid
+flowchart LR
+  Client --&gt; API
+  API --&gt; Cache[Cache, new]
+  API -.-&gt; Old[Old database, gone]
+  style Cache fill:#dafbe1,stroke:#1a7f37
+  style Old fill:#ffebe9,stroke:#cf222e,stroke-dasharray: 5 5
+```
 </code></pre></div>
 <h2 id="notes">Notes<a class="anchor" href="#notes" aria-label="Link to this part">#</a></h2>
 <ul>
@@ -121,7 +147,7 @@
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#examples">Examples</a></li><li><a href="#notes">Notes</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#examples">Examples</a></li><li><a href="#show-what-is-different-in-a-pull-request">Show what is different in a pull request</a></li><li><a href="#notes">Notes</a></li></ul></nav>
     </div>
   </body>
 </html>
