@@ -1,10 +1,10 @@
 import { Effect, Schema } from "effect";
 import { KubernetesUncertain } from "../_kubernetes/errors.ts";
 import {
-  failed,
   makeRead,
   makeWrite,
   resource,
+  unreadable,
 } from "../_kubernetes/service.ts";
 import { ScaleKubernetesWorkload } from "./contract.ts";
 
@@ -31,9 +31,7 @@ export const ScaleKubernetesWorkloadImplementation =
         const workload = resource(kind, name);
         const look = read(scope)(["get", workload, "-o=json"]).pipe(
           Effect.flatMap(decode),
-          Effect.catchTag("SchemaError", () =>
-            failed("Unexpected kubectl output."),
-          ),
+          Effect.catchTag("SchemaError", unreadable),
         );
         const { metadata, spec } = yield* look;
         if (spec.replicas === replicas) {
@@ -46,7 +44,11 @@ export const ScaleKubernetesWorkloadImplementation =
           `--resource-version=${metadata.resourceVersion}`,
         ]);
         const after = yield* look.pipe(
-          Effect.mapError(({ reason }) => KubernetesUncertain.make({ reason })),
+          Effect.mapError(({ reason }) =>
+            KubernetesUncertain.make({
+              reason: `The number was changed, but not read back: ${reason}`,
+            }),
+          ),
         );
         return { replicas: after.spec.replicas, changed: true };
       });

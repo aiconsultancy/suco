@@ -1,5 +1,5 @@
 import { Effect, Schema } from "effect";
-import { failed, makeRead } from "../_kubernetes/service.ts";
+import { makeRead, unreadable } from "../_kubernetes/service.ts";
 import { InspectKubernetesWorkloads, WARNINGS, WORKLOADS } from "./contract.ts";
 
 const text = Schema.optionalKey(Schema.String);
@@ -144,9 +144,7 @@ export const InspectKubernetesWorkloadsImplementation =
           });
           return ask(["get", `--raw=${path}`]).pipe(
             Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(List))),
-            Effect.catchTag("SchemaError", () =>
-              failed("Unexpected kubectl output."),
-            ),
+            Effect.catchTag("SchemaError", unreadable),
             Effect.map(({ metadata, items }) => ({
               page: {
                 items: items.slice(0, limit).flatMap((item) => summarize(item)),

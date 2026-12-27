@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
@@ -68,7 +69,7 @@ esac
 let home = "";
 let cwd = "";
 beforeAll(() => {
-  home = mkdtempSync("/tmp/opencode/suco-kubernetes-test-");
+  home = mkdtempSync(join(tmpdir(), "suco-kubernetes-"));
   addFor(home, "kubernetes");
   writeFileSync(join(home, "kubectl"), KUBECTL, { mode: 0o700 });
 });

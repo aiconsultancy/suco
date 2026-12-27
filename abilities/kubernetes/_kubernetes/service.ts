@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, type Schema } from "effect";
 import { makeExecute } from "suco/commands";
 import { KubernetesFailed, KubernetesUncertain } from "./errors.ts";
 import type { Scope } from "./schemas.ts";
@@ -51,6 +51,10 @@ export const makeRead = makeKubectl(failed);
 /** The same for a change. */
 export const makeWrite = makeKubectl((reason) =>
   KubernetesUncertain.make({
-    reason: reason.slice(0, LONGEST),
+    reason: `${reason.slice(0, LONGEST)}. It can have happened, so look at the workload before you try again`,
   }),
 );
+
+/** What `kubectl` printed has another form. */
+export const unreadable = ({ message }: Schema.SchemaError) =>
+  failed(`Suco cannot read the answer: ${message}`);
