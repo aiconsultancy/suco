@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SSH · Suco</title>
-    <meta name="description" content="Run a script on one or more servers." />
+    <meta name="description" content="Run scripts, copy files, and wait for servers to answer." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -78,9 +78,12 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="ssh">SSH</h1>
-<p>Suco does not have this ability built in. Add it first:</p>
+<p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add ssh
 </code></pre></div>
+<p>The set has three abilities. All of them use your <code>ssh</code>, with your keys and your <code>~/.ssh/config</code>. They
+connect to the hosts that you name in <code>hosts</code> or <code>host</code>.</p>
+<h2 id="run-a-script">Run a script<a class="anchor" href="#run-a-script" aria-label="Link to this part">#</a></h2>
 <p><code>run-on-hosts</code> runs a shell script on one or more hosts over SSH, and returns the exit code and the output of
 each host. It works on 8 hosts at the same time, unless you set <code>atOnce</code>. A host that fails does not stop the others.</p>
 <div class="code"><pre><code><span class="word">suco</span> run run-on-hosts --input - &lt;&lt;<span class="text">'JSON'</span>
@@ -94,13 +97,59 @@ each host. It works on 8 hosts at the same time, unless you set <code>atOnce</co
 }
 JSON
 </code></pre></div>
+<h2 id="copy-files">Copy files<a class="anchor" href="#copy-files" aria-label="Link to this part">#</a></h2>
+<p><code>copy-to-hosts</code> copies one to 20 files of this computer to absolute paths on one or more hosts, 5 MB in
+all. It changes the servers, so its effect is <code>destroys</code>. It copies files only, not folders or symbolic
+links. For a whole folder, use <code>rsync</code>.</p>
+<div class="code"><pre><code><span class="word">suco</span> run copy-to-hosts --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;hosts&quot;</span>: [
+    { <span class="text">&quot;name&quot;</span>: <span class="text">&quot;web&quot;</span>, <span class="text">&quot;address&quot;</span>: <span class="text">&quot;192.0.2.10&quot;</span>, <span class="text">&quot;user&quot;</span>: <span class="text">&quot;admin&quot;</span> }
+  ],
+  <span class="text">&quot;files&quot;</span>: [
+    { <span class="text">&quot;source&quot;</span>: <span class="text">&quot;dist/app.conf&quot;</span>, <span class="text">&quot;destination&quot;</span>: <span class="text">&quot;/etc/app/app.conf&quot;</span>, <span class="text">&quot;mode&quot;</span>: <span class="text">&quot;0600&quot;</span> }
+  ]
+}
+JSON
+</code></pre></div>
+<ul>
+<li>The ability checks the files, their paths and the 5 MB limit before it connects. It refuses a path
+with a line break or a NUL. A source must be a normal file, or a link to one.</li>
+<li><code>destination</code> is an absolute path, does not end with <code>/</code>, and is not <code>/</code>. Its folder must be there.
+The ability does not make folders. It changes nothing for a file when its destination is a folder or
+a symbolic link.</li>
+<li>Each file goes to a temporary file beside its name first, that only its owner can read. Then it gets its
+rights and its name. So no program ever sees a part of a file, and the temporary file always goes.</li>
+<li><code>mode</code> sets the rights of the file, such as <code>&quot;0600&quot;</code>. Without it, a new file gets the rights of the
+file on this computer, and a file that is there keeps its own. If the content is the same but the
+rights are not, it sets the rights and says <code>written</code>.</li>
+<li>Without <code>replace</code>, a file on the server that has other content stays as it is, with the status <code>kept</code>.
+With <code>replace: true</code>, the ability replaces it. It never deletes a file.</li>
+<li>With <code>sudo</code>, a new file belongs to root, and a file that is there keeps its owner.</li>
+<li><code>hosts</code> has the <code>files</code> of each host with their <code>status</code>: <code>written</code>, <code>unchanged</code>, <code>kept</code>, or <code>failed</code>
+with a <code>reason</code>. A file that fails does not stop the others.</li>
+<li><code>failed</code> has the hosts that gave no answer. After <code>connection lost</code> or <code>time is up</code>, some files can be there
+already. Copy them again: those that are there are <code>unchanged</code> then.</li>
+</ul>
+<h2 id="wait-for-a-host">Wait for a host<a class="anchor" href="#wait-for-a-host" aria-label="Link to this part">#</a></h2>
+<p><code>wait-for-host</code> waits until a host answers on SSH and can run a program, or until <code>timeoutSeconds</code> is up.
+It is useful after a restart.</p>
+<div class="code"><pre><code><span class="word">suco</span> run wait-for-host --input <span class="text">'{&quot;host&quot;:{&quot;name&quot;:&quot;web&quot;,&quot;address&quot;:&quot;192.0.2.10&quot;,&quot;user&quot;:&quot;admin&quot;},&quot;timeoutSeconds&quot;:120}'</span>
+</code></pre></div>
+<p>Call it before the restart to get its <code>bootId</code>. After the restart, call it again and give that <code>bootId</code>
+as <code>since</code>. Then it waits until the host answers with another boot id. Without <code>since</code>, it can answer
+while the host is still going down.</p>
+<p><code>ok</code> is false if the time is up. Then <code>problem</code> says what was wrong at the last try, such as a connection or
+a key that the host refused, or that it has not restarted. The boot id comes from
+<code>/proc/sys/kernel/random/boot_id</code> on Linux and <code>kern.bootsessionuuid</code> on macOS.</p>
 <h2 id="how-it-connects">How it connects<a class="anchor" href="#how-it-connects" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>It uses your <code>ssh</code></strong>, with your keys and your <code>~/.ssh/config</code>. It cannot ask you for a password, so
 a key with a password must be in an SSH agent.</li>
 <li><strong>It does not trust a new host by itself.</strong> Set <code>acceptNewHostKey</code> to trust a host that this computer
 does not know. To accept only certain keys, set <code>hostKeys</code>.</li>
-<li><strong><code>&quot;sudo&quot;: true</code> runs the script as root</strong>, with a <code>sudo</code> that needs no password.</li>
+<li><strong><code>&quot;sudo&quot;: true</code> runs the script as root</strong>, with a <code>sudo</code> that needs no password. <code>copy-to-hosts</code> also
+has <code>sudo</code>, to write files as root.</li>
 </ul>
 <h2 id="how-to-read-the-result">How to read the result<a class="anchor" href="#how-to-read-the-result" aria-label="Link to this part">#</a></h2>
 <ul>
@@ -134,7 +183,7 @@ access to it. See the <a href="catalogue.html">abilities catalogue</a>.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#how-it-connects">How it connects</a></li><li><a href="#how-to-read-the-result">How to read the result</a></li><li><a href="#use-it-in-your-own-ability">Use it in your own ability</a></li><li><a href="#without-ssh">Without SSH</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#run-a-script">Run a script</a></li><li><a href="#copy-files">Copy files</a></li><li><a href="#wait-for-a-host">Wait for a host</a></li><li><a href="#how-it-connects">How it connects</a></li><li><a href="#how-to-read-the-result">How to read the result</a></li><li><a href="#use-it-in-your-own-ability">Use it in your own ability</a></li><li><a href="#without-ssh">Without SSH</a></li></ul></nav>
     </div>
   </body>
 </html>
