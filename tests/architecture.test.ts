@@ -26,7 +26,7 @@ const PROVIDERS = "providers";
 const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [RUNS]: [],
   [STATE]: [],
-  [ABILITY]: [RUNS, STATE],
+  [ABILITY]: [HIDE, RUNS, STATE],
   [CATALOGUE]: [ABILITY],
   [SHARING]: [ABILITY],
   [COMMANDS]: [],

@@ -179,7 +179,8 @@ hidePrivate(line); // PGPASSWORD=<hidden>: no such user <email>
 - **`hideSecrets` is for what gives access:** passwords, tokens, keys, cookies, headers for sign-in, and the values after the `?`
   in an address, if they are not a small number such as `page=2`.
 - **`hidePrivate` hides the same, and also email addresses, IP addresses and phone numbers.**
-- **Hide first, and then cut the text.** A part of a key does not look like a key.
+- **Suco does `hideSecrets` with each text of an error by itself.** Use it for a result, such as a log.
+- **Hide first, and then cut the text**, also in an error. A part of a key does not look like a key.
 - Both also take the colours of a terminal out of the text, because they can be in the middle of a secret.
 - The reason of an error stays, such as "invalid token: signature is invalid". So do the IDs of commits, containers, images and
   traces, and what is only about a secret, such as `secretName` and `PASSWORD_FILE`.

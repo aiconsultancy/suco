@@ -85,13 +85,16 @@ In [Alchemy](alchemy.md), a secret comes from the `secrets` of your stack.
 ## What Suco hides, and what it does not
 
 Suco replaces the value of a declared secret with `<redacted>` in each result and each error of the
-ability that declares it. This has limits:
+ability that declares it. It also finds the value in an address, in JSON and in Base64, such as `user:secret` for a
+sign-in. In each error of an ability, Suco also hides
+[what looks like a secret](write.md#hide-what-is-private-in-a-text), such as a password that another program printed. This has
+limits:
 
 - The value must have eight characters or more.
-- Suco cannot find a value that the ability has changed, for example to Base64 or to a number.
+- Suco cannot find a value that the ability has changed in another way, such as Base64 in more than one line, or a part of
+  it. One with more than 1000 characters is not found in an address.
 - Suco does not look in logs, or in the message of a crash.
-- Suco cannot know a secret that another program prints. An ability can
-  [hide what looks like one](write.md#hide-what-is-private-in-a-text).
+- In a result, Suco does not look for a secret that another program printed. An ability can do that itself.
 - An ability has all your permissions. It can also read a secret that it does not declare. The list of
   secrets tells you what the ability needs, and does not protect you from its code.
 

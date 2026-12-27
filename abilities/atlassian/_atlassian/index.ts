@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-import { Config, Effect, Option, Redacted, Schema, Stream } from "effect";
-import { Base64 } from "effect/encoding";
+import { Config, Effect, Option, type Redacted, Schema, Stream } from "effect";
 import { HttpClientRequest } from "effect/http";
 import { SecretMissing } from "suco";
 import {
@@ -96,7 +95,6 @@ const makeConnect = (product: string, user: string) =>
         });
       }
       const token = yield* secret;
-      const plain = Redacted.value(token);
       // A token with scopes works only at this address.
       const base =
         cloudId === ""
@@ -108,19 +106,11 @@ const makeConnect = (product: string, user: string) =>
           HttpClientRequest.basicAuth(email, token),
           HttpClientRequest.acceptJson,
         );
-      /** Suco hides the token itself, but does not know these. A server can leave out the `=` at the end. */
-      const hidden = [
-        Base64.encode(`${email}:${plain}`),
-        Base64.encode(plain),
-        email,
-      ].map((text) => text.replace(/=+$/u, ""));
+      /** Suco hides the token itself, but does not know that the email is private. */
       const hide = (why: RequestFailed | RequestUncertain) => ({
         host: why.host,
         ...(why.status === undefined ? {} : { status: why.status }),
-        reason: hidden.reduce(
-          (text, one) => text.replaceAll(one, "<redacted>"),
-          why.reason,
-        ),
+        reason: why.reason.replaceAll(email, "<redacted>"),
       });
       const get = <A>(
         path: string,

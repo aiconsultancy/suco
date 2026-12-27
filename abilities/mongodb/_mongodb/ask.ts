@@ -61,7 +61,7 @@ const addressOf = (secret: string, database: string | undefined) => {
     .map((part) => ADDRESS.exec(part));
   if (all.includes(null)) {
     return failed(
-      "SUCO_MONGODB must be mongodb://user:password@host/database. For more than one, use name=address, with a space between two.",
+      "SUCO_MONGODB must be mongodb://user:<password>@host/database. For more than one, use name=address, with a space between two.",
     );
   }
   const [one, other] = all.filter(

@@ -159,7 +159,7 @@ test("a program that fails or is not there says why, and shows no part of a secr
   const { output } = measure("op://vault/missing/field");
   expect(output).toMatchObject(
     failure(
-      "TOKEN cannot be read from op://vault/missing/field: there is no such item",
+      "TOKEN at op://vault/missing/field cannot be read: there is no such item",
     ),
   );
   expect(JSON.stringify(output)).not.toContain("part-of-a-secret");
@@ -167,7 +167,7 @@ test("a program that fails or is not there says why, and shows no part of a secr
     _tag: "AbilityFailed",
     ability: "measure-secret",
     ...failure(
-      "TOKEN cannot be read from ref+gcpsecrets://a/b: vals is not installed. See https://github.com/helmfile/vals",
+      "TOKEN at ref+gcpsecrets://a/b cannot be read: vals is not installed. See https://github.com/helmfile/vals",
     ),
   });
 });

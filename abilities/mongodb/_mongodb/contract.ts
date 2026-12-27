@@ -14,7 +14,7 @@ export const MONGODB = {
   errors: [SecretMissing, MongodbFailed],
   secrets: {
     SUCO_MONGODB:
-      "the address of a MongoDB database, such as mongodb+srv://reader:password@cluster.example.net/shop",
+      "the address of a MongoDB database, such as mongodb+srv://reader:<password>@cluster.example.net/shop",
   },
 } as const;
 export const where = {

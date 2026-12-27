@@ -8,6 +8,7 @@ import {
   Schema,
   type Scope,
 } from "effect";
+import { hideSecrets } from "../hide/index.ts";
 import { RunLog } from "../runs/service.ts";
 import {
   AbilityStates,
@@ -24,7 +25,7 @@ import { type KeptResult, resultsOf } from "./internal/results.ts";
 import {
   type AbilitySecrets,
   unlessHidden,
-  hideSecrets,
+  hideDeclared,
   readSecrets,
   type SecretDeclarations,
   secretsFor,
@@ -463,10 +464,11 @@ export const Ability = <
         const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
         const secrets = secretsFor<K>(yield* readSecrets(options.secrets));
         // Its own input can have a secret of an ability that it uses.
-        const hide = hideSecrets(yield* readSecrets(contract.secrets));
+        const hide = hideDeclared(yield* readSecrets(contract.secrets));
         const hideInInput = hide(input);
         const hideInOutput = hide(output);
-        const hideInError = hide(error);
+        // Most of its text is of another program or service, which can print any secret.
+        const hideInError = hide(error, hideSecrets);
         const states = yield* AbilityStates;
         const own = { ...connectState(states, name, state), secrets };
         const { keep } = resultsOf(states, name);

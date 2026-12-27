@@ -15,7 +15,7 @@ export const DATABASE = {
   errors: [SecretMissing, DatabaseFailed],
   secrets: {
     SUCO_DATABASE:
-      "the address of a database, such as postgres://reader:password@host/shop or sqlite:/data/shop.db",
+      "the address of a database, such as postgres://reader:<password>@host/shop or sqlite:/data/shop.db",
   },
 } as const;
 export const where = {
