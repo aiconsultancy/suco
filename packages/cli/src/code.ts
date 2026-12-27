@@ -7,7 +7,12 @@ import { contractOf, summaryOf } from "./describe.ts";
 /** How long a program can run while nothing else runs. This stops endless loops. */
 const OWN_SECONDS = 5;
 const TOTAL_SECONDS = 3600;
-const LIMITS = { timeoutMs: TOTAL_SECONDS * 1000, maxOutputBytes: 1_000_000 };
+const LIMITS = {
+  timeoutMs: TOTAL_SECONDS * 1000,
+  maxOutputBytes: 1_000_000,
+  // Many programs in Rust refuse a JSON with 128 levels, and the message around a value has some of them.
+  maxValueDepth: 100,
+};
 const SleepSeconds = Schema.Finite.check(
   Schema.isBetween({ minimum: 1, maximum: TOTAL_SECONDS }),
 );
