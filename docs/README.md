@@ -58,6 +58,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
 - [Network](network.md): Look up DNS records, check TCP ports and check a website and its certificate.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
+- [PDF](pdf.md): Read the text, make images of the pages, and join, select or turn pages.
 - [Prometheus](prometheus.md): Ask for values, and see what is down and which alerts fire.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
