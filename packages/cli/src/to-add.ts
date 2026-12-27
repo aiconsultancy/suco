@@ -15,6 +15,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "letsencrypt",
   "linear",
   "messages",
+  "network",
   "nix",
   "proxmox",
   "ssh",

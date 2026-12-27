@@ -28,6 +28,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `letsencrypt`   | [Get and renew TLS certificates](letsencrypt.md)                             |
 | `linear`        | [Find and create issues](linear.md)                                          |
 | `messages`      | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
+| `network`       | [Look up DNS, check TCP ports and check websites](network.md)                |
 | `nix`           | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
 | `proxmox`       | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `ssh`           | [Run scripts, copy files and wait for servers](ssh.md)                       |
