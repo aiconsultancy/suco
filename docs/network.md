@@ -91,6 +91,8 @@ suco run wait-for-website --input '{"url":"https://example.com"}'
 
 It checks at once and waits 10 seconds between checks. It stops on the first answer with `ok: true`
 or returns `StepRefused` after 5 minutes. `durationMs` is the time of the last check, not the whole wait.
+A wrong name takes 5 minutes too, because the name of a new website can come later. If you are not sure, run
+`check-website` first.
 
 For a server at home with a certificate you made, copy the [workflow file](../abilities/network/wait-for-website/workflow.yaml)
 under a new name. In `until.matches`, use `{ status: 200 }` instead of `{ ok: true }`. For a one-off check,

@@ -3,7 +3,11 @@ description: >-
   It must return a status from 200 to 299. For HTTPS, a browser must also accept its certificate.
 input:
   url:
-    { type: string, maxLength: 2048, pattern: '^[Hh][Tt][Tt][Pp][Ss]?://\S+$' }
+    {
+      type: string,
+      maxLength: 2048,
+      pattern: '^[Hh][Tt][Tt][Pp][Ss]?://[^/\s@]+(?:[/?#]\S*)?$',
+    }
 steps:
   - id: site
     run: check-website

@@ -510,6 +510,14 @@ test("wait-for-website returns the first good answer", async () => {
   });
 });
 
+test("wait-for-website does not wait for an address that can never be good", async () => {
+  for (const url of ["https://user:secret@example.com", "https:///path"]) {
+    expect(
+      (await runAbility("wait-for-website", { url })).output,
+    ).toMatchObject({ _tag: "InvalidAbilityInput" });
+  }
+});
+
 test("wait-for-website checks again after ten seconds", () =>
   Effect.gen(function* () {
     const file = Bun.file(
@@ -525,7 +533,8 @@ test("wait-for-website checks again after ten seconds", () =>
         Ref.getAndUpdate(calls, (count) => count + 1).pipe(
           Effect.map((count) => ({
             ok: count > 0,
-            status: count === 0 ? 503 : 200,
+            // It answers the first time too, but a browser refuses its certificate.
+            status: 200,
             durationMs: 0,
             redirects: [],
             certificate: null,
