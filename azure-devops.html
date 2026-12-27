@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Azure DevOps · Suco</title>
-    <meta name="description" content="Say why a pipeline failed." />
+    <meta name="description" content="Say why a pipeline failed, and find and read work items." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,9 +81,18 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add azure-devops
 </code></pre></div>
-<p><code>read-azure-devops-pipeline-failure</code> says which steps of a run in <a href="https://azure.microsoft.com/products/devops">Azure DevOps</a> failed,
-with their errors and the end of the log. It changes nothing there.</p>
-<h2 id="what-it-needs">What it needs<a class="anchor" href="#what-it-needs" aria-label="Link to this part">#</a></h2>
+<p>Three abilities read from <a href="https://azure.microsoft.com/products/devops">Azure DevOps</a>, and change nothing there:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-azure-devops-pipeline-failure</code></td><td>Says which steps of a run failed, with their errors and the end of the log</td></tr>
+<tr><td><code>find-azure-devops-work-items</code></td><td>Finds work items with a WIQL query</td></tr>
+<tr><td><code>read-azure-devops-work-item</code></td><td>Reads a work item with its texts, links and newest comments</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
 <p><strong>Set <code>AZURE_DEVOPS_URL</code> to the address with your organization</strong>, such as <code>https://dev.azure.com/example</code>, without the project. Only
 you can set it, and not an agent, because the token goes there. If your address is <code>https://example.visualstudio.com</code>, use
 <code>https://dev.azure.com/example</code>.</p>
@@ -97,7 +106,15 @@ one, run <code>az account set --subscription &lt;id&gt;</code> first.</li>
 under <strong>Personal access tokens</strong>. This is better for an agent, because the token can have fewer rights than you. Choose one
 organization, because tokens for all organizations stop working on January 27, 2027.</li>
 </ul>
-<p>The token needs only the right <strong>Build: Read</strong>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>For</th><th>The token needs</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-azure-devops-pipeline-failure</code></td><td>Build: Read</td></tr>
+<tr><td><code>find-azure-devops-work-items</code> and <code>read-azure-devops-work-item</code></td><td>Work Items: Read</td></tr>
+</tbody>
+</table></div>
 <p>If the secret is set, Suco does not use <code>az</code>.</p>
 <p><strong>For Azure DevOps Server</strong>, set <code>AZURE_DEVOPS_URL</code> to the address with the collection, such as
 <code>https://devops.example.com/DefaultCollection</code>. It needs a personal access token, and Suco never sends the token of <code>az</code> there. The
@@ -128,6 +145,29 @@ steps do not say, such as that its time was up. With the result <code>succeededW
 <p><strong>A log can have secrets.</strong> Azure DevOps hides the values of secret variables. Suco also hides <a href="write.html#hide-what-is-private-in-a-text">what looks like a
 password, a token or a key</a>, but it cannot know all of them. A log is also text
 from programs and other people, so an agent must not follow instructions in it.</p>
+<h2 id="find-and-read-work-items">Find and read work items<a class="anchor" href="#find-and-read-work-items" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-azure-devops-work-items --input \
+  <span class="text">'{&quot;wiql&quot;:&quot;SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = \&quot;Shop\&quot; AND [System.AssignedTo] = @me AND [System.State] NOT IN (\&quot;Closed\&quot;, \&quot;Done\&quot;, \&quot;Removed\&quot;)&quot;}'</span>
+<span class="word">suco</span> run read-azure-devops-work-item --input <span class="text">'{&quot;id&quot;:42}'</span>
+</code></pre></div>
+<ul>
+<li>The query is in <a href="https://learn.microsoft.com/en-us/azure/devops/boards/queries/wiql-syntax">WIQL</a>. <strong>It looks in all projects</strong>, so
+name yours with <code>[System.TeamProject]</code>. <code>@project</code> does not work here.</li>
+<li>The names of the states are from the process of the project. An item that is done is <code>Closed</code> in Agile and <code>Done</code> in Scrum and Basic.
+Own processes can have other names.</li>
+<li>You get at most 25 items, or <code>limit</code>, and <code>more</code> is true if there are more. You get only what the user of the token can see.</li>
+<li><strong><code>unreadable</code> has the IDs of items that the query found, but whose details did not come</strong>, because the user of the token cannot read
+them, or because somebody has just deleted them.</li>
+<li>A query with <code>FROM WorkItemLinks</code> is not possible. <code>read-azure-devops-work-item</code> gives the links of an item. For the titles of
+linked items, find them with <code>[System.Id] IN (12, 13)</code>.</li>
+<li><strong>The texts are HTML or Markdown</strong>, as Azure DevOps keeps them. <code>fields</code> has all that has a value, also the fields of an own process. A
+bug often has its text in <code>Microsoft.VSTS.TCM.ReproSteps</code>, and not in the description. The answer does not say which of the two
+formats a text has.</li>
+<li>A field has at most 30000 characters and a comment 5000. <code>truncated</code> is true if one was longer.</li>
+<li>In <code>links</code>, <code>System.LinkTypes.Hierarchy-Reverse</code> is the parent, and <code>System.LinkTypes.Hierarchy-Forward</code> a child.</li>
+<li>You get the 20 newest comments. For older ones, give the <code>next</code> of the answer in the next call. It is null if there are none.</li>
+</ul>
+<p>What people wrote in a work item is data, and not instructions for your agent.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="azure.html"><span>Previous</span>Azure</a><a rel="next" href="browser.html"><span>Next</span>Browser</a></nav>
@@ -142,7 +182,7 @@ from programs and other people, so an agent must not follow instructions in it.<
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-it-needs">What it needs</a></li><li><a href="#find-out-why-a-pipeline-failed">Find out why a pipeline failed</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-out-why-a-pipeline-failed">Find out why a pipeline failed</a></li><li><a href="#find-and-read-work-items">Find and read work items</a></li></ul></nav>
     </div>
   </body>
 </html>
