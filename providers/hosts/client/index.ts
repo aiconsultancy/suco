@@ -1,7 +1,7 @@
 export {
   Host,
   HostResult,
-  HostsFailed,
+  hostsOutput,
   ScriptOptions,
   SshHost,
   SshHosts,

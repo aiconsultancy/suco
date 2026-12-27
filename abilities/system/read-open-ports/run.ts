@@ -5,8 +5,7 @@ import { OpenPort, ReadOpenPorts } from "./contract.ts";
 /** On macOS, `lsof` ends with 1 if it finds nothing. The `lsof` of BusyBox knows no options. */
 const SCRIPT = `LC_ALL=C; export LC_ALL
 if [ "$(uname -s)" = Darwin ]; then
-  lsof -nP -iTCP -sTCP:LISTEN
-  true
+  lsof -nP -iTCP -sTCP:LISTEN | tail -n +2
 elif command -v ss >/dev/null; then
   ss -Hltnp
 else
@@ -21,39 +20,32 @@ const OF_LSOF =
 
 const decode = Schema.decodeUnknownEffect(Schema.Array(OpenPort));
 
+/** A line in another form has no port, and then the whole answer is not correct. */
 const read = (stdout: string) =>
-  decode(
-    stdout.split("\n").flatMap((line) => {
-      const found = (OF_SS.exec(line) ?? OF_LSOF.exec(line))?.groups;
-      if (found === undefined) {
-        return [];
-      }
-      const { program, pid } = found;
-      return [
-        {
-          port: Number(found["port"]),
-          address: found["address"],
-          ...(program === undefined ? {} : { program }),
-          ...(pid === undefined ? {} : { pid: Number(pid) }),
-        },
-      ];
-    }),
+  Effect.map(
+    decode(
+      stdout
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const { port, address, program, pid } =
+            (OF_SS.exec(line) ?? OF_LSOF.exec(line))?.groups ?? {};
+          return {
+            port: Number(port),
+            address,
+            ...(program === undefined ? {} : { program }),
+            ...(pid === undefined ? {} : { pid: Number(pid) }),
+          };
+        }),
+    ),
+    (ports) => ({ ports: ports.toSorted((a, b) => a.port - b.port) }),
   );
 
 export const ReadOpenPortsImplementation = ReadOpenPorts.implement(
-  Effect.gen(function* () {
-    const ask = yield* makeAskHosts;
-
-    return Effect.fn(function* ({ hosts, sudo = false }) {
-      const { found, failed } = yield* ask({
-        hosts,
-        options: { script: SCRIPT, sudo, timeoutSeconds: 30 },
-        read: (stdout) =>
-          Effect.map(read(stdout), (ports) => ({
-            ports: ports.toSorted((a, b) => a.port - b.port),
-          })),
-      });
-      return { systems: found, failed };
-    });
-  }),
+  Effect.map(
+    makeAskHosts,
+    (ask) =>
+      ({ hosts, sudo = false }) =>
+        ask({ hosts, script: SCRIPT, sudo, timeoutSeconds: 30, read }),
+  ),
 );

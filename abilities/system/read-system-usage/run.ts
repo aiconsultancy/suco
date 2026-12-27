@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Array, Effect, Schema } from "effect";
 import { makeAskHosts } from "suco/hosts";
 import { ReadSystemUsage, Usage } from "./contract.ts";
 
@@ -95,16 +95,13 @@ const disksIn = (text: string) => {
       : [];
   });
   // One disk can be in more than one place, as with Btrfs.
-  return disks.filter(
-    ({ source }, index) =>
-      disks.findIndex((one) => one.source === source) === index,
-  );
+  return Array.dedupeWith(disks, (a, b) => a.source === b.source);
 };
 
 const decode = Schema.decodeUnknownEffect(Usage);
 
 /** Get the usage from what the script printed. */
-export const readUsage = (stdout: string) => {
+const read = (stdout: string) => {
   const [facts = "", disks = ""] = stdout.split(/^disks\n/mu);
   const values = new Map(
     facts.split("\n").map((line) => {
@@ -113,7 +110,8 @@ export const readUsage = (stdout: string) => {
     }),
   );
   const text = (name: string) => values.get(name);
-  const number = (name: string) => Number(text(name));
+  // An empty text is not the number 0.
+  const number = (name: string) => Number(text(name) || undefined);
   return decode({
     hostname: text("hostname"),
     os: text("os"),
@@ -133,16 +131,10 @@ export const readUsage = (stdout: string) => {
 };
 
 export const ReadSystemUsageImplementation = ReadSystemUsage.implement(
-  Effect.gen(function* () {
-    const ask = yield* makeAskHosts;
-
-    return Effect.fn(function* ({ hosts }) {
-      const { found, failed } = yield* ask({
-        hosts,
-        options: { script: SCRIPT, timeoutSeconds: 30 },
-        read: readUsage,
-      });
-      return { systems: found, failed };
-    });
-  }),
+  Effect.map(
+    makeAskHosts,
+    (ask) =>
+      ({ hosts }) =>
+        ask({ hosts, script: SCRIPT, timeoutSeconds: 30, read }),
+  ),
 );

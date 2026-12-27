@@ -12,7 +12,10 @@ const MAIN = fileURLToPath(
 /** It runs the script here, with the programs of the folder that has the name of the host. */
 const SSH = `#!/bin/sh
 while [ "$1" != -- ]; do shift; done
-[ "$2" = off ] && { echo "No route to host" >&2; exit 255; }
+case $2 in
+off) echo "No route to host" >&2; exit 255 ;;
+lost) echo "a text of .bashrc"; echo suco-started; echo "Broken pipe" >&2; exit 255 ;;
+esac
 PATH="$FAKES/$2:$PATH"
 shift 2
 exec sh -c "$*"
@@ -106,13 +109,19 @@ overlay          overlay       100000     90000     10000      90% /
 END
 `,
   ps: "#!/bin/sh\nexit 1\n",
-  ss: print("LISTEN 0 4096 127.0.0.1:99999999999999999999 0.0.0.0:*"),
+  ss: print("tcp LISTEN 0 4096 127.0.0.1:80 0.0.0.0:*"),
 };
 
 const K = 1024;
 let folder = "";
 const hosts = ["mac", "off", "linux"].map((name) => ({ name, address: name }));
-const failed = [{ name: "off", reason: "not reached: No route to host" }];
+const failed = [
+  {
+    name: "off",
+    reason: "not reached: No route to host",
+    problem: "not reached",
+  },
+];
 
 const run = (ability: string, input: Readonly<Record<string, unknown>>) => {
   const { stdout, stderr, exitCode } = Bun.spawnSync(
@@ -144,6 +153,7 @@ beforeAll(async () => {
     mac: MAC,
     linux: LINUX,
     old: OLD,
+    bad: { getconf: "#!/bin/sh\nexit 1\n" },
   })) {
     for (const [name, text] of Object.entries(programs)) {
       const path = join(folder, place, name);
@@ -160,7 +170,7 @@ test("read-system-usage knows this computer", () => {
   const some = expect.any(Number);
   const text = expect.stringMatching(/./u);
   expect(run("read-system-usage", {})).toEqual({
-    systems: [
+    hosts: [
       {
         name: "this computer",
         hostname: hostname(),
@@ -184,7 +194,7 @@ test("read-system-usage knows this computer", () => {
 test("read-system-usage gives the real disks of each host, each one time", () => {
   const onMac = { totalBytes: 482_797_652 * K, availableBytes: 3e8 * K };
   expect(run("read-system-usage", { hosts })).toEqual({
-    systems: [
+    hosts: [
       {
         name: "mac",
         hostname: "mini.local",
@@ -245,7 +255,7 @@ test("read-system-usage gives the real disks of each host, each one time", () =>
 
 test("find-processes gives the first ones that fit, and arguments only if you ask", () => {
   expect(run("find-processes", { hosts, limit: 1 })).toEqual({
-    systems: [
+    hosts: [
       {
         name: "mac",
         processes: [
@@ -286,21 +296,21 @@ test("find-processes gives the first ones that fit, and arguments only if you as
   ];
   const usual = run("find-processes", input);
   expect(usual).toMatchObject({
-    systems: [{ processes: [first, second], found: 2 }],
+    hosts: [{ processes: [first, second], found: 2 }],
   });
   expect(JSON.stringify(usual)).not.toContain("hunter2");
   const secret = "postgres -D /data --password=hunter2";
   expect(run("find-processes", { ...input, arguments: true })).toMatchObject({
-    systems: [{ processes: [{ ...first, arguments: secret }, second] }],
+    hosts: [{ processes: [{ ...first, arguments: secret }, second] }],
   });
   expect(run("find-processes", { hosts: linux, user: "web" })).toMatchObject({
-    systems: [{ processes: [{ program: "tmux: server" }], found: 1 }],
+    hosts: [{ processes: [{ program: "tmux: server" }], found: 1 }],
   });
 });
 
 test("read-open-ports gives each port with its address and its program", () => {
   expect(run("read-open-ports", { hosts })).toEqual({
-    systems: [
+    hosts: [
       {
         name: "mac",
         ports: [
@@ -325,7 +335,7 @@ test("read-open-ports gives each port with its address and its program", () => {
 test("a host with an old or another system says what is missing", () => {
   const input = { hosts: [{ name: "old", address: "old" }] };
   expect(run("read-system-usage", input)).toMatchObject({
-    systems: [
+    hosts: [
       {
         disks: [{ mount: "/", source: "overlay", usedPercent: 90 }],
         sharesMissing: true,
@@ -333,8 +343,14 @@ test("a host with an old or another system says what is missing", () => {
     ],
     failed: [],
   });
+  // It must not say that there are no CPUs.
+  const bad = { hosts: [{ name: "bad", address: "bad" }] };
+  expect(run("read-system-usage", bad)).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining('["cpus"]') }],
+  });
   expect(run("find-processes", input)).toEqual({
-    systems: [],
+    hosts: [],
     failed: [
       {
         name: "old",
@@ -343,11 +359,25 @@ test("a host with an old or another system says what is missing", () => {
     ],
   });
   expect(run("read-open-ports", input)).toEqual({
-    systems: [],
+    hosts: [],
     failed: [
       {
         name: "old",
         reason: expect.stringContaining("Suco cannot read its answer"),
+      },
+    ],
+  });
+});
+
+test("a host whose connection breaks can still be at work", () => {
+  const input = { hosts: [{ name: "lost", address: "lost" }] };
+  expect(run("read-open-ports", input)).toEqual({
+    hosts: [],
+    failed: [
+      {
+        name: "lost",
+        reason: "connection lost: Broken pipe",
+        problem: "connection lost",
       },
     ],
   });

@@ -35,8 +35,9 @@ JSON
 - `failed` has the names of the hosts whose script did not end with 0, or with a code in
   `okExitCodes`. In a [workflow](workflows.md), `matches: { failed: [] }` goes on only if all hosts are
   correct.
-- A host with the `problem` `not reached` had the exit code 255. `ssh` gives this code if it cannot
-  connect, so your script must not end with 255.
+- `problem` says why it is not known how the script ended. After `not reached`, the script did not start. After
+  `connection lost` or `time is up`, it can still run on the host. Your script must not end with 255, because
+  `ssh` gives this code if it has no connection.
 - After `timeoutSeconds`, Suco stops waiting. The default is 300. The script can continue on the host.
 
 ## Use it in your own ability

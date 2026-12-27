@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
 import { CommandFailed } from "suco/commands";
-import { HostsFailed, SshHosts } from "suco/hosts";
+import { hostsOutput, SshHosts } from "suco/hosts";
 
 const optional = Schema.optionalKey;
 
@@ -48,17 +48,11 @@ export class FindProcesses extends Ability("find-processes", {
       }),
     ),
   },
-  output: {
-    systems: Schema.Array(
-      Schema.Struct({
-        name: Schema.String,
-        processes: Schema.Array(Process),
-        found: Schema.Int.annotate({
-          description: "How many fit, also those that are not in the list",
-        }),
-      }),
-    ),
-    failed: HostsFailed,
-  },
+  output: hostsOutput({
+    processes: Schema.Array(Process),
+    found: Schema.Int.annotate({
+      description: "How many fit, also those that are not in the list",
+    }),
+  }),
   errors: [CommandFailed],
 }) {}

@@ -16,7 +16,7 @@ ps -A -o pid= -o ppid= -o $user= -o pcpu= -o rss= -o comm= || exit
 ${withArguments ? "echo arguments\nps -A -o pid= -o args=" : ""}
 `;
 const PROCESS =
-  /^\s*(?<pid>\d+)\s+(?<parent>\d+)\s+(?<user>\S+)\s+(?<cpu>[\d.]+)\s+(?<memory>\d+)\s+(?<program>.+?)\s*$/u;
+  /^\s*(?<pid>\d+)\s+(?<parent>\d+)\s+(?<user>\S+)\s+(?<cpu>[\d.]+)\s+(?<memory>\d+)(?:\s+(?<program>.*?))?\s*$/u;
 const ARGUMENTS = /^\s*(?<pid>\d+)\s+(?<text>.*?)\s*$/u;
 
 const decode = Schema.decodeUnknownEffect(Schema.Array(Process));
@@ -30,16 +30,15 @@ const read = (stdout: string) => {
     }),
   );
   return decode(
-    processes.split("\n").flatMap((line) => {
-      const found = PROCESS.exec(line)?.groups;
-      if (found === undefined) {
-        return [];
-      }
-      const { pid = "", program = "" } = found;
-      const text = argumentsOf.get(pid);
-      return [
-        {
-          pid: Number(pid),
+    processes
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => {
+        const found = PROCESS.exec(line)?.groups ?? {};
+        const { pid = "", program = "" } = found;
+        const text = argumentsOf.get(pid);
+        return {
+          pid: Number(pid || undefined),
           parent: Number(found["parent"]),
           user: found["user"],
           cpuPercent: Number(found["cpu"]),
@@ -47,45 +46,31 @@ const read = (stdout: string) => {
           // macOS gives the whole path.
           program: program.replace(/^\/.*\//u, ""),
           ...(text === undefined ? {} : { arguments: text }),
-        },
-      ];
-    }),
+        };
+      }),
   );
 };
 
 export const FindProcessesImplementation = FindProcesses.implement(
-  Effect.gen(function* () {
-    const ask = yield* makeAskHosts;
-
-    return Effect.fn(function* (input) {
-      const { hosts, program = "", user, order = "cpu", limit = LIMIT } = input;
-      const words = program.toLowerCase();
-      const { found, failed } = yield* ask({
-        hosts,
-        options: {
-          script: scriptFor(input.arguments === true),
-          timeoutSeconds: 30,
-        },
-        read: (stdout) =>
-          Effect.map(read(stdout), (all) => {
-            const fitting = all
-              .filter(
-                (one) =>
-                  one.program.toLowerCase().includes(words) &&
-                  (user === undefined || one.user === user),
-              )
-              .toSorted((a, b) =>
-                order === "cpu"
-                  ? b.cpuPercent - a.cpuPercent
-                  : b.memoryBytes - a.memoryBytes,
-              );
-            return {
-              processes: fitting.slice(0, limit),
-              found: fitting.length,
-            };
-          }),
-      });
-      return { systems: found, failed };
+  Effect.map(makeAskHosts, (ask) => (input) => {
+    const { program = "", user, order = "cpu", limit = LIMIT } = input;
+    const words = program.toLowerCase();
+    const most = order === "cpu" ? "cpuPercent" : "memoryBytes";
+    return ask({
+      hosts: input.hosts,
+      script: scriptFor(input.arguments === true),
+      timeoutSeconds: 30,
+      read: (stdout) =>
+        Effect.map(read(stdout), (all) => {
+          const fitting = all
+            .filter(
+              (one) =>
+                one.program.toLowerCase().includes(words) &&
+                (user === undefined || one.user === user),
+            )
+            .toSorted((a, b) => b[most] - a[most]);
+          return { processes: fitting.slice(0, limit), found: fitting.length };
+        }),
     });
   }),
 );

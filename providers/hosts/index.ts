@@ -6,7 +6,7 @@ import { WatchHostsImplementation } from "./src/watch-hosts/run.ts";
 export {
   Host,
   HostResult,
-  HostsFailed,
+  hostsOutput,
   makeAskHosts,
   makeRunOnHost,
   ScriptOptions,

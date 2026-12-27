@@ -43,8 +43,7 @@ export const makeAskProxmox = Effect.map(
       return runOnHost(
         { ...given, name: given.address },
         {
-          // An empty first line says that the script has started on the node.
-          script: `${ASK}${changes ? "echo\n" : ""}${script}`,
+          script: ASK + script,
           sudo,
           timeoutSeconds: changes ? 3600 : 120,
         },
@@ -60,8 +59,8 @@ export const makeAskProxmox = Effect.map(
                   stderr.trim(),
                   // Proxmox continues without the connection.
                   changes &&
-                    (problem === "time is up" ||
-                      (problem !== undefined && stdout !== "")) &&
+                    problem !== undefined &&
+                    problem !== "not reached" &&
                     "Proxmox can still be at work, so look at the guest before you try again",
                 ]
                   .filter(Boolean)

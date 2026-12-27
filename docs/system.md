@@ -55,8 +55,8 @@ JSON
 With the tool [`code`](code.md), an agent gets only the disks that matter:
 
 ```js
-const { systems } = await tools["read-system-usage"]({ hosts });
-return systems.flatMap(({ name, disks }) =>
+const answer = await tools["read-system-usage"]({ hosts });
+return answer.hosts.flatMap(({ name, disks }) =>
   disks
     .filter(({ usedPercent }) => usedPercent > 85)
     .map((disk) => ({ name, ...disk })),

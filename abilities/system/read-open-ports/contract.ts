@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { Ability } from "suco";
 import { CommandFailed } from "suco/commands";
-import { HostsFailed, SshHosts } from "suco/hosts";
+import { hostsOutput, SshHosts } from "suco/hosts";
 
 const optional = Schema.optionalKey;
 
@@ -28,11 +28,6 @@ export class ReadOpenPorts extends Ability("read-open-ports", {
       }),
     ),
   },
-  output: {
-    systems: Schema.Array(
-      Schema.Struct({ name: Schema.String, ports: Schema.Array(OpenPort) }),
-    ),
-    failed: HostsFailed,
-  },
+  output: hostsOutput({ ports: Schema.Array(OpenPort) }),
   errors: [CommandFailed],
 }) {}
