@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/global-json -- it has no packages, and so no Schema
 import { Database } from "bun:sqlite";
 import { readFileSync, writeFileSync } from "node:fs";
+import { NAME_HINT } from "./hint.ts";
 
 // Nothing can stop a query of SQLite inside of Suco, so this is a program of its own. It has no packages.
 
@@ -16,7 +17,7 @@ const valueOf = (value: unknown) => {
 };
 
 try {
-  const [file, sql, parameters] = JSON.parse(readFileSync(0, "utf8"));
+  const [file, sql, parameters, strict] = JSON.parse(readFileSync(0, "utf8"));
   using db = new Database(file, {
     readonly: true,
     safeIntegers: true,
@@ -24,6 +25,12 @@ try {
   });
   db.run("PRAGMA busy_timeout = 5000");
   const query = db.prepare(sql);
+  try {
+    // SQLite takes `"Dat"` for a text if there is no such column, and then a filter lets all rows through.
+    db.prepare(strict);
+  } catch (cause) {
+    throw new Error(`${String(cause)}. ${NAME_HINT}`, { cause });
+  }
   const rows = query.values(...parameters).map((row) => row.map(valueOf));
   writeFileSync(1, JSON.stringify({ columns: query.columnNames, rows }));
 } catch (cause) {

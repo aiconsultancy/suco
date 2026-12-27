@@ -59,5 +59,6 @@ export const ReadDatabaseSchemaImplementation = ReadDatabaseSchema.implement(
       );
       return { engine, tables, more: rows.length > MOST };
     }),
+    true,
   ),
 );

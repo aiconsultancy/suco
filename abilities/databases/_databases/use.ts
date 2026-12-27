@@ -34,6 +34,13 @@ const Output = Schema.fromJsonString(Table);
 const SQLITE_TOKENS =
   /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\n]*|\/\*[^]*?(?:\*\/|$)|(;)/gu;
 const COMMENTS = /--[^\n]*|\/\*[^]*?\*\//gu;
+/** The same query with each `"name"` in backticks, where SQLite never takes a name for a text. */
+const withStrictNames = (sql: string) =>
+  sql.replaceAll(SQLITE_TOKENS, (token) =>
+    token.startsWith('"')
+      ? `\`${token.slice(1, -1).replaceAll('""', '"').replaceAll("`", "``")}\``
+      : token,
+  );
 
 const openSqlite =
   (execute: Effect.Success<typeof makeExecute>, file: string): Ask =>
@@ -50,7 +57,12 @@ const openSqlite =
       const text = explain
         ? `EXPLAIN QUERY PLAN ${one}`
         : `SELECT * FROM (${one}\n) LIMIT ${String(MOST_ROWS)}`;
-      const stdin = yield* Schema.encodeEffect(Input)([file, text, parameters]);
+      const stdin = yield* Schema.encodeEffect(Input)([
+        file,
+        text,
+        parameters,
+        withStrictNames(text),
+      ]);
       const { exitCode, stdout, stderr } = yield* execute(
         process.execPath,
         ["--no-env-file", PROGRAM],
@@ -102,6 +114,8 @@ export const withDatabase = <Input extends Where, A>(
     ask: Ask,
     engine: Engine,
   ) => Effect.Effect<A, DatabaseFailed>,
+  /** True if the SQL is from the ability itself, and not from its input. */
+  isOwnSql = false,
 ) =>
   Effect.map(makeExecute, (execute) =>
     Effect.fnUntraced(function* (input: Input, { secrets }: Settings) {
@@ -116,7 +130,7 @@ export const withDatabase = <Input extends Where, A>(
       const open =
         engine === "sqlite"
           ? Effect.succeed(openSqlite(execute, address.slice(7)))
-          : openServer(engine, address, timeoutSeconds);
+          : openServer(engine, address, timeoutSeconds, isOwnSql);
       return yield* open.pipe(
         Effect.flatMap((ask) => work(input, ask, engine)),
         Effect.scoped,

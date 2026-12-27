@@ -214,6 +214,44 @@ test("SQLite ignores semicolons in quotes but not statements after a comment", a
   });
 }, 60_000);
 
+test("a wrong name in double quotes is an error, and no text that lets all rows through", async () => {
+  const file = join(home, "names.db");
+  const address = `sqlite:${file}`;
+  using db = new Database(file);
+  db.run(`CREATE TABLE days ("Date" TEXT, "a ""b"" \`c" INTEGER, list TEXT);
+    INSERT INTO days VALUES ('2026-01-01', 5, '[1,2]');
+    CREATE VIEW old AS SELECT "open" AS state FROM days WHERE "gone" = 'gone'`);
+  const wrong = `SELECT count(*) FROM days WHERE "Dat" >= '2026-10-01'`;
+  const reason = `no such column: Dat. Between " is a name`;
+  expect(await ask(wrong, {}, address)).toMatchObject(failure(reason));
+  expect(
+    await run("explain-database-query", { sql: wrong }, address),
+  ).toMatchObject(failure(reason));
+
+  const correct = [
+    [
+      `SELECT "a ""b"" \`c" AS "my ""n""", sum("rowid") FROM "days" d GROUP BY "my ""n""" ORDER BY "my ""n"""`,
+      [5, 1],
+    ],
+    [
+      `WITH "x y" AS (SELECT "Date" AS "D 1" FROM days) SELECT s."D 1", '"Dat"' /* it's "Dat" */ FROM (SELECT * FROM "x y") s`,
+      ["2026-01-01", '"Dat"'],
+    ],
+    [
+      `SELECT e."value", [Date], \`list\` FROM days, json_each(days."list") AS "e" WHERE "key" = ?`,
+      [2, "2026-01-01", "[1,2]"],
+    ],
+    ["SELECT state FROM old", ["open"]],
+  ] as const;
+  for (const [sql, row] of correct) {
+    const parameters = sql.includes("?") ? [1] : [];
+    expect(await ask(sql, { parameters }, address)).toMatchObject({
+      columns: db.query(sql).columnNames,
+      rows: [row],
+    });
+  }
+});
+
 test("a schema has the tables, and all of one table", async () => {
   const read = (input: object) => run("read-database-schema", input);
   const table = (name: string, kind = "table") => ({
@@ -620,6 +658,134 @@ test("the PostgreSQL catalog distinguishes generated columns and partitioned tab
   } finally {
     server.stop(true);
   }
+}, 60_000);
+
+/** A packet of MySQL: https://dev.mysql.com/doc/dev/mysql-server/latest/PAGE_PROTOCOL.html. */
+const packet = (id: number, ...parts: ReadonlyArray<string | number>) => {
+  const body = Buffer.concat(
+    parts.map((part) =>
+      typeof part === "number"
+        ? Buffer.from([part])
+        : Buffer.from(part, "latin1"),
+    ),
+  );
+  const head = Buffer.alloc(4);
+  head.writeUIntLE(body.length, 0, 3);
+  head[3] = id;
+  return Buffer.concat([head, body]);
+};
+const accepted = (id: number) => packet(id, 0, 0, 0, 2, 0, 0, 0);
+/** It writes down each SQL text, and answers each `PREPARE` of a question with an error. */
+const makeMysql = (seen: Array<string>, reason: string) =>
+  Bun.listen<{ started: boolean }>({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      open: (socket) => {
+        socket.data = { started: false };
+        const abilities = "\0\xA2\x2D\x02\0\x08\0";
+        const salt = `\x15${"\0".repeat(10)}123456789012\0`;
+        socket.write(
+          packet(
+            0,
+            `\n8.4.0\0\x01\0\0\x0012345678\0${abilities}${salt}mysql_native_password\0`,
+          ),
+        );
+      },
+      data: (socket, data) => {
+        if (!socket.data.started) {
+          socket.data.started = true;
+          socket.write(accepted(2));
+          return;
+        }
+        for (let at = 0; at < data.length;) {
+          const end = at + 4 + data.readUIntLE(at, 3);
+          const kind = data[at + 4];
+          const sql = data.toString("utf8", at + 5, end);
+          at = end;
+          if (kind !== 0x17) {
+            seen.push(sql);
+          }
+          if (kind === 0x16) {
+            // One parameter, and no column.
+            const text = "\x03def\0\0\0\x01?\0\x0C\x3F\0\0\0\0\0\xFD\0\0\0\0\0";
+            socket.write(
+              Buffer.concat([
+                packet(1, "\0\x01\0\0\0\0\0\x01\0\0\0\0"),
+                packet(2, text),
+                packet(3, "\xFE\0\0\x02\0"),
+              ]),
+            );
+          } else {
+            socket.write(
+              sql.startsWith("PREPARE")
+                ? packet(1, "\xFF\x1E\x04#42S22", reason)
+                : accepted(1),
+            );
+          }
+        }
+      },
+    },
+  });
+
+test("on MySQL and MariaDB, double quotes are for a name too, and an error says so", async () => {
+  const seen: Array<string> = [];
+  const known =
+    "Between \" is a name, and it must be there. Write a text between '";
+  for (const [sql, reason, hint] of [
+    [
+      `SELECT 1 FROM t WHERE "Dat" > ''`,
+      "Unknown column 'Dat' in 'WHERE'",
+      known,
+    ],
+    [
+      `SELECT t."a ""b" FROM t`,
+      "Unknown column 't.a \"b' in 'field list'",
+      known,
+    ],
+    [
+      `SELECT group_concat(n SEPARATOR ", ")`,
+      "You have an error near '\", \")' at line 1",
+      known,
+    ],
+    [
+      `SELECT 1 FROM t WHERE n = "it's"`,
+      "Unknown column 'it's' in 'WHERE'",
+      known,
+    ],
+    // The name is there, and it is no text.
+    [
+      `SELECT "n", count(*) FROM t`,
+      "Expression #1 of SELECT list contains nonaggregated column 'shop.t.n'",
+      "",
+    ],
+    [`SELECT "n" FROM t, u`, "Column 'n' in field list is ambiguous", ""],
+    [`SELECT "n", Dat FROM t`, "Unknown column 'Dat' in 'field list'", ""],
+    [`SELECT "n" FROM t`, "Too many connections", ""],
+  ] as const) {
+    const server = makeMysql(seen, reason);
+    const address = `mysql://me@127.0.0.1:${String(server.port)}/shop`;
+    for (const name of ["query-database", "explain-database-query"]) {
+      expect(await run(name, { sql }, address)).toMatchObject({
+        error: { reason: hint === "" ? reason : `${reason}. ${hint}` },
+      });
+    }
+    server.stop(true);
+  }
+  const settings = seen.filter((sql) => sql.startsWith("SET sql_select_limit"));
+  expect(new Set(settings)).toEqual(
+    new Set([
+      "SET sql_select_limit = 1001, sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES') /*M! , max_statement_time = 30 */ /*!50708 , max_execution_time = 30000 */",
+    ]),
+  );
+  // `SHOW CREATE TABLE` would write its names in another way.
+  seen.length = 0;
+  const server = makeMysql(seen, "no");
+  const address = `mysql://me@127.0.0.1:${String(server.port)}/shop`;
+  await run("read-database-schema", { table: "t" }, address);
+  expect(seen).toContain("START TRANSACTION READ ONLY");
+  expect(seen.join()).not.toContain("sql_mode");
+  server.stop(true);
 }, 60_000);
 
 test("an error of a server has no password", async () => {
