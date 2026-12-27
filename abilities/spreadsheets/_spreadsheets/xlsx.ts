@@ -201,6 +201,7 @@ export const openXlsx = Effect.fnUntraced(function* (
       sheet: sheet["name"] ?? "",
       isHidden: (sheet["state"] ?? "visible") !== "visible",
       unsure: [],
+      currencies: new Map(),
       rows: paths.has(path) ? rows : say({ message: `It has no ${path}` }),
     };
   });

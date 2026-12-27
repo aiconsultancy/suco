@@ -104,8 +104,9 @@ const describe = (
   grid: string,
   name: string,
   header: number,
-  { start, last, ends, notes }: Effect.Success<ReturnType<typeof fill>>,
+  found: Effect.Success<ReturnType<typeof fill>> & Pick<Sheet, "currencies">,
 ) => {
+  const { start, last, ends, notes, currencies } = found;
   const names = start.find(({ row }) => row === header)?.cells ?? [];
   const texts = ends.map((_, at) =>
     String(names[at] ?? "")
@@ -169,6 +170,10 @@ const describe = (
         ]
       : notes;
   });
+  const amounts = columns.flatMap(({ at, column }) => {
+    const what = currencies.get(at);
+    return what ? [`${column} has amounts ${what}`] : [];
+  });
   // The names can go further than the rows below them.
   const below = notes.filter(
     ({ row, what }) => row > header || (row === header && what === WIDER),
@@ -184,7 +189,7 @@ const describe = (
     columns: known,
     first: start.slice(0, 8),
     last,
-    notes: [...mixed, ...others],
+    notes: [...mixed, ...amounts, ...others],
   };
 };
 
@@ -263,7 +268,7 @@ export const makeLoad = Effect.gen(function* () {
               );
             }
             const about = yield* attempt(() =>
-              describe(db, grid, name, header, found),
+              describe(db, grid, name, header, { ...found, ...sheet }),
             );
             const notes = [...sheet.unsure, ...about.notes];
             return { ...sheet, ...about, notes, file };

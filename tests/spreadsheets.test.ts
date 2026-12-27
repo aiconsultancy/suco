@@ -802,6 +802,25 @@ test("a CSV has a number or a date only if there is one way to read it", async (
       "2026-10-06 09:05",
     ],
   );
+  // Programs write an exponent with a point, so a comma is for thousands here, or it is no number.
+  await expectRow(
+    `a;b;c;d;e;f;g;h
+1.234E+02;1,234E+02;-1.5E-7;1E+5;1.234e+0;1.234e2;1,5E+3;1.234,5e-2`,
+    [
+      123.4,
+      123_400,
+      -1.5e-7,
+      100_000,
+      1.234,
+      "1.234e2",
+      "1,5E+3",
+      "1.234,5e-2",
+    ],
+  );
+  const small = { file: put("small.csv", "1,5e-2\n2,5e-3\n"), header: 0 };
+  expect(await ask("SELECT A, B FROM small", small)).toEqual(
+    rows([1, 0.05], [2, 0.005]),
+  );
   // One code makes all of them codes.
   const codes = put("codes.csv", 'Zip\n01067\n80331\n"1,234"\n');
   expect(await ask("SELECT Zip FROM codes", codes)).toEqual(
@@ -869,6 +888,8 @@ test("if a comma can also be a part of a number, a query fails until somebody sa
   for (const [content, header] of [
     ["1,23\n\n2,34\n", 0],
     ["5,00 €\n6,50 €\n", 0],
+    ["5,00 EUR\n6,50 EUR\n", 0],
+    ["5,25%\n6,50%\n", 0],
     ["5\n1,23\n", 0],
     ["5\n1,23\n7,50 EUR\n", 0],
     ["Name\nMüller, Hans\n", 1],
@@ -947,7 +968,7 @@ test("the names and a title say nothing about the values below them", async () =
 test("the notes say if a whole column has numbers or dates that Suco does not read", async () => {
   const file = put(
     "short.csv",
-    "Day;Paid;Part;Phone;At\n05.10.26;5,00 €;25%;0171-12-34567;08:30\n",
+    "Day;Paid;Part;Phone;At\n05.10.26;5-6 €;10-25%;0171-12-34567;08:30\n",
   );
   const notes = ["Day", "Paid", "Part"].map((name): unknown =>
     expect.stringContaining(`${name} has numbers or dates that are only text`),
@@ -955,6 +976,111 @@ test("the notes say if a whole column has numbers or dates that Suco does not re
   expect(
     await ask("SELECT COUNT(*) FROM short WHERE Day > '2026-10-01'", file),
   ).toMatchObject({ rows: [[0]], tables: [{ notes }] });
+});
+
+/** Each text is in a column of its own. */
+const expectAmounts = async (
+  amounts: Readonly<Record<string, number | string>>,
+) => {
+  const all = Object.keys(amounts);
+  const names = all.map((_, at) => `c${at}`);
+  await expectRow(
+    `${names.join(";")}\n${all.join(";")}\n`,
+    Object.values(amounts),
+  );
+};
+test("an amount with a currency is a number in each form that Excel and LibreOffice write", async () => {
+  await expectAmounts({
+    "5,00 €": 5,
+    "€5.00": 5,
+    " $1,234.50 ": 1234.5,
+    "5.00 USD": 5,
+    "CHF 1'234.50": 1234.5,
+    "1\u00A0234,50 kr.": 1234.5,
+    "R$ 1.234,50": 1234.5,
+    "₹12,34,567.00": 1_234_567,
+    "€ 5,--": 5,
+    "\u200E₪ 5.00": 5,
+    "-5,00 €": -5,
+    "-$5": -5,
+    "$-5": -5,
+    "€ 5,00-": -5,
+    "($5.00)": -5,
+    "$(1,234.50)": -1234.5,
+    "$-   ": 0,
+    "25%": 0.25,
+    "-12,5 %": -0.125,
+  });
+  // A minus in two places, a name with a number, a part of a currency, another unit, or two of them. And it ends.
+  const others = [
+    "-$5-",
+    "(5 €",
+    "PEN 12",
+    "R12.1",
+    "S/5",
+    "5¢",
+    "5 km",
+    "12 34 €",
+    // Without a currency, this can be a list. And no version is a date.
+    "10,20,300",
+    "R12.1.2023",
+    "€12345678901234567",
+    "$5 USD",
+    `5${" ".repeat(50_000)}€ x`,
+  ];
+  await expectAmounts(Object.fromEntries(others.map((one) => [one, one])));
+});
+
+test("no sum has two currencies without a word", async () => {
+  const sum = async (...cells: ReadonlyArray<string>) =>
+    ask(
+      "SELECT SUM(Paid) FROM amounts",
+      put(
+        "amounts.csv",
+        `Id;Paid\n${cells.map((one) => `1;${one}\n`).join("")}`,
+      ),
+    );
+  const answer = (total: number, ...notes: ReadonlyArray<string>) => ({
+    rows: [[total]],
+    tables: [{ notes }],
+  });
+  expect(await sum("5,00 €", "7,50 €")).toMatchObject(
+    answer(12.5, "Paid has amounts in €: 2, first B2 5,00 €"),
+  );
+  // Somebody has typed the last one.
+  expect(await sum("5,00 €", "7,50 €", "1,50")).toMatchObject(
+    answer(
+      14,
+      "Paid has amounts in €: 2, first B2 5,00 €, with no sign: 1, first B4 1,50. A sum takes all as €",
+    ),
+  );
+  expect(await sum("25%", "50%")).toMatchObject(answer(0.75));
+  expect(await sum("25%", "05%")).toMatchObject(failure('the text "05%"'));
+  for (const cells of [
+    ["5,00 €", "7,50 €", "$5"],
+    ["5,00 €", "7,50"],
+    ["$5", "7,50", "8,50"],
+    ["25%", "50%", "25"],
+    ["25%", "50%", "5,00 €"],
+  ]) {
+    expect(await sum(...cells)).toMatchObject(
+      failure(
+        "Only if the column has numbers too, you can leave the texts out",
+      ),
+    );
+  }
+  expect(await read("amounts.csv")).toMatchObject({
+    tables: [
+      {
+        notes: expect.arrayContaining([
+          "Paid has amounts in %: 2, first B2 25%, in €: 1, first B4 5,00 €. Those with a sign are texts, so that no sum mixes them",
+        ]),
+      },
+    ],
+  });
+  expect(await sum("1,234 €")).toMatchObject(
+    failure('B2 1,234 € is 1234 with `decimal` ".", or 1.234 with ","'),
+  );
 });
 
 test("a CSV can have each separator and each encoding", async () => {

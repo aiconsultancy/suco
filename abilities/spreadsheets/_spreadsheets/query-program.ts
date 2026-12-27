@@ -62,7 +62,7 @@ const refuseText = <A>(value: A) => {
     return value;
   }
   throw new Error(
-    `This adds up the text "${value.slice(0, 100)}". Look at the notes of \`read-spreadsheet\`. To leave texts out, add up iif(typeof(x) = 'text', NULL, x) in place of x`,
+    `This adds up the text "${value.slice(0, 100)}". Look at the notes of \`read-spreadsheet\`. Only if the column has numbers too, you can leave the texts out with iif(typeof(x) = 'text', NULL, x) in place of x`,
   );
 };
 
