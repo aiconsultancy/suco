@@ -7,7 +7,7 @@ const Point = Schema.Struct({ time: String, value: String });
 
 export class QueryPrometheus extends Ability("query-prometheus", {
   description:
-    'Run a PromQL query, now or over a time, such as `up == 0`. To find the name of a metric, ask `count by (__name__) ({__name__=~".*disk.*"})`. If `found` is 0, nothing fits, and this is also so if there is no such metric.',
+    'Run a PromQL query, now or over a time, such as `up == 0`. To find the name of a metric, ask `count by (__name__) ({__name__=~".*disk.*"})`. If `found` is 0, there was no value at that time, and this is also so if there is no such metric.',
   effect: "reads",
   input: {
     query: Schema.NonEmptyString,

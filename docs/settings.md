@@ -14,8 +14,9 @@
 | `OTEL_EXPORTER_OTLP_TIMEOUT`  | How long a command waits for the collector, in milliseconds. The default is 500                                                                                        |
 | `LOG_LEVEL`                   | The lowest level that Suco logs: `All`, `Trace`, `Debug`, `Info`, `Warn`, `Error`, `Fatal` or `None`. The default is `Warn`. With any other value, Suco does not start |
 | `CI`                          | On a build server without an agent, `suco trust` does [not ask](trust.md#when-suco-asks-you)                                                                           |
-| `LETSENCRYPT_FOLDER`          | Where the certificates and keys of the [Let's Encrypt](letsencrypt.md) abilities are                                                                                   |
+| `HOME_ASSISTANT_URL`          | The address of your [Home Assistant](home-assistant.md)                                                                                                                |
 | `LETSENCRYPT_DNS`             | The [DNS](letsencrypt.md#show-that-the-names-are-yours) that proves that the names are yours                                                                           |
+| `LETSENCRYPT_FOLDER`          | Where the certificates and keys of the [Let's Encrypt](letsencrypt.md) abilities are                                                                                   |
 | `LETSENCRYPT_URL`             | Another ACME server for the [Let's Encrypt](letsencrypt.md) abilities                                                                                                  |
 | `LINEAR_API_URL`              | Another address for the [Linear](linear.md) abilities                                                                                                                  |
 | `PROMETHEUS_URL`              | The address of your [Prometheus](prometheus.md)                                                                                                                        |

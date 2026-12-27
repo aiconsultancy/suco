@@ -71,6 +71,12 @@ const ANSWERS = {
         rules: [
           rule("Api", { state: "firing", alerts: [alert("Api", "firing")] }),
           { name: "job:up", type: "recording", health: "ok" },
+          {
+            name: "job:errors",
+            type: "recording",
+            health: "err",
+            lastError: "many-to-many matching",
+          },
         ],
       },
     ],
@@ -211,6 +217,34 @@ test("a query for one moment gives one value of each series", async () => {
   });
 }, 60_000);
 
+test("a native histogram is no number, and the error says what to ask for", async () => {
+  const point = [
+    1.7e9,
+    { count: "60", sum: "120", buckets: [[1, "1", "2", "60"]] },
+  ];
+  for (const [path, resultType, key, input] of [
+    ["query", "vector", { histogram: point }, {}],
+    [
+      "query_range",
+      "matrix",
+      { histograms: [point] },
+      { from: "2026-01-01T00:00:00Z" },
+    ],
+    // A series can have both, if its metric has changed.
+    ["query", "matrix", { values: [[1.7e9, "1"]], histograms: [point] }, {}],
+  ] as const) {
+    world.answers = {
+      [path]: { resultType, result: [{ metric: up, ...key }] },
+    };
+    expect(await ask(input)).toMatchObject({
+      error: {
+        _tag: "RequestFailed",
+        reason: expect.stringContaining("such as histogram_avg("),
+      },
+    });
+  }
+}, 60_000);
+
 test("a query for a time gives the lowest and the highest of all points", async () => {
   const matrix = (values: ReadonlyArray<string>) => ({
     query_range: {
@@ -301,11 +335,20 @@ test("read-prometheus-status says what is down, what fires, and which rules are 
       expect.objectContaining({ state: "pending" }),
     ),
     alertRules: 3,
-    brokenRules: list({
-      name: "Broken",
-      health: "err",
-      lastError: "found duplicate series",
-    }),
+    brokenRules: list(
+      {
+        name: "Broken",
+        type: "alerting",
+        health: "err",
+        lastError: "found duplicate series",
+      },
+      {
+        name: "job:errors",
+        type: "recording",
+        health: "err",
+        lastError: "many-to-many matching",
+      },
+    ),
     warnings: [],
   });
   world.answers = {

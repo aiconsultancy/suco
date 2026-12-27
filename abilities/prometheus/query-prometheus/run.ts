@@ -5,20 +5,27 @@ import { QueryPrometheus } from "./contract.ts";
 const MOST_SERIES = 50;
 const MOST_POINTS = 30;
 
-const { Literal, Literals, Struct, Union } = Schema;
+const { Json, Literal, Literals, optionalKey, Struct, Union } = Schema;
 /** The time in seconds, and the value. */
 const Sample = Schema.Tuple([Schema.Finite, Schema.String]);
+/** A `vector` has one value of each series, and a `matrix` has those of a time. */
+const Series = Struct({
+  metric: Labels,
+  value: optionalKey(Sample),
+  values: optionalKey(Schema.Array(Sample)),
+  histogram: optionalKey(Json),
+  histograms: optionalKey(Json),
+}).check(
+  Schema.makeFilter(
+    ({ histogram, histograms }) =>
+      (histogram ?? histograms) === undefined ||
+      "This is a native histogram. Ask for a number of it, such as histogram_avg(…) or histogram_quantile(0.95, …)",
+  ),
+);
+const LIST = { result: Schema.Array(Series) };
 const Data = Union([
-  Struct({
-    resultType: Literal("vector"),
-    result: Schema.Array(Struct({ metric: Labels, value: Sample })),
-  }),
-  Struct({
-    resultType: Literal("matrix"),
-    result: Schema.Array(
-      Struct({ metric: Labels, values: Schema.Array(Sample) }),
-    ),
-  }),
+  Struct({ resultType: Literal("vector"), ...LIST }),
+  Struct({ resultType: Literal("matrix"), ...LIST }),
   Struct({ resultType: Literals(["scalar", "string"]), result: Sample }),
 ]);
 
@@ -68,20 +75,16 @@ export const QueryPrometheusImplementation = QueryPrometheus.implement(
             query,
             time: to && DateTime.formatIso(to),
           });
-      const series =
-        data.resultType === "matrix"
-          ? data.result.map(({ metric, values }) => ({
-              labels: metric,
-              ...summaryOf(values),
-            }))
-          : (data.resultType === "vector"
-              ? data.result
-              : [{ metric: {}, value: data.result }]
-            ).map(({ metric, value }) => ({
-              labels: metric,
-              samples: [pointOf(value)],
-              thinned: false,
-            }));
+      const all: ReadonlyArray<typeof Series.Type> =
+        data.resultType === "vector" || data.resultType === "matrix"
+          ? data.result
+          : [{ metric: {}, value: data.result }];
+      const series = all.map(({ metric, value, values = [] }) => ({
+        labels: metric,
+        ...(value
+          ? { samples: [pointOf(value)], thinned: false }
+          : summaryOf(values)),
+      }));
       return {
         series: series.slice(0, MOST_SERIES),
         found: series.length,

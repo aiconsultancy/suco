@@ -3,6 +3,7 @@
  * `abilities/`, which a compiled Suco does not have.
  */
 export const TO_ADD: ReadonlyArray<string> = [
+  "cloudflare",
   "coding-agents",
   "digitalocean",
   "docker",
@@ -11,12 +12,14 @@ export const TO_ADD: ReadonlyArray<string> = [
   "github-pages",
   "gitlab",
   "hetzner",
+  "home-assistant",
   "kubernetes",
   "launchd",
   "letsencrypt",
   "linear",
   "linux",
   "messages",
+  "network",
   "nix",
   "prometheus",
   "proxmox",

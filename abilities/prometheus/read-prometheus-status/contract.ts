@@ -33,10 +33,10 @@ export class ReadPrometheusStatus extends Ability("read-prometheus-status", {
       description: "How many there are. If it is 0, there can be no alert",
     }),
     brokenRules: first50(
-      Struct({ name: String, health: String, lastError: String }),
+      Struct({ name: String, type: String, health: String, lastError: String }),
     ).annotate({
       description:
-        "An alert of one of these does not fire, so nobody knows if all is well there",
+        "An `alerting` rule that is broken does not fire. A `recording` rule can be what an alert needs. So nobody knows if all is well there",
     }),
     warnings: Warnings,
   },

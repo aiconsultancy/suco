@@ -35,9 +35,10 @@ Without `from`, you get one value of each series. With `from`, you get those of 
 - **Prometheus looks only at the points, and not between them.** The answer says in `step` how far they are apart. Without
   a `step` of your own, it is a thousandth of the time: 4 seconds for an hour, but 10 minutes for a week. For a long
   time, ask for the highest between them too, such as `max_over_time(node_load1[10m])`.
-- `found` is 0 if nothing fits. This is also so if there is no such metric, so look for its name first:
+- `found` is 0 if there was no value at that time. This is also so if there is no such metric, so look for its name first:
   `count by (__name__) ({__name__=~".*disk.*"})`.
 - If `warnings` is not empty, a part of the answer can be missing.
+- A native histogram is no number, so the ability fails. Ask for a number of it, such as `histogram_avg(…)`.
 - It gives at most 50 series. `more` is true if there are more.
 
 ## See if all is well
@@ -48,8 +49,8 @@ suco run read-prometheus-status
 
 - `targetsNotUp` also has the targets that Prometheus did not look at yet. Their `health` is `unknown`.
 - `alerts` has those that fire, and then those that are `pending`.
-- **Look at `brokenRules` too.** If Prometheus cannot calculate a rule, its alert never fires. If `alertRules` is 0, there
-  are no alerts at all.
+- **Look at `brokenRules` too.** If Prometheus cannot calculate a rule with the `type` `alerting`, its alert never fires.
+  One with the type `recording` makes values that an alert can need. If `alertRules` is 0, there are no alerts at all.
 - Each list has at most the first 50. `found` says how many there are.
 
 If Prometheus does not give the targets or the rules, the ability fails, and does not say that all is well.
