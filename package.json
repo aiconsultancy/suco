@@ -21,6 +21,7 @@
     "./sharing": "./packages/core/src/sharing/index.ts",
     "./commands": "./packages/core/src/commands/index.ts",
     "./http": "./packages/core/src/http/index.ts",
+    "./hide": "./packages/core/src/hide/index.ts",
     "./local": "./packages/local/src/index.ts",
     "./library": "./packages/library/src/index.ts",
     "./workflows": "./packages/workflows/src/index.ts",

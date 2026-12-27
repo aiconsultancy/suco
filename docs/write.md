@@ -164,6 +164,39 @@ export const ReadServersImplementation = ReadServers.implement(
 **The address of the server must not be an input.** An agent can get an input from a text of a stranger, and your token
 would then go to a server of that stranger. Read the address from a setting, as `Config.String("SERVICE_URL")`.
 
+## Hide what is private in a text
+
+`suco/hide` hides what gives access in a text of another program, such as a log:
+
+```ts
+import { hidePrivate, hideSecrets } from "suco/hide";
+
+const line = "PGPASSWORD=hunter2: no such user ada@example.com";
+hideSecrets(line); // PGPASSWORD=<hidden>: no such user ada@example.com
+hidePrivate(line); // PGPASSWORD=<hidden>: no such user <email>
+```
+
+- **`hideSecrets` is for what gives access:** passwords, tokens, keys, cookies, headers for sign-in, and the values after the `?`
+  in an address, if they are not a small number such as `page=2`.
+- **`hidePrivate` hides the same, and also email addresses, IP addresses and phone numbers.**
+- **Hide first, and then cut the text.** A part of a key does not look like a key.
+- The reason of an error stays, such as "invalid token: signature is invalid". So do the IDs of commits, containers, images and
+  traces, and what is only about a secret, such as `secretName` and `PASSWORD_FILE`.
+- What it finds can change with each version of Suco, so do not build on the exact result.
+
+**This is never complete, so print no secret in the first place.** Suco finds a secret only by its form, or by a name before it,
+such as `password=`. It does not find:
+
+- a password in a sentence, as in "the password is hunter2", or after a short flag, as in `-p hunter2`
+- a password after a `:` or a flag that has no digit and no quotes, as in `password: hunter`, because it looks like a sentence too
+- the second word of a password that has a space and no quotes
+- a key that has a `/` or a `+` and no name before it, such as a secret key of AWS
+- a key that has only hex digits and no name before it, because it looks like the ID of a commit
+- a secret in Base64, or in another form that the program made of it
+
+Say in the description of your ability that a secret can still be there. For a secret that your ability declares, Suco knows the
+value, and [hides it by itself](secrets.md#what-suco-hides-and-what-it-does-not).
+
 ## What an ability can import
 
 - `effect`, `effect/encoding`, `effect/http` and `effect/process`
@@ -171,6 +204,7 @@ would then go to a server of that stranger. Read the address from a setting, as 
 - `suco/commands`, which runs programs. `makeRun` returns what the program prints. `makeExecute` can also
   give it a stdin and a folder, and returns its exit code
 - `suco/http`, which [asks a web service](#ask-a-web-service)
+- `suco/hide`, which [hides what is private in a text](#hide-what-is-private-in-a-text)
 - the modules of Node and Bun, such as `node:fs`
 - files in the same folder, other abilities, and [shared helpers](share.md#share-code-between-abilities)
 

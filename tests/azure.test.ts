@@ -695,7 +695,7 @@ test("a message shows no key, token, password or person, and keeps the reason", 
     ],
     [
       `Endpoint=sb://shop.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccessKey=${key}`,
-      "Endpoint=sb://shop.servicebus.windows.net/;SharedAccessKeyName=<hidden>;SharedAccessKey=<hidden>",
+      "Endpoint=sb://shop.servicebus.windows.net/;SharedAccessKeyName=root;SharedAccessKey=<hidden>",
     ],
     [
       "Server=tcp:shop.database.windows.net;User ID=app;Password=a b;Encrypt=True",
