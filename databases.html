@@ -138,6 +138,9 @@ partitioned table is partitioned. It gives at most 500 tables, and <code>more</c
 <ul>
 <li>Write <code>$1</code> and <code>$2</code> on PostgreSQL or <code>?</code> on MySQL, MariaDB and SQLite. Give the values in <code>parameters</code>. Do not put a value from
 somebody else into the text of the query.</li>
+<li><strong>Write a name between <code>&quot;</code>, and a text between <code>'</code></strong>, on each database. A name that is not there is an error. SQLite, MySQL and
+MariaDB themselves can take it for a text, and then <code>WHERE &quot;Dat&quot; &gt;= '2026-10-01'</code> lets all rows through. So <code>status = &quot;open&quot;</code> is
+an error here too. Backticks also work for a name, but not on PostgreSQL.</li>
 <li><code>rows</code> has the values in the order of <code>columns</code>. <strong>Each value is exact.</strong> A number is a number, but one with too many
 digits for JSON is text. So are decimals such as <code>&quot;12.50&quot;</code>, dates, JSON, <code>NaN</code>, <code>Infinity</code> and <code>-Infinity</code>.
 Binary values of PostgreSQL and SQLite are hex, such as <code>\x00ff</code>.
