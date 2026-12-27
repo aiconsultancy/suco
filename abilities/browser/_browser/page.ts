@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { makeStart, type Params, Thrown } from "./browser.ts";
 import { failed, Read, Size } from "./contract.ts";
-import { ANSWER, READ, SCROLL, SHOWS } from "./scripts.ts";
+import { ACT, ANSWER, READ, SCROLL, SHOWS } from "./scripts.ts";
 
 const { Boolean, optionalKey, String: Text, Struct, Unknown } = Schema;
 const World = Struct({ executionContextId: Schema.Int });
@@ -39,13 +39,15 @@ const isEndless = ({ type = "", requestId = "" }: Params, isOther: boolean) =>
 const NO_PAGE = /^(?:application\/pdf|audio|image\/(?!svg)|video)/u;
 const Found = Struct({ ...Read.fields, type: Text });
 
-/** Make a function that opens a browser with one empty page, until the scope ends. */
+/** Make a function that opens a browser with one empty page, until the scope ends. `hide` is for a password. */
 export const makeOpenBrowser = Effect.gen(function* () {
   const start = yield* makeStart;
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
 
-  return Effect.fnUntraced(function* () {
+  return Effect.fnUntraced(function* (
+    hide: (text: string) => string = (text) => text,
+  ) {
     const log = new Set<string>();
     /** The requests that did not end, each with its frame. */
     const loading = new Map<string, string | undefined>();
@@ -70,7 +72,8 @@ export const makeOpenBrowser = Effect.gen(function* () {
       const note = NOTES[method]?.(params) ?? "";
       // A page can write to its console for ever.
       if (note !== "" && log.size <= MOST) {
-        log.add(note.slice(0, 2000));
+        // A cut can leave a part of a password, so hide it first.
+        log.add(hide(note).slice(0, 2000));
       }
       if (method === "Network.requestWillBeSent") {
         onRequest(params);
@@ -108,16 +111,19 @@ export const makeOpenBrowser = Effect.gen(function* () {
         arguments: args.map((value) => ({ value })),
         awaitPromise: true,
         returnByValue: true,
+        // A page can do some things only after a click, such as copy a text.
+        userGesture: script === ACT,
       };
       const Called = Struct({
         result: Struct({ value: optionalKey(result) }),
         exceptionDetails: optionalKey(Thrown),
       });
       const called = yield* ask("Runtime.callFunctionOn", call, Called);
-      const { value } = called.result;
-      return value === undefined
-        ? yield* failed(show(called.exceptionDetails?.exception))
-        : value;
+      const { exceptionDetails: thrown, result: of } = called;
+      // What was thrown is also in `result`.
+      return thrown !== undefined || of.value === undefined
+        ? yield* failed(show(thrown?.exception))
+        : of.value;
     });
     /** Ask again until it is so. If the time is up before that, the page is not ready. */
     const until = (seconds: number) => (work: Effect.Effect<boolean>) =>
@@ -137,7 +143,24 @@ export const makeOpenBrowser = Effect.gen(function* () {
     }).pipe(until(10));
 
     return {
+      evaluate,
       settle,
+      /** Press the Enter key in the field that was filled in. The browser then does what it does for a person. */
+      pressEnter: Effect.forEach(
+        [{ type: "keyDown", text: "\r" }, { type: "keyUp" }],
+        (event) =>
+          ask(
+            "Input.dispatchKeyEvent",
+            {
+              ...event,
+              key: "Enter",
+              code: "Enter",
+              windowsVirtualKeyCode: 13,
+            },
+            Unknown,
+          ),
+        { discard: true },
+      ),
       waitFor: (text: string) =>
         evaluate(SHOWS, Boolean, text).pipe(
           // While the page goes to another one, there is nothing to ask.
@@ -163,13 +186,24 @@ export const makeOpenBrowser = Effect.gen(function* () {
       /** What the page shows, from this character on. */
       look: Effect.fnUntraced(function* (from: number) {
         const end = from + LONGEST;
-        const { type, ...page } = yield* evaluate(READ, Found, from, end);
+        const { type, ...page } = yield* evaluate(READ, Found);
         if (NO_PAGE.test(type)) {
           return yield* failed(`${page.url} is ${type}, and no web page`);
         }
         now.more = page.frames.length > MOST;
-        const frames = page.frames.slice(0, MOST);
-        return { ...page, frames, truncated: page.length > end };
+        const text = hide(page.text);
+        // A character can have more than one unit, such as an emoji, and none of them may go alone.
+        const startOf = (at: number) =>
+          new Intl.Segmenter().segment(text).containing(at)?.index ?? at;
+        return {
+          ...page,
+          url: hide(page.url),
+          title: hide(page.title),
+          text: text.slice(startOf(from), startOf(end)),
+          length: text.length,
+          frames: page.frames.slice(0, MOST).map(hide),
+          truncated: text.length > end,
+        };
       }),
       /** How it went until now, for all that was opened. */
       readLog: () => ({

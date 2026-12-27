@@ -37,7 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
-- [Browser](browser.md): Read a web page in a real browser, with its errors and pictures.
+- [Browser](browser.md): Read web pages, make pictures of them, and test steps in a real browser.
 - [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [Databases](databases.md): Inspect SQL schemas, read data and explain queries.

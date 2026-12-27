@@ -13,7 +13,7 @@ export const World = Struct({
   refusal: optionalKey(String),
   /** What it says before it closes the pipe, and lives on. */
   farewell: optionalKey(String),
-  /** A command without an answer. */
+  /** A command without an answer. The one that clicks or fills in is `act`. */
   silent: optionalKey(String),
   /** Other answers than the usual ones. */
   results: optionalKey(Record(String, Unknown)),
@@ -21,6 +21,8 @@ export const World = Struct({
   /** What happens when a page opens. */
   onOpen: optionalKey(Array(Struct({ method: String, params: Unknown }))),
   text: optionalKey(String),
+  /** Why nothing was clicked or filled in. */
+  act: optionalKey(String),
   type: optionalKey(String),
   frames: optionalKey(Array(String)),
 });
@@ -62,25 +64,33 @@ const Call = Struct({
   functionDeclaration: String,
   arguments: Array(Struct({ value: Unknown })),
 });
+const isAct = (params: unknown) =>
+  JSON.stringify(params).includes("dispatchEvent");
 const valueOf = (params: unknown) => {
-  const { text = "Hello", type = "text/html", frames = [] } = world;
+  const { text = "Hello", type = "text/html", frames = [], act = "" } = world;
   const call = Schema.decodeUnknownSync(Call)(params);
-  const [from, to] = call.arguments.map(({ value }) => value);
+  const [first] = call.arguments.map(({ value }) => value);
+  if (isAct(params)) {
+    return act;
+  }
+  if (call.functionDeclaration.includes(":focus")) {
+    return true;
+  }
   if (call.functionDeclaration.includes("scrollTo")) {
     // It grows after somebody went down.
-    return { pageWidth: 1280, pageHeight: from === 0 ? 9000 : 1000 };
+    return { pageWidth: 1280, pageHeight: first === 0 ? 9000 : 1000 };
   }
-  return typeof from === "number" && typeof to === "number"
+  return first === undefined
     ? {
         url: "http://shop.test/",
         title: "Shop",
         status: 200,
-        text: text.slice(from, to),
+        text,
         length: text.length,
         frames,
         type,
       }
-    : text.includes(globalThis.String(from));
+    : text.includes(globalThis.String(first));
 };
 const resultOf = (method: string, params: unknown): unknown => {
   switch (method) {
@@ -117,7 +127,7 @@ for await (const chunk of Bun.file(3)
     }
     const message = world.errors?.[method];
     const result = world.results?.[method] ?? resultOf(method, params);
-    if (method !== world.silent) {
+    if (world.silent !== (isAct(params) ? "act" : method)) {
       tell({
         id,
         sessionId,
