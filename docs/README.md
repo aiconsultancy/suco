@@ -13,6 +13,7 @@ install Suco first, and then read the concepts.
 
 - [Abilities catalogue](catalogue.md): All built-in and first-party abilities, with a filter.
 - [Combine abilities in code](code.md): Call several abilities in one short program.
+- [Show what a change does](evidence.md): Put a picture, an output or a diagram, before and after, into a pull request.
 - [Secrets](secrets.md): Give an ability a key, also from 1Password, a cloud or an encrypted file.
 - [Run history](history.md): See what an ability did, step by step.
 - [Traces and logs](traces.md): Send what Suco does to an OpenTelemetry tool.
