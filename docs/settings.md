@@ -21,6 +21,7 @@
 | `LETSENCRYPT_FOLDER`          | Where the certificates and keys of the [Let's Encrypt](letsencrypt.md) abilities are                                                                                   |
 | `LETSENCRYPT_URL`             | Another ACME server for the [Let's Encrypt](letsencrypt.md) abilities                                                                                                  |
 | `LINEAR_API_URL`              | Another address for the [Linear](linear.md) abilities                                                                                                                  |
+| `PROMETHEUS_URL`              | The address of your [Prometheus](prometheus.md)                                                                                                                        |
 
 Each [secret](secrets.md) is a variable too, such as `LINEAR_API_KEY` and `GITHUB_TOKEN`.
 
