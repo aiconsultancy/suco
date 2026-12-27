@@ -7,6 +7,7 @@ import {
   MOST_ROWS,
   type Question,
 } from "./contract.ts";
+import { NAME_HINT } from "./hint.ts";
 
 /** What a server sends, before Bun makes a `Date` or a number of it, and loses a part. */
 const Column = Schema.Struct({
@@ -48,11 +49,22 @@ export const serverValue = (
   return NUMBERS[engine].includes(type) && isExact ? number : text;
 };
 
+/** MySQL names a column that is not there as 'Dat' or 't.Dat', and a place that it does not understand as '"Dat" …'. */
+const isBetweenQuotes = (sql: string, reason: string) => {
+  const name = /^Unknown column '(.*)' in '/su.exec(reason)?.[1];
+  return name === undefined
+    ? reason.includes(`near '"`)
+    : [name, name.replace(/^.*\./su, "")].some((one) =>
+        sql.includes(`"${one.replaceAll('"', '""')}"`),
+      );
+};
+
 /** Open one connection that can only read. The end of the scope closes it, and so ends the transaction. */
 export const openServer = Effect.fnUntraced(function* (
   engine: keyof typeof NUMBERS,
   address: string,
   seconds: number,
+  isOwnSql: boolean,
 ) {
   const isPostgres = engine === "postgres";
   const url = URL.parse(address);
@@ -84,9 +96,13 @@ export const openServer = Effect.fnUntraced(function* (
     yield* run(`BEGIN READ ONLY; SET LOCAL statement_timeout = ${time}`);
   } else {
     const rows = `sql_select_limit = ${String(MOST_ROWS)}`;
+    // Without this, `"Date"` is a text, and then a filter lets all rows through. `SHOW CREATE TABLE` changes with it.
+    const names = isOwnSql
+      ? ""
+      : ", sql_mode = CONCAT(@@sql_mode, ',ANSI_QUOTES')";
     // The first comment is only for MariaDB, and the second one only for MySQL.
     yield* run(
-      `SET ${rows} /*M! , max_statement_time = ${String(seconds)} */ /*!50708 , max_execution_time = ${time} */`,
+      `SET ${rows}${names} /*M! , max_statement_time = ${String(seconds)} */ /*!50708 , max_execution_time = ${time} */`,
     );
     yield* run("START TRANSACTION READ ONLY");
   }
@@ -122,7 +138,15 @@ export const openServer = Effect.fnUntraced(function* (
     const all = ["@suco", ...names].map((name) => `${name} = ?`).join();
     const text = explain ? `EXPLAIN FORMAT=JSON ${sql}` : sql;
     yield* run(`SET ${all}`, [text, ...parameters]);
-    yield* run("PREPARE suco FROM @suco");
+    yield* run("PREPARE suco FROM @suco").pipe(
+      Effect.mapError(({ reason }) =>
+        DatabaseFailed.make({
+          reason: isBetweenQuotes(sql, reason)
+            ? `${reason}. ${NAME_HINT}`
+            : reason,
+        }),
+      ),
+    );
     const using = names.length > 0 ? `USING ${names.join()}` : "";
     return yield* tableOf(yield* run(`EXECUTE suco ${using}`));
   });

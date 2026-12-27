@@ -69,6 +69,9 @@ suco run query-database --input '{"sql":"SELECT id, total FROM orders WHERE stat
 
 - Write `$1` and `$2` on PostgreSQL or `?` on MySQL, MariaDB and SQLite. Give the values in `parameters`. Do not put a value from
   somebody else into the text of the query.
+- **Write a name between `"`, and a text between `'`**, on each database. A name that is not there is an error. SQLite, MySQL and
+  MariaDB themselves can take it for a text, and then `WHERE "Dat" >= '2026-10-01'` lets all rows through. So `status = "open"` is
+  an error here too. Backticks also work for a name, but not on PostgreSQL.
 - `rows` has the values in the order of `columns`. **Each value is exact.** A number is a number, but one with too many
   digits for JSON is text. So are decimals such as `"12.50"`, dates, JSON, `NaN`, `Infinity` and `-Infinity`.
   Binary values of PostgreSQL and SQLite are hex, such as `\x00ff`.
