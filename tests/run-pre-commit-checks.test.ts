@@ -222,7 +222,12 @@ test("a Git hook is one check, and nothing to run is an error", async () => {
   expect(await check()).toMatchObject(notRun("no pre-commit hook"));
   write(".git/hooks/pre-commit", "#!/bin/sh\ncat a.txt");
   // As in the hook of another repository.
-  const env = { GIT_DIR: "/nowhere", GIT_INDEX_FILE: "/nowhere/index" };
+  const env = {
+    GIT_DIR: "/nowhere",
+    GIT_INDEX_FILE: "/nowhere/index",
+    GIT_COMMON_DIR: "/nowhere",
+    GIT_OBJECT_DIRECTORY: "/nowhere/objects",
+  };
   expect(await check({}, env)).toMatchObject({
     passed: true,
     tool: "git-hook",

@@ -171,8 +171,10 @@ export const checkOut = Effect.fnUntraced(
             env: {
               ...settings,
               GIT_DIR: gitDirectory,
+              GIT_COMMON_DIR: gitDirectory,
               GIT_WORK_TREE: directory,
               GIT_INDEX_FILE: paths.join(gitDirectory, "index"),
+              GIT_OBJECT_DIRECTORY: paths.join(gitDirectory, "objects"),
               GIT_TERMINAL_PROMPT: "0",
             },
             extendEnv: true,

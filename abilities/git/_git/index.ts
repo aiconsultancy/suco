@@ -19,6 +19,8 @@ export const NO_HOOK = {
   GIT_DIR: undefined,
   GIT_INDEX_FILE: undefined,
   GIT_WORK_TREE: undefined,
+  GIT_COMMON_DIR: undefined,
+  GIT_OBJECT_DIRECTORY: undefined,
 };
 const ENV = {
   ...NO_HOOK,

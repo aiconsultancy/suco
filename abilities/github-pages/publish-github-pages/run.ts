@@ -13,6 +13,17 @@ const REF = `refs/heads/${BRANCH}`;
 /** These are never a part of a site, and can have secrets. */
 const PRIVATE = /(?:^|[\\/])\.(?:git|env(?:\.[^\\/]*)?)(?:$|[\\/])/iu;
 
+/** In a Git hook, these can be about another repository. */
+const NO_HOOK = {
+  GIT_DIR: undefined,
+  GIT_COMMON_DIR: undefined,
+  GIT_WORK_TREE: undefined,
+  GIT_INDEX_FILE: undefined,
+  GIT_OBJECT_DIRECTORY: undefined,
+  GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
+  GIT_NAMESPACE: undefined,
+};
+
 const Repository = Schema.Struct({ nameWithOwner: Schema.String });
 const Pages = Schema.Struct({
   html_url: Schema.String,
@@ -38,8 +49,24 @@ export const PublishGithubPagesImplementation = PublishGithubPages.implement(
     const paths = yield* Path.Path;
     const run = yield* makeRun;
     const execute = yield* makeExecute;
-    const git = (...args: ReadonlyArray<string>) =>
-      run("git", ...args).pipe(Effect.map((text) => text.trim()));
+    const runGit = (
+      args: ReadonlyArray<string>,
+      env: Readonly<Record<string, string | undefined>> = {},
+      folder = ".",
+    ) =>
+      execute("git", args, { folder, env: { ...NO_HOOK, ...env } }).pipe(
+        Effect.flatMap(({ exitCode, stdout, stderr }) =>
+          exitCode === 0
+            ? Effect.succeed(stdout.trim())
+            : CommandFailed.make({
+                command: ["git", ...args].join(" "),
+                reason:
+                  `${stderr}\n${stdout}`.trim() ||
+                  `Exit code ${String(exitCode)}`,
+              }),
+        ),
+      );
+    const git = (...args: ReadonlyArray<string>) => runGit(args);
 
     /** Who the commit is from. Everybody can read it, so do not let Git guess it. */
     const setting = (key: string) =>
@@ -116,30 +143,17 @@ export const PublishGithubPagesImplementation = PublishGithubPages.implement(
         args: ReadonlyArray<string>,
         env: Readonly<Record<string, string | undefined>> = {},
       ) =>
-        execute("git", args, {
-          folder,
-          // In a Git hook, these are about the repository of the user.
-          env: {
+        runGit(
+          args,
+          {
             GIT_DIR: directory,
             GIT_COMMON_DIR: directory,
             GIT_WORK_TREE: folder,
             GIT_INDEX_FILE: paths.join(directory, "index"),
             GIT_OBJECT_DIRECTORY: paths.join(directory, "objects"),
-            GIT_ALTERNATE_OBJECT_DIRECTORIES: undefined,
-            GIT_NAMESPACE: undefined,
             ...env,
           },
-        }).pipe(
-          Effect.flatMap(({ exitCode, stdout, stderr }) =>
-            exitCode === 0
-              ? Effect.succeed(stdout.trim())
-              : CommandFailed.make({
-                  command: ["git", ...args].join(" "),
-                  reason:
-                    `${stderr}\n${stdout}`.trim() ||
-                    `Exit code ${String(exitCode)}`,
-                }),
-          ),
+          folder,
         );
       const inSite = (...args: ReadonlyArray<string>) => runInSite(args);
       yield* inSite("init", "--quiet");

@@ -1,6 +1,6 @@
 import { Config, Effect } from "effect";
 import { Prompt } from "effect/cli";
-import { makeRun } from "suco/commands";
+import { makeExecute } from "suco/commands";
 import { TrustNotConfirmed } from "suco/library";
 import { trustProjectAbilities } from "./abilities.ts";
 
@@ -29,7 +29,7 @@ const isSet = (name: string) =>
  * without the whole history, or outside of the project, this is not known.
  */
 const committedByOthers = Effect.fnUntraced(function* (
-  run: Effect.Success<typeof makeRun>,
+  execute: Effect.Success<typeof makeExecute>,
   repository: string,
   place: string,
   folders: ReadonlyArray<string>,
@@ -39,13 +39,19 @@ const committedByOthers = Effect.fnUntraced(function* (
   }
   // The environment can name another repository, as in a Git hook, or change what a path means.
   const git = (...args: ReadonlyArray<string>) =>
-    run(
+    execute(
       "git",
-      "--no-literal-pathspecs",
-      "--no-replace-objects",
-      `--git-dir=${repository}`,
-      ...args,
-    ).pipe(Effect.map((text) => text.trim().toLowerCase()));
+      [
+        "--no-literal-pathspecs",
+        "--no-replace-objects",
+        `--git-dir=${repository}`,
+        ...args,
+      ],
+      { env: { GIT_COMMON_DIR: undefined, GIT_OBJECT_DIRECTORY: undefined } },
+    ).pipe(
+      Effect.filterOrFail(({ exitCode }) => exitCode === 0),
+      Effect.map(({ stdout }) => stdout.trim().toLowerCase()),
+    );
   const user = yield* git("config", "user.email").pipe(
     Effect.orElseSucceed(() => ""),
   );
@@ -82,7 +88,7 @@ export const trust = Effect.fnUntraced(function* (
 ) {
   const isAgent = (yield* Effect.forEach(AGENTS, isSet)).includes(true);
   const isBuild = !isAgent && (yield* isSet("CI"));
-  const run = yield* makeRun;
+  const execute = yield* makeExecute;
   const terminal = yield* Effect.context<Prompt.Environment>();
   const isPerson = !isAgent && process.stdin.isTTY && process.stdout.isTTY;
 
@@ -91,7 +97,7 @@ export const trust = Effect.fnUntraced(function* (
       const committed =
         isBuild || repository === undefined
           ? []
-          : yield* committedByOthers(run, repository, place, all).pipe(
+          : yield* committedByOthers(execute, repository, place, all).pipe(
               Effect.orElseSucceed(() => all),
             );
       const folders = isBuild
