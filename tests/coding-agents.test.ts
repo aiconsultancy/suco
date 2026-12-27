@@ -520,7 +520,8 @@ test("much output does not fill the memory, and a line that is too long is left 
     ok: true,
     answer: "It is good.",
   });
-  expect(resourceUsage.maxRSS).toBeLessThan(500_000_000);
+  // It needs about 350 MB, now and then more, and 1.4 GB if it keeps all lines.
+  expect(resourceUsage.maxRSS).toBeLessThan(1_000_000_000);
 }, 60_000);
 
 test("an agent can change files only in a Git repository, and can read everywhere", async () => {
