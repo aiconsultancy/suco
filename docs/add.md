@@ -54,6 +54,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `supabase`        | [Check projects, advisors and logs](supabase.md)                             |
 | `system`          | [See how full and how busy computers are](system.md)                         |
 | `tailscale`       | [List devices, check a connection and read settings](tailscale.md)           |
+| `terraform`       | [See what a change would do, what drifted, and the state](terraform.md)      |
 | `vulnerabilities` | [Find vulnerable packages, and check a new one](vulnerabilities.md)          |
 | `web-pages`       | [Read a web page as Markdown, or a feed, without a browser](web-pages.md)    |
 

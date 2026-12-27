@@ -75,6 +75,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Supabase](supabase.md): See if projects are healthy, what is unsafe or slow, and why something fails.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
 - [Tailscale](tailscale.md): List devices, check a connection and read settings.
+- [Terraform](terraform.md): See what a change would delete, replace or make, and what is in the state.
 - [Vulnerabilities](vulnerabilities.md): Find vulnerable packages and check a package before you add it.
 - [Web pages](web-pages.md): Read a web page as Markdown, or a feed, without a browser.
 
