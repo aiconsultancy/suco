@@ -41,6 +41,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "supabase",
   "system",
   "tailscale",
+  "terraform",
   "vulnerabilities",
   "web-pages",
 ];
