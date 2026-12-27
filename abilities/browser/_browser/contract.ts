@@ -25,7 +25,7 @@ export const Read = Struct({
   length: Int.annotate({ description: "Of the whole text" }),
   frames: Array(String).annotate({
     description:
-      "Parts from other websites, at most 50. Their text and errors are not here, but you can open their address",
+      "Parts from other websites, at most 50. Their text is not here, and only some of their errors are in `log`. You can open their address",
   }),
 });
 export const Page = Struct({
