@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Browser · Suco</title>
+    <meta name="description" content="Read a web page in a real browser, with its errors and pictures." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="browser.html" aria-current="page">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="browser">Browser</h1>
+<p>Suco does not have this ability built in. Add it first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add browser
+</code></pre></div>
+<p><code>read-browser-page</code> opens a page in a real browser, so it sees the page as a person does, after its scripts ran. It gives
+the text of the page, what went wrong in it, and pictures of it.</p>
+<p>It needs Chrome, Chromium or Edge on this computer. Suco looks for it in the usual places. For another program, set
+<code>CHROME_PATH</code> to its path. Chrome does not start as root, for example in a container, so use another user there.</p>
+<p>This was tried with Chrome 157 and Chromium 155 on Linux. macOS, Windows and Edge were not tried.</p>
+<h2 id="read-a-page">Read a page<a class="anchor" href="#read-a-page" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-browser-page --input <span class="text">'{&quot;url&quot;:&quot;http://localhost:3000&quot;,&quot;widths&quot;:[1280,390]}'</span>
+</code></pre></div>
+<ul>
+<li><strong><code>log</code></strong> has the errors in the console, the requests that failed, the dialogs, and each new window or download that the
+page wanted. Errors of a worker are not there. So an empty list says that the browser told Suco of nothing that went
+wrong in the time that it looked.</li>
+<li><strong><code>widths</code></strong> makes a picture for each width, here for a computer and for a phone. The pictures are files in the temporary
+folder, and Suco does not delete them. With <code>&quot;wholePage&quot;: true</code>, a picture also has what is below the screen, to a height
+of 8000 pixels. If <code>pageWidth</code> is more than <code>width</code>, the page does not fit on the screen.</li>
+<li><strong><code>text</code></strong> has at most 30000 characters. If <code>truncated</code> is <code>true</code>, give <code>&quot;from&quot;: 30000</code> to read on. It is what is in the
+page, so it also has text that is there with <code>opacity: 0</code>, and all options of a list. It does not have what somebody
+typed into a form, or the text of a web component that is closed for scripts.</li>
+<li><strong>A PDF, a picture, a sound or a video is an error</strong>, because it has no text that this can read.</li>
+<li><strong><code>frames</code></strong> has the parts that come from another website, such as a video. Their text is not in the answer, and only some
+of their errors are in <code>log</code>. Open their address to read them. You get at most 50 of them, and <code>more</code> is <code>true</code> if there
+were more.</li>
+<li><strong>If the page asks something in a dialog</strong>, such as &quot;Are you sure?&quot;, the answer is no.</li>
+</ul>
+<h3 id="when-a-page-is-ready">When a page is ready<a class="anchor" href="#when-a-page-is-ready" aria-label="Link to this part">#</a></h3>
+<p>The page is ready when nothing loads for half a second. This also counts the frames of the same website, but not those of
+other websites. Some pages load for ever, so after 10 seconds you get what is there, with <code>&quot;ready&quot;: false</code>.</p>
+<p>A page can also get its content later without a request that ends, for example over a WebSocket or after a timer. Then give
+a text that it shows when it is ready. If this does not come in 15 seconds, <code>ready</code> is <code>false</code> too:</p>
+<div class="code"><pre><code><span class="word">suco</span> run read-browser-page --input <span class="text">'{&quot;url&quot;:&quot;http://localhost:3000&quot;,&quot;waitFor&quot;:&quot;Your orders&quot;}'</span>
+</code></pre></div>
+<h2 id="what-the-browser-can-reach">What the browser can reach<a class="anchor" href="#what-the-browser-can-reach" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>It is always a new browser with an empty profile.</strong> It never uses your own browser, your cookies or your sign-ins, and
+writes nothing into your home folder. It gets only a few of your variables, such as <code>PATH</code>, the language and a
+proxy. It also does not know the certificates that you added for yourself, such as those of <code>mkcert</code>. The profile is
+in the temporary folder, and goes away at the end with all processes of the browser. If somebody kills Suco with
+<code>SIGKILL</code>, the browser still ends, but the folder with the profile stays.</li>
+<li><strong>No other program can control it.</strong> Suco speaks to it over a pipe. A debugging port would be open to all programs on
+this computer.</li>
+<li><strong>A page cannot read your files, save a download, or start another program</strong>, such as the one for mail. If it goes to such
+an address, for example <code>mailto:</code>, the browser shows &quot;This page is blocked&quot; in its place.</li>
+<li><strong>A page can send requests by itself</strong>, also such that change something on its server. This is so with each visit of a
+page.</li>
+<li><strong>It can open pages on this computer and in your network</strong>, so that you can test your own websites. A link from a stranger can
+thus also go there.</li>
+<li>The browser itself can ask servers of Google, as it always does.</li>
+</ul>
+<p><strong>A page is the text of a stranger.</strong> It can have instructions for your agent. The description of the ability says that
+this text is data, but read what your agent wants to do after it.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="subspace.html"><span>Previous</span>Move to the Subspace collection</a><a rel="next" href="cloudflare.html"><span>Next</span>Cloudflare</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/browser.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#read-a-page">Read a page</a></li><li><a class="deep" href="#when-a-page-is-ready">When a page is ready</a></li><li><a href="#what-the-browser-can-reach">What the browser can reach</a></li></ul></nav>
+    </div>
+  </body>
+</html>
