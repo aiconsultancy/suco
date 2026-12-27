@@ -4,6 +4,7 @@
  */
 export const TO_ADD: ReadonlyArray<string> = [
   "coding-agents",
+  "docker",
   "git",
   "github-pages",
   "gitlab",
