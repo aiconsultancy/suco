@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Databases · Suco</title>
+    <meta name="description" content="Inspect SQL schemas, read data and explain queries." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html" aria-current="page">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="databases">Databases</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add databases
+</code></pre></div>
+<p>Three abilities read from PostgreSQL, MySQL, MariaDB and SQLite. They need no other program.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-database-schema</code></td><td>Lists the tables and views, or shows the columns, keys and indexes of one</td></tr>
+<tr><td><code>query-database</code></td><td>Runs one <code>SELECT</code></td></tr>
+<tr><td><code>explain-database-query</code></td><td>Shows how the database would run a <code>SELECT</code>, without running it</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Set the <a href="secrets.html">secret</a> <code>SUCO_DATABASE</code> to the address of your database:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Database</th><th>Such as</th></tr>
+</thead>
+<tbody>
+<tr><td>PostgreSQL</td><td><code>postgres://reader:password@db.example.com/shop?sslmode=verify-full</code></td></tr>
+<tr><td>MySQL or MariaDB</td><td><code>mysql://reader:password@db.example.com/shop?sslmode=verify-full</code></td></tr>
+<tr><td>SQLite</td><td><code>sqlite:/data/shop.db</code>, with the whole path</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>In a password, write special characters in the form of an address, such as <code>%40</code> for <code>@</code>.</li>
+<li><strong>Without <code>sslmode</code>, others on the way can read the password and the data.</strong> <code>verify-full</code> also checks the certificate
+of the server. With <code>require</code>, nobody checks it. MySQL 8 often refuses a login without TLS.</li>
+<li>No ability takes an address as input, so an agent cannot send your password to another server.</li>
+</ul>
+<p><strong>For more than one database</strong>, give each a name, with a space between them:</p>
+<div class="code"><pre><code>SUCO_DATABASE=<span class="text">&quot;shop=postgres://reader:password@db.example.com/shop logs=sqlite:/data/logs.db&quot;</span>
+</code></pre></div>
+<p>When there is more than one name, give the name in <code>database</code>. Without it, the error lists the names.
+A single SQLite path can contain spaces and <code>=</code>. In a list of named databases, no address can contain spaces.</p>
+<h2 id="use-a-user-that-can-only-read">Use a user that can only read<a class="anchor" href="#use-a-user-that-can-only-read" aria-label="Link to this part">#</a></h2>
+<p><strong>Do this first.</strong> Suco opens each database only to read, but not everything obeys that:</p>
+<ul>
+<li>A function can do more than read. On PostgreSQL, a user can stop other connections of the same user with
+<code>SELECT pg_terminate_backend(…)</code>. On MySQL and MariaDB, the <code>FILE</code> privilege permits <code>INTO OUTFILE</code> and
+<code>INTO DUMPFILE</code> to write a file. Do not grant it.</li>
+<li>The rows can have private data. Give the user only the tables that your agent may see.</li>
+</ul>
+<p>What Suco itself does: it takes only one <code>SELECT</code>, in a transaction that is <code>READ ONLY</code>. A SQLite file is opened only to
+read.</p>
+<h2 id="look-at-the-tables">Look at the tables<a class="anchor" href="#look-at-the-tables" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-database-schema
+<span class="word">suco</span> run read-database-schema --input <span class="text">'{&quot;table&quot;:&quot;orders&quot;}'</span>
+</code></pre></div>
+<p>With <code>table</code>, each table with exactly this name has a <code>definition</code>: the SQL that makes it, or on PostgreSQL its columns,
+keys and indexes in lines. SQLite includes triggers. PostgreSQL includes generated column expressions and how a
+partitioned table is partitioned. It gives at most 500 tables, and <code>more</code> is true if there are more.</p>
+<h2 id="ask-for-rows">Ask for rows<a class="anchor" href="#ask-for-rows" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run query-database --input <span class="text">'{&quot;sql&quot;:&quot;SELECT id, total FROM orders WHERE status = ? ORDER BY id DESC&quot;,&quot;parameters&quot;:[&quot;open&quot;]}'</span>
+</code></pre></div>
+<ul>
+<li>Write <code>$1</code> and <code>$2</code> on PostgreSQL or <code>?</code> on MySQL, MariaDB and SQLite. Give the values in <code>parameters</code>. Do not put a value from
+somebody else into the text of the query.</li>
+<li><code>rows</code> has the values in the order of <code>columns</code>. <strong>Each value is exact.</strong> A number is a number, but one with too many
+digits for JSON is text. So are decimals such as <code>&quot;12.50&quot;</code>, dates, JSON, <code>NaN</code>, <code>Infinity</code> and <code>-Infinity</code>.
+Binary values of PostgreSQL and SQLite are hex, such as <code>\x00ff</code>.
+On MySQL and MariaDB, <code>BIT</code> and bytes that are not valid UTF-8 use hex. If a binary column contains valid UTF-8,
+its value comes out as text. Use <code>HEX(column)</code> in the query to get hex for every value of that column.</li>
+<li>It gives at most 100 rows, or as many as you say in <code>limit</code>, up to 1000. <strong><code>more</code> is true if there are more rows.</strong> If you
+got fewer than <code>limit</code>, the others did not fit into 50,000 characters. Then ask for fewer columns.</li>
+<li><code>truncated</code> lists each column name once if its text or hex value exceeds 2000 characters. Only the start is there.
+To get the rest, use <code>substr</code>.</li>
+<li>On MySQL and MariaDB, a <code>LIMIT</code> in your SQL overrides Suco's row limit on the server. All those rows reach memory
+before Suco cuts the answer. Use a small <code>LIMIT</code>.</li>
+</ul>
+<h2 id="see-why-a-query-is-slow">See why a query is slow<a class="anchor" href="#see-why-a-query-is-slow" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run explain-database-query --input <span class="text">'{&quot;sql&quot;:&quot;SELECT id FROM orders WHERE status = ?&quot;,&quot;parameters&quot;:[&quot;open&quot;]}'</span>
+</code></pre></div>
+<p><code>plan</code> has the words of the database. All numbers in it are estimates, because the query does not run.</p>
+<h2 id="the-time">The time<a class="anchor" href="#the-time" aria-label="Link to this part">#</a></h2>
+<p>A call takes 30 seconds at most, or up to 300 if you give <code>timeoutSeconds</code>. A server stops the query at the same limit.
+If you stop the call before that, a query on a server can go on until the limit. A query of SQLite ends at once.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="coding-agents.html"><span>Previous</span>Coding agents</a><a rel="next" href="digitalocean.html"><span>Next</span>DigitalOcean</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/databases.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#use-a-user-that-can-only-read">Use a user that can only read</a></li><li><a href="#look-at-the-tables">Look at the tables</a></li><li><a href="#ask-for-rows">Ask for rows</a></li><li><a href="#see-why-a-query-is-slow">See why a query is slow</a></li><li><a href="#the-time">The time</a></li></ul></nav>
+    </div>
+  </body>
+</html>
