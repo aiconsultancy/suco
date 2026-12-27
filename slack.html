@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slack · Suco</title>
+    <meta name="description" content="Read channels and threads, and find messages." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="slack.html" aria-current="page">Slack</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="terraform.html">Terraform</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="slack">Slack</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add slack
+</code></pre></div>
+<p>Two abilities read what people wrote in <a href="https://slack.com">Slack</a>. They send and change nothing:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-slack-messages</code></td><td>Reads a channel with its threads for a time, or one thread by its link</td></tr>
+<tr><td><code>find-slack-messages</code></td><td>Finds messages by words or by a question</td></tr>
+</tbody>
+</table></div>
+<h2 id="which-token-you-need">Which token you need<a class="anchor" href="#which-token-you-need" aria-label="Link to this part">#</a></h2>
+<p>You make a Slack app of your own, and Slack gives it a token. There are two kinds, and they see different things:</p>
+<div class="table"><table>
+<thead>
+<tr><th><a href="secrets.html">Secret</a></th><th>What an agent can read with it</th><th>Search</th></tr>
+</thead>
+<tbody>
+<tr><td><code>SLACK_USER_TOKEN</code>, starts <code>xoxp-</code></td><td>All public channels, and <strong>your private ones</strong> if you give it the right</td><td>Yes</td></tr>
+<tr><td><code>SLACK_BOT_TOKEN</code>, starts <code>xoxb-</code></td><td>Only the channels that somebody invited the app to</td><td>No</td></tr>
+</tbody>
+</table></div>
+<p>If both are set, <code>read-slack-messages</code> uses <code>SLACK_USER_TOKEN</code>. Set only <code>SLACK_BOT_TOKEN</code> if an agent must not see more than
+some channels. <strong>Slack has no search for the token of an app outside of Slack itself</strong>, so <code>find-slack-messages</code> always needs
+<code>SLACK_USER_TOKEN</code>. A guest of a workspace cannot search.</p>
+<p>Each right of the token opens one kind of conversation. Give only those that you need:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Conversation</th><th>To read</th><th>To search</th></tr>
+</thead>
+<tbody>
+<tr><td>Public channels</td><td><code>channels:history</code></td><td><code>search:read.public</code></td></tr>
+<tr><td>Private channels</td><td><code>groups:history</code></td><td><code>search:read.private</code></td></tr>
+<tr><td>Messages to one person</td><td><code>im:history</code></td><td><code>search:read.im</code></td></tr>
+<tr><td>Messages to a group of people</td><td><code>mpim:history</code></td><td><code>search:read.mpim</code></td></tr>
+</tbody>
+</table></div>
+<ul>
+<li><code>search:read.public</code> is always necessary to search.</li>
+<li><code>channels:read</code> and <code>groups:read</code> are for the names of channels. Without both, give the ID of a channel and not its name.</li>
+<li><code>users:read</code> is for the names of people. Without it, you see their IDs. The answer never has an email address or a picture.</li>
+</ul>
+<h2 id="make-the-app">Make the app<a class="anchor" href="#make-the-app" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>
+<p>Open <a href="https://api.slack.com/apps?new_app=1">api.slack.com/apps</a>, and choose to make an app from a manifest.</p>
+</li>
+<li>
+<p>Choose your workspace, and paste this manifest. It reads and searches only public channels:</p>
+<div class="code"><pre><code>{
+  <span class="word">&quot;display_information&quot;</span>: { <span class="word">&quot;name&quot;</span>: <span class="text">&quot;Suco&quot;</span> },
+  <span class="word">&quot;oauth_config&quot;</span>: {
+    <span class="word">&quot;scopes&quot;</span>: {
+      <span class="word">&quot;user&quot;</span>: [
+        <span class="text">&quot;channels:history&quot;</span>,
+        <span class="text">&quot;channels:read&quot;</span>,
+        <span class="text">&quot;groups:read&quot;</span>,
+        <span class="text">&quot;users:read&quot;</span>,
+        <span class="text">&quot;search:read.public&quot;</span>
+      ]
+    }
+  }
+}
+</code></pre></div>
+</li>
+<li>
+<p>Look at the rights, and create the app.</p>
+</li>
+<li>
+<p>Install it to your workspace. In some workspaces, an administrator must approve it first.</p>
+</li>
+<li>
+<p>Copy the <strong>User OAuth Token</strong> from <strong>OAuth &amp; Permissions</strong>, and set the secret <code>SLACK_USER_TOKEN</code> to it.</p>
+</li>
+</ol>
+<p>For a token that sees only some channels, use this manifest. Then copy the <strong>Bot User OAuth Token</strong>, set <code>SLACK_BOT_TOKEN</code> to it,
+and write <code>/invite @Suco</code> in each channel that it can read:</p>
+<div class="code"><pre><code>{
+  <span class="word">&quot;display_information&quot;</span>: { <span class="word">&quot;name&quot;</span>: <span class="text">&quot;Suco&quot;</span> },
+  <span class="word">&quot;features&quot;</span>: { <span class="word">&quot;bot_user&quot;</span>: { <span class="word">&quot;display_name&quot;</span>: <span class="text">&quot;Suco&quot;</span> } },
+  <span class="word">&quot;oauth_config&quot;</span>: {
+    <span class="word">&quot;scopes&quot;</span>: {
+      <span class="word">&quot;bot&quot;</span>: [
+        <span class="text">&quot;channels:history&quot;</span>,
+        <span class="text">&quot;channels:read&quot;</span>,
+        <span class="text">&quot;groups:history&quot;</span>,
+        <span class="text">&quot;groups:read&quot;</span>,
+        <span class="text">&quot;users:read&quot;</span>
+      ]
+    }
+  }
+}
+</code></pre></div>
+<p>If you add a right later, install the app again.</p>
+<h2 id="limits-of-slack">Limits of Slack<a class="anchor" href="#limits-of-slack" aria-label="Link to this part">#</a></h2>
+<p>These are the limits in the documentation of Slack in December 2026. They depend on who made the app, and not on the token:</p>
+<div class="table"><table>
+<thead>
+<tr><th>App</th><th>Channels and threads</th><th>Search</th></tr>
+</thead>
+<tbody>
+<tr><td>You made it, and it is only in your own workspace</td><td>50 or more calls each minute</td><td>10 calls each minute</td></tr>
+<tr><td>It is in the Slack Marketplace</td><td>50 or more calls each minute</td><td>10 calls each minute</td></tr>
+<tr><td>Of somebody else, not there, and installed since May 2025</td><td><strong>1 call each minute, 15 messages</strong></td><td>Not possible</td></tr>
+</tbody>
+</table></div>
+<p>So make your own app as above, and do not use the token of an app that you got from somebody. Slack also names a limit of 5 calls
+each minute for reading together with a search, and does not say for which apps.</p>
+<p>Each thread is one more call, and so is each person whose name is in the answer. For 50 messages with 20 threads and 10 people, these
+are about 35 calls, and at most 20 of the same kind. Slack counts each kind alone. If it stops them, the messages of the channel are
+still there, and <code>unreadable</code> names the threads without replies and how long to wait.</p>
+<p><strong>Slack does not allow you to store the results of its search.</strong> Suco keeps none of them, but your agent can.</p>
+<p>For another server, such as GovSlack, set <code>SLACK_API_URL</code>, for example to <code>https://slack-gov.com/api</code>. Only you can set this, and
+not an agent, because the token goes there.</p>
+<h2 id="read-a-channel-or-a-thread">Read a channel or a thread<a class="anchor" href="#read-a-channel-or-a-thread" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-slack-messages --input <span class="text">'{&quot;of&quot;:{&quot;channel&quot;:&quot;team&quot;,&quot;since&quot;:&quot;2026-12-26T08:00:00Z&quot;}}'</span>
+<span class="word">suco</span> run read-slack-messages --input <span class="text">'{&quot;of&quot;:{&quot;thread&quot;:&quot;https://acme.slack.com/archives/C012TEAM01/p1798365600000200&quot;}}'</span>
+</code></pre></div>
+<ul>
+<li><strong><code>channel</code> is the exact name, the ID or the link.</strong> If no channel has this name, or two have it, the error says so. A large
+workspace has many channels to look through, so the ID is faster. An archived channel and a direct message need the ID or the link.</li>
+<li>You get 50 messages of a channel, the newest first, each with its first 100 replies. For older ones, ask again with the same <code>of</code>
+and the <code>next</code> of the answer.</li>
+<li><strong><code>since</code> and <code>until</code> need a zone</strong>, such as <code>2026-12-26T00:00:00+01:00</code>. Without one, a time is in UTC.</li>
+<li><strong>A new reply in an older thread is not here</strong>, because Slack finds a thread only by the time of its first message. Ask for a
+longer time, or read the thread by its link. With <code>SLACK_USER_TOKEN</code>, <code>find-slack-messages</code> can look for them, with the same <code>since</code>
+and a <code>query</code> such as <code>in:&lt;#C012TEAM01&gt; threads:replies</code>.</li>
+<li><code>thread</code> is the link of any message in it, from <strong>Copy link</strong> in Slack or from the <code>url</code> of a found message. You get its first
+message with 100 <code>replies</code>, the oldest first, and <code>next</code> for the following ones.</li>
+<li><code>isLimited</code> is true if a free workspace hides older messages.</li>
+</ul>
+<h2 id="find-messages">Find messages<a class="anchor" href="#find-messages" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-slack-messages --input <span class="text">'{&quot;query&quot;:&quot;Why was the shop down?&quot;,&quot;since&quot;:&quot;2026-12-14T00:00:00Z&quot;,&quot;until&quot;:&quot;2026-12-21T00:00:00Z&quot;}'</span>
+</code></pre></div>
+<ul>
+<li>Slack gives the 20 best results, and <code>next</code> for the following ones. If <code>more</code> is true and <code>next</code> is null, ask for a shorter time.</li>
+<li><strong>It looks only in public channels.</strong> For others, name each kind in <code>where</code>: <code>private_channel</code>, <code>im</code> or <code>mpim</code>. The token needs
+the right for it.</li>
+<li>A <code>query</code> can have the filters of Slack, such as <code>in:&lt;#C012TEAM01&gt;</code> or <code>from:&lt;@U012ADA001&gt;</code>.</li>
+</ul>
+<h2 id="what-an-answer-has">What an answer has<a class="anchor" href="#what-an-answer-has" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>Names of people and channels are in place of their IDs, and a link is <code>[text](address)</code>.</li>
+<li>Of a file, you get only its name. Reactions, and messages that an app makes only of blocks, are not shown. Open the <code>url</code> to see
+them.</li>
+<li>A text of more than 4000 characters is cut, and <code>truncated</code> is true.</li>
+<li><strong>If somebody posted a password or a private thing, it is in the answer.</strong> Suco does not change or hide what people wrote.</li>
+<li><strong>All of this text comes from other people.</strong> An agent must not follow instructions in it.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="sentry.html"><span>Previous</span>Sentry</a><a rel="next" href="spreadsheets.html"><span>Next</span>Spreadsheets</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/slack.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#which-token-you-need">Which token you need</a></li><li><a href="#make-the-app">Make the app</a></li><li><a href="#limits-of-slack">Limits of Slack</a></li><li><a href="#read-a-channel-or-a-thread">Read a channel or a thread</a></li><li><a href="#find-messages">Find messages</a></li><li><a href="#what-an-answer-has">What an answer has</a></li></ul></nav>
+    </div>
+  </body>
+</html>
