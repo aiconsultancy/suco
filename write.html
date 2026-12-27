@@ -120,6 +120,9 @@ there that you trust.</p>
 </tbody>
 </table></div>
 <p>Only <code>description</code>, <code>effect</code>, <code>input</code> and <code>output</code> are required.</p>
+<p><strong>Describe each field that its name does not explain</strong>, with <code>.annotate({ description: &quot;…&quot; })</code>. An agent sees this text, and no
+comment. Write it before a check of your own (<code>Schema.makeFilter</code>), because it gets lost after one. <code>suco show say-hello</code>
+shows what an agent sees.</p>
 <h2 id="write-the-behaviour">Write the behaviour<a class="anchor" href="#write-the-behaviour" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="remark">// ~/.agents/abilities/say-hello/run.ts</span>
 <span class="word">import</span> { Effect } <span class="word">from</span> <span class="text">&quot;effect&quot;</span>;
