@@ -5,6 +5,7 @@ import {
   CLOUDFLARE_SECRETS,
   DnsRecord,
   RecordId,
+  Name,
   ZoneName,
 } from "../_cloudflare/index.ts";
 
@@ -25,9 +26,7 @@ export class EnsureCloudflareDnsRecord extends Ability(
     input: {
       zone: ZoneName,
       type: Schema.Literals(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "PTR"]),
-      name: Schema.NonEmptyString.annotate({
-        description: "The whole name, such as www.example.com",
-      }),
+      name: Name,
       content: Schema.NonEmptyString,
       ttl: optionalKey(
         Schema.Int.annotate({

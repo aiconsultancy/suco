@@ -14,7 +14,12 @@ export const CLOUDFLARE_SECRETS = {
     "an API token of Cloudflare, from My Profile > API Tokens",
 };
 
-export const ZoneName = Schema.NonEmptyString.annotate({
+/** With one of the others it is an address, and `domainToASCII` would leave out the rest without a word. */
+const NAME = /^[^\s/?#:\\]+$/u;
+export const Name = Schema.String.check(Schema.isPattern(NAME)).annotate({
+  description: "The whole name, such as www.example.com",
+});
+export const ZoneName = Name.annotate({
   description: "The domain, such as example.com",
 });
 export const RecordId = Schema.String.check(Schema.isPattern(/^\w{1,64}$/u));
@@ -30,7 +35,8 @@ export const DnsRecord = Schema.Struct({
 });
 
 /** As Cloudflare writes it: in small letters, in Punycode, and without a dot at the end. */
-export const nameOf = (text: string) => domainToASCII(text).replace(/\.$/u, "");
+export const nameOf = (text: string) =>
+  ((NAME.test(text) && domainToASCII(text)) || text).replace(/\.$/u, "");
 
 const Zone = Schema.Struct({
   id: Schema.String,

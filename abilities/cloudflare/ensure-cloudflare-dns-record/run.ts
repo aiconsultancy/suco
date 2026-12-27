@@ -16,12 +16,14 @@ const valueOf = (type: string, content: string) => {
     return URL.parse(`http://[${content}]`)?.hostname ?? content;
   }
   if (type !== "TXT") {
-    return content.replace(/\.$/u, "").toLowerCase();
+    return nameOf(content);
   }
   return content.replaceAll(QUOTED, "").trim() === ""
     ? Array.from(content.matchAll(QUOTED), ([, part = ""]) => part)
         .join("")
-        .replaceAll(/\\(.)/gu, "$1")
+        .replaceAll(/\\(\d{3}|.)/gu, (_, code: string) =>
+          code.length === 3 ? String.fromCodePoint(Number(code)) : code,
+        )
     : content;
 };
 

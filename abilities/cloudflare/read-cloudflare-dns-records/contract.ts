@@ -4,6 +4,7 @@ import { RequestFailed } from "suco/http";
 import {
   CLOUDFLARE_SECRETS,
   DnsRecord,
+  Name,
   ZoneName,
 } from "../_cloudflare/index.ts";
 
@@ -17,11 +18,7 @@ export class ReadCloudflareDnsRecords extends Ability(
     effect: "reads",
     input: {
       zone: ZoneName,
-      name: Schema.optionalKey(
-        Schema.NonEmptyString.annotate({
-          description: "The whole name, such as www.example.com",
-        }),
-      ),
+      name: Schema.optionalKey(Name),
       type: Schema.optionalKey(Schema.NonEmptyString),
     },
     output: {

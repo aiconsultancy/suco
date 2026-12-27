@@ -37,6 +37,8 @@ interface StoredRecord {
   proxied: boolean;
   priority?: number;
   comment?: string;
+  readonly tags?: ReadonlyArray<string>;
+  readonly settings?: Readonly<Record<string, boolean>>;
 }
 
 const envelope = (
@@ -514,7 +516,7 @@ test("read-cloudflare-dns-records gives those of the one zone with this name", a
   );
   // This is no name, and Cloudflare gives all zones without a filter.
   zones = zones.slice(0, 1);
-  expect(await read({ zone: "a b" })).toMatchObject(failedWith("no zone"));
+  expect(await read({ zone: "a%2fb" })).toMatchObject(failedWith("no zone"));
   zones = [...zones, ...zones.map((zone) => ({ ...zone, id: ZONE_PAUSED }))];
   expect(await read({})).toMatchObject(failedWith("more than one zone"));
 }, 60_000);
@@ -528,8 +530,18 @@ const other = { type: "A", name: "example.com", content: "203.0.113.5" };
 
 test("ensure-cloudflare-dns-record knows a value that Cloudflare writes in another way", async () => {
   resetState();
+  records.push({
+    id: "rec_cname_2",
+    zone_id: ZONE_EXAMPLE,
+    type: "CNAME",
+    name: "city.example.com",
+    content: "xn--mnchen-3ya.example",
+    ttl: 1,
+    proxied: false,
+  });
   const before = structuredClone(records);
   for (const [type, name, content] of [
+    ["CNAME", "city.example.com", "München.example."],
     ["AAAA", "V6.EXAMPLE.COM.", "2001:0db8:0000:0000:0000:0000:0000:0001"],
     ["TXT", "txt.example.com", "v=spf1 -all"],
     ["TXT", "txt.example.com", '"v=spf1 -all"'],
@@ -542,7 +554,23 @@ test("ensure-cloudflare-dns-record knows a value that Cloudflare writes in anoth
       before: null,
     });
   }
-  // Capital letters count in a TXT.
+  // In a TXT, \\065 is the letter A, and capital letters count.
+  records.push({
+    id: "rec_txt_2",
+    zone_id: ZONE_EXAMPLE,
+    type: "TXT",
+    name: "code.example.com",
+    content: '"\\065\\"b\\\\"',
+    ttl: 1,
+    proxied: false,
+  });
+  before.push(...records.slice(-1));
+  expect(
+    await ensure({ type: "TXT", name: "code.example.com", content: 'A"b\\' }),
+  ).toMatchObject({ changed: false });
+  expect(
+    await ensure({ type: "TXT", name: "code.example.com", content: '065"b\\' }),
+  ).toMatchObject(conflictWith({ id: "rec_txt_2" }));
   expect(
     await ensure({
       type: "TXT",
@@ -583,6 +611,24 @@ test("ensure-cloudflare-dns-record changes nothing if the name has another recor
       failedWith("Give the whole name, such as www.example.com"),
     );
   }
+  // An address is no name. A part of it would be left out, and then this is another record.
+  for (const wrong of [
+    { name: "new.example.com/a.example.com" },
+    { name: "new.example.com?a.example.com" },
+    { zone: "example.com/a" },
+  ]) {
+    expect(await ensure({ ...other, ...wrong })).toMatchObject({
+      _tag: "InvalidAbilityInput",
+    });
+  }
+  // The same for the target of a record.
+  expect(
+    await ensure({
+      type: "CNAME",
+      name: "alias.example.com",
+      content: "target.example.com/a",
+    }),
+  ).toMatchObject(conflictWith(cname));
   for (const wrong of [{ replaces: "rec_gone" }, { replaces: "rec_txt_1" }]) {
     expect(await ensure({ ...other, ...wrong })).toMatchObject(
       failedWith("has no A record with the id"),
@@ -639,16 +685,25 @@ test("ensure-cloudflare-dns-record makes a record, one more, or changes only wha
 
 test("delete-cloudflare-dns-record gives the record as it was, and checks the id", async () => {
   resetState();
+  // Suco does not know these fields, but somebody needs them to make the record again.
+  records = records.map((one) =>
+    one.id === "rec_txt_1"
+      ? { ...one, tags: ["owner:mail"], settings: { ipv4_only: true } }
+      : one,
+  );
   const remove = (recordId: string) =>
     outputOf("delete-cloudflare-dns-record", { zone: "example.com", recordId });
   expect(await remove("rec_txt_1")).toEqual({
     before: {
       id: "rec_txt_1",
+      zone_id: ZONE_EXAMPLE,
       type: "TXT",
       name: "txt.example.com",
       content: '"v=spf1 " "-all"',
       ttl: 300,
       proxied: false,
+      tags: ["owner:mail"],
+      settings: { ipv4_only: true },
     },
   });
   expect(await remove("rec_txt_1")).toMatchObject(
