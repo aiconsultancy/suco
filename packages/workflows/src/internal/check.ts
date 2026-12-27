@@ -161,6 +161,13 @@ export const checkWorkflow = (
           ? undefined
           : `until can only repeat an ability that reads, but ${run} has the effect ${contract.effect}`,
       );
+      const { seconds, every = 0 } = until;
+      report(
+        `${here}.every`,
+        every > seconds
+          ? "every is longer than seconds, so the step would ask only once"
+          : undefined,
+      );
       const condition = `${here}.matches`;
       report(
         condition,

@@ -325,6 +325,28 @@ test.each([
   }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise),
 );
 
+test("until: if the time is up, the last error of the ability is there, also if the step catches it", () =>
+  Effect.gen(function* () {
+    const probe = Probe.implement(
+      Effect.succeed(() => Unavailable.make({ reason: "connection refused" })),
+    );
+    const fiber = yield* run(
+      waiting(
+        "{ matches: { ok: true }, seconds: 7 }",
+        "catch: { Unavailable: { output: { ok: false, note: wait } } }",
+      ),
+      {},
+      [probe],
+    ).pipe(Effect.forkChild);
+    yield* TestClock.adjust("7 seconds");
+    expect(yield* Fiber.join(fiber)).toEqual({
+      _tag: "StepRefused",
+      step: "site",
+      reason:
+        'After 7 seconds, probe still says {"_tag":"Unavailable","reason":"connection refused"}',
+    });
+  }).pipe(Effect.provide(TestClock.layer()), Effect.runPromise));
+
 test.each(["times out", "is interrupted"])(
   "until: a call that hangs %s",
   (action) =>
@@ -375,6 +397,10 @@ test.each([
   [
     "run: ping, with: { host: shop }, until: { matches: {}, seconds: 2 }, catch: { Unavailable: { steps: [], output: {} } }",
     "catch can only have an output",
+  ],
+  [
+    "run: ping, with: { host: shop }, until: { matches: {}, seconds: 5, every: 10 }",
+    "until.every: every is longer than seconds",
   ],
   [
     "run: ping, with: { host: shop }, until: { matches: {}, seconds: 2 }, catch: { Unavailable: {} }",

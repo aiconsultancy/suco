@@ -85,11 +85,11 @@ steps:
 ```
 
 Suco calls the ability at once, then waits `every` seconds between calls. Each call is a run in
-the [history](history.md). `every` is from 1 to 600 and defaults to 5. `seconds` is required and
+the [history](history.md). `every` is from 1 to 600, not more than `seconds`, and defaults to 5. `seconds` is required and
 is from 1 to 3600. It limits the whole step, even if a call does not finish. At that limit,
-Suco stops polling and returns `StepRefused`. It shows up to 2000 characters of the last answer
-from the ability, with secrets hidden. If the ability gave no answer, it says so. The next step
-does not run. An agent can have a shorter limit for one call, and then it stops the workflow.
+Suco stops polling and returns `StepRefused`. It shows up to 2000 characters of what the ability
+said last, with secrets hidden. That can also be an error that a `catch` handles. If the ability
+gave no answer, it says so. The next step does not run. An agent can have a shorter limit for one call, and then it stops the workflow.
 
 An error ends the workflow unless a `catch` handles it. With `until`, a `catch` can only have
 an `output`. Suco checks that output against `matches` too.

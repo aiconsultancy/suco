@@ -1,22 +1,14 @@
-import {
-  Duration,
-  Effect,
-  Option,
-  Predicate,
-  Ref,
-  Schedule,
-  Schema,
-} from "effect";
+import { Effect, Option, Predicate, Ref, Schedule, Schema } from "effect";
 import { type AbilityContract, type BoundAbility, checkedBefore } from "suco";
 import { StepRefused } from "../errors.ts";
-import type { Block, Each, Match, Run, Step, Until } from "../schemas.ts";
+import type { Block, Each, Match, Run, Step } from "../schemas.ts";
 import { holds } from "./conditions.ts";
 import { isList, type Known, valueOf } from "./values.ts";
 
 /** An error that an ability declares. */
 type Failure = AbilityContract["errors"][number]["Type"];
 type Output = Effect.Effect<Option.Option<Schema.Json>, Failure | StepRefused>;
-const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
+const textOf = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 /** The abilities that a workflow uses, by the names in its file. */
 export type Abilities = ReadonlyMap<
@@ -40,36 +32,6 @@ const blockFor = (error: Schema.Json, caught: Run["catch"] = {}) =>
   Object.hasOwn(caught, error._tag)
     ? caught[error._tag]
     : undefined;
-
-const runUntil = Effect.fnUntraced(function* (
-  { matches, seconds, every = 5 }: Until,
-  known: Known,
-  step: string,
-  run: string,
-  repeat: (noteAnswer: (answer: Schema.Json) => Effect.Effect<void>) => Output,
-) {
-  const last = yield* Ref.make(Option.none<Schema.Json>());
-  const result = yield* repeat((answer) =>
-    Ref.set(last, Option.some(answer)),
-  ).pipe(
-    Effect.repeat({
-      schedule: Schedule.spaced(Duration.seconds(every)),
-      until: (answer) => holds(answer, matches, known),
-    }),
-    Effect.timeoutOption(Duration.seconds(seconds)),
-  );
-  if (Option.isSome(result)) {
-    return result.value;
-  }
-  const answer = yield* Ref.get(last);
-  const tail = Option.isSome(answer)
-    ? `still says ${(yield* encodeJson(answer.value).pipe(Effect.orDie)).slice(0, 2000)}`
-    : "gave no answer";
-  return yield* StepRefused.make({
-    step,
-    reason: `After ${seconds} seconds, ${run} ${tail}`,
-  });
-});
 
 /**
  * Make the function that does the steps of a checked workflow. If one of several steps at the same
@@ -107,14 +69,41 @@ export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
           },
         }),
       );
-    if (until !== undefined) {
-      // Only the ability's own output has had its secrets hidden.
-      return yield* runUntil(until, known, step, run, (noteAnswer) =>
-        recover(call.pipe(Effect.tap(noteAnswer))),
-      );
+    if (until === undefined) {
+      const mustEnd = isBesideOthers && contract.effect !== "reads";
+      return yield* recover(mustEnd ? Effect.uninterruptible(call) : call);
     }
-    const mustEnd = isBesideOthers && contract.effect !== "reads";
-    return yield* recover(mustEnd ? Effect.uninterruptible(call) : call);
+    // What the ability itself said, also an error that the step catches. Its secrets are hidden.
+    const last = yield* Ref.make("gave no answer");
+    const note = (said: Schema.Json) =>
+      textOf(said).pipe(
+        Effect.orDie,
+        Effect.flatMap((text) =>
+          Ref.set(last, `still says ${text.slice(0, 2000)}`),
+        ),
+      );
+    const { matches, seconds, every = 5 } = until;
+    return yield* call.pipe(
+      Effect.tap(note),
+      Effect.tapErrorTag("AbilityFailed", ({ error }) => note(error)),
+      recover,
+      Effect.repeat({
+        until: (output) => holds(output, matches, known),
+        schedule: Schedule.spaced(`${every} seconds`),
+      }),
+      Effect.timeoutOrElse({
+        duration: `${seconds} seconds`,
+        orElse: () =>
+          Ref.get(last).pipe(
+            Effect.flatMap((said) =>
+              StepRefused.make({
+                step,
+                reason: `After ${seconds} seconds, ${run} ${said}`,
+              }),
+            ),
+          ),
+      }),
+    );
   });
 
   const runEach = Effect.fnUntraced(function* (
