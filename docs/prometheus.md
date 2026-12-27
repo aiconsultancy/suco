@@ -52,5 +52,7 @@ suco run read-prometheus-status
 - **Look at `brokenRules` too.** If Prometheus cannot calculate a rule with the `type` `alerting`, its alert never fires.
   One with the type `recording` makes values that an alert can need. If `alertRules` is 0, there are no alerts at all.
 - Each list has at most the first 50. `found` says how many there are.
+- Suco hides the passwords, tokens and keys that it finds in `lastError`, such as those in the address of a target.
+  [It cannot find all](write.md#hide-what-is-private-in-a-text).
 
 If Prometheus does not give the targets or the rules, the ability fails, and does not say that all is well.

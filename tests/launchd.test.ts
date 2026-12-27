@@ -565,6 +565,17 @@ test("the end of the log comes from the file in the one clear definition", async
     log: `${"x".repeat(65_533)}end`,
     truncated: true,
   });
+  // Suco reads only the end of the password, and most of the rest gets hidden.
+  const long = "n0body".repeat(800);
+  write(
+    "logs/out log",
+    `PASSWORD=${long}${long}\n${`TOKEN=${long}\n`.repeat(14)}10.0.0.5: refused\n`,
+  );
+  expect(await readLog(ofX)).toEqual({
+    logFile: out,
+    log: `${"\nTOKEN=<hidden>".repeat(14)}\n10.0.0.5: refused\n`,
+    truncated: true,
+  });
   // The file for errors goes first.
   agent(
     "x",

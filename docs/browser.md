@@ -27,7 +27,9 @@ suco run read-browser-page --input '{"url":"http://localhost:3000","widths":[128
 
 - **`log`** has the errors in the console, the requests that failed, the dialogs, and each new window or download that the
   page wanted. Errors of a worker are not there. So an empty list says that the browser told Suco of nothing that went
-  wrong in the time that it looked.
+  wrong in the time that it looked. Suco hides the passwords, tokens and keys that it finds.
+  [It cannot find all](write.md#hide-what-is-private-in-a-text). In an address, it hides the values after the `?`, because the address
+  of a download can give access to the file.
 - **`widths`** makes a picture for each width, here for a computer and for a phone. The pictures are files in the temporary
   folder, and Suco does not delete them. With `"wholePage": true`, a picture also has what is below the screen, to a height
   of 8000 pixels. If `pageWidth` is more than `width`, the page does not fit on the screen.

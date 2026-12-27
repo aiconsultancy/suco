@@ -91,7 +91,10 @@ const EVENT = {
           timestamp: "2020-06-17T22:26:55Z",
           category: "xhr",
           // The cut at 1000 characters would leave a part of the token.
-          message: i === 11 ? `${"x".repeat(965)}${TOKEN} end` : `GET ${i}`,
+          message:
+            i === 11
+              ? `${"x".repeat(965)}${TOKEN} end`
+              : `GET ${i}?code=n0body`,
           data: { url: "PRIVATE_CRUMB" },
         })),
       },
@@ -279,7 +282,10 @@ test("an event has the own code first, and names what is not here", async () => 
         },
       ],
       problems: ["Source code was not found"],
-      breadcrumbs: { length: 10, 0: "2020-06-17T22:26:55Z xhr GET 2" },
+      breadcrumbs: {
+        length: 10,
+        0: "2020-06-17T22:26:55Z xhr GET 2?code=<hidden>",
+      },
       tags: ["release: Shop.Api@1.4.0.12", "environment: production"],
       notShown: [
         "2 threads",

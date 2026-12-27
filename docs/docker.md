@@ -28,9 +28,10 @@ suco run read-docker-logs --input '{"container":"web","lines":20}'
 ```
 
 Give the exact container name. The result includes both output streams, with at most 100 lines and
-8000 bytes from each host. `truncated` means the result leaves out older output. Logs can contain secrets
-that Suco cannot hide. Only read them when needed and do not share them. These abilities do not read
-container environment variables.
+8000 characters from each host. `truncated` means the result leaves out older output.
+
+Suco hides the passwords, tokens and keys that it finds in the logs. [It cannot find all](write.md#hide-what-is-private-in-a-text),
+so do not share the logs. These abilities do not read container environment variables.
 
 ## Restart a container
 

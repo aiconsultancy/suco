@@ -204,6 +204,29 @@ test("logs give the newest errors first, and say if there are more", () => {
   expect(run(LOGS, GROUP)).toMatchObject({ more: false });
 });
 
+test("logs hide a secret before they are cut, and keep the reason", () => {
+  const time = Date.parse("2026-12-26T20:00:00Z");
+  const stream = "worker";
+  const reason = "ERROR 10.0.0.5: password authentication failed for ada";
+  const messages = [
+    `${"x".repeat(970)} PASSWORD=${"n0body".repeat(9)}`,
+    reason,
+  ];
+  answer({
+    "logs filter-log-events": messages.map((message) => ({
+      time,
+      stream,
+      message,
+    })),
+  });
+  expect(run(LOGS, GROUP)).toMatchObject({
+    events: [
+      { message: `${"x".repeat(970)} PASSWORD=<hidden>`, truncated: false },
+      { message: reason },
+    ],
+  });
+});
+
 test("the logs contract explains the older results and inclusive continuation", () => {
   const { exitCode, stdout } = Bun.spawnSync(
     [process.execPath, MAIN, "show", LOGS],

@@ -1,4 +1,5 @@
 import { Effect, FileSystem, Path, Schema } from "effect";
+import { hideSecrets } from "suco/hide";
 import { makeStart, type Params, Thrown } from "./browser.ts";
 import { failed, Read, Size } from "./contract.ts";
 import { ACT, ANSWER, READ, SCROLL, SHOWS } from "./scripts.ts";
@@ -72,8 +73,8 @@ export const makeOpenBrowser = Effect.gen(function* () {
       const note = NOTES[method]?.(params) ?? "";
       // A page can write to its console for ever.
       if (note !== "" && log.size <= MOST) {
-        // A cut can leave a part of a password, so hide it first.
-        log.add(hide(note).slice(0, 2000));
+        // A cut can leave a part of a password, so it comes last.
+        log.add(hideSecrets(hide(note)).slice(0, 2000));
       }
       if (method === "Network.requestWillBeSent") {
         onRequest(params);

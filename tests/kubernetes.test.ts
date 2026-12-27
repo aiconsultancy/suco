@@ -179,7 +179,8 @@ test("logs keep newest whole lines, including UTF-8 after an oversized earlier l
       lines: 2,
     }),
   ).toMatchObject({ log: last, truncated: true });
-  expect(calls()).toContain("--tail=2");
+  // Some more, because a key can start before these.
+  expect(calls()).toContain("--tail=103");
   expect(calls()).toContain("--previous=true --container=app");
   expect(calls()).not.toContain("--limit-bytes");
 });
@@ -188,6 +189,33 @@ test("a line starting exactly at the byte limit is kept", () => {
   const last = "x".repeat(16383) + "\n";
   put("logs", "old\n" + last);
   expect(output(LOGS, WEB)).toMatchObject({ log: last, truncated: true });
+});
+
+test("logs hide a secret of many lines, and say if there are more lines", () => {
+  const line = (text: string) => `[pod/web-1/app] ${text}\n`;
+  const key = [
+    `-----BEGIN PRIVATE ${"KEY"}-----`,
+    ...Array.from({ length: 50 }, () => "n0body"),
+    `-----END PRIVATE ${"KEY"}-----`,
+  ].map(line);
+  const reason = line("dial tcp 10.0.0.5:5432: connection refused");
+  put("logs", [...key, reason].join(""));
+  const last = `[pod/web-1/app] <key>\n${reason}`;
+  expect(output(LOGS, { ...WEB, lines: 2 })).toEqual({
+    log: last,
+    truncated: false,
+  });
+  // This is what `kubectl` gives for 10 lines, if there are more of them.
+  put("logs", [...key.slice(-6), ...key, ...key, reason].join(""));
+  expect(output(LOGS, { ...WEB, lines: 10 })).toEqual({
+    log: `\n${reason}`,
+    truncated: true,
+  });
+  put("logs", [line("old"), ...key, reason].join(""));
+  expect(output(LOGS, { ...WEB, lines: 2 })).toEqual({
+    log: last,
+    truncated: true,
+  });
 });
 
 test("logs drop an oversized final line instead of returning a fragment", () => {
