@@ -6,6 +6,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "atlassian",
   "aws",
   "azure",
+  "azure-devops",
   "browser",
   "cloudflare",
   "coding-agents",
