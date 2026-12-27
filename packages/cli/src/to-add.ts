@@ -11,6 +11,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "kubernetes",
   "launchd",
   "linear",
+  "linux",
   "messages",
   "nix",
   "proxmox",

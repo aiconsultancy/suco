@@ -1,0 +1,639 @@
+import { afterAll, expect, test } from "bun:test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
+import { addFor } from "./fixtures/add.ts";
+
+const MAIN = fileURLToPath(
+  new URL("../packages/cli/src/main.ts", import.meta.url),
+);
+const ROOT = mkdtempSync(join(tmpdir(), "suco-linux-"));
+afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
+
+const manager = String.raw`#!${process.execPath}
+import { appendFileSync, existsSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+const prog = basename(process.argv[1]);
+const args = process.argv.slice(2);
+const has = (arg) => args.includes(arg);
+const mode = process.env.FAKE_MODE;
+const file = (name) => process.env.HOME + '/' + name;
+const is = (name) => existsSync(file(name));
+const give = (...lines) => { console.log(lines.join('\n')); process.exit(); };
+const write = (name) => writeFileSync(file(name),'');
+const fail = (text = 'unexpected: ' + prog + ' ' + args.join(' '), code = 1) => { console.error(text); process.exit(code); };
+appendFileSync(file('calls'), prog + ' ' + args.join(' ') + '\n');
+switch (prog) {
+  case 'apt': {
+    const line = 'openssl/stable-security 3.1 amd64 [upgradable from: 3.0]';
+    give('Listing...', ...(mode === 'many' ? Array(102).fill(line) : [line, 'rsync/stable 1.1 amd64 [upgradable from: 1.0]'])); break;
+  }
+  case 'apt-get':
+    if (!has('-y') || !has('--no-remove') || !has('DPkg::Lock::Timeout=60') || !has('Dpkg::Options::=--force-confold')) fail();
+    if (process.env.DEBIAN_FRONTEND !== 'noninteractive' || process.env.NEEDRESTART_MODE !== 'l') fail();
+    if (has('update')) process.exit();
+    if (has('-s')) give('Inst openssl [3.0] (3.1 Debian:13/stable, Debian-Security:13/stable-security [amd64])',
+      'Inst rsync [1.0] (1.1-security1 Debian:13/stable [amd64])', 'Conf openssl (3.1 Debian-Security:13/stable-security [amd64])');
+    if (mode === 'apt-lock') fail('E: Could not get lock /var/lib/dpkg/lock-frontend', 100);
+    if (mode === 'apt-killed') process.exit(137);
+    if (has('upgrade') && has('--with-new-pkgs')) { write('openssl'); process.exit(); }
+    if (has('install') && has('--only-upgrade') && has('openssl') && !has('rsync')) {
+      write('openssl'); if (mode === 'partial') fail('E: Sub-process returned an error code', 100); process.exit();
+    }
+    if (!has('install') || !has('tree=2.1')) fail();
+    write('tree'); if (has('g++=14.2')) write('g++'); process.exit(); break;
+  case 'apt-cache':
+    if (has('pkgnames')) give(...['tree', 'tree-extra', 'g++', 'old'].filter((name) => name.startsWith(args.at(-1))));
+    if (has('--')) {
+      const pkg = args.at(-1);
+      if (['tree', 'g++', 'old'].includes(pkg)) give(pkg + ':', '  Installed: (none)', '  Candidate: ' + ({tree:'2.1', 'g++':'14.2', old:'(none)'})[pkg]);
+      process.exit();
+    }
+    if (mode === 'policy-killed') process.exit(137);
+    give(' release v=13,o=Debian,a=stable,n=trixie,c=main',
+      ...(mode === 'no-security' ? [] : [' release v=13,o=Debian,a=stable-security,n=trixie-security,l=Debian-Security,c=main'])); break;
+  case 'dpkg-query': {
+    const all = [['openssl', is('openssl') ? '3.1' : '3.0'], ['rsync', '1.0'], ['zlib1g', '1.3.1'],
+      ...(is('tree') ? [['tree', '2.1']] : []), ...(is('g++') ? [['g++', '14.2']] : [])];
+    if (!has('--')) give(...all.map(([name, version]) => 'installed ' + name + ':amd64 ' + version), 'installed zlib1g:i386 1.3.1', 'config-files old:amd64 1');
+    if (all.some(([name]) => name === args.at(-1))) give('installed', 'installed');
+    fail('dpkg-query: no packages found'); break;
+  }
+  case 'dnf':
+    if (!has('--setopt=*.skip_if_unavailable=False')) fail();
+    if (has('makecache')) { if (mode === 'dnf-error') fail('Failed to download metadata'); process.exit(); }
+    if (has('check-update')) {
+      if (mode === 'check-killed') process.exit(137);
+      console.log(['Upgrades', 'openssl.x86_64    1:3.1-1.fc43    updates', ...(has('--security') ? [] : ['rsync.x86_64     1.1-1.fc43   updates']),
+        ...(mode === 'dnf-malformed' ? ['another-format'] : []), 'Obsoleting Packages', 'new.x86_64  1-1  updates', '    old.x86_64  1-1  @System'].join('\n'));
+      process.exit(100);
+    }
+    if (has('needs-restarting')) process.exit(has('--help') ? 0 : 1);
+    if (has('upgrade') && has('--security')) { write('openssl'); process.exit(); }
+    if (has('repoquery') && has('gcc-c++')) give('gcc-c++');
+    if (has('install') && has('gcc-c++')) { write('gcc-c++'); process.exit(); }
+    fail(); break;
+  case 'rpm':
+    if (has('-q')) { if (is(args.at(-1))) give(args.at(-1)); console.log('package is not installed'); process.exit(1); }
+    give('installed openssl.x86_64 1:' + (is('openssl') ? '3.1-1.fc43' : '3.0-1.fc43'),
+      'installed kernel-core.x86_64 0:6.1-1.fc43', 'installed kernel-core.x86_64 0:6.2-1.fc43',
+      ...(is('openssl') ? ['installed kernel-core.x86_64 0:6.3-1.fc43'] : []),
+      ...(is('gcc-c++') ? ['installed gcc-c++.x86_64 0:16-1.fc43'] : [])); break;
+  case 'apk':
+    if (has('version') && has('--no-network')) give('Installed:         Available:', 'busybox-extras-1.37.0-r0 < 1.37.0-r2', 'test-10-1.2_rc1-r0 < 1.3_rc1-r1');
+    if (has('list')) { if (mode === 'apk-list-killed') process.exit(137); give('busybox-extras 1.37.0-r' + (is('upgraded') ? 2 : 0), ...(is('tree') ? ['tree 2.1-r0'] : [])); }
+    if (has('info')) process.exit(is(args.at(-1)) ? 0 : 1);
+    if (has('update')) process.exit();
+    if (has('upgrade')) { write('upgraded'); process.exit(); }
+    if (has('search')) give('tree');
+    if (has('add') && has('tree')) { write('tree'); process.exit(); }
+    fail(); break;
+  case 'systemctl': {
+    const property = args.find((arg) => arg.startsWith('--property='))?.slice(11);
+    if (mode === 'id-killed' && property === 'Id') { console.log('demo.service'); process.exit(137); }
+    const state = mode === 'runtime' && !is('runtime-disabled') ? 'enabled-runtime' : is('enabled') ? 'enabled' : 'disabled';
+    if (has('show')) give({ Id: mode === 'alias' ? 'real.service' : 'demo.service', LoadState: 'loaded',
+      ActiveState: is('active') ? 'active' : 'inactive', UnitFileState: ['static','indirect','generated'].includes(mode) ? mode : state,
+      ...(mode === 'masked' ? {LoadState:'masked', UnitFileState:'masked'} : {}) }[property]);
+    if (has('list-units')) give(...Array.from({length:6}, (_,i) => 'demo'+i+'.service loaded failed failed Demo unit'));
+    if (has('enable')) write('enabled');
+    if (has('disable')) {
+      if (mode === 'runtime') { if (has('--runtime')) write('runtime-disabled'); }
+      else unlinkSync(file('enabled'));
+    }
+    if (has('start')) { if (mode === 'start-error') fail('Job for demo.service failed'); write('active'); }
+    if (has('stop')) unlinkSync(file('active'));
+    process.exit(); break;
+  }
+  case 'journalctl':
+    if (has('demo1.service')) fail('No journal files were opened due to insufficient permissions.');
+    if (has('demo2.service')) give('X'.repeat(50000));
+    if (has('demo0.service')) give(...Array.from({length:21}, (_,i) => i === 0 ? 'discarded' : 'journal line '+i));
+    if (has('demo4.service')) process.exit(137);
+    give('journal line'); break;
+  default: fail();
+}
+`;
+
+const setup = (pm: "apt" | "apk" | "dnf", mode = "") => {
+  const home = mkdtempSync(join(ROOT, "home-"));
+  const bin = join(home, "bin");
+  mkdirSync(bin);
+  addFor(home, "linux");
+  const fake = (file: string, script: string) =>
+    writeFileSync(join(bin, file), script, { mode: 0o700 });
+  for (const file of [
+    "sh",
+    "awk",
+    "cat",
+    "head",
+    "mktemp",
+    "rm",
+    "sed",
+    "tail",
+    "uniq",
+    "wc",
+  ]) {
+    const path = Bun.which(file);
+    if (path === null) {
+      throw new Error(`Missing ${file}`);
+    }
+    symlinkSync(path, join(bin, file));
+  }
+  const grep = Bun.which("grep");
+  if (grep === null) {
+    throw new Error("Missing grep");
+  }
+  fake(
+    "grep",
+    `#!/bin/sh
+if [ '${mode}' = no-os-release ] && [ "$3" = /etc/os-release ]; then
+  echo 'grep: /etc/os-release: No such file or directory' >&2
+  exit 2
+fi
+exec '${grep}' "$@"
+`,
+  );
+  const programs = {
+    apt: ["apt", "apt-get", "apt-cache", "dpkg-query"],
+    dnf: ["dnf", "rpm"],
+    apk: ["apk"],
+  };
+  for (const file of programs[pm]) {
+    fake(file, manager);
+  }
+  fake("systemctl", manager);
+  fake("journalctl", manager);
+  fake("id", `#!/bin/sh\necho ${mode === "no-root" ? "1000" : "0"}\n`);
+  // With %Y, APT would give the time of the repository.
+  fake(
+    "stat",
+    `#!/bin/sh\ncase "${mode} $2 $3" in\n  no-index*) exit 1;;\n  *"%Z /var/lib/apt"* | *"%Y /etc/apk"*) printf '800\\n700\\n';;\n  *) exit 1;;\nesac\n`,
+  );
+  fake("date", "#!/bin/sh\necho 1000\n");
+  fake("sudo", '#!/bin/sh\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n');
+  fake(
+    "ssh",
+    `#!/bin/sh
+while [ "$1" != -- ]; do shift; done
+shift
+[ "$1" != offline ] || exit 255
+if [ "$1" != capture ]; then exec sh -c "$2"; fi
+status=0
+sh -c "$2" >"$HOME/ssh-out" 2>"$HOME/ssh-err" || status=$?
+cat "$HOME/ssh-out"
+cat "$HOME/ssh-err" >&2
+exit "$status"
+`,
+  );
+  const run = (name: string, input: object = {}) => {
+    const { exitCode, stdout, stderr } = Bun.spawnSync(
+      [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
+      {
+        cwd: home,
+        env: { HOME: home, PATH: bin, SUCO_DATA: "memory", FAKE_MODE: mode },
+      },
+    );
+    const text = String(exitCode === 0 ? stdout : stderr);
+    const output = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))(
+      text,
+    );
+    return {
+      output,
+      text,
+      sshBytes: statSync(join(home, "ssh-out"), { throwIfNoEntry: false })
+        ?.size,
+      sshStderr: existsSync(join(home, "ssh-err"))
+        ? readFileSync(join(home, "ssh-err"), "utf8")
+        : undefined,
+    };
+  };
+  const calls = () =>
+    existsSync(join(home, "calls"))
+      ? readFileSync(join(home, "calls"), "utf8")
+      : "";
+  return { run, calls };
+};
+
+test("lists apt updates without a change, and separates an offline host", () => {
+  const { run, calls } = setup("apt");
+  const { output } = run("read-linux-updates", {
+    sudo: true,
+    hosts: [
+      { name: "lab", address: "lab" },
+      { name: "shed", address: "offline" },
+    ],
+  });
+  expect(output).toMatchObject({
+    hosts: [
+      {
+        name: "lab",
+        manager: "apt",
+        indexAgeSeconds: 300,
+        more: false,
+        updates: [
+          { package: "openssl", version: "3.1", security: true },
+          { package: "rsync", version: "1.1", security: false },
+        ],
+      },
+    ],
+    failed: [{ name: "shed", reason: "not reached", problem: "not reached" }],
+  });
+  expect(calls()).not.toContain("apt-get");
+});
+
+test("gives at most 100 updates, and says if there are more", () => {
+  const { output } = setup("apt", "many").run("read-linux-updates");
+  expect(output).toMatchObject({
+    hosts: [{ more: true, updates: Array(100).fill({ package: "openssl" }) }],
+  });
+});
+
+test("installs only security updates of apt, and says what went wrong halfway", () => {
+  const { run, calls } = setup("apt", "partial");
+  expect(
+    run("install-linux-updates", { mode: "security" }).output,
+  ).toMatchObject({
+    hosts: [
+      {
+        manager: "apt",
+        changed: true,
+        changes: [
+          { package: "openssl:amd64", before: ["3.0"], after: ["3.1"] },
+        ],
+        problem: "E: Sub-process returned an error code",
+      },
+    ],
+    failed: [],
+  });
+  expect(calls()).toMatch(/--only-upgrade install openssl\n/u);
+});
+
+test("does not guess which updates are for security if apt has no such repository", () => {
+  const { run, calls } = setup("apt", "no-security");
+  expect(run("read-linux-updates").output).toMatchObject({
+    hosts: [{ updates: [{ security: null }, { security: null }] }],
+  });
+  expect(
+    run("install-linux-updates", { mode: "security" }).output,
+  ).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("security updates") }],
+  });
+  expect(calls()).not.toContain("install");
+});
+
+test("uses what DNF says about security and a reboot", () => {
+  const { run } = setup("dnf");
+  expect(run("read-linux-updates").output).toMatchObject({
+    hosts: [
+      {
+        manager: "dnf",
+        rebootNeeded: true,
+        indexAgeSeconds: null,
+        updates: [
+          {
+            package: "openssl.x86_64",
+            version: "1:3.1-1.fc43",
+            security: true,
+          },
+          { package: "rsync.x86_64", version: "1.1-1.fc43", security: false },
+        ],
+      },
+    ],
+  });
+  expect(
+    run("install-linux-updates", { mode: "security" }).output,
+  ).toMatchObject({
+    hosts: [
+      {
+        changed: true,
+        rebootNeeded: true,
+        changes: [
+          {
+            package: "kernel-core.x86_64",
+            before: ["0:6.1-1.fc43", "0:6.2-1.fc43"],
+            after: ["0:6.1-1.fc43", "0:6.2-1.fc43", "0:6.3-1.fc43"],
+          },
+          {
+            package: "openssl.x86_64",
+            before: ["1:3.0-1.fc43"],
+            after: ["1:3.1-1.fc43"],
+          },
+        ],
+      },
+    ],
+  });
+});
+
+test("gives no list of updates if DNF fails or changes its format", () => {
+  for (const [mode, reason] of [
+    ["dnf-error", "Failed to download metadata"],
+    ["dnf-malformed", "cannot read its answer"],
+    ["check-killed", "137"],
+  ] as const) {
+    expect(setup("dnf", mode).run("read-linux-updates").output).toMatchObject({
+      hosts: [],
+      failed: [{ reason: expect.stringContaining(reason) }],
+    });
+  }
+});
+
+test("does not say that Alpine has no security updates, because it does not know", () => {
+  const { run, calls } = setup("apk");
+  expect(run("read-linux-updates").output).toMatchObject({
+    hosts: [
+      {
+        manager: "apk",
+        updates: [
+          { package: "busybox-extras", version: "1.37.0-r2", security: null },
+          { package: "test-10", version: "1.3_rc1-r1", security: null },
+        ],
+      },
+    ],
+  });
+  expect(
+    run("install-linux-updates", { mode: "security" }).output,
+  ).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("Alpine") }],
+  });
+  expect(calls()).not.toMatch(/apk (?:update|upgrade)/u);
+  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+    hosts: [{ changed: true, changes: [{ package: "busybox-extras" }] }],
+  });
+});
+
+test("does not take a missing list of packages for no updates", () => {
+  for (const pm of ["apt", "apk"] as const) {
+    const { run, calls } = setup(pm, "no-index");
+    expect(run("read-linux-updates").output).toMatchObject({
+      hosts: [],
+      failed: [{ reason: expect.stringContaining(`Run ${pm} update first`) }],
+    });
+    expect(calls()).not.toContain("update");
+  }
+});
+
+test("installs nothing if one name is wrong, and nothing that is there", () => {
+  const { run, calls } = setup("apt");
+  const ensure = (...packages: ReadonlyArray<string>) =>
+    run("ensure-linux-packages", { packages }).output;
+  expect(ensure("tree", "tre")).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("the name tre") }],
+  });
+  expect(calls()).not.toContain("install tree");
+  expect(ensure("zlib1g", "tree", "g++")).toMatchObject({
+    hosts: [
+      {
+        changed: true,
+        changes: [
+          { package: "g++:amd64", before: [], after: ["14.2"] },
+          { package: "tree:amd64", before: [], after: ["2.1"] },
+        ],
+      },
+    ],
+  });
+  expect(calls()).toMatch(/install tree=2\.1 g\+\+=14\.2\n/u);
+  const before = calls().match(/^apt-get /gmu)?.length;
+  expect(ensure("zlib1g", "tree", "g++")).toMatchObject({
+    hosts: [{ changed: false, changes: [] }],
+  });
+  expect(calls().match(/^apt-get /gmu)).toHaveLength(before ?? 0);
+});
+
+test("installs packages of DNF and APK, and not two times", () => {
+  for (const [pm, name] of [
+    ["dnf", "gcc-c++"],
+    ["apk", "tree"],
+  ] as const) {
+    const { run, calls } = setup(pm);
+    for (const changed of [true, false]) {
+      expect(
+        run("ensure-linux-packages", { packages: [name] }).output,
+      ).toMatchObject({ hosts: [{ changed }], failed: [] });
+    }
+    expect(calls().match(/ (?:install|add) /gu)).toHaveLength(1);
+  }
+});
+
+test("gives the words of apt if another program has its lock", () => {
+  const { output } = setup("apt", "apt-lock").run("install-linux-updates", {
+    mode: "all",
+  });
+  expect(output).toMatchObject({
+    hosts: [
+      {
+        changed: false,
+        problem: expect.stringContaining("Could not get lock"),
+      },
+    ],
+  });
+});
+
+test("installs all updates without the removal of a package", () => {
+  const { run, calls } = setup("apt");
+  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+    hosts: [{ changed: true }],
+    failed: [],
+  });
+  expect(calls()).not.toContain("dist-upgrade");
+});
+
+test("changes no package without root", () => {
+  const { run, calls } = setup("apt", "no-root");
+  for (const [name, input] of [
+    ["install-linux-updates", { mode: "all" }],
+    ["ensure-linux-packages", { packages: ["tree"] }],
+  ] as const) {
+    expect(run(name, input).output).toMatchObject({
+      hosts: [],
+      failed: [{ reason: expect.stringContaining("Only root") }],
+    });
+  }
+  expect(calls()).not.toContain("apt-get");
+});
+
+test("sets if a service runs and starts at boot, and not two times", () => {
+  const { run, calls } = setup("apt");
+  const ensure = (enabled: boolean, running: boolean) =>
+    run("ensure-linux-service", { service: "demo.service", enabled, running })
+      .output;
+  const on = { activeState: "active", unitFileState: "enabled" };
+  const off = { activeState: "inactive", unitFileState: "disabled" };
+  for (const changed of [true, false]) {
+    expect(ensure(true, true)).toMatchObject({
+      hosts: [{ matched: true, changed, ...on }],
+    });
+  }
+  expect(calls().match(/ enable -- /gu)).toHaveLength(1);
+  expect(calls().match(/ start -- /gu)).toHaveLength(1);
+  expect(ensure(false, false)).toMatchObject({
+    hosts: [{ matched: true, changed: true, ...off }],
+  });
+});
+
+test("refuses another name of a service, and says why a start failed", () => {
+  const given = { service: "demo.service", enabled: true, running: true };
+  const alias = setup("apt", "alias");
+  expect(alias.run("ensure-linux-service", given).output).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("exactly the name") }],
+  });
+  expect(alias.calls()).not.toContain(" enable ");
+  const killed = setup("apt", "id-killed");
+  expect(killed.run("ensure-linux-service", given).output).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("137") }],
+  });
+  expect(killed.calls()).not.toContain(" enable ");
+  expect(
+    setup("apt", "start-error").run("ensure-linux-service", given).output,
+  ).toMatchObject({
+    hosts: [],
+    failed: [{ reason: "Job for demo.service failed" }],
+  });
+});
+
+test("gives the end of the logs of at most 5 failed services", () => {
+  const { output, text, sshBytes } = setup("apt").run(
+    "read-linux-failed-services",
+    { hosts: [{ name: "lab", address: "capture" }] },
+  );
+  expect(sshBytes).toBeLessThan(6000);
+  expect(output).toMatchObject({
+    hosts: [
+      {
+        more: true,
+        services: [
+          {
+            service: "demo0.service",
+            truncated: true,
+            log: expect.stringContaining("journal line 20"),
+          },
+          {
+            service: "demo1.service",
+            truncated: false,
+            log: expect.stringContaining("insufficient permissions"),
+          },
+          {
+            service: "demo2.service",
+            truncated: true,
+            log: "X".repeat(3999),
+          },
+          { service: "demo3.service", log: "journal line" },
+          { service: "demo4.service", log: expect.stringContaining("137") },
+        ],
+      },
+    ],
+    failed: [],
+  });
+  expect(text).not.toContain("discarded");
+});
+
+test("reports a package manager that exits without printing a reason", () => {
+  expect(
+    setup("apt", "apt-killed").run("install-linux-updates", { mode: "all" })
+      .output,
+  ).toMatchObject({
+    hosts: [{ changed: false, problem: expect.stringContaining("137") }],
+    failed: [],
+  });
+});
+
+test("does not change packages if APK cannot read the installed package list", () => {
+  const { run, calls } = setup("apk", "apk-list-killed");
+  expect(run("install-linux-updates", { mode: "all" }).output).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("137") }],
+  });
+  expect(calls()).not.toContain("apk upgrade");
+});
+
+test("does not treat a failed APT policy query as no security repository", () => {
+  expect(
+    setup("apt", "policy-killed").run("read-linux-updates").output,
+  ).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("137") }],
+  });
+});
+
+test("ignores a missing os-release file without printing to SSH stderr", () => {
+  const { output, sshStderr } = setup("apt", "no-os-release").run(
+    "read-linux-updates",
+    { hosts: [{ name: "lab", address: "capture" }] },
+  );
+  expect(output).toMatchObject({ hosts: [{ rebootNeeded: null }], failed: [] });
+  expect(sshStderr).toBe("");
+});
+
+test("disables a runtime enablement and leaves the next call unchanged", () => {
+  const { run, calls } = setup("apt", "runtime");
+  expect(
+    run("ensure-linux-service", {
+      service: "demo.service",
+      enabled: true,
+      running: false,
+    }).output,
+  ).toMatchObject({
+    hosts: [
+      { matched: true, changed: false, unitFileState: "enabled-runtime" },
+    ],
+    failed: [],
+  });
+  for (const changed of [true, false]) {
+    expect(
+      run("ensure-linux-service", {
+        service: "demo.service",
+        enabled: false,
+        running: false,
+      }).output,
+    ).toMatchObject({
+      hosts: [{ matched: true, changed, unitFileState: "disabled" }],
+      failed: [],
+    });
+  }
+  expect(calls().match(/ disable --runtime -- /gu)).toHaveLength(1);
+});
+
+test("reports other unit file states without disabling units that are not enabled", () => {
+  const input = { service: "demo.service", enabled: false, running: false };
+  for (const state of ["static", "indirect", "generated"]) {
+    const { run, calls } = setup("apt", state);
+    expect(run("ensure-linux-service", input).output).toMatchObject({
+      hosts: [{ matched: true, changed: false, unitFileState: state }],
+      failed: [],
+    });
+    expect(calls()).not.toContain(" disable ");
+  }
+  const masked = setup("apt", "masked");
+  expect(masked.run("ensure-linux-service", input).output).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("No unit is loaded") }],
+  });
+  expect(masked.calls()).not.toContain(" disable ");
+});
+
+test("does not install any package if APT has a name but no candidate", () => {
+  const { run, calls } = setup("apt");
+  expect(
+    run("ensure-linux-packages", { packages: ["tree", "old"] }).output,
+  ).toMatchObject({
+    hosts: [],
+    failed: [{ reason: expect.stringContaining("old") }],
+  });
+  expect(calls()).not.toMatch(/apt-get .* install /u);
+});

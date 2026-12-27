@@ -45,6 +45,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
 - [launchd](launchd.md): Start programs at set times on a Mac, and see if they work.
 - [Linear](linear.md): Find and create issues.
+- [Linux](linux.md): Patch Linux hosts and manage packages and services.
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
