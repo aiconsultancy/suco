@@ -18,6 +18,12 @@ export const ATLASSIAN = {
   secrets: { ATLASSIAN_API_TOKEN: "an API token from id.atlassian.com" },
 } as const;
 
+export const Limit = optionalKey(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })).annotate({
+    description: "Default: 25",
+  }),
+);
+
 /** Nothing has changed. */
 export class JiraConflict extends Schema.TaggedError<JiraConflict>()(
   "JiraConflict",
@@ -145,11 +151,22 @@ const makeConnect = (product: string, user: string) =>
           }),
         );
       // With a wrong or old token, a search answers 200 and finds nothing.
-      yield* get(user, Struct({ accountId: String }));
+      yield* get(user, Struct({ accountId: Schema.NonEmptyString })).pipe(
+        Effect.mapError((why) =>
+          RequestFailed.make({
+            ...hide(why),
+            reason: `The sign-in did not work: ${why.reason}`,
+          }),
+        ),
+      );
       return { site, get, post };
     });
   });
 
+export const makeConfluence = makeConnect(
+  "confluence",
+  "/wiki/rest/api/user/current",
+);
 export const makeJira = Effect.map(
   makeConnect("jira", "/rest/api/2/myself"),
   (connect) =>
