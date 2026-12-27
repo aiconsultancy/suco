@@ -171,6 +171,8 @@ export const mcpTools = Layer.unwrap(
         }),
       );
 
+    // The start is over, and this process lives long. See `plugins/build.ts`.
+    Bun.unsafe.setJITPolicy(1);
     return McpServer.toolSource({
       owns: (name) => name === "code" || byTool.has(name),
       list: Effect.succeed([...tools, yield* codeTool]),

@@ -96,6 +96,8 @@ const execute = Effect.fnUntraced(function* (
       message: `The program ran for ${OWN_SECONDS} seconds without calling an ability or sleeping.`,
     });
   });
+  // The start is over, and a program can have much work. See `plugins/build.ts`.
+  Bun.unsafe.setJITPolicy(1);
   const result = yield* Runtime.make({
     limits: LIMITS,
     globals: () => ({ tools, search, sleep }),
