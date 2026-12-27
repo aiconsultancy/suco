@@ -107,9 +107,10 @@ that part, or convert the workflow to TypeScript.
 
 ### Checked before it runs
 
-The file has only the description, the input, the steps and the output. Suco works out the rest
-of the contract: the Schema of the output, the errors, `uses`, the secrets, and the strongest
-effect of all its abilities. It refuses, with the place in the file:
+The file has only the description, the input, the steps, the output, and how many results to
+[keep](../state.md#kept-results). Suco works out the rest of the contract: the Schema of the output,
+the errors, `uses`, the secrets, and the strongest effect of all its abilities. It refuses, with the
+place in the file:
 
 - a reference to nothing, or to a later step
 - an input that is missing, unknown or of the wrong type, and one that can be missing because its

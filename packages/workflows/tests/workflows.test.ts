@@ -23,6 +23,7 @@ import {
 } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
+import { memoryStatesLayer } from "suco/state";
 import { abilitiesIn, readWorkflow, workflowAbility } from "../src/index.ts";
 
 class Unavailable extends Schema.TaggedError<Unavailable>()("Unavailable", {
@@ -1141,6 +1142,33 @@ test.each<readonly [string, ReadonlyArray<string>]>([
   }).pipe(Effect.runPromise),
 );
 
+test.each([
+  ["keepResults: 2", ["b", "c"]],
+  ["", []],
+])("with %p, a workflow keeps the results of %p", (line, expected) =>
+  Effect.gen(function* () {
+    const flow = yield* made(
+      `${line}\n${flowOf("[{ id: a, run: ping, with: { host: { $from: input.host } } }]", "{ up: { $from: a.up } }")}`,
+    );
+    const { invoke, results } = yield* Catalogue.use(({ get }) =>
+      get("flow"),
+    ).pipe(
+      Effect.provide(
+        Catalogue.layer([...ABILITIES, flow]).pipe(
+          Layer.provide([RunLog.layerNoop, memoryStatesLayer]),
+        ),
+      ),
+    );
+    for (const host of ["a", "b", "broken", "c"]) {
+      yield* invoke({ host, hosts: [] }).pipe(Effect.ignore);
+    }
+    // The one that fails has no result.
+    expect(yield* results.stored).toMatchObject(
+      expected.map((host) => ({ input: { host }, output: { up: true } })),
+    );
+  }).pipe(Effect.runPromise),
+);
+
 test("Suco says what is wrong with a file that has no steps yet", () =>
   Effect.gen(function* () {
     for (const [text, expected] of [
@@ -1150,6 +1178,13 @@ test("Suco says what is wrong with a file that has no steps yet", () =>
         "description: a\ninput: { a: { type: strin } }\noutput: {}",
         /^input\.a\.type: Expected "array" \| .*\nsteps: this is missing$/u,
       ],
+      ...["0", "1.5", "all"].map(
+        (many) =>
+          [
+            `keepResults: ${many}\n${flowOf("[{ id: a, run: ping }]")}`,
+            /^keepResults: Expected [^\n]*$/u,
+          ] as const,
+      ),
     ] as const) {
       const { problems } = yield* Effect.flip(readWorkflow(text, "yaml"));
       expect(problems.join("\n")).toMatch(expected);

@@ -44,6 +44,7 @@ suco run find-down-hosts --input '{"hosts":["127.0.0.1"]}'
 | `input`       | The type of each input, as in JSON Schema. An input is optional only if it has a `default` |
 | `steps`       | What to do, in this order. Each step has an `id`, which names its result                   |
 | `output`      | The fields that the workflow returns. A field whose value is missing is left out           |
+| `keepResults` | How many of its last results Suco [keeps](state.md#kept-results). Without this line: none  |
 
 There are three kinds of step:
 

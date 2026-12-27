@@ -65,6 +65,8 @@ export class WatchHosts extends Ability("watch-hosts", {
 }) {}
 ```
 
+In a [workflow](workflows.md#the-parts-of-the-file), it is a line at the top of the file: `keepResults: 20`.
+
 `read-results` returns the time, the input and the output of the last calls that did not fail:
 
 ```sh

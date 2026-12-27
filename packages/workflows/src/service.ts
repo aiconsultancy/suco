@@ -93,6 +93,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
     output,
     errors: [...errors, StepRefused],
     uses: used,
+    keepResults: file.keepResults ?? 0,
   });
   return Declared.implement(
     Effect.gen(function* () {
