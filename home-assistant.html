@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home Assistant · Suco</title>
+    <meta name="description" content="See and control the devices of a home." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html" aria-current="page">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="home-assistant">Home Assistant</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add home-assistant
+</code></pre></div>
+<p>Four abilities work with the devices of a home that uses <a href="https://www.home-assistant.io">Home Assistant</a>:</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>find-home-assistant-entities</code></td><td>Lists lights, sensors and other devices with their state</td></tr>
+<tr><td><code>check-home-assistant</code></td><td>Says what is wrong: integrations, unavailable entities, repairs, updates</td></tr>
+<tr><td><code>read-home-assistant-history</code></td><td>Says when one entity changed, and to what</td></tr>
+<tr><td><code>run-home-assistant-action</code></td><td>Switches a light, starts an automation, opens a door, and so on</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>The address of your Home Assistant.</strong> Set <code>HOME_ASSISTANT_URL</code>, such as
+<code>http://homeassistant.local:8123</code>. Only you can set it, and not an agent, because the token goes there. It can have a
+path, such as <code>https://example.com/ha</code>.</li>
+<li><strong>The <a href="secrets.html">secret</a> <code>HOME_ASSISTANT_TOKEN</code>.</strong> It is a long-lived access token. You make it in Home
+Assistant, in your profile under <strong>Security</strong>.</li>
+</ul>
+<p>Both can be in the file <a href="secrets.html#set-a-secret"><code>secrets.env</code></a>.</p>
+<p><strong>Outside of your own network, use <code>https</code>.</strong> The token gives full control of your home, and with <code>http</code>, others on
+the way can read it. This is also so if you take your computer to another network: a computer there can say
+that it is <code>homeassistant.local</code>.</p>
+<p><strong>The token can do all that its user can do.</strong> So make a user for your agent in Home Assistant that is not an
+administrator, and make the token there. All four abilities work with it. Only some actions need an
+administrator, such as <code>automation.reload</code>.</p>
+<h2 id="see-what-is-there">See what is there<a class="anchor" href="#see-what-is-there" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run find-home-assistant-entities --input <span class="text">'{&quot;domain&quot;:&quot;light&quot;,&quot;state&quot;:&quot;on&quot;}'</span>
+</code></pre></div>
+<p>Give <code>domain</code>, <code>area</code>, <code>state</code> or <code>words</code>, or more than one of them. <code>&quot;attributes&quot;: true</code> also gives all else
+that is known, such as the brightness of a light or the temperature that a thermostat is set to.</p>
+<p>The state of an open door is <code>on</code> if it is a <code>binary_sensor</code>, and <code>open</code> if it is a <code>cover</code>.</p>
+<p><strong>Where people are is private.</strong> The entities of <code>person</code>, <code>device_tracker</code> and <code>zone</code> are not in the answer, unless
+the input has one of these names as <code>domain</code>. The answer never has their place on a map. But your agent can still see
+if somebody is at home:</p>
+<ul>
+<li>A group of people is a <code>group</code>, and its state says if one of them is at home.</li>
+<li><code>read-home-assistant-history</code> also reads a <code>person</code>, a <code>device_tracker</code> or the address of a phone, if the input has its ID.</li>
+<li>The app of a phone has a sensor for its address. It is not in the answer, but it is if you gave it an ID without
+<code>geocoded_location</code>. If your agent must not see it, turn that sensor off in the app.</li>
+</ul>
+<h2 id="see-what-is-wrong">See what is wrong<a class="anchor" href="#see-what-is-wrong" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run check-home-assistant
+</code></pre></div>
+<p>If an integration does not work, its entities are often in <code>unavailable</code> too. An entity can also be there because its
+device sleeps or has no power, such as a lamp with its switch off.</p>
+<p>Each list has at most the first 100. <code>found</code> says how many there are, and <code>more</code> is <code>true</code> if the list was cut. If a
+version of Home Assistant does not tell its integrations or its repairs, the list is <code>null</code>.</p>
+<h2 id="see-what-happened">See what happened<a class="anchor" href="#see-what-happened" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-home-assistant-history --input \
+  <span class="text">'{&quot;entity&quot;:&quot;binary_sensor.front_door&quot;,&quot;from&quot;:&quot;2026-12-25T22:00:00+01:00&quot;,&quot;to&quot;:&quot;2026-12-26T07:00:00+01:00&quot;}'</span>
+</code></pre></div>
+<p>Home Assistant keeps this for 10 days, unless you changed that. If the states are numbers, you also get the
+lowest and the highest of the whole time.</p>
+<h2 id="do-something">Do something<a class="anchor" href="#do-something" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run run-home-assistant-action --input \
+  <span class="text">'{&quot;action&quot;:&quot;light.turn_on&quot;,&quot;entities&quot;:[&quot;light.kitchen&quot;],&quot;data&quot;:{&quot;brightness_pct&quot;:40}}'</span>
+</code></pre></div>
+<p><strong>An action can open a door or a lock, or turn off an alarm.</strong> So the effect of this ability is <code>destroys</code>, and
+your agent can ask you first.</p>
+<ul>
+<li><strong>A script, a scene or an automation can change other things</strong> than the <code>entities</code> that you give, and the answer
+does not have them. The same is so for an action that takes no entities, such as <code>conversation.process</code>.</li>
+<li>For all other actions, <code>entities</code> has the ID of each entity. If one is not there, or if the action is not for its
+kind, nothing happens. For a group, the error names what is in it, so that you can give these. Each other way to
+choose entities in <code>data</code> is refused, such as areas, devices, <code>domains</code> and <code>entity_globs</code>.</li>
+<li>To start an automation, use <code>automation.trigger</code>. To load your changed files again, use <code>automation.reload</code>
+without <code>entities</code>.</li>
+<li>The error <code>HomeAssistantFailed</code> says that nothing has changed. After <code>ActionUncertain</code>, the action can have
+happened, or some steps of a script, so look at the entities before you try again.</li>
+<li><code>after</code> is the state at most three seconds later. A garage door can need more time, so look again.</li>
+<li>Suco keeps the input in its <a href="history.html">run history</a>. Do not put the code of an alarm or a lock in
+<code>data</code>: set a default code in Home Assistant.</li>
+<li>An action that gives something has it in <code>response</code>, such as <code>weather.get_forecasts</code>, <code>calendar.get_events</code> and
+<code>todo.get_items</code>.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="hetzner.html"><span>Previous</span>Hetzner Cloud</a><a rel="next" href="kubernetes.html"><span>Next</span>Kubernetes</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/home-assistant.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#see-what-is-there">See what is there</a></li><li><a href="#see-what-is-wrong">See what is wrong</a></li><li><a href="#see-what-happened">See what happened</a></li><li><a href="#do-something">Do something</a></li></ul></nav>
+    </div>
+  </body>
+</html>
