@@ -2,6 +2,7 @@ import { Option, Predicate, Schema } from "effect";
 import * as suco from "suco";
 import { type AbilityContract, toolNameOf } from "suco";
 import * as commands from "suco/commands";
+import * as http from "suco/http";
 import { modulesOfProviders, providers } from "./providers.ts";
 
 export interface AbilityGraph {
@@ -183,6 +184,7 @@ const importOf = ({ key, errors }: AbilityContract) => {
     ...modulesOfProviders,
     suco,
     "suco/commands": commands,
+    "suco/http": http,
   })
     .map(([path, exports]): [string, ReadonlyArray<string>] => [
       path,

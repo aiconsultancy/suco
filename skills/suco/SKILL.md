@@ -128,7 +128,10 @@ export const FindUntaggedImplementation = FindUntagged.implement(
 - The effect is `reads`, `writes` or `destroys`. A path is from the folder of the project.
 - `fs.readDirectory(path, { recursive: true })` also gives what is in the folders below.
 - They can import only `effect`, `effect/encoding`, `effect/http`, `effect/process`, `suco`,
-  `suco/commands`, `suco/<provider>` and files of `.agents/abilities`.
+  `suco/commands`, `suco/http`, `suco/<provider>` and files of `.agents/abilities`.
+- To ask a web service, use `makeRead` or, for a change, `makeWrite` of `suco/http`, as
+  [this page](https://aiconsultancy.github.io/suco/write.html#ask-a-web-service) shows. The address of
+  the server comes from a setting of the user (`Config`), and never from the input.
 - To use another ability, such as `ping-host`: `suco show ping-host` gives the `import` to
   copy, its input and its output. For one of this project, read `../<name>/contract.ts`. In
   the contract, add `uses: [PingHost]`, and put its errors in `errors`. In `run.ts`, get it
