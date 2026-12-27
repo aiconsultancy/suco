@@ -19,7 +19,7 @@ export class ReadKubernetesLogs extends Ability("read-kubernetes-logs", {
     ),
   },
   output: {
-    logs: Schema.String,
+    log: Schema.String,
     truncated: Schema.Boolean.annotate({
       description: "True if there are more lines before these",
     }),

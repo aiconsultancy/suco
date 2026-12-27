@@ -163,7 +163,7 @@ test("logs keep newest whole lines, including UTF-8 after an oversized earlier l
       previous: true,
       lines: 2,
     }),
-  ).toMatchObject({ logs: last, truncated: true });
+  ).toMatchObject({ log: last, truncated: true });
   expect(calls()).toContain("--tail=2");
   expect(calls()).toContain("--previous=true --container=app");
   expect(calls()).not.toContain("--limit-bytes");
@@ -172,12 +172,12 @@ test("logs keep newest whole lines, including UTF-8 after an oversized earlier l
 test("a line starting exactly at the byte limit is kept", () => {
   const last = "x".repeat(16383) + "\n";
   put("logs", "old\n" + last);
-  expect(output(LOGS, WEB)).toMatchObject({ logs: last, truncated: true });
+  expect(output(LOGS, WEB)).toMatchObject({ log: last, truncated: true });
 });
 
 test("logs drop an oversized final line instead of returning a fragment", () => {
   put("logs", "ø".repeat(17000));
-  expect(output(LOGS, WEB)).toEqual({ logs: "", truncated: true });
+  expect(output(LOGS, WEB)).toEqual({ log: "", truncated: true });
 });
 
 test("logs return the error from a container that has not started", () => {
@@ -199,10 +199,10 @@ test("logs bound the kubectl error text", () => {
 });
 
 test("logs use the successful exit code even when output says no resources found", () => {
-  const logs = "[pod/web-1/app] No resources found\n";
-  put("logs", logs);
+  const log = "[pod/web-1/app] No resources found\n";
+  put("logs", log);
   put("log-warning", "No resources found in shop namespace.\n");
-  expect(output(LOGS, WEB)).toMatchObject({ logs });
+  expect(output(LOGS, WEB)).toMatchObject({ log });
 });
 
 test("logs advise choosing a valid container when its name is wrong", () => {
