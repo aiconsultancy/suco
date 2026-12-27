@@ -1,0 +1,38 @@
+description: >-
+  Check these websites, and make sure that each one with a problem has an open issue in this GitHub
+  repository. It writes on GitHub, but it makes no second issue for the same website. To see first
+  what it would report, call `check-sites`.
+input:
+  repository: { type: string }
+  # An address goes into the title of an issue, so it cannot have a password, or a key after a `?`.
+  sites:
+    type: array
+    items: { type: string, pattern: '^https?://[^/@?#\s]+(/[^?#\s]*)?$' }
+steps:
+  - id: checked
+    run: check-sites
+    with: { sites: { $from: input.sites } }
+  - id: issues
+    each: { $from: checked.sites }
+    as: site
+    steps:
+      - id: issue
+        match: { $from: site }
+        cases:
+          - matches: { problem: { $exists: true } }
+            steps:
+              - id: ensured
+                run: ensure-github-issue
+                with:
+                  repository: { $from: input.repository }
+                  # The same title each day, so that the next run finds this issue.
+                  title: { $text: [{ $from: site.url }, " has a problem"] }
+                  body: { $from: site.problem }
+            output:
+              site: { $from: site.url }
+              issue: { $from: ensured.url }
+              isNew: { $from: ensured.changed }
+        else: skip
+    output: { $from: issue }
+output:
+  issues: { $from: issues }
