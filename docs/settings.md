@@ -14,6 +14,7 @@
 | `OTEL_EXPORTER_OTLP_TIMEOUT`  | How long a command waits for the collector, in milliseconds. The default is 500                                                                                        |
 | `LOG_LEVEL`                   | The lowest level that Suco logs: `All`, `Trace`, `Debug`, `Info`, `Warn`, `Error`, `Fatal` or `None`. The default is `Warn`. With any other value, Suco does not start |
 | `CI`                          | On a build server without an agent, `suco trust` does [not ask](trust.md#when-suco-asks-you)                                                                           |
+| `HOME_ASSISTANT_URL`          | The address of your [Home Assistant](home-assistant.md)                                                                                                                |
 | `LINEAR_API_URL`              | Another address for the [Linear](linear.md) abilities                                                                                                                  |
 
 Each [secret](secrets.md) is a variable too, such as `LINEAR_API_KEY` and `GITHUB_TOKEN`.
