@@ -48,6 +48,8 @@ const safeWith = (asked: Ref.Ref<ReadonlyArray<string>>) =>
             return yield* Effect.die(new Error(SECRET));
           case "locked":
             return yield* SecretNotRead.make({ reason: "the safe is locked" });
+          case "password":
+            return yield* SecretNotRead.make({ reason: '"db" is not there' });
           default:
             return { secret: SECRET };
         }
@@ -194,14 +196,16 @@ test("a secret that was not read is asked for again", () =>
 test.each([
   [
     "safe://crashes",
-    "KEY cannot be read from safe://crashes: read-safe is not a correct secret reader",
+    "KEY at safe://crashes cannot be read: read-safe is not a correct secret reader",
   ],
+  ["safe://locked", "KEY at safe://locked cannot be read: the safe is locked"],
+  // With the reason right after this address, the first word would look like the password.
   [
-    "safe://locked",
-    "KEY cannot be read from safe://locked: the safe is locked",
+    "safe://password",
+    'KEY at safe://password cannot be read: "db" is not there',
   ],
-  ["safe://empty", "KEY cannot be read from safe://empty: it is empty"],
-  ["safe://slow", "KEY cannot be read from safe://slow: no answer in 1 minute"],
+  ["safe://empty", "KEY at safe://empty cannot be read: it is empty"],
+  ["safe://slow", "KEY at safe://slow cannot be read: no answer in 1 minute"],
 ])("%s fails only the ability that uses it", (address, reason) =>
   Effect.gen(function* () {
     const asked = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -357,7 +361,7 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
     ).toMatchObject({
       error: {
         reason:
-          "KEY cannot be read from wrong://key: read-wrong is not a correct secret reader",
+          "KEY at wrong://key cannot be read: read-wrong is not a correct secret reader",
       },
     });
   }).pipe(Effect.runPromise));

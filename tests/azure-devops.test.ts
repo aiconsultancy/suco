@@ -830,6 +830,16 @@ test("a wrong or old token is an error of the sign-in, and never an empty list",
   expect(await why(of)).toMatchObject(
     failure("TF400813: Basic <redacted>, <redacted> is not", { status: 401 }),
   );
+  // A short one is in many words, so `run` cannot look for it.
+  const { output } = await runAbility(
+    FAILURE,
+    { project: PROJECT, of },
+    {
+      folder: home,
+      env: { AZURE_DEVOPS_URL: BASE, AZURE_DEVOPS_TOKEN: "a" },
+    },
+  );
+  expect(output).toMatchObject(failure("is not authorized", { status: 401 }));
   // Only the log has a sign-in, because the token ended a moment before.
   world.instead = { "/logs/7": () => signIn(203) };
   expect(await why({ run: 12 }, { logs: true })).toMatchObject({

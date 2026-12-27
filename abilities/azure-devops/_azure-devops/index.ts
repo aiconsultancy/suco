@@ -1,6 +1,5 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
 import { Config, Effect, Option, Redacted, Ref, Schema, Struct } from "effect";
-import { Base64 } from "effect/encoding";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { ifSet, SecretMissing } from "suco";
 import { makeRun } from "suco/commands";
@@ -81,13 +80,9 @@ export const makeAzureDevops = Effect.gen(function* () {
       !base.startsWith(CLOUD) || Option.isSome(yield* ifSet(secret));
     const token = yield* isPersonal ? secret : signInWithAz;
     const plain = Redacted.value(token);
-    /** Suco itself hides only a whole secret that a contract declares. */
-    const hidden = [
-      Base64.encode(`:${plain}`).replace(/=+$/u, ""),
-      plain,
-    ].filter((one) => one.length >= 8);
+    /** Suco does not know the token of `az`, and a cut of a log could leave a part of each. */
     const hide = (text: string) =>
-      hidden.reduce((all, one) => all.replaceAll(one, "<redacted>"), text);
+      plain.length < 8 ? text : text.replaceAll(plain, "<redacted>");
 
     // A list can have less than `$top` though there is more, so only this header tells it.
     const next = yield* Ref.make("");

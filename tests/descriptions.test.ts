@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Glob } from "bun";
 import { Schema } from "effect";
 import type { AbilityContract } from "suco";
+import { hideSecrets } from "suco/hide";
 import { contractOf } from "../packages/cli/src/describe.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -46,5 +47,10 @@ test.each(FILES)("an agent sees each description in %s", async (file) => {
     const shown = descriptionsIn([input, output]);
     const written = descriptionsIn([contract.input.ast, contract.output.ast]);
     expect([...written].filter((text) => !shown.has(text))).toEqual([]);
+    // The error says this if one is not set, and an error hides what looks like a secret.
+    for (const [name, text] of Object.entries(contract.secrets)) {
+      const reason = `${name} is not set. It is ${text}`;
+      expect(hideSecrets(reason)).toBe(reason);
+    }
   }
 });

@@ -7,8 +7,8 @@ const put = (by: string, what: RegExp) => (text: string) =>
 
 // A text can be long, and a stranger can write it. So no pattern reads the same part of it again and again.
 
-/** The colours of a terminal, and the links in one, can be in the middle of a secret. */
-const colours = put(
+/** Take the colours of a terminal, and the links in one, out of a text. They can be in the middle of a secret. */
+export const withoutColours = put(
   "",
   new RegExp(
     raw`\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001B\r\n]*(?:\u0007|\u001B\\)|[ -/]*[0-~])`,
@@ -165,7 +165,7 @@ const longKeys = (text: string) =>
  * It finds only what looks like this, or what has a name that says so. A secret can still be in the text.
  */
 export const hideSecrets: (text: string) => string = flow(
-  flow(colours, pemKeys),
+  flow(withoutColours, pemKeys),
   // First, because a password can have a part that looks like a token.
   passwordsInAddresses,
   webTokens,
