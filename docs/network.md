@@ -9,11 +9,12 @@ suco add network
 These abilities only read, and need no other program and no secret. To ping a host, use `ping-host` and
 `check-hosts`, which are built in.
 
-| Ability           | What it does                                                       |
-| ----------------- | ------------------------------------------------------------------ |
-| `lookup-dns`      | Says which DNS records a domain has                                |
-| `check-tcp-ports` | Says which of up to 20 TCP ports of a host are open                |
-| `check-website`   | Says if a website answers, how fast, and when its certificate ends |
+| Ability            | What it does                                                       |
+| ------------------ | ------------------------------------------------------------------ |
+| `lookup-dns`       | Says which DNS records a domain has                                |
+| `check-tcp-ports`  | Says which of up to 20 TCP ports of a host are open                |
+| `check-website`    | Says if a website answers, how fast, and when its certificate ends |
+| `wait-for-website` | Waits for a website to be ready after a deployment or restart      |
 
 ## Look up DNS records
 
@@ -81,3 +82,16 @@ suco run check-website --input '{"url":"https://example.com"}'
   and `certificate` is there. A port that starts without TLS (STARTTLS) does not work.
 - It can also ask sites in your own network. It refuses an address with a user or a password. Do not give it an
   address with a key in it, because the address is in the answer.
+
+## Wait for a website
+
+```sh
+suco run wait-for-website --input '{"url":"https://example.com"}'
+```
+
+It checks at once and waits 10 seconds between checks. It stops on the first answer with `ok: true`
+or returns `StepRefused` after 5 minutes. `durationMs` is the time of the last check, not the whole wait.
+
+For a server at home with a certificate you made, copy the [workflow file](../abilities/network/wait-for-website/workflow.yaml)
+under a new name. In `until.matches`, use `{ status: 200 }` instead of `{ ok: true }`. For a one-off check,
+call `check-website` in [a program](code.md) and use `await sleep(10)` between checks.

@@ -188,3 +188,15 @@ test("a partial checkout has the workflows", () => {
     new Set(["abilities/flow", "abilities/other"]),
   );
 });
+
+test("a partial checkout of a first-party set keeps its workflow and the ability it calls", () => {
+  const root = "abilities/network";
+  const tree = new Set([
+    `${root}/check-website/contract.ts`,
+    `${root}/check-website/run.ts`,
+    `${root}/wait-for-website/workflow.yaml`,
+  ]);
+  expect(collectionPaths(tree, [root]).folders).toEqual(
+    new Set([`${root}/check-website`, `${root}/wait-for-website`]),
+  );
+});

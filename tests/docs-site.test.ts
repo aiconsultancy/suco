@@ -86,6 +86,22 @@ test(
         expect(builtIn).not.toContain('id="publish-github-pages"');
         expect(toAdd).toContain("suco add github-pages");
         expect(toAdd).toContain("SiteNotLive");
+        const network = others.find((section) =>
+          section.includes('id="add-network"'),
+        );
+        const waiting = network
+          ?.split('id="wait-for-website"')[1]
+          ?.split("</details>")[0];
+        for (const field of [
+          "url",
+          "status",
+          "redirects",
+          "durationMs",
+          "certificate",
+          "StepRefused",
+        ]) {
+          expect(waiting).toContain(`<code>${field}</code>`);
+        }
         expect(builtIn).toContain(
           "<b>Remembers:</b> something for each project, its last 20 results",
         );
