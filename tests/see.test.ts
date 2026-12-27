@@ -1,5 +1,8 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
 import { expect, test } from "bun:test";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { ConfigProvider, Effect, FileSystem, Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
@@ -165,9 +168,12 @@ const PAGES: Readonly<Record<string, readonly [string, string]>> = {
 };
 
 test.skipIf(!hasBrowser)(
-  "capture-page waits for a text, and replaces no file",
-  () =>
-    Effect.runPromise(
+  "capture-page waits for a text, replaces no file, and leaves no profile behind",
+  async () => {
+    const before = process.env["TMPDIR"];
+    const place = mkdtempSync(join(tmpdir(), "suco-see-"));
+    process.env["TMPDIR"] = place;
+    await Effect.runPromise(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const folder = yield* fs.makeTempDirectoryScoped();
@@ -195,6 +201,10 @@ test.skipIf(!hasBrowser)(
           path: `${folder}/page.png`,
           title: "Shop",
         });
+        // Its profile is in a folder that goes away at the end.
+        expect(yield* fs.readDirectory(tmpdir())).toContainEqual(
+          expect.stringContaining("suco-browser-"),
+        );
         const png = yield* read("page.png");
         expect(png.subarray(1, 4).toString()).toBe("PNG");
         expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
@@ -233,6 +243,15 @@ test.skipIf(!hasBrowser)(
           ),
         ),
       ),
-    ),
+    );
+    if (before === undefined) {
+      delete process.env["TMPDIR"];
+    } else {
+      process.env["TMPDIR"] = before;
+    }
+    const left = readdirSync(place).filter((name) => /suco|bun/u.test(name));
+    rmSync(place, { recursive: true, force: true });
+    expect(left).toEqual([]);
+  },
   60_000,
 );
