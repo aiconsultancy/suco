@@ -255,23 +255,26 @@ The timer has <code>OnCalendar=daily</code>, and the service has these two lines
 <div class="code"><pre><code><span class="word">WorkingDirectory</span>=%h/shop
 <span class="word">ExecStart</span>=%h/.bun/bin/suco run report-broken-sites --input '{<span class="word">&quot;repository&quot;</span>:<span class="text">&quot;acme/shop&quot;</span>,<span class="word">&quot;sites&quot;</span>:[<span class="text">&quot;https://shop.example/&quot;</span>]}'
 </code></pre></div>
-<p><code>WorkingDirectory</code> is the folder of the project. The <a href="history.html">history</a> keeps which abilities each
-run called, so it knows on which days there was a broken website:</p>
+<p><code>WorkingDirectory</code> is the folder of the project. <code>check-sites</code> has the line <code>keepResults: 30</code>, so Suco keeps its
+last 30 results, also if <code>report-broken-sites</code> calls it. So you see later which websites had a problem, and when:</p>
 <div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
-  const { runs } = await tools[&quot;inspect-runs&quot;]({ ability: &quot;report-broken-sites&quot;, limit: 30 });
-  return runs.map(({ steps }) =&gt; ({
-    day: steps[0].startedAt.slice(0, 10),
-    broken: steps.filter((step) =&gt; step.ability === &quot;ensure-github-issue&quot;).length,
+  const { results } = await tools[&quot;read-results&quot;]({ ability: &quot;check-sites&quot;, limit: 30 });
+  return results.map(({ at, output }) =&gt; ({
+    day: at.slice(0, 10),
+    broken: output.sites.filter((site) =&gt; site.problem).map((site) =&gt; site.url),
   }));
 '</span>
 </code></pre></div>
 <div class="code"><pre><code>{
   <span class="word">&quot;value&quot;</span>: [
-    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-28&quot;</span>, <span class="word">&quot;broken&quot;</span>: 1 },
-    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-27&quot;</span>, <span class="word">&quot;broken&quot;</span>: 1 }
+    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-26&quot;</span>, <span class="word">&quot;broken&quot;</span>: [] },
+    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-27&quot;</span>, <span class="word">&quot;broken&quot;</span>: [<span class="text">&quot;https://shop.invalid/&quot;</span>] },
+    { <span class="word">&quot;day&quot;</span>: <span class="text">&quot;2026-12-28&quot;</span>, <span class="word">&quot;broken&quot;</span>: [<span class="text">&quot;https://shop.invalid/&quot;</span>] }
   ]
 }
 </code></pre></div>
+<p><a href="state.html#kept-results">Kept results</a> are plain text on your disk, with the addresses. So do not check an
+address that has a password or a key in it. <code>suco state check-sites --clear</code> removes them.</p>
 <h2 id="what-an-ability-did">What an ability did<a class="anchor" href="#what-an-ability-did" aria-label="Link to this part">#</a></h2>
 <p>The history shows what <code>check-deploy</code> did:</p>
 <div class="code"><pre><code><span class="word">suco</span> code <span class="text">'
