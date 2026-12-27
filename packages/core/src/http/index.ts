@@ -31,7 +31,9 @@ export class RequestUncertain extends Schema.TaggedError<RequestUncertain>()(
 /** For the answer with its body, and for the waiting between tries. */
 const TIMEOUT = "30 seconds";
 /** In characters. A part of a longer answer could end inside a secret, and Suco hides only a whole one. */
-const LONGEST = 2000;
+const LONGEST = 10_000;
+/** The same for HTML, because a page for people says little to an agent. */
+const LONGEST_PAGE = 2000;
 /** What `fetch` says if it did not connect, so it sent nothing. */
 const isNotSent = Schema.is(
   Schema.Struct({
@@ -118,7 +120,9 @@ const makeSend = <E>(
         `HTTP ${String(status)}`,
         status < 400 && "it redirects, and Suco does not follow",
         wait !== undefined && `wait ${wait} before you try again`,
-        text.length <= LONGEST && text.trim(),
+        text.length <=
+          (text.trimStart().startsWith("<") ? LONGEST_PAGE : LONGEST) &&
+          text.trim(),
       ]
         .filter(Boolean)
         .join(": ");
