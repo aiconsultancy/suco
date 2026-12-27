@@ -364,4 +364,11 @@ test("an ability cannot use a reader, and one that is not correct gives no secre
           "KEY at wrong://key cannot be read: read-wrong is not a correct secret reader",
       },
     });
+    // One that is only for other abilities reads no secret.
+    const unused = yield* Ref.make<ReadonlyArray<string>>([]);
+    const hidden = safeWith(unused).withName("read-safe (of this project)");
+    yield* invoke("tell", { text: "it is" }).pipe(
+      Effect.provide(catalogueOf("safe://key", [TellImplementation], [hidden])),
+    );
+    expect(yield* Ref.get(unused)).toEqual([]);
   }).pipe(Effect.runPromise));

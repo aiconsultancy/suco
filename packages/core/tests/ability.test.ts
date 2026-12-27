@@ -302,6 +302,62 @@ test("catalogue isolates undeclared abilities and rejects bad names, deps, and s
     }),
   ));
 
+test("one that is only for others is not in the catalogue, whatever its name is", () => {
+  class Other extends Ability("other", {
+    description: "Return another answer.",
+    effect: "reads",
+    input: {},
+    output: { answer: Schema.Int },
+  }) {}
+  class AskOther extends Ability("ask-other", {
+    description: "Ask for the other answer.",
+    effect: "reads",
+    input: {},
+    output: { answer: Schema.Int },
+    uses: [Other],
+  }) {}
+  const OtherImplementation = Other.implement(
+    Effect.succeed(() => Effect.succeed({ answer: 1 })),
+  );
+  const AskOtherImplementation = AskOther.implement(
+    Effect.map(Other, (other) => () => other({})),
+  );
+  const answersWith = (name: string) =>
+    Effect.gen(function* () {
+      const { abilities, get, search } = yield* Catalogue;
+      if (name !== "answer") {
+        expect(search("another answer")).toEqual([]);
+        expect(yield* Effect.flip(get("other"))).toMatchObject({
+          available: ["answer", "ask-other"],
+        });
+        // A person can still look at it, and clear what it keeps.
+        expect((yield* get(name)).contract.name).toBe(name);
+      }
+      return yield* Effect.forEach(abilities, ({ contract, invoke }) =>
+        Effect.map(invoke({}), (output) => [contract.name, output]),
+      );
+    }).pipe(
+      Effect.provide(
+        Catalogue.layer<RunLog>(
+          [],
+          [
+            AskOtherImplementation,
+            AnswerImplementation,
+            OtherImplementation.withName(name),
+          ],
+        ).pipe(Layer.provide(RunLog.layerNoop)),
+      ),
+    );
+  return Effect.gen(function* () {
+    expect(yield* answersWith("other (hidden)")).toEqual([
+      ["answer", { answer: 42 }],
+      ["ask-other", { answer: 1 }],
+    ]);
+    // With the name of another one, it does not start, and the other one stays.
+    expect(yield* answersWith("answer")).toEqual([["answer", { answer: 42 }]]);
+  }).pipe(Effect.runPromise);
+});
+
 test("providers share clients internally, preserve them on rename, and isolate configs", () =>
   Effect.runPromise(
     Effect.gen(function* () {

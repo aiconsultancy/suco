@@ -48,7 +48,8 @@ agent decides if it asks you. There is one limit: a [program](code.md) cannot ca
 | `~/.agents/abilities`            | You, in all folders | No. [You wrote or added them](add.md)     |
 | `.agents/abilities` of a project | All who work on it  | Yes. [You trust each one first](trust.md) |
 
-An ability from one place cannot replace an ability from a place above it.
+An ability from one place cannot replace an ability from a place above it. If both have the same name, only the
+other abilities [of the same project](trust.md#names) use the one below.
 
 ## Skills and abilities
 

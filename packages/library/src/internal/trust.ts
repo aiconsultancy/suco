@@ -1,4 +1,4 @@
-import { Cache, Effect, type FileSystem, Path, Schema } from "effect";
+import { Cache, Effect, type FileSystem, Option, Path, Schema } from "effect";
 import { type Check, copyAbilities } from "./add.ts";
 import { OF_SUCO } from "./git.ts";
 import type { Provided } from "./modules.ts";
@@ -70,11 +70,12 @@ export const trustAbilities = Effect.fnUntraced(function* (
 
 /**
  * The copies that are still the same as the files in the project. A warning names all others. If
- * `isTaken` is true for a name, another ability has it, and trust does not help.
+ * one of `others` has the name of a copy, the copy is only for those of the project that use it. So
+ * it gets a name that the catalogue does not offer. `others` has the folder of each, if it has one.
  */
 export const trustedFolders = Effect.fnUntraced(function* (
   { source, directory }: ProjectAbilities,
-  isTaken: (name: string) => boolean,
+  others: ReadonlyMap<string, string | undefined>,
 ) {
   const paths = yield* Path.Path;
   const { names, helpers } = yield* offerOf(source);
@@ -83,12 +84,13 @@ export const trustedFolders = Effect.fnUntraced(function* (
     capacity: 2 * (names.length + helpers.length),
     lookup: (folder: string) => digestOf(folder),
   });
-  const isCurrent = Effect.fnUntraced(function* (name: string) {
+  /** The other folders that a current copy uses. */
+  const usedBy = Effect.fnUntraced(function* (name: string) {
     // Without a trusted copy, do not read project code.
     const copy = paths.join(directory, name);
     const { digest, imports } = yield* readOrigin(copy);
     if (imports === undefined) {
-      return false;
+      return Option.none();
     }
     for (const [folder, expected] of [
       [name, digest],
@@ -100,27 +102,40 @@ export const trustedFolders = Effect.fnUntraced(function* (
         expected !== (yield* Cache.get(digests, installed)) ||
         expected !== (yield* Cache.get(digests, project))
       ) {
-        return false;
+        return Option.none();
       }
     }
-    return true;
+    return Option.some(Object.keys(imports));
   });
 
-  const taken: Array<string> = [];
-  const untrusted: Array<string> = [];
-  const trusted: Array<AbilityFolder> = [];
-  for (const name of names) {
-    if (isTaken(name)) {
-      taken.push(name);
-    } else if (yield* isCurrent(name).pipe(Effect.orElseSucceed(() => false))) {
-      trusted.push({ name, folder: paths.join(directory, name) });
-    } else {
-      untrusted.push(name);
+  /** Each copy that is current, and what it uses. */
+  const current = new Map<string, ReadonlyArray<string>>();
+  for (const name of [...names, ...helpers]) {
+    const uses = yield* usedBy(name).pipe(
+      Effect.orElseSucceed(() => Option.none()),
+    );
+    if (Option.isSome(uses)) {
+      current.set(name, uses.value);
     }
   }
-  if (taken.length > 0) {
+  const taken = names.filter((name) => others.has(name));
+  const free = names.filter((name) => !others.has(name));
+  // If one that it uses is left out, it must not get another ability with that name.
+  const offered = free.filter((name) =>
+    current.get(name)?.every((folder) => current.has(folder)),
+  );
+  const untrusted = free.filter((name) => !offered.includes(name));
+  // With the same files in both places, as after two times `suco add`, it does not matter which one runs.
+  const different = yield* Effect.filter(taken, (name) =>
+    Effect.zipWith(
+      Cache.get(digests, others.get(name) ?? ""),
+      Cache.get(digests, paths.join(source, name)),
+      (other, own) => other !== own,
+    ).pipe(Effect.orElseSucceed(() => true)),
+  );
+  if (different.length > 0) {
     yield* Effect.logWarning(
-      `Suco leaves out abilities of this project, because other abilities have their names: ${taken.join(", ")}`,
+      `Suco does not offer abilities of this project, because other abilities have their names: ${different.join(", ")}. Others of this project can still use them`,
     );
   }
   if (untrusted.length > 0) {
@@ -133,5 +148,11 @@ export const trustedFolders = Effect.fnUntraced(function* (
       `Read what you need, and what it imports, in ${quoted}, then run: suco trust ${name}`,
     );
   }
-  return trusted;
+  const used = new Set(offered.flatMap((name) => current.get(name) ?? []));
+  return [...offered, ...taken.filter((name) => used.has(name))].map(
+    (name): AbilityFolder => ({
+      name: others.has(name) ? `${name} (of this project)` : name,
+      folder: paths.join(directory, name),
+    }),
+  );
 });
