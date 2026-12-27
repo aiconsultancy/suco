@@ -72,11 +72,21 @@ export interface Block {
   readonly output?: Schema.Json;
 }
 
+const Until = Schema.Struct({
+  matches: Schema.Json,
+  seconds: Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 3600 })),
+  every: optional(
+    Schema.Finite.check(Schema.isBetween({ minimum: 1, maximum: 600 })),
+  ),
+});
+export type Until = typeof Until.Type;
+
 /** Call an ability. */
 export interface Run {
   readonly id: string;
   readonly run: string;
   readonly with?: Readonly<Record<string, Schema.Json>>;
+  readonly until?: Until;
   /** What to do instead, for an error of the ability. */
   readonly catch?: Readonly<Record<string, Block>>;
 }
@@ -111,6 +121,7 @@ const Step = Schema.Union([
     id: Id,
     run: AbilityReference,
     with: optional(Schema.Record(Schema.String, Schema.Json)),
+    until: optional(Until),
     catch: optional(Schema.Record(Schema.String, Block)),
   }),
   Schema.Struct({

@@ -118,7 +118,7 @@ export const checkWorkflow = (
   };
 
   const typeOfRun = (
-    { run, with: given = {}, catch: caught = {} }: Run,
+    { run, with: given = {}, catch: caught = {}, until }: Run,
     scope: Scope,
     place: string,
   ) => {
@@ -142,11 +142,34 @@ export const checkWorkflow = (
         here,
         error ? undefined : `${run} has no such error, only ${known}`,
       );
+      report(
+        here,
+        until && (block.steps !== undefined || block.output === undefined)
+          ? "with until, a catch can only have an output"
+          : undefined,
+      );
       const type = typed(error ? jsonOf(error) : Schema.Json.ast);
       const inside = new Map(scope).set("error", type);
       return typeOfBlock(block, inside, `${here}.`);
     });
-    return oneOf([contract.output.pipe(jsonOf, typed), ...instead]);
+    const output = oneOf([contract.output.pipe(jsonOf, typed), ...instead]);
+    if (until !== undefined) {
+      const here = `${place}.until`;
+      report(
+        here,
+        contract.effect === "reads"
+          ? undefined
+          : `until can only repeat an ability that reads, but ${run} has the effect ${contract.effect}`,
+      );
+      const condition = `${here}.matches`;
+      report(
+        condition,
+        problemOf(output, until.matches, (value) =>
+          typeOf(value, scope, condition),
+        ),
+      );
+    }
+    return output;
   };
 
   const typeOfEach = (
