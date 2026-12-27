@@ -49,6 +49,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `proxmox`         | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `restic`          | [Check backups, find a file in snapshots and restore it](restic.md)          |
 | `sentry`          | [Find errors, inspect events and update issues](sentry.md)                   |
+| `slack`           | [Read channels and threads, and find messages](slack.md)                     |
 | `spreadsheets`    | [See what is in Excel and CSV files, and ask them with SQL](spreadsheets.md) |
 | `ssh`             | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `supabase`        | [Check projects, advisors and logs](supabase.md)                             |
