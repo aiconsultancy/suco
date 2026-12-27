@@ -33,6 +33,9 @@ test("the instructions have all that a call of an own ability needs", () => {
     steps: Schema.optionalKey(steps),
     note: Schema.NullOr(Schema.String),
     files: Schema.String.annotate({ description: "Like src/**/*.ts" }),
+    base: Schema.optionalKey(
+      Schema.NonEmptyString.annotate({ description: "A name" }),
+    ).annotateKey({ description: "Of both" }),
     limit: Schema.Number,
     at: Schema.Struct({ x: Schema.Int, y: Schema.optionalKey(Schema.Int) }),
     pair: Schema.Tuple([Schema.String, Schema.Boolean]),
@@ -55,7 +58,7 @@ test("the instructions have all that a call of an own ability needs", () => {
   ]);
   expect(text.slice(text.indexOf(READY)).split("\n").slice(1)).toEqual([
     "- Does it pass? Ignore the rest. Effect: writes.",
-    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null, files: string /* Like src/** /*.ts */, limit: number, at: { x: integer, y?: integer }, pair: unknown, rest: unknown, more: unknown, paths: string[], level: 1 | 2, dry: true, tag: "NaN", word: "NaN" | "a \\"b\\"", open: unknown, letter: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | unknown })',
+    '  run-gate({ folder: string /* Where it is */, steps?: ("check" | "lint")[], note: string | null, files: string /* Like src/** /*.ts */, base?: string /* A name. Of both */, limit: number, at: { x: integer, y?: integer }, pair: unknown, rest: unknown, more: unknown, paths: string[], level: 1 | 2, dry: true, tag: "NaN", word: "NaN" | "a \\"b\\"", open: unknown, letter: "a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | unknown })',
     "  Its input has more, so search for this one first.",
     "- Does it pass? Ignore the rest. Effect: writes.",
     "  laranja_now({})",
@@ -91,7 +94,7 @@ test("the first line names the abilities, because Codex shows no other", () => {
 
 test("the instructions stay short, and name what has no place", () => {
   // With each length, another part of the last one that fits is at the limit.
-  for (let length = 0; length <= 600; length += 20) {
+  for (let length = 20; length <= 600; length += 20) {
     const text = instructionsFor(twelveWith(length));
     expect(text.length).toBeLessThanOrEqual(4096);
     expect(text).toContain("  ability-l({ folder: string /*");

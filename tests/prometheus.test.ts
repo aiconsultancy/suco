@@ -423,3 +423,18 @@ test("an error has the words of Prometheus, and the token goes only to its addre
   }
   expect(world.asked).toEqual([]);
 }, 60_000);
+
+test("an agent sees what each time means", () => {
+  const { stdout } = Bun.spawnSync(
+    [process.execPath, MAIN, "show", "query-prometheus"],
+    { cwd: home, env: { HOME: home, SUCO_DATA: "memory" } },
+  );
+  expect(JSON.parse(String(stdout))).toMatchObject({
+    input: {
+      properties: {
+        from: { description: expect.stringContaining("not only one moment") },
+        to: { description: "Default: now" },
+      },
+    },
+  });
+});

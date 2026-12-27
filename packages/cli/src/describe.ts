@@ -135,6 +135,13 @@ const typeOf = (schema: unknown): string => {
 const quoted = (text: string) =>
   text.replaceAll(/\s+/gu, " ").replaceAll("*/", "* /").trim();
 
+/** Effect puts some descriptions into `allOf`, such as each one of `annotateKey`. */
+const aboutOf = ({ description, allOf }: Readonly<Record<string, unknown>>) =>
+  [{ description }, ...(Array.isArray(allOf) ? allOf : [])]
+    .map((part: unknown) => (isObject(part) ? part["description"] : ""))
+    .filter((text) => typeof text === "string" && text !== "")
+    .join(". ");
+
 const fieldsOf = ({
   properties,
   required,
@@ -142,8 +149,8 @@ const fieldsOf = ({
   const fields = Object.entries(isObject(properties) ? properties : {}).map(
     ([field, schema]) => {
       const isNeeded = Array.isArray(required) && required.includes(field);
-      const about = isObject(schema) ? schema["description"] : undefined;
-      const note = typeof about === "string" ? ` /* ${quoted(about)} */` : "";
+      const about = isObject(schema) ? aboutOf(schema) : "";
+      const note = about === "" ? "" : ` /* ${quoted(about)} */`;
       return `${field}${isNeeded ? "" : "?"}: ${typeOf(schema)}${note}`;
     },
   );

@@ -38,12 +38,13 @@ const SELECT =
 const Value = Schema.Union([String, Finite, Boolean, Null]);
 export const question = {
   ...where,
-  sql: String.check(
-    Schema.makeFilter((sql) => SELECT.test(sql) || "This takes only a SELECT"),
-  ).annotate({
+  // After the check, the JSON Schema would not have the description.
+  sql: String.annotate({
     description:
       "One SELECT, also with WITH. For a value, write $1, $2 on PostgreSQL or ? on the others, and give it in `parameters`",
-  }),
+  }).check(
+    Schema.makeFilter((sql) => SELECT.test(sql) || "This takes only a SELECT"),
+  ),
   parameters: optionalKey(Schema.Array(Value)),
 };
 export interface Question {

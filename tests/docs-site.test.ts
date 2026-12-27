@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { Effect, Schema } from "effect";
-import { inWords, Shape } from "../.agents/abilities/_docs/shape.ts";
+import { aboutOf, inWords, Shape } from "../.agents/abilities/_docs/shape.ts";
 import { highlight } from "../.agents/abilities/build-docs/code.ts";
 import {
   addressOf,
@@ -295,3 +295,19 @@ test.each([
     Effect.runPromise,
   ),
 );
+
+const name = Schema.NonEmptyString.annotate({ description: "A name" });
+test.each([
+  [Schema.String, ""],
+  [name, "A name"],
+  [Schema.String.annotateKey({ description: "Of both" }), "Of both"],
+  [name.annotateKey({ description: "Of both" }), "A name. Of both"],
+])("the website has each description of a field", (field, about) => {
+  const { schema } = Schema.toJsonSchemaDocument(Schema.Struct({ field }));
+  return Schema.decodeEffect(Shape)(schema).pipe(
+    Effect.map(({ properties }) =>
+      expect(properties?.["field"] && aboutOf(properties["field"])).toBe(about),
+    ),
+    Effect.runPromise,
+  );
+});
