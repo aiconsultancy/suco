@@ -1,4 +1,12 @@
-import { Effect, FileSystem, Path, Schedule, Schema } from "effect";
+import {
+  Duration,
+  Effect,
+  FileSystem,
+  Path,
+  RcRef,
+  Schedule,
+  Schema,
+} from "effect";
 import { FileExists } from "suco/files";
 import { CapturePage, PageNotCaptured } from "./contract.ts";
 
@@ -11,6 +19,29 @@ export const CapturePageImplementation = CapturePage.implement(
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const paths = yield* Path.Path;
+    // Bun has one browser for all pages, and leaves its profile behind. So this makes the folder for it
+    // with the first page, and removes it when Suco stops.
+    const profile = yield* RcRef.make({
+      idleTimeToLive: Duration.infinity,
+      acquire: Effect.acquireRelease(
+        fs.makeTempDirectory({ prefix: "suco-browser-" }),
+        (directory) =>
+          Effect.sync(() => {
+            Bun.WebView.closeAll();
+          }).pipe(
+            // The browser still writes while it ends, and then the folder is there again.
+            Effect.andThen(
+              fs.remove(directory, { recursive: true, force: true }).pipe(
+                Effect.ignore,
+                Effect.repeat({
+                  times: 5,
+                  schedule: Schedule.spaced("100 millis"),
+                }),
+              ),
+            ),
+          ),
+      ),
+    });
 
     return Effect.fn(
       function* ({ url, path, waitFor = "", width = 1280, height = 800 }) {
@@ -19,10 +50,18 @@ export const CapturePageImplementation = CapturePage.implement(
         // oxlint-disable-next-line typescript/no-restricted-types -- Bun.WebView gives promises
         const ask = <A>(work: () => PromiseLike<A>) =>
           Effect.tryPromise({ try: work, catch: (e) => failed(String(e)) });
-        // Bun keeps the browser for the next page, and stops it when Suco stops.
+        const directory = yield* RcRef.get(profile).pipe(
+          Effect.mapError(({ message }) => failed(message)),
+        );
         const view = yield* Effect.acquireRelease(
           Effect.try({
-            try: () => new Bun.WebView({ width, height, backend: BROWSER }),
+            try: () =>
+              new Bun.WebView({
+                width,
+                height,
+                backend: BROWSER,
+                dataStore: { directory },
+              }),
             catch: (e) => failed(String(e)),
           }),
           (page) =>

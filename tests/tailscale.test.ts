@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -15,6 +22,9 @@ import { CheckTailscaleConnection } from "../abilities/tailscale/check-tailscale
 import { ReadTailscaleDevices } from "../abilities/tailscale/read-tailscale-devices/contract.ts";
 import { ReadTailscaleSettings } from "../abilities/tailscale/read-tailscale-settings/contract.ts";
 import { addFor } from "./fixtures/add.ts";
+
+// Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
+setDefaultTimeout(60_000);
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),

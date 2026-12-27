@@ -74,9 +74,11 @@ const addressOf = (secret: string, database: string | undefined) => {
     : address.split(/\s+/u);
   const entries = parts.map((part) => /^([\w-]+)=(\S+)$/u.exec(part));
   const all = entries.every((entry) => entry !== null) ? entries : [];
-  if (parts.length > 1 && all.length === 0) {
+  // With a comma between two, the first server would get the password of the second.
+  const isJoined = parts.some((part) => part.split("://").length > 2);
+  if (isJoined || (parts.length > 1 && all.length === 0)) {
     return failed(
-      "Give each database a name in SUCO_DATABASE. Use name=address.",
+      "Give each database a name in SUCO_DATABASE. Use name=address, with a space between two.",
     );
   }
   if (all.length === 0 && database === undefined) {

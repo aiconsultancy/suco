@@ -19,9 +19,11 @@ export interface Ended {
 
 /**
  * Make a function that runs a program to its end, whatever its exit code is. It fails only if the
- * program did not start. There is no shell, so each argument stays as it is. Other users of the
- * computer can see the arguments, but not the `stdin`. The program has the variables of Suco, and
- * `env` can change them, or take one out with `undefined`. An interrupt, as of `Effect.timeout`, stops the program.
+ * program did not start, or if a signal stopped it, as after a crash. There is no shell, so each
+ * argument stays as it is. Other users of the computer can see the arguments, but not the `stdin`.
+ * The program has the variables of Suco, and `env` can change them, or take one out with `undefined`.
+ * An interrupt, as of `Effect.timeout`, asks the program to stop and waits until it has, because a
+ * hard stop could leave half of its work.
  */
 export const makeExecute = Effect.map(
   ChildProcessSpawner.ChildProcessSpawner,
@@ -50,14 +52,20 @@ export const makeExecute = Effect.map(
             ...(env === undefined ? {} : { env, extendEnv: true }),
           }),
         );
-        return yield* Effect.all(
+        const { status, stdout, stderr } = yield* Effect.all(
           {
             stdout: handle.stdout.pipe(Stream.decodeText, Stream.mkString),
             stderr: handle.stderr.pipe(Stream.decodeText, Stream.mkString),
-            exitCode: handle.exitCode,
+            status: handle.exitStatus,
           },
           { concurrency: "unbounded" },
         );
+        return status._tag === "Exited"
+          ? { exitCode: status.code, stdout, stderr }
+          : yield* failedAs(
+              command,
+              args,
+            )(`Stopped by ${status.signal}\n${stderr}`.trim());
       }).pipe(
         Effect.catchTag("PlatformError", ({ message }) =>
           failedAs(command, args)(message),

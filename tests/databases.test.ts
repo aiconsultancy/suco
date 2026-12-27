@@ -656,6 +656,10 @@ test("a mixed list of database addresses is rejected before connecting", async (
     for (const [setting, input] of [
       [`${unnamed} ${named}`, {}],
       [`${named} ${unnamed}`, { database: "logs" }],
+      // Without a space between them, the second is no part of the first.
+      [`${unnamed},${named}`, {}],
+      [`shop=${unnamed},${named}`, { database: "shop" }],
+      [`shop=${unnamed};${named}`, {}],
     ] as const) {
       const answer = await ask(
         "SELECT 1",
