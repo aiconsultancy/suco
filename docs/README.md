@@ -68,6 +68,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [PDF](pdf.md): Read the text, make images of the pages, and join, select or turn pages.
 - [Prometheus](prometheus.md): Ask for values, and see what is down and which alerts fire.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
+- [Restic](restic.md): Check backups, find a file in snapshots and restore it.
 - [Sentry](sentry.md): Find errors, read where in the code they are, and resolve or assign them.
 - [Spreadsheets](spreadsheets.md): See what is in Excel files, and ask them with SQL.
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
