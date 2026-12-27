@@ -42,6 +42,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [SSH](ssh.md): Run a script on one or more servers.
 - [System](system.md): See how full and how busy computers are, and what runs on them.
+- [Tailscale](tailscale.md): List devices, check a connection and read settings.
 
 ## Reference
 
