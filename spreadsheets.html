@@ -157,9 +157,20 @@ one, and an agent must tell you about them.</p>
 <tr><td><code>05.10.2026</code></td><td>A date in October, because with dots the day is first. With <code>dates</code> <code>mdy</code>, it is in May</td></tr>
 <tr><td><code>05/10/2026</code></td><td><strong>Not sure.</strong> Set <code>dates</code> to <code>dmy</code> or <code>mdy</code></td></tr>
 <tr><td><code>01067</code>, <code>80331</code></td><td>Text, because of the zero in front. So is a number with 16 digits or more</td></tr>
-<tr><td><code>€ 5.00</code>, <code>25%</code>, <code>5/10/26</code></td><td>Text, and <code>notes</code> says it</td></tr>
+<tr><td><code>5,00 €</code>, <code>$5</code>, <code>CHF 12.50</code></td><td>Numbers, if all have the same currency</td></tr>
+<tr><td><code>25%</code></td><td>A number, <code>0.25</code></td></tr>
+<tr><td><code>5/10/26</code>, <code>5-6 €</code></td><td>Text, and <code>notes</code> says it</td></tr>
 </tbody>
 </table></div>
+<p><strong>Never two currencies in one sum without a word.</strong> <code>notes</code> says which currency a column has:</p>
+<ul>
+<li>If all amounts have the same one, they are numbers. A few cells without a currency are numbers too, because somebody has typed them.</li>
+<li>If there are two, or if most cells have none, an amount with a currency stays a text. A sum of the column fails.</li>
+<li><code>₹12,34,567</code> is a number. <code>12,34,567</code> without a currency stays a text, because it can be a list.</li>
+<li><code>PEN 12</code> stays a text, because it can be a product. <code>PEN 12.00</code> is a number.</li>
+<li>If another column says the currency, such as <code>USD</code> or <code>CAD</code>, <code>notes</code> does not name it. Group by that column then.</li>
+<li><code>($5.00)</code> is minus 5, as in English accounting. <code>(5.00)</code> without a currency stays a text.</li>
+</ul>
 <p>If Suco is not sure, the column stays text, and <code>notes</code> says why. The row with the names, and what is above it, does not count. If it is
 not row 1, give <code>header</code>. A query of this table fails until you say it, also if it does not use the column:</p>
 <div class="code"><pre><code><span class="word">suco</span> run query-spreadsheet --input <span class="text">'{&quot;files&quot;:[{&quot;file&quot;:&quot;paid.csv&quot;,&quot;decimal&quot;:&quot;.&quot;,&quot;dates&quot;:&quot;dmy&quot;}],&quot;sql&quot;:&quot;SELECT SUM(Paid) FROM paid&quot;}'</span>
@@ -177,6 +188,7 @@ is only a title above the names, give <code>header</code>.</p>
 <li>A file can have 500 MB, and each part of an <code>.xlsx</code> 1 GB after it is unpacked. Then there is an error, and no part of an answer.</li>
 <li>Suco reads the first 1000 columns of a sheet, up to <code>ALL</code>. If a row has more, <code>notes</code> says it.</li>
 <li>An old <code>.xls</code>, an <code>.ods</code> and a file with a password give an error that says what to do.</li>
+<li><strong>Suco does not see the currency of a cell in an <code>.xlsx</code>.</strong> If a column has € and $, a sum has both, and <code>notes</code> does not say it.</li>
 <li>Suco does not show charts, images, comments, colours, or that a filter hides rows. Those rows are in each sum.</li>
 <li>While it works, a copy of the tables is in a temporary folder that only you can read.</li>
 </ul>
