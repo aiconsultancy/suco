@@ -148,6 +148,8 @@
 <div class="code"><pre><code><span class="word">cases</span>:
   - <span class="word">matches</span>: { state: { $in: [open, new] }, age: { $gt: 30 } }
 </code></pre></div>
+<p>In a case, all that <code>matches</code> asks for is there. So after <code>matches: { certificate: { daysLeft: { $lt: 14 } } }</code>,
+its steps and its <code>output</code> can use <code>certificate.daysLeft</code>, also if a website can have no certificate.</p>
 <h2 id="wait-for-an-answer">Wait for an answer<a class="anchor" href="#wait-for-an-answer" aria-label="Link to this part">#</a></h2>
 <p>Use <code>until</code> to repeat a step until its answer matches a condition. It uses the same <code>matches</code>
 as <code>match</code>. Only an ability with the effect <code>reads</code> can repeat. This step waits for a host to
