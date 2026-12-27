@@ -76,8 +76,10 @@ const envOf = (state: string, more: Readonly<Record<string, string>>) => ({
   HOME: home,
   XDG_STATE_HOME: state,
   SUCO_DATA: "memory",
-  // Git sets this when it runs a hook.
+  // Git sets these when it runs a hook.
   GIT_DIR: join(home, "other/.git"),
+  GIT_COMMON_DIR: join(home, "other/.git"),
+  GIT_OBJECT_DIRECTORY: join(home, "other/.git/objects"),
   ...more,
 });
 const newState = () => mkdtempSync(join(home, "state-"));

@@ -90,6 +90,8 @@ export const withAbilities = <A, E>(
         // Git sets these when it runs a hook, for example before a commit.
         GIT_DIR: `${home}/project/.git`,
         GIT_INDEX_FILE: `${home}/project/.git/index`,
+        GIT_COMMON_DIR: `${home}/project/.git`,
+        GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
       },
       stdout: "pipe",
       stderr: "pipe",

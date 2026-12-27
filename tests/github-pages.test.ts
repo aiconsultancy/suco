@@ -256,6 +256,23 @@ describe("publish-github-pages", () => {
     expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
   }, 60_000);
 
+  test("in a hook of another repository, the site goes to that of this folder", () => {
+    const other = join(folder, "other");
+    git("init", "-q", other);
+    git("-C", other, "remote", "add", "origin", join(folder, "nowhere.git"));
+    const hook = {
+      GIT_DIR: join(other, ".git"),
+      GIT_COMMON_DIR: join(other, ".git"),
+      GIT_WORK_TREE: other,
+      GIT_INDEX_FILE: join(other, ".git/index"),
+      GIT_OBJECT_DIRECTORY: join(other, ".git/objects"),
+    };
+    expect(publish("dist", hook)).toMatchObject({ changed: true });
+    expect(inRemote("log", "-1", "--format=%s", "gh-pages")).toBe(
+      `Publish the site from ${git("rev-parse", "--short", "HEAD")}`,
+    );
+  }, 60_000);
+
   test("nothing is published if it is not a site, or if GitHub has another one", () => {
     const refused = (reason: string) => ({
       error: {
