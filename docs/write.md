@@ -115,12 +115,58 @@ export const CompareHostsImplementation = CompareHosts.implement(
 - **An ability that you added:** import it with its [namespace](add.md#namespaces), as in
   `../laranja/say-hello/contract.ts`.
 
+## Ask a web service
+
+`suco/http` sends a request and reads the answer:
+
+```ts
+import { Effect, Redacted, Schema } from "effect";
+import { HttpClientRequest } from "effect/http";
+import { makeRead } from "suco/http";
+import { ReadServers } from "./contract.ts";
+
+const Reply = Schema.fromJsonString(
+  Schema.Struct({
+    servers: Schema.Array(Schema.Struct({ name: Schema.String })),
+  }),
+);
+
+export const ReadServersImplementation = ReadServers.implement(
+  Effect.map(makeRead, (read) =>
+    Effect.fn(function* (_, { secrets }) {
+      const token = yield* secrets.SERVICE_TOKEN;
+      const { servers } = yield* read(
+        HttpClientRequest.get("https://api.example.com/servers").pipe(
+          HttpClientRequest.bearerToken(Redacted.value(token)),
+        ),
+        Reply,
+      );
+      return { servers };
+    }),
+  ),
+);
+```
+
+- **`makeRead` is for a request that changes nothing**, also if it is a POST. If the service is too busy, it tries
+  again, at most two times. It fails with `RequestFailed`.
+- **`makeWrite` is for a request that can change something.** It never tries again. `RequestFailed` means that the
+  service did not do it. `RequestUncertain` means that nobody knows, for example because the answer did not come. Look
+  at the service before you try again.
+- Put these errors in the `errors` of the contract. Both have the `host`, a `reason`, and the HTTP `status` if there was an
+  answer, such as 401 for a wrong token.
+- Both follow no redirect, so a token goes only to the server that you named. They give up after 30 seconds, and keep the
+  address of the request out of errors and [traces](traces.md), because it can have a token.
+
+**The address of the server must not be an input.** An agent can get an input from a text of a stranger, and your token
+would then go to a server of that stranger. Read the address from a setting, as `Config.String("SERVICE_URL")`.
+
 ## What an ability can import
 
 - `effect`, `effect/encoding`, `effect/http` and `effect/process`
 - `suco`, and the areas of Suco, such as `suco/hosts` and `suco/files`
 - `suco/commands`, which runs programs. `makeRun` returns what the program prints. `makeExecute` can also
   give it a stdin and a folder, and returns its exit code
+- `suco/http`, which [asks a web service](#ask-a-web-service)
 - the modules of Node and Bun, such as `node:fs`
 - files in the same folder, other abilities, and [shared helpers](share.md#share-code-between-abilities)
 

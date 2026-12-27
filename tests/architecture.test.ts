@@ -7,13 +7,14 @@ import { Schema } from "effect";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (file: string) => readFileSync(join(ROOT, file), "utf8");
 
-const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS] = [
+const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS, HTTP] = [
   "packages/core/src/runs",
   "packages/core/src/state",
   "packages/core/src/ability",
   "packages/core/src/catalogue",
   "packages/core/src/sharing",
   "packages/core/src/commands",
+  "packages/core/src/http",
 ] as const;
 const LOCAL = "packages/local/src";
 const LIBRARY = "packages/library/src";
@@ -28,6 +29,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [CATALOGUE]: [ABILITY],
   [SHARING]: [ABILITY],
   [COMMANDS]: [],
+  [HTTP]: [],
   [LOCAL]: [RUNS, STATE],
   [LIBRARY]: [ABILITY, SHARING, WORKFLOWS],
   "packages/alchemy/src": [ABILITY, RUNS, STATE],
@@ -36,6 +38,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
     ABILITY,
     CATALOGUE,
     COMMANDS,
+    HTTP,
     RUNS,
     STATE,
     LOCAL,
@@ -43,7 +46,7 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
     PROVIDERS,
     "package.json",
   ],
-  [PROVIDERS]: [ABILITY, COMMANDS, RUNS, SHARING, PROVIDERS],
+  [PROVIDERS]: [ABILITY, COMMANDS, HTTP, RUNS, SHARING, PROVIDERS],
 };
 
 /** Only this file loads code that the user has, so only it has no fixed path. */

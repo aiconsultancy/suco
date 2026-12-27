@@ -45,6 +45,7 @@ const provided: Provided = {
     "effect/process": Effect.promise(() => import("effect/process")),
     suco: Effect.promise(() => import("suco")),
     "suco/commands": Effect.promise(() => import("suco/commands")),
+    "suco/http": Effect.promise(() => import("suco/http")),
     ...Record.map(modulesOfProviders, (exports) => Effect.succeed(exports)),
   },
 };
