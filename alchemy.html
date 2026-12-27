@@ -153,8 +153,7 @@ ability still works, and there is a warning in the log.</li>
 <ul>
 <li>All programs that use the same database share the state, also in different stages. So give each stage its own
 database.</li>
-<li>Two calls at the same time do not lose a change, but <code>modify</code> can run its function again. So do nothing else in
-that function.</li>
+<li>Two calls at the same time <a href="state.html#give-your-ability-a-state">do not lose a change</a>.</li>
 <li>Without <code>sqlState</code>, an ability that has state fails with <code>StateUnavailable</code>.</li>
 </ul>
 </article>

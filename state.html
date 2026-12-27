@@ -120,8 +120,13 @@ not in a repository. If you move a project, its abilities start without state.</
   ),
 );
 </code></pre></div>
-<p><code>state.modify</code> locks the file, so do the slow work first, and call <code>modify</code> last. If Suco cannot read or
-write the state, the ability fails with <code>StateUnavailable</code>.</p>
+<p><strong><code>state.modify</code> can run your function again, so do nothing else in it.</strong> Nothing locks the state while an ability works. If
+another call changes it in the meantime, Suco calls your function again with the new state. Only this function runs again, not
+the ability. Do the slow work first, and call <code>modify</code> last.</p>
+<p>Make the new state from the one that your function gets, and not from an earlier <code>state.get</code>. Only then no change of another
+call is lost.</p>
+<p>If Suco cannot read or write the state, or if others change it 100 times in between, the ability fails with
+<code>StateUnavailable</code>.</p>
 <p>State is plain text in the file <code>state.sqlite</code>, in the folder that
 <a href="history.html#where-suco-keeps-the-history"><code>SUCO_DATA</code></a> sets. Only your user can read the file. Do not put
 a secret in it.</p>
