@@ -35,6 +35,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `home-assistant` | [See and control the devices of a home](home-assistant.md)                   |
 | `kubernetes`     | [Check workloads, read logs, restart and scale](kubernetes.md)               |
 | `launchd`        | [Start programs at set times on a Mac](launchd.md)                           |
+| `leaked-secrets` | [Find secrets in files and in Git history](leaked-secrets.md)                |
 | `letsencrypt`    | [Get and renew TLS certificates](letsencrypt.md)                             |
 | `linear`         | [Find and create issues](linear.md)                                          |
 | `linux`          | [Patch Linux hosts and manage packages and services](linux.md)               |

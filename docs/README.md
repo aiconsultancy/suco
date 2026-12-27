@@ -56,6 +56,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Home Assistant](home-assistant.md): See and control the devices of a home.
 - [Kubernetes](kubernetes.md): Check workloads, read logs, restart and scale.
 - [launchd](launchd.md): Start programs at set times on a Mac, and see if they work.
+- [Leaked secrets](leaked-secrets.md): Find passwords, tokens and keys before a commit, and in the history of Git.
 - [Let's Encrypt](letsencrypt.md): Get and renew TLS certificates.
 - [Linear](linear.md): Find and create issues.
 - [Linux](linux.md): Patch Linux hosts and manage packages and services.

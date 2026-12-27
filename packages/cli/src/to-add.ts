@@ -22,6 +22,7 @@ export const TO_ADD: ReadonlyArray<string> = [
   "home-assistant",
   "kubernetes",
   "launchd",
+  "leaked-secrets",
   "letsencrypt",
   "linear",
   "linux",
