@@ -37,7 +37,7 @@ export const ReadDatabaseSchemaImplementation = ReadDatabaseSchema.implement(
   withDatabase(
     Effect.fnUntraced(function* ({ table = null }, ask, engine) {
       const sql = TABLES[engine];
-      const { rows } = yield* ask({ sql, parameters: [table], text: true });
+      const { rows } = yield* ask({ sql, parameters: [table] });
       const all = rows
         .slice(0, MOST)
         .map((row) => row.map((value) => value && String(value)));
@@ -53,7 +53,6 @@ export const ReadDatabaseSchemaImplementation = ReadDatabaseSchema.implement(
           }
           const shown = yield* ask({
             sql: `SHOW CREATE TABLE ${quote(one.schema)}.${quote(one.name)}`,
-            text: true,
           });
           return { ...one, definition: String(shown.rows[0]?.[1]) };
         }),

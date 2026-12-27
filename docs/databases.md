@@ -71,7 +71,9 @@ suco run query-database --input '{"sql":"SELECT id, total FROM orders WHERE stat
   somebody else into the text of the query.
 - `rows` has the values in the order of `columns`. **Each value is exact.** A number is a number, but one with too many
   digits for JSON is text. So are decimals such as `"12.50"`, dates, JSON, `NaN`, `Infinity` and `-Infinity`.
-  Binary values use hex, such as `\x00ff`. MySQL and MariaDB can mark text with a binary collation the same way.
+  Binary values of PostgreSQL and SQLite are hex, such as `\x00ff`.
+  On MySQL and MariaDB, `BIT` and bytes that are not valid UTF-8 use hex. If a binary column contains valid UTF-8,
+  its value comes out as text. Use `HEX(column)` in the query to get hex for every value of that column.
 - It gives at most 100 rows, or as many as you say in `limit`, up to 1000. **`more` is true if there are more rows.** If you
   got fewer than `limit`, the others did not fit into 50,000 characters. Then ask for fewer columns.
 - `truncated` lists each column name once if its text or hex value exceeds 2000 characters. Only the start is there.

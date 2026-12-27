@@ -12,7 +12,6 @@ import {
 const Column = Schema.Struct({
   name: Schema.String,
   type: Schema.Int,
-  flags: Schema.optionalKey(Schema.Int),
 });
 const Bytes = Schema.NullOr(Schema.instanceOf(Uint8Array));
 const Raw = Schema.Struct({
@@ -24,19 +23,18 @@ const NUMBERS = {
   postgres: [20, 21, 23, 26, 700, 701],
   mysql: [1, 2, 3, 4, 5, 8, 9, 13],
 };
-// Type 16 is PostgreSQL boolean or MySQL BIT. MySQL's BINARY_FLAG is 128.
-
+// Type 16 is PostgreSQL boolean or MySQL BIT.
 export const serverValue = (
   engine: keyof typeof NUMBERS,
   bytes: Uint8Array | null,
-  { type = 0, flags = 0 }: { type?: number; flags?: number } = {},
+  column?: { readonly type: number },
 ) => {
   if (bytes === null) {
     return null;
   }
   const buffer = Buffer.from(bytes);
-  const binary =
-    engine === "mysql" && (type === 16 || (type >= 249 && (flags & 128) !== 0));
+  const type = column?.type ?? 0;
+  const binary = engine === "mysql" && type === 16;
   const text =
     !binary && isUtf8(bytes)
       ? buffer.toString()
@@ -93,10 +91,7 @@ export const openServer = Effect.fnUntraced(function* (
     yield* run("START TRANSACTION READ ONLY");
   }
 
-  const tableOf = Effect.fnUntraced(function* (
-    rows: { columns?: unknown },
-    text = false,
-  ) {
+  const tableOf = Effect.fnUntraced(function* (rows: { columns?: unknown }) {
     const raw = yield* Schema.decodeUnknownEffect(Raw)({
       columns: rows.columns,
       rows,
@@ -105,7 +100,7 @@ export const openServer = Effect.fnUntraced(function* (
       columns: raw.columns.map(({ name }) => name),
       rows: raw.rows.map((row) =>
         row.map((bytes, index) =>
-          serverValue(engine, bytes, text ? undefined : raw.columns[index]),
+          serverValue(engine, bytes, raw.columns[index]),
         ),
       ),
     };
@@ -129,7 +124,7 @@ export const openServer = Effect.fnUntraced(function* (
     yield* run(`SET ${all}`, [text, ...parameters]);
     yield* run("PREPARE suco FROM @suco");
     const using = names.length > 0 ? `USING ${names.join()}` : "";
-    return yield* tableOf(yield* run(`EXECUTE suco ${using}`), question.text);
+    return yield* tableOf(yield* run(`EXECUTE suco ${using}`));
   });
   return ask;
 });

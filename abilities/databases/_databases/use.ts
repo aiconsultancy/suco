@@ -33,7 +33,7 @@ const Input = Schema.fromJsonString(Schema.Json);
 const Output = Schema.fromJsonString(Table);
 const SQLITE_TOKENS =
   /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|\[[^\]]*\]|--[^\n]*|\/\*[^]*?(?:\*\/|$)|(;)/gu;
-const SQLITE_TAIL = /^(?:\s|--[^\n]*|\/\*(?:[^*]|\*(?!\/))*\*\/)*$/u;
+const COMMENTS = /--[^\n]*|\/\*[^]*?\*\//gu;
 
 const openSqlite =
   (execute: Effect.Success<typeof makeExecute>, file: string): Ask =>
@@ -43,7 +43,7 @@ const openSqlite =
         (token) => token[1],
       );
       const tail = end ? sql.slice(end.index + 1) : "";
-      if (sql.includes("\0") || !SQLITE_TAIL.test(tail)) {
+      if (sql.includes("\0") || tail.replace(COMMENTS, "").trim() !== "") {
         return yield* failed("Use one statement.");
       }
       const one = sql.slice(0, end?.index);
@@ -59,7 +59,7 @@ const openSqlite =
       const error = stderr || `SQLite ended with ${String(exitCode)}`;
       return exitCode === 0
         ? yield* Schema.decodeEffect(Output)(stdout)
-        : yield* failed(error.replaceAll(`sqlite:${file}`, "<redacted>"));
+        : yield* failed(error);
     }).pipe(
       Effect.catchTags({
         CommandFailed: ({ reason }) => failed(reason),
@@ -68,11 +68,19 @@ const openSqlite =
     );
 
 const addressOf = (secret: string, database: string | undefined) => {
-  const parts = secret.trim().split(/\s+/u);
+  const address = secret.trim();
+  const parts = address.startsWith("sqlite:")
+    ? [address]
+    : address.split(/\s+/u);
   const entries = parts.map((part) => /^([\w-]+)=(\S+)$/u.exec(part));
   const all = entries.every((entry) => entry !== null) ? entries : [];
+  if (parts.length > 1 && all.length === 0) {
+    return failed(
+      "Give each database a name in SUCO_DATABASE. Use name=address.",
+    );
+  }
   if (all.length === 0 && database === undefined) {
-    return Effect.succeed(secret.trim());
+    return Effect.succeed(address);
   }
   const [one, other] = all.filter(([, name]) => name === (database ?? name));
   const names = all.map(([, name]) => name).join(", ") || "one without a name";

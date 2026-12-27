@@ -51,7 +51,6 @@ export interface Question {
   readonly parameters?: ReadonlyArray<typeof Value.Type>;
   /** Give the plan of the query, and do not run it. */
   readonly explain?: boolean;
-  readonly text?: boolean;
 }
 
 export const Engine = Schema.Literals(["postgres", "mysql", "sqlite"]);

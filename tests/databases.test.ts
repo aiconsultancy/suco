@@ -204,6 +204,24 @@ test("only a SELECT goes to the database, also with comments before it", async (
   });
 }, 60_000);
 
+test("SQLite ignores semicolons in quotes but not statements after a comment", async () => {
+  const explain = (sql: string) => run("explain-database-query", { sql });
+  expect(await explain("SELECT 1; -- /*\nSELECT 2 -- */")).toMatchObject(
+    failure("one statement"),
+  );
+  expect(
+    await explain(`SELECT 1;${"-".repeat(40_000)}\nSELECT 2`),
+  ).toMatchObject(failure("one statement"));
+  expect(
+    await ask(
+      "SELECT 'one;two' AS \"a;b\", 2 AS `c;d`, 3 AS [e;f]; /* end; */",
+    ),
+  ).toMatchObject({
+    columns: ["a;b", "c;d", "e;f"],
+    rows: [["one;two", 2, 3]],
+  });
+}, 60_000);
+
 test("a schema has the tables, and all of one table", async () => {
   const read = (input: object) => run("read-database-schema", input);
   const table = (name: string, kind = "table") => ({
@@ -369,20 +387,41 @@ test("MySQL schema search uses the exact name even with a case-insensitive catal
   expect(memory.query(TABLES.mysql).values(null)).toHaveLength(2);
 });
 
-test("MySQL and MariaDB binary types stay hex when their bytes form valid text", () => {
-  // MySQL 8.4 and MariaDB 11.8 sent the same type, flags and bytes for these columns.
+test("MySQL and MariaDB binary flags do not turn valid text into hex", () => {
+  // The same flag can mean a binary column or a text column with a binary collation.
   const captured = [
     [16, 32, "41", String.raw`\x41`], // BIT(8)
-    [254, 128, "4142", String.raw`\x4142`], // BINARY(2)
-    [253, 128, "4142", String.raw`\x4142`], // VARBINARY(2)
-    [252, 144, "4142", String.raw`\x4142`], // BLOB
+    [254, 128, "4142", "AB"], // BINARY(2)
+    [253, 128, "4142", "AB"], // VARBINARY(2)
+    [253, 128, "00ff", String.raw`\x00ff`], // Non-UTF-8 VARBINARY(2)
+    [253, 128, "f09f9880", "😀"], // VARCHAR with utf8mb4_bin
+    [253, 128, "", ""], // Empty VARCHAR with utf8mb4_bin
+    [
+      245,
+      144,
+      "7b226964223a20393030373139393235343734303939337d",
+      '{"id": 9007199254740993}',
+    ], // MySQL JSON
+    [
+      245,
+      144,
+      "7b226964223a393030373139393235343734303939337d",
+      '{"id":9007199254740993}',
+    ], // MariaDB JSON
+    [
+      254,
+      128,
+      "550e8400e29b41d4a716446655440000",
+      String.raw`\x550e8400e29b41d4a716446655440000`,
+    ], // BINARY(16) UUID
     [253, 0, "4142", "AB"], // VARCHAR(2)
     [252, 16, "4142", "AB"], // TEXT
   ] as const;
   for (const [type, flags, bytes, expected] of captured) {
-    expect(
-      serverValue("mysql", Buffer.from(bytes, "hex"), { type, flags }),
-    ).toBe(expected);
+    const column = { type, flags };
+    expect(serverValue("mysql", Buffer.from(bytes, "hex"), column)).toBe(
+      expected,
+    );
   }
 });
 
@@ -595,6 +634,45 @@ test("an error of a server has no password", async () => {
     );
   }
   server.stop(true);
+}, 60_000);
+
+test("a mixed list of database addresses is rejected before connecting", async () => {
+  let connections = 0;
+  const server = Bun.listen({
+    hostname: "127.0.0.1",
+    port: 0,
+    socket: {
+      open(socket) {
+        connections++;
+        socket.end();
+      },
+      data() {},
+    },
+  });
+  try {
+    const host = `127.0.0.1:${String(server.port)}`;
+    const unnamed = `postgres://reader:dummy-one@${host}/shop`;
+    const named = `logs=postgres://reader:dummy-two@${host}/logs`;
+    for (const [setting, input] of [
+      [`${unnamed} ${named}`, {}],
+      [`${named} ${unnamed}`, { database: "logs" }],
+    ] as const) {
+      const answer = await ask(
+        "SELECT 1",
+        { ...input, timeoutSeconds: 1 },
+        setting,
+      );
+      expect(connections).toBe(0);
+      expect(answer).toMatchObject(
+        failure("Give each database a name in SUCO_DATABASE"),
+      );
+      expect(JSON.stringify(answer)).not.toMatch(
+        /dummy|127\.0\.0\.1|shop|logs/u,
+      );
+    }
+  } finally {
+    server.stop(true);
+  }
 }, 60_000);
 
 test("a server error never includes a full address, even with a short password", async () => {
