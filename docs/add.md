@@ -25,7 +25,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `messages`      | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `nix`           | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
 | `proxmox`       | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
-| `ssh`           | [Run a script on one or more servers](ssh.md)                                |
+| `ssh`           | [Run scripts, copy files and wait for servers](ssh.md)                       |
 | `system`        | [See how full and how busy computers are](system.md)                         |
 | `tailscale`     | [List devices, check a connection and read settings](tailscale.md)           |
 
