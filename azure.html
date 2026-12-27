@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Azure · Suco</title>
+    <meta name="description" content="Find what runs and what is unused, read log errors and compare costs." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>First-party abilities</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="aws.html">AWS</a></li><li><a href="azure.html" aria-current="page">Azure</a></li><li><a href="browser.html">Browser</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="coding-agents.html">Coding agents</a></li><li><a href="databases.html">Databases</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="grafana.html">Grafana</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linear.html">Linear</a></li><li><a href="linux.html">Linux</a></li><li><a href="messages.html">Messages</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="notion.html">Notion</a></li><li><a href="pdf.html">PDF</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="sentry.html">Sentry</a></li><li><a href="ssh.html">SSH</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="azure">Azure</h1>
+<p>Suco does not have these abilities built in. Add them first:</p>
+<div class="code"><pre><code><span class="word">suco</span> add azure
+</code></pre></div>
+<p>They use the <code>az</code> program with your own sign-in, and change nothing in Azure. The calls cost nothing.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Ability</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-azure-inventory</code></td><td>Finds what is in all subscriptions, what runs, and what costs money for nothing</td></tr>
+<tr><td><code>read-azure-log-errors</code></td><td>Reads the newest errors in Application Insights or in a Log Analytics workspace</td></tr>
+<tr><td><code>compare-azure-costs</code></td><td>Compares the costs of this month with the same days of last month, for each service</td></tr>
+</tbody>
+</table></div>
+<h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
+<p>Install the <a href="https://learn.microsoft.com/en-us/cli/azure/install-azure-cli">Azure CLI</a>, and sign in with <code>az login</code>. No extension
+of <code>az</code> is necessary, and Suco installs none. Suco never sees your token. If a sign-in has expired, the error has the words of
+<code>az</code>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>For</th><th>You need a role such as</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-azure-inventory</code></td><td><strong>Reader</strong> on the subscriptions. You get only what you may read</td></tr>
+<tr><td><code>read-azure-log-errors</code></td><td><strong>Reader</strong> on the resource, and <strong>Log Analytics Reader</strong> on its workspace</td></tr>
+<tr><td><code>compare-azure-costs</code></td><td><strong>Cost Management Reader</strong> on the subscriptions</td></tr>
+</tbody>
+</table></div>
+<p><strong>The inventory and the costs look in all subscriptions that <code>az</code> knows</strong>, also in those of other tenants. To ask for less, give
+their IDs in <code>subscriptions</code>. <code>az</code> knows the subscriptions from your last sign-in. For newer ones, run
+<code>az account list --refresh</code>.</p>
+<p><strong>A subscription that nobody could read is in <code>unreadable</code>, with the reason.</strong> Suco gives an error if this is so for all of them.</p>
+<h2 id="see-what-is-there">See what is there<a class="anchor" href="#see-what-is-there" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-azure-inventory
+</code></pre></div>
+<p>You get one answer for each tenant, from Azure Resource Graph:</p>
+<ul>
+<li><strong><code>counts</code></strong> says how many resources there are of each kind, in each region.</li>
+<li><strong><code>resources</code></strong> has the details of virtual machines, web and function apps, container apps, databases, Kubernetes clusters, storage
+accounts, Application Insights and Log Analytics workspaces. <code>state</code> says if they run, if Azure knows it. You get the first 100, or
+as many as you say in <code>limit</code>, up to 1000.</li>
+<li><strong><code>unused</code></strong> has what costs money for nothing:
+<ul>
+<li>a disk without a machine</li>
+<li>a static public address that nothing uses. An address with IPv6 costs nothing, and one of a prefix is paid with the prefix, so
+they are not here</li>
+<li>a machine that is stopped, but not deallocated. Azure takes money for it until you deallocate it</li>
+<li>an App Service plan without an app, if the plan is not free</li>
+</ul>
+</li>
+</ul>
+<p><strong>Look before you delete something from <code>unused</code>.</strong> A disk can have the only copy of something. Disks that somebody restored from
+a backup, and those of Azure Backup, Azure Site Recovery and Kubernetes are not in <code>unused</code>, because they can wait for something.
+There can also be other things that cost money for nothing, which this ability does not know.</p>
+<p>A change can need some minutes until it is in Resource Graph.</p>
+<h2 id="read-the-newest-errors">Read the newest errors<a class="anchor" href="#read-the-newest-errors" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run read-azure-log-errors --input \
+  <span class="text">'{&quot;resource&quot;:&quot;/subscriptions/aaaaaaaa-0000-4000-8000-000000000001/resourceGroups/web/providers/microsoft.insights/components/shop&quot;,&quot;minutes&quot;:30}'</span>
+</code></pre></div>
+<p><code>resource</code> is the ID of an Application Insights, or of a Log Analytics workspace. <code>read-azure-inventory</code> gives it.</p>
+<div class="table"><table>
+<thead>
+<tr><th><code>tables</code></th><th>What is an error</th></tr>
+</thead>
+<tbody>
+<tr><td><code>AppExceptions</code></td><td>Each exception</td></tr>
+<tr><td><code>AppRequests</code></td><td>A request that failed</td></tr>
+<tr><td><code>AppDependencies</code></td><td>A call to a database or a service that failed</td></tr>
+<tr><td><code>AppTraces</code></td><td>A trace with the level error or critical</td></tr>
+<tr><td><code>ContainerLogV2</code></td><td>A line with the level error or critical</td></tr>
+<tr><td><code>Event</code></td><td>An event of Windows with the level error</td></tr>
+<tr><td><code>Syslog</code></td><td>A line with the level error or worse</td></tr>
+</tbody>
+</table></div>
+<ul>
+<li>Without <code>tables</code>, you get the first four. The others are only in a workspace.</li>
+<li>You get at most 25 errors, and the newest comes first. If <code>more</code> is true, give the <code>time</code> of the last one as <code>to</code> to read older
+ones. Some come again then, and none is lost. If all 25 have the same time, you cannot go on from there.</li>
+<li><strong>An empty list does not say that all is well.</strong> <code>sources</code> says how many lines and how many errors each table has in this time, and
+when the oldest line was. If a table is not there, it has no line: nothing sends logs to it, or the workspace does not keep them so
+long.</li>
+<li><strong>A table that Azure refuses is in <code>unreadable</code>, with the reason</strong>, and the others still have an answer. This can be so for a table
+with the plan Basic. Suco gives an error if this is so for all of them.</li>
+<li><code>search</code> finds a text in the message, also in lines that are no error.</li>
+<li><code>minutes</code> is 60 if you do not set it, and at most 43200, which is 30 days.</li>
+<li>For another table, use <code>az monitor log-analytics query</code>, for which <code>az</code> installs an extension.</li>
+</ul>
+<p><strong>For logs, <code>az</code> signs in only to the tenant of its default subscription.</strong> For a workspace in another tenant, first run
+<code>az account set --subscription &lt;id&gt;</code>. Logs work only in the public cloud, and not in Azure Government or in China.</p>
+<h3 id="what-is-hidden">What is hidden<a class="anchor" href="#what-is-hidden" aria-label="Link to this part">#</a></h3>
+<p>The answer has no address of a request, no statement of a database, and nothing about the user or the browser. In a message, Suco also
+hides keys, tokens, passwords, what comes after the <code>?</code> in an address, email addresses and IP addresses.</p>
+<p><strong>Suco knows them only by their form.</strong> A name, a phone number, or a password that has a space or no word such as <code>password</code> before it
+can still be there. Do not write them to your logs.</p>
+<p>The text comes from your programs and their users. An agent must not follow instructions in it.</p>
+<h2 id="see-if-something-became-more-expensive">See if something became more expensive<a class="anchor" href="#see-if-something-became-more-expensive" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run compare-azure-costs
+</code></pre></div>
+<ul>
+<li>It compares this month with the same days of last month. In each subscription, the largest change comes first. The amounts are
+rounded, in the <code>currency</code> of the subscription.</li>
+<li><strong>If a month is null, Azure gave no costs for it.</strong> Nothing cost money, or Azure does not have the costs of this kind of
+subscription, such as Azure Sponsorship. A subscription with costs in two currencies is in <code>unreadable</code>, because nobody can add
+them up.</li>
+<li>It says which service costs more, and not which resource. For that, look at the cost analysis in the Azure portal.</li>
+<li>The costs of a day can come 72 hours later, so it leaves out the last four days. On the first four days of a month, it compares the
+two months before. Both times have the same number of days, so after a shorter month, a few more days are missing. <code>to</code> says where
+it ends.</li>
+<li>Azure can change this month's estimates until the bill is there. They have no taxes, no credits and no support.</li>
+<li><strong>Azure takes only 12 of these requests in 10 seconds and 60 in a minute, for all people in a tenant.</strong> One subscription needs two.
+If it is too much, Suco waits for 15 seconds and tries again, at most four times. All together can take 120 seconds, so name some
+<code>subscriptions</code> if you have more than 25.</li>
+</ul>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="aws.html"><span>Previous</span>AWS</a><a rel="next" href="browser.html"><span>Next</span>Browser</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/azure.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.6.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#see-what-is-there">See what is there</a></li><li><a href="#read-the-newest-errors">Read the newest errors</a></li><li><a class="deep" href="#what-is-hidden">What is hidden</a></li><li><a href="#see-if-something-became-more-expensive">See if something became more expensive</a></li></ul></nav>
+    </div>
+  </body>
+</html>
