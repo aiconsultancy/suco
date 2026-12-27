@@ -17,6 +17,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | Name           | What you get                                                                 |
 | -------------- | ---------------------------------------------------------------------------- |
 | `github-pages` | [Publish a static website](github-pages.md)                                  |
+| `kubernetes`   | [Check workloads, read logs, restart and scale](kubernetes.md)               |
 | `linear`       | [Find and create issues](linear.md)                                          |
 | `messages`     | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
 | `proxmox`      | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
