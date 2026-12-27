@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Spreadsheets · Suco</title>
-    <meta name="description" content="See what is in Excel files." />
+    <meta name="description" content="See what is in Excel files, and ask them with SQL." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -78,16 +78,17 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="spreadsheets">Spreadsheets</h1>
-<p>Suco does not have this ability built in. Add it first:</p>
+<p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add spreadsheets
 </code></pre></div>
-<p>One ability reads <code>.xlsx</code> and <code>.xlsm</code> files on this computer. It changes no file, and needs no other program:</p>
+<p>Two abilities read <code>.xlsx</code> and <code>.xlsm</code> files on this computer. They change no file, and need no other program:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
 </thead>
 <tbody>
 <tr><td><code>read-spreadsheet</code></td><td>Says what is in each sheet: its columns, kinds of values, first and last rows</td></tr>
+<tr><td><code>query-spreadsheet</code></td><td>Asks one or more files with SQL, over all rows</td></tr>
 </tbody>
 </table></div>
 <h2 id="see-what-is-in-a-file">See what is in a file<a class="anchor" href="#see-what-is-in-a-file" aria-label="Link to this part">#</a></h2>
@@ -113,6 +114,31 @@ because only the first cell has the value. Suco knows such a row of sums only by
 <li><strong>Suco calculates no formula.</strong> You get the value that Excel has kept. If another program made the file and nobody has opened it in
 Excel yet, there is none. It is then the text <code>#NOT CALCULATED</code>, and not empty or 0.</li>
 </ul>
+<h2 id="ask-with-sql">Ask with SQL<a class="anchor" href="#ask-with-sql" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run query-spreadsheet --input <span class="text">'{&quot;files&quot;:[{&quot;file&quot;:&quot;orders.xlsx&quot;}],&quot;sql&quot;:&quot;SELECT Customer, SUM(Paid) AS paid FROM Orders WHERE \&quot;Paid on\&quot; &gt;= '</span>\<span class="text">''</span>2026-10-01<span class="text">'\'</span><span class="text">' AND \&quot;Paid on\&quot; &lt; '</span>\<span class="text">''</span>2026-11-01<span class="text">'\'</span><span class="text">' GROUP BY Customer&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Each sheet is a table with its name.</strong> With more than one file, the name of the file comes first, such as <code>&quot;may Sheet1&quot;</code>. If
+two files have the same name in other folders, it is the path that you gave, such as <code>&quot;2026/may.xlsx Sheet1&quot;</code>. Give the same
+<code>files</code> to <code>read-spreadsheet</code>, and <code>table</code> has the exact names.</li>
+<li>It is the SQL of <a href="https://www.sqlite.org/lang_select.html">SQLite</a>, with one <code>SELECT</code>. Write a name with a space in <code>&quot;</code>.</li>
+<li>Write <code>&lt; '2026-11-01'</code> for the end of October, because <code>&lt;= '2026-10-31'</code> leaves out what has a time on the last day.</li>
+<li>An empty cell is <code>NULL</code>, and not 0.</li>
+<li><code>_row</code> is the number of the row in the file. With <code>WHERE _row &lt; 1204</code> you leave out a row of totals.</li>
+<li>You get at most 1000 rows and 50,000 characters, and <code>more</code> is true if there are others.</li>
+</ul>
+<p><strong>A wrong number is worse than an error</strong>, so Suco does more than SQLite here:</p>
+<ul>
+<li><code>SUM</code>, <code>AVG</code> and <code>TOTAL</code> fail if they get a text. SQLite itself takes 1.234 for <code>1.234,56</code> and 0 for <code>n/a</code>. If you want to leave
+out the texts, write <code>SUM(iif(typeof(Paid) = 'text', NULL, Paid))</code>.</li>
+<li><strong>A name that is not there is an error</strong>, also in <code>&quot;</code>. SQLite itself takes <code>&quot;Dat&quot;</code> for a text, and then a filter lets all rows
+through. So write a text always in <code>'</code>.</li>
+<li><code>5 / 2</code> is 2.5 for numbers of a file and for each sum, as in a spreadsheet. But <code>COUNT(*) / 2</code> is a whole number, so write <code>COUNT(*) / 2.0</code>.</li>
+<li>A number has at most 15 digits, as in Excel.</li>
+</ul>
+<p><strong>This does not find each mistake.</strong> <code>SUM(Price * Quantity)</code> still takes 1.234 for the text <code>1.234,56</code>, because SQLite makes a number of it
+before the sum. And <code>Paid &gt; 100</code> is true for a text. Both give no error. The <code>notes</code> in the answer say if a column has
+one, and an agent must tell you about them.</p>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this part">#</a></h2>
 <ul>
 <li><strong>All work together has two minutes.</strong> A workbook with a million rows took 8 seconds.</li>
@@ -137,7 +163,7 @@ Excel yet, there is none. It is then the text <code>#NOT CALCULATED</code>, and 
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#limits">Limits</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-what-is-in-a-file">See what is in a file</a></li><li><a href="#ask-with-sql">Ask with SQL</a></li><li><a href="#limits">Limits</a></li></ul></nav>
     </div>
   </body>
 </html>
