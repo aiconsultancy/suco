@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Notion · Suco</title>
-    <meta name="description" content="Find and read pages, and ask databases for their rows." />
+    <meta name="description" content="Find, read, add and change pages, and ask databases for their rows." />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; base-uri 'none'; form-action 'none'"
@@ -81,7 +81,7 @@
 <p>Suco does not have these abilities built in. Add them first:</p>
 <div class="code"><pre><code><span class="word">suco</span> add notion
 </code></pre></div>
-<p>Three abilities read what a team has in <a href="https://www.notion.com">Notion</a>. They change nothing.</p>
+<p>Six abilities work with what a team has in <a href="https://www.notion.com">Notion</a>. The first three change nothing:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Ability</th><th>What it does</th></tr>
@@ -90,13 +90,17 @@
 <tr><td><code>find-notion-pages</code></td><td>Finds pages and databases by words of their title, or those that somebody changed last</td></tr>
 <tr><td><code>read-notion-page</code></td><td>Reads a page as Markdown, with its properties</td></tr>
 <tr><td><code>query-notion-database</code></td><td>Reads the rows of a database, such as tasks, and the options of its properties</td></tr>
+<tr><td><code>ensure-notion-page</code></td><td>Adds a page below another one, or a row to a database, if there is none with its title</td></tr>
+<tr><td><code>update-notion-page</code></td><td>Changes properties of a row, or the title of a page</td></tr>
+<tr><td><code>add-notion-text</code></td><td>Adds text to the end of a page</td></tr>
 </tbody>
 </table></div>
 <h2 id="what-they-need">What they need<a class="anchor" href="#what-they-need" aria-label="Link to this part">#</a></h2>
 <ol>
 <li>Make an internal connection in the <a href="https://app.notion.com/developers/connections">developer portal</a> of Notion. Under
-<strong>Configuration</strong>, it needs only the capability to read content. With the one for user information, you also see the
-names of people.</li>
+<strong>Configuration</strong>, it needs the capability to read content. <code>ensure-notion-page</code> also needs <strong>Insert content</strong>, and
+the other two that change something need <strong>Update content</strong>. With the one for user information, you also see the names of
+people.</li>
 <li>Set the <a href="secrets.html">secret</a> <code>NOTION_API_KEY</code> to its API token.</li>
 <li><strong>Share pages with the connection.</strong> It sees nothing else. Open a page in Notion and choose <strong>••• &gt; Connections &gt; Add
 connection</strong>, or use the tab <strong>Content access</strong> of the connection. It then also sees all pages below that one.</li>
@@ -160,6 +164,119 @@ no result of a formula that is too large. A null means that there is no value, b
 <li>It leaves out rows that are archived, and in a wiki the databases between its pages.</li>
 <li>A database can have more than one data source. The error then names them, and you give the ID of one as <code>database</code>.</li>
 </ul>
+<h2 id="add-a-page-or-a-row">Add a page or a row<a class="anchor" href="#add-a-page-or-a-row" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run ensure-notion-page --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;parent&quot;</span>: <span class="text">&quot;https://www.notion.so/acme/Meetings-1f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;</span>,
+  <span class="text">&quot;title&quot;</span>: <span class="text">&quot;Weekly 2026-12-28&quot;</span>,
+  <span class="text">&quot;text&quot;</span>: <span class="text">&quot;## Decisions\n\n- We ship on Monday\n\n## Open\n\n- [ ] Ask Ada about the budget&quot;</span>
+}
+JSON
+<span class="word">suco</span> run ensure-notion-page --input - &lt;&lt;<span class="text">'JSON'</span>
+{
+  <span class="text">&quot;parent&quot;</span>: <span class="text">&quot;https://www.notion.so/acme/2f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;</span>,
+  <span class="text">&quot;title&quot;</span>: <span class="text">&quot;Renew the certificate&quot;</span>,
+  <span class="text">&quot;properties&quot;</span>: { <span class="text">&quot;Status&quot;</span>: <span class="text">&quot;To do&quot;</span>, <span class="text">&quot;Due&quot;</span>: { <span class="text">&quot;start&quot;</span>: <span class="text">&quot;2026-12-31&quot;</span> } }
+}
+JSON
+</code></pre></div>
+<ul>
+<li><strong>If there is a page with this title, it adds nothing.</strong> <code>changed</code> is then false, and the page has not got your text and
+properties. It looks for exactly this title, directly below the page or in the database. Capital letters matter. What is in
+the trash and a row that is archived do not count.</li>
+<li><strong>It does not see a page inside of a column, a toggle or another block of the page above</strong>, so it can add a second one.</li>
+<li>To add one more with the same title, use <code>&quot;another&quot;: true</code>.</li>
+<li><strong>After <code>RequestUncertain</code>, wait some seconds and make the same call again.</strong> Notion cannot say if it did the first one,
+but the second call finds the page if it is there. With <code>another</code>, look yourself first.</li>
+<li>The page and its text go to Notion in one request, so Suco never stops in the middle of a text. Notion takes at most 5,000
+blocks and about 500 KB in one page, and says so if it is more. Put the rest in with <code>add-notion-text</code>.</li>
+<li>Below a page with more than 1000 blocks, it adds nothing, and the error says so. Only <code>another</code> adds one there. The
+same if Notion finds a row that is not shared with the connection, because its title can be another one. Two calls at
+the same moment can both add the page.</li>
+<li>It does not use the template of a database.</li>
+<li>If a page is open at the side of a database, the address in your browser means that page, and not the database.</li>
+</ul>
+<h2 id="change-a-row">Change a row<a class="anchor" href="#change-a-row" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run update-notion-page --input \
+  <span class="text">'{&quot;page&quot;:&quot;https://www.notion.so/acme/Renew-3f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;,&quot;properties&quot;:{&quot;Status&quot;:&quot;Done&quot;}}'</span>
+</code></pre></div>
+<ul>
+<li>
+<p>It changes only the properties that you name, and gives their values <code>before</code> and <code>after</code>. If all is so already, it sends
+no change, and <code>changed</code> is false.</p>
+</li>
+<li>
+<p>The values have the form that <code>query-notion-database</code> gives. The title is a property too. Of a page that is no row, it is
+<code>title</code>.</p>
+<div class="table"><table>
+<thead>
+<tr><th>Type</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td>Title, text</td><td><code>&quot;Any text&quot;</code>, or <code>&quot;&quot;</code> for none</td></tr>
+<tr><td>Select, status</td><td><code>&quot;Done&quot;</code>, or null. A status then gets the default option of the database</td></tr>
+<tr><td>Multi-select</td><td><code>[&quot;api&quot;,&quot;web&quot;]</code>, or <code>[]</code></td></tr>
+<tr><td>Number, URL, email, phone</td><td><code>2.5</code> or <code>&quot;https://example.com&quot;</code>, or null</td></tr>
+<tr><td>Checkbox</td><td>true or false</td></tr>
+<tr><td>Date</td><td><code>{&quot;start&quot;:&quot;2026-12-31&quot;}</code>, or null. For a time, give the offset: <code>2026-12-31T09:00:00+01:00</code></td></tr>
+<tr><td>Date with an end</td><td><code>{&quot;start&quot;:&quot;2026-12-30&quot;,&quot;end&quot;:&quot;2027-01-02&quot;}</code></td></tr>
+<tr><td>Person</td><td><code>[{&quot;id&quot;:&quot;…&quot;}]</code>, or <code>[]</code></td></tr>
+<tr><td>Relation</td><td><code>[&quot;ID of a page&quot;]</code>, or <code>[]</code></td></tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong>It replaces what somebody else changed since you read the row.</strong> Only <code>before</code> shows this: these are the values that were
+there just before the change. Notion has no way to change a row only if it is still the same.</p>
+</li>
+<li>
+<p>After <code>RequestUncertain</code>, you can make the same call again.</p>
+</li>
+<li>
+<p><strong><code>NotionMismatch</code> comes before anything changes</strong>, also if only one of the values does not fit. It has the properties of the
+database with their options.</p>
+</li>
+<li>
+<p><strong>It makes no new option.</strong> Notion itself would add one to a select for all who use the database, also after a typing mistake.
+Add it in Notion first.</p>
+</li>
+<li>
+<p><strong>A list replaces the old one</strong>, such as the tags or the owners. So read the row first, and give all that must stay. If there
+can be more than 25 people or related pages, Notion does not show all, so Suco refuses to change them.</p>
+</li>
+<li>
+<p>A text property loses its links and its format. <code>before</code> has only the words. The old version is in the history of the page in
+Notion for some time.</p>
+</li>
+<li>
+<p>It cannot change files, places, a verification, and what Notion works out itself, such as a formula.</p>
+</li>
+</ul>
+<h2 id="add-text">Add text<a class="anchor" href="#add-text" aria-label="Link to this part">#</a></h2>
+<div class="code"><pre><code><span class="word">suco</span> run add-notion-text --input \
+  <span class="text">'{&quot;page&quot;:&quot;https://www.notion.so/acme/Log-4f0a2b3c4d5e6f708192a3b4c5d6e7f8&quot;,&quot;text&quot;:&quot;## 2026-12-28\n\nThe backup works again.&quot;}'</span>
+</code></pre></div>
+<ul>
+<li><strong>Each call adds the text one more time.</strong> After <code>RequestUncertain</code>, read the end of the page before you try again.</li>
+<li>The text goes to Notion in one request, so Suco never stops in the middle of it.</li>
+<li><code>warnings</code> says what Notion changed in it. <code>ensure-notion-page</code> cannot say this, because Notion does not tell it there. So read
+the page if it has more than simple Markdown.</li>
+</ul>
+<h2 id="what-a-text-can-have">What a text can have<a class="anchor" href="#what-a-text-can-have" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>It is the <a href="https://developers.notion.com/guides/data-apis/notion-flavored-markdown">Markdown of Notion</a>. Put an empty line
+between two paragraphs, because Notion joins lines that follow each other. An image needs a line of its own.</li>
+<li>Notion does not know other HTML, such as <code>&lt;div&gt;</code>. It takes these tags away, or shows them as text.</li>
+<li><code>$a$</code> is a formula. Write <code>\$</code> if you mean money, and <code>\&lt;</code> for the sign.</li>
+<li><strong>Suco refuses some tags.</strong> <code>&lt;page url=&quot;…&quot;&gt;</code> and others with the address of something that is there already can move
+or change it, for example if your agent copies the text of another page. <code>&lt;page&gt;Title&lt;/page&gt;</code> can make a new page. A
+<code>&lt;mention&gt;</code> tells somebody, or starts an agent of Notion. Write a link instead.</li>
+<li>It also refuses links that run code, such as <code>javascript:</code>.</li>
+<li>A title and a text property are never Markdown. Notion shows them as they are.</li>
+</ul>
+<p><strong>Who gets a message:</strong> Notion tells nobody about a new page or a change of a row, also not a person who becomes the owner. An
+automation of the database still runs, and can send one. For text at the end of a page, Notion has no such switch, so it can
+tell those who follow the page.</p>
 <h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this part">#</a></h2>
 <p>Of some pages in a list, Notion gives only the ID. These IDs are in <code>unreadable</code>, and not in <code>pages</code> or <code>rows</code>.</p>
 <p>Notion takes about three requests in a second. If there were too many, Suco waits up to 10 seconds and tries again. If it
@@ -179,7 +296,7 @@ would be longer, the error says how long.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-a-page">Find a page</a></li><li><a href="#read-a-page">Read a page</a></li><li><a href="#ask-a-database">Ask a database</a></li><li><a href="#limits">Limits</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-they-need">What they need</a></li><li><a href="#find-a-page">Find a page</a></li><li><a href="#read-a-page">Read a page</a></li><li><a href="#ask-a-database">Ask a database</a></li><li><a href="#add-a-page-or-a-row">Add a page or a row</a></li><li><a href="#change-a-row">Change a row</a></li><li><a href="#add-text">Add text</a></li><li><a href="#what-a-text-can-have">What a text can have</a></li><li><a href="#limits">Limits</a></li></ul></nav>
     </div>
   </body>
 </html>
