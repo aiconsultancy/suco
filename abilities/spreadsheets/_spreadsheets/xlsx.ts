@@ -1,6 +1,7 @@
 // oxlint-disable effecttsgo/experimental-api-usage, effecttsgo/unstable-api-usage -- it reads ZIP and XML with effect/encoding, and the Effect version is pinned
 import { ByteSize, DateTime, Effect, Stream } from "effect";
 import { Xml, Zip } from "effect/encoding";
+import { amountOf, signOf } from "./currency.ts";
 import {
   bytesOf,
   failed,
@@ -87,9 +88,32 @@ const formatOf = (id: number, code: string, is1904: boolean) => {
     /^0{2,}$/u.test(plain) ? text.padStart(plain.length, "0") : value;
 };
 
+/**
+ * The currency in a format such as `[$€-407]`, `"€"` or `_($* #,##0.00_)`. Without a code in the file, the built-in
+ * formats 5 to 8, 42 and 44 mean the currency of the computer that opens it. So it can be another one than €.
+ */
+const signIn = (id: number, code: string) => {
+  if (code === "") {
+    return [5, 6, 7, 8, 42, 44].includes(id) ? "local currency" : "";
+  }
+  const [, named] =
+    /\[\$[\u200E\u200F]?([^\]\u200E\u200F-]+)/u.exec(code) ?? [];
+  if (named !== undefined) {
+    return signOf(named.trim());
+  }
+  const [positive = ""] = code.split(";");
+  const plain = positive.replaceAll(/\[[^\]]*\]|[_*].|["\\%]/gu, "");
+  // `0,,"M€"` shows 5000000 as 5M€. The value is in €, and not in M€.
+  const isShort = /[#0?],+(?![#0?,])/u.test(plain);
+  const [symbol] = (isShort && /(?!¢)\p{Sc}/u.exec(plain)) || [];
+  const shown = plain.replace(/General|[#0?][#0?,. ]*(?:--)?/iu, "1.00");
+  return symbol ?? amountOf(shown.trim()).sign;
+};
+
 interface Book {
   readonly strings: ReadonlyArray<string>;
   readonly formats: ReadonlyArray<ReturnType<typeof formatOf>>;
+  readonly signs: ReadonlyArray<string>;
 }
 const valueOf = (element: Xml.Element, book: Book): Value => {
   const { t: type = "n", s: style = "0" } = element.attributes;
@@ -128,11 +152,18 @@ const rowsOf = (element: Xml.Element, last: number, book: Book) => {
     return [{ row: Number(top), cells: [], merged: ref }];
   }
   const cells: Array<Value> = [];
+  const signs: Array<string> = [];
   for (const cell of cellsIn(element)) {
-    const { r: place } = cell.attributes;
-    cells[place ? columnOf(place) - 1 : cells.length] = valueOf(cell, book);
+    const { r: place, s: style = "0" } = cell.attributes;
+    const at = place ? columnOf(place) - 1 : cells.length;
+    const value = valueOf(cell, book);
+    const sign = book.signs[Number(style)];
+    cells[at] = value;
+    if (sign && typeof value === "number") {
+      signs[at] = sign;
+    }
   }
-  return element.localName === "row" ? [{ row: Number(r), cells }] : [];
+  return element.localName === "row" ? [{ row: Number(r), cells, signs }] : [];
 };
 
 const PART =
@@ -171,11 +202,14 @@ export const openXlsx = Effect.fnUntraced(function* (
   const is1904 = all("workbookPr").some(({ attributes: { date1904 = "" } }) =>
     ["1", "true"].includes(date1904),
   );
+  const styles = each("cellXfs", "xf").map(({ numFmtId = "0" }) => ({
+    id: Number(numFmtId),
+    code: codes.get(numFmtId) ?? "",
+  }));
   const book: Book = {
     strings,
-    formats: each("cellXfs", "xf").map(({ numFmtId = "0" }) =>
-      formatOf(Number(numFmtId), codes.get(numFmtId) ?? "", is1904),
-    ),
+    formats: styles.map(({ id, code }) => formatOf(id, code, is1904)),
+    signs: styles.map(({ id, code }) => signIn(id, code)),
   };
   const targets = new Map(
     all("Relationship").map(({ attributes: { Id, Target = "" } }) => [
@@ -201,7 +235,6 @@ export const openXlsx = Effect.fnUntraced(function* (
       sheet: sheet["name"] ?? "",
       isHidden: (sheet["state"] ?? "visible") !== "visible",
       unsure: [],
-      currencies: new Map(),
       rows: paths.has(path) ? rows : say({ message: `It has no ${path}` }),
     };
   });

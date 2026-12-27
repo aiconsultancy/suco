@@ -79,17 +79,14 @@ A CSV has only texts. Suco makes a number or a date of one only if there is one 
 | `05.10.2026`                | A date in October, because with dots the day is first. With `dates` `mdy`, it is in May |
 | `05/10/2026`                | **Not sure.** Set `dates` to `dmy` or `mdy`                                             |
 | `01067`, `80331`            | Text, because of the zero in front. So is a number with 16 digits or more               |
-| `5,00 €`, `$5`, `CHF 12.50` | Numbers, if all have the same currency                                                  |
+| `5,00 €`, `$5`, `CHF 12.50` | Numbers. For two currencies in one column, see [below](#currencies)                     |
 | `25%`                       | A number, `0.25`                                                                        |
 | `5/10/26`, `5-6 €`          | Text, and `notes` says it                                                               |
 
-**Never two currencies in one sum without a word.** `notes` says which currency a column has:
+A sign of a currency has some rules of its own:
 
-- If all amounts have the same one, they are numbers. A few cells without a currency are numbers too, because somebody has typed them.
-- If there are two, or if most cells have none, an amount with a currency stays a text. A sum of the column fails.
 - `₹12,34,567` is a number. `12,34,567` without a currency stays a text, because it can be a list.
 - `PEN 12` stays a text, because it can be a product. `PEN 12.00` is a number.
-- If another column says the currency, such as `USD` or `CAD`, `notes` does not name it. Group by that column then.
 - `($5.00)` is minus 5, as in English accounting. `(5.00)` without a currency stays a text.
 
 If Suco is not sure, the column stays text, and `notes` says why. The row with the names, and what is above it, does not count. If it is
@@ -109,13 +106,43 @@ with something else is taken for Windows-1252.
 the first row has no comma, or if each row can be one number, such as `1,23`. For a file with only one column, write `;`. If there
 is only a title above the names, give `header`.
 
+## Currencies
+
+**This part is alpha: check a sum that matters.**
+
+**Never two currencies in one number without a word.** In an `.xlsx`, the currency is in the format of a cell, and in a CSV in its text.
+`notes` says which one a column has.
+
+- **With one currency, all amounts are numbers in one column.** Some of them can have no sign, because in accounting often only the first
+  and the last amount have one. `notes` says how many, and a sum takes them as the same currency.
+- **With two, each has a column of its own.** In place of `Paid`, there are `"Paid €"` and `"Paid $"`, and `"Paid without a sign"` for all
+  the rest, if there is any. A query with `Paid` is an error that has these names:
+
+```sql
+SELECT Customer, SUM("Paid €"), SUM("Paid $") FROM Orders GROUP BY Customer
+```
+
+- The same is true for `25%` and `25` in one column of a CSV.
+- If another column says the currency, such as `USD` or `CAD`, `notes` does not name it. Group by that column then.
+
+What Suco cannot know:
+
+- Some formats of Excel mean the currency of the computer that opens the file (5 to 8, 42 and 44, if the file does not say more). Such an
+  amount is `in local currency`, and beside `€`, it has a column of its own.
+- The dollars of the USA and of Canada are both `$`.
+- A sign that Suco does not know, such as `"K"` for the kwacha of Zambia, can also be a unit. It counts as no sign.
+- `Ft`, `R` and `TOP` are a currency only in a format of Excel such as `[$Ft-40E]`, because `12 Ft` can be feet. `12 PEN` is taken for an
+  amount.
+- A row of totals without a word such as `Total` counts as a row like the others, as before.
+- If a format has a condition, `notes` can name the currency of another section of it.
+- A file with very many columns and currencies can have more columns than SQLite allows. Then there is an error.
+
 ## Limits
 
 - **All work together has two minutes.** A workbook with a million rows took 8 seconds, and a CSV of 136 MB took 20.
 - A file can have 500 MB, and each part of an `.xlsx` 1 GB after it is unpacked. Then there is an error, and no part of an answer.
 - Suco reads the first 1000 columns of a sheet, up to `ALL`. If a row has more, `notes` says it.
 - An old `.xls`, an `.ods` and a file with a password give an error that says what to do.
-- **Suco does not see the currency of a cell in an `.xlsx`.** If a column has € and $, a sum has both, and `notes` does not say it.
 - Suco does not show charts, images, comments, colours, or that a filter hides rows. Those rows are in each sum.
 - While it works, a copy of the tables is in a temporary folder that only you can read.
 

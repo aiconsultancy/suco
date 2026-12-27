@@ -85,6 +85,8 @@ export interface Row {
   readonly row: number;
   /** The first is in column A. A hole is an empty cell. */
   readonly cells: ReadonlyArray<Value>;
+  /** The currency of each number that has one, or %. */
+  readonly signs?: ReadonlyArray<string | null>;
   /** An area such as B4:B7 that starts in this row. It comes after all rows. */
   readonly merged?: string;
 }
@@ -97,7 +99,5 @@ export interface Sheet {
   readonly isHidden: boolean;
   /** Why the numbers or dates of a column are still text. */
   readonly unsure: ReadonlyArray<string>;
-  /** What the notes say about the currencies of a column. */
-  readonly currencies: ReadonlyMap<number, string>;
   readonly rows: Stream.Stream<Row, SpreadsheetFailed>;
 }
