@@ -488,6 +488,8 @@ test("compare-nixos-system knows where the links of units lead", () => {
     ["other-alias.service", "same.service", "twin.service"],
     // It was an alias, and is a unit of its own now.
     ["own.service", "same.service", "../elsewhere/same.service"],
+    ["own-too.service", "./same.service", "../elsewhere/same.service"],
+    ["still-alias.service", "./same.service", "same.service"],
   ] as const) {
     link(join(OLD.path, units, name), before);
     link(join(NEW.path, units, name), after);
@@ -514,6 +516,7 @@ test("compare-nixos-system knows where the links of units lead", () => {
             "lost.service",
             "now-gone.service",
             "other-alias.service",
+            "own-too.service",
             "own.service",
             "shop.service",
             "shop.service.d",

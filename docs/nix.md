@@ -93,8 +93,10 @@ JSON
   user of a Git server in the `~/.ssh/config` of the computer, and a token in the `access-tokens` of its `nix.conf`.
 - **It fills the Nix store** of the computer until the next garbage collection. This also deletes what you have built
   and not activated.
-- `packages` has each package with another version, and `units` the units of systemd that are different. A folder such
-  as `multi-user.target.wants` is in `units` if other units start together.
+- `packages` has each package with another version.
+- `units` compares `/etc/systemd/system`. A unit is in `changed` if its text or what its link leads to is different, and a
+  folder such as `multi-user.target.wants` if other units start together. It does not compare the units of users in
+  `/etc/systemd/user`, or other files in `/etc`.
 
 **If a build fails, the host is in `failed` with the end of the log.** A build can print a secret, so look at the
 reason before you share it.

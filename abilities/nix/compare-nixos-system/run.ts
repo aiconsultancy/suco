@@ -33,7 +33,10 @@ leads_to() {
   # The link of an alias stays in the folder.
   if [ -L "$1" ]; then
     link=$(readlink "$1")
-    case $link in */*) ;; *) echo alias ;; esac
+    case $link in /*) ;; *) link=\${1%/*}/$link ;; esac
+    folder_of_link=$(readlink -m "\${link%/*}")
+    folder_of_unit=$(readlink -m "\${1%/*}")
+    if [ "$folder_of_link" = "$folder_of_unit" ]; then echo alias; fi
   fi
 }
 units=$(ls "$old" && ls "$new")

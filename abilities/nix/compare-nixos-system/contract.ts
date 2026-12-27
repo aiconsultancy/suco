@@ -25,7 +25,8 @@ export const Comparison = Schema.Struct({
     Schema.Literals(["added", "changed", "removed"]),
     Schema.Array(Unit),
   ).annotate({
-    description: "Of systemd. In `a.target.wants`, other units start with it",
+    description:
+      "Of systemd, in `/etc/systemd/system`. In `a.target.wants`, other units start with it",
   }),
 });
 
