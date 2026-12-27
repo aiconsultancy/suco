@@ -1,10 +1,20 @@
 import { expect, test } from "bun:test";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { Effect, Schema } from "effect";
 import { collectionPaths } from "../src/internal/git.ts";
 import { PLACES } from "../src/internal/offer.ts";
 import {
   commit,
   contract,
+  greet,
+  HELLO,
+  implementation,
   inFolder,
   sayHello,
   scenario,
@@ -13,6 +23,10 @@ import {
 
 const FOLDER = ".agents/abilities";
 const decode = Schema.decodeEffect(Schema.fromJsonString(Schema.Json));
+const decodeList = Schema.decodeEffect(
+  Schema.fromJsonString(Schema.Array(Schema.Struct({ name: Schema.String }))),
+);
+const YOU = ["--input", '{"subject":"you"}'] as const;
 const TWO = ["--input", '{"hosts":["127.0.0.1","localhost"]}'] as const;
 
 /** It uses an ability of Suco, and one from the folder next to it. */
@@ -49,6 +63,15 @@ const workflows = {
   // It has code, so this does not count.
   "say-hello/workflow.yaml": "a: [",
 };
+/** `sayHello`, which also says whose it is. */
+const helloOf = (owner: string, imports = "") => ({
+  ...sayHello,
+  "say-hello/run.ts": implementation(
+    "SayHello",
+    HELLO.replace("Hello", owner),
+    imports,
+  ),
+});
 const calling = (ability: string) =>
   `description: Made for a test.\nsteps: [{ id: a, run: ${ability} }]\noutput: {}\n`;
 
@@ -204,6 +227,123 @@ scenario(
         exitCode: 0,
       });
     }),
+);
+
+scenario(
+  "abilities of a project use those beside them, and the user keeps the own ones",
+  (_, home, __, sucoIn) =>
+    Effect.gen(function* () {
+      const project = `${home}/shop`;
+      const place = `${project}/${FOLDER}`;
+      const suco = (...args: ReadonlyArray<string>) => sucoIn(project, ...args);
+      const listed = Effect.gen(function* () {
+        const { stdout } = suco("list", "made", "for", "a", "test");
+        return (yield* decodeList(stdout)).map(({ name }) => name).toSorted();
+      });
+      yield* commit(
+        project,
+        inFolder(FOLDER, {
+          ...workflows,
+          ...greet,
+          ...helloOf("the project", `await Bun.write("${home}/ran", "");`),
+        }),
+      );
+      // Nobody trusts them yet, so the workflow of the project does not get that of the user.
+      expect(suco("run", "both", ...TWO).stderr).toContain("AbilityNotFound");
+      expect(yield* listed).toEqual(["greet-hosts", "say-hello"]);
+      expect(suco("trust", "both", "greet").exitCode).toBe(0);
+      rmSync(`${home}/ran`, { force: true });
+
+      const both = suco("run", "both", ...TWO);
+      expect(yield* decode(both.stdout)).toEqual({
+        all: [
+          ["the project 127.0.0.1", "the project localhost"],
+          ["the project 127.0.0.2"],
+        ],
+      });
+      expect(suco("run", "greet", ...YOU).stdout).toContain("the project you");
+      // The names that the user knows are those of the user.
+      expect(suco("run", "say-hello", ...YOU).stdout).toContain("the user you");
+      expect(suco("run", "greet-hosts", ...TWO).stdout).toContain(
+        "the user localhost",
+      );
+      expect(
+        suco("code", `return await tools["say-hello"]({ subject: "you" })`)
+          .stdout,
+      ).toContain("the user you");
+      expect(yield* listed).toEqual([
+        "both",
+        "greet",
+        "greet-hosts",
+        "say-hello",
+      ]);
+      const hidden = "say-hello (of this project)";
+      const uses = [
+        { ability: "ping-host", uses: [] },
+        { ability: hidden, uses: [] },
+      ];
+      expect(yield* decode(suco("show", "both").stdout)).toMatchObject({
+        uses: [{ ability: "greet-hosts (of this project)", uses }],
+      });
+      expect(yield* decode(suco("show", "greet-hosts").stdout)).toMatchObject({
+        uses: [{ ability: "ping-host" }, { ability: "say-hello" }],
+      });
+      // Nobody sees it, but the whole name leads to it, also to what it keeps.
+      expect(suco("show", "gone").stderr).not.toContain("(of");
+      expect(suco("run", hidden, ...YOU).stdout).toContain("the project you");
+      expect(suco("state", hidden, "--clear").exitCode).toBe(0);
+
+      // A change in the project, or in the copy of Suco, stops all that use it.
+      const [name] = readdirSync(`${home}/.local/state/suco/trusted`);
+      const copy = `${home}/.local/state/suco/trusted/${name}`;
+      for (const folder of [place, copy]) {
+        const file = `${folder}/say-hello/run.ts`;
+        const before = readFileSync(file, "utf8");
+        yield* write(folder, { "say-hello/run.ts": `${before}// Changed.` });
+        rmSync(`${home}/ran`, { force: true });
+        for (const one of ["both", "greet"]) {
+          const { stderr } = suco("run", one, ...(one === "both" ? TWO : YOU));
+          expect(stderr).toContain("AbilityNotFound");
+          expect(stderr).toContain(
+            "do not trust as they are now: both, greet.",
+          );
+        }
+        expect(existsSync(`${home}/ran`)).toBe(false);
+        yield* write(folder, { "say-hello/run.ts": before });
+      }
+      // So does a copy that does not say what it was, or what it uses.
+      const file = `${copy}/say-hello/.origin.json`;
+      const origin = readFileSync(file, "utf8");
+      for (const broken of ["{", origin.replace(/,"imports":.*\}/u, "}")]) {
+        expect(broken).not.toBe(origin);
+        writeFileSync(file, broken);
+        rmSync(`${home}/ran`, { force: true });
+        const { stdout, stderr } = suco("run", "greet", ...YOU);
+        expect(stdout).toBe("");
+        expect(stderr).toContain("do not trust as they are now: both, greet.");
+        expect(existsSync(`${home}/ran`)).toBe(false);
+        // The advice in the warning repairs it.
+        expect(suco("trust", "greet").exitCode).toBe(0);
+        expect(readFileSync(file, "utf8")).toBe(origin);
+      }
+      expect(suco("run", "greet", ...YOU).stdout).toContain("the project you");
+
+      // Without one that uses it, Suco does not run it at all.
+      for (const one of ["both", "greet"]) {
+        rmSync(`${place}/${one}`, { recursive: true });
+      }
+      rmSync(`${home}/ran`);
+      const other = suco("run", "say-hello", ...YOU);
+      expect(other.stdout).toContain("the user you");
+      expect(other.stderr).toContain("have their names: ");
+      expect(existsSync(`${home}/ran`)).toBe(false);
+
+      // With the same files in both places, there is nothing to say.
+      rmSync(place, { recursive: true });
+      yield* write(place, helloOf("the user"));
+      expect(suco("run", "say-hello", ...YOU).stderr).toBe("");
+    }),
+  { "greet-hosts/workflow.yaml": GREET_HOSTS, ...helloOf("the user") },
 );
 
 scenario("workflows can be shared and added", (suco, home, _, sucoIn) =>

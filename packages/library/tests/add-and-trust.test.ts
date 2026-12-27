@@ -466,13 +466,13 @@ scenario(
       expect(existsSync(ran)).toBe(false);
       trust();
       yield* write(copy, { ".origin.json": "{" });
-      expect(greetAt(work).stderr).toContain("suco trust say-hello");
+      expect(greetAt(work).stderr).toContain("now: greet, say-hello.");
       trust();
       yield* write(`${home}/${FOLDER}`, sayHello);
       const taken = run(work, "run", "say-hello", ...INPUT);
       expect(taken.stdout).toContain("Hello you");
-      expect(taken.stderr).toContain("have their names: say-hello");
-      expect(greetAt(work).exitCode).toBe(1);
+      expect(taken.stderr).toContain("have their names: say-hello.");
+      expect(greetAt(work).stdout).toContain("B you");
     }),
 );
 

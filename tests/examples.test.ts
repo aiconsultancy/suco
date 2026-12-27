@@ -158,6 +158,7 @@ test("each command in the README of the examples gives the result there", async 
       "SHOP_URL=a\nexport DATABASE_URL=b\n# MAIL_KEY=c\n",
     );
     await sh(`git init -q -b main && git config user.name a && git config user.email a@a.invalid
+      suco add network
       suco add network --project && suco add github --project
       git add . && git commit -qm "The shop" && git tag v1.0.0
       git commit -q --allow-empty -m "feat: send mail"

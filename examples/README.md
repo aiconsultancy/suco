@@ -82,8 +82,7 @@ Suco itself. For your own project, change only the addresses, the file or the na
 
 Copy their folders to the `.agents/abilities` of your project, with `config/dns.yaml`, and read them. Then run
 `suco add network --project`, `suco add github --project` and
-`suco trust check-sites check-dns report-broken-sites`. If you have added one of the two for all your
-projects, Suco does not take that of the project. Then copy the three folders to `~/.agents/abilities`.
+`suco trust check-sites check-dns report-broken-sites`.
 
 The first two only look, and give a list. The third one acts on such a list. So you can add another
 reaction, such as a message, and the check stays as it is.

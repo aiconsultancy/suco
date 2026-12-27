@@ -181,7 +181,11 @@ const loaded = Effect.gen(function* () {
   // Without a home directory, the user has no abilities of their own.
   const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
   const folders = yield* foldersIn(own);
-  const names = new Set(folders.map(({ name }) => name));
+  // An ability of the project cannot have one of these names. One of Suco has no folder.
+  const others = new Map<string, string | undefined>([
+    ...folders.map(({ name, folder }) => [name, folder] as const),
+    ...[...provided.names].map((name) => [name, undefined] as const),
+  ]);
   const trusted = Effect.gen(function* () {
     const project = yield* projectAbilities;
     // The home directory can be a project too.
@@ -189,12 +193,7 @@ const loaded = Effect.gen(function* () {
       Effect.zipWith(fs.realPath(project.source), (a, b) => a === b),
       Effect.orElseSucceed(() => false),
     );
-    return isOwn
-      ? []
-      : yield* trustedFolders(
-          project,
-          (name) => names.has(name) || provided.names.has(name),
-        );
+    return isOwn ? [] : yield* trustedFolders(project, others);
   });
   return yield* loadAbilities(
     [

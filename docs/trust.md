@@ -64,5 +64,12 @@ On a build server, where `CI` is set and no agent runs the command, Suco does no
 
 ## Names
 
-An ability of a project cannot replace an ability of Suco, or one of yours. If your home folder is itself the
-project, its abilities are yours, and Suco runs them without this step.
+An ability of a project cannot replace an ability of Suco, or one of yours. If the project has another one with
+the same name, you and your agent get yours. Only the abilities of the project that use the other one get it, and
+only if you trust it. `suco show` and the history name it `say-hello (of this project)`. An agent does not see it, but
+with this whole name in quotes, you can look at it, run it, and show or clear [what it keeps](state.md).
+
+State and kept results go by the name. So if you add an ability with the name of one that ran in the project before,
+yours continues with what that one kept, and that one starts again. `suco state say-hello --clear` forgets it.
+
+If your home folder is itself the project, its abilities are yours, and Suco runs them without this step.

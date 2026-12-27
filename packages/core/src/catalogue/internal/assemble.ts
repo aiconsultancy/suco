@@ -13,6 +13,7 @@ import {
   type AbilityImplementation,
   type AbilityKey,
   AbilityName,
+  AbilityReference,
   SecretNotRead,
 } from "../../ability/index.ts";
 import {
@@ -57,6 +58,13 @@ const readWith = ({ contract, invoke }: BoundAbility) => {
 const isReader = ({ contract }: { readonly contract: AbilityContract }) =>
   Option.isSome(contract.scheme);
 const isNoReader = Predicate.not(isReader);
+const decodeReference = Schema.decodeOption(AbilityReference);
+/** Whether agents and people can call it by its name. */
+export const isOffered = ({
+  contract,
+}: {
+  readonly contract: AbilityContract;
+}) => Option.isSome(decodeReference(contract.name));
 
 /**
  * Start each ability after the abilities it uses. A problem with one of
@@ -158,7 +166,7 @@ export const assemble = Effect.fnUntraced(function* <Err, R>(
   // The readers start first, because the other abilities need the secrets that they read. Agents
   // and other abilities cannot call a reader, because a secret must not be a result.
   yield* register(implementations.filter(isReader), true);
-  yield* register(optional.filter(isReader), false);
+  yield* register(optional.filter(Predicate.and(isReader, isOffered)), false);
   const readers = new Map<string, ReturnType<typeof readWith>>();
   for (const reader of abilities.splice(0)) {
     const scheme = Option.getOrElse(reader.contract.scheme, () => "");
