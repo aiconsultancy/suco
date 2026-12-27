@@ -2,8 +2,8 @@ import { Effect, FileSystem, Option, Path } from "effect";
 import { CheckSite, SiteBroken } from "./contract.ts";
 
 const START = "index.html";
-/** What a visitor of one page downloads at most, before compression. */
-const MOST_BYTES = 200_000;
+/** What a visitor of one page downloads at most. A server compresses the files on the way. */
+const MOST_BYTES = 100_000;
 /** With this in the page, a browser loads nothing from another server. */
 const POLICY = "default-src 'self'; base-uri 'none'; form-action 'none'";
 
@@ -114,17 +114,27 @@ export const CheckSiteImplementation = CheckSite.implement(
           (name) =>
             fs
               .stat(paths.join(folder, name))
-              .pipe(Effect.map((entry) => ({ ...entry, name }))),
+              .pipe(Effect.map(({ type }) => ({ type, name }))),
           AT_ONCE,
         );
-        /** The size of each file, by its address in the site. */
+        /** The size of each file on its way to a visitor, by its address in the site. */
         const sizes = new Map(
-          entries
-            .filter(({ type }) => type === "File")
-            .map(({ name, size }) => [
-              name.replaceAll("\\", "/"),
-              Number(size),
-            ]),
+          yield* Effect.forEach(
+            entries.filter(({ type }) => type === "File"),
+            ({ name }) =>
+              fs
+                .readFile(paths.join(folder, name))
+                .pipe(
+                  Effect.map(
+                    (bytes) =>
+                      [
+                        name.replaceAll("\\", "/"),
+                        Bun.gzipSync(Uint8Array.from(bytes)).byteLength,
+                      ] as const,
+                  ),
+                ),
+            AT_ONCE,
+          ),
         );
         const textsOf = (kind: string) =>
           Effect.forEach(
@@ -199,7 +209,9 @@ export const CheckSiteImplementation = CheckSite.implement(
               .map(({ address }) => `The file ${address} is not there`),
             ...page.problems,
             ...(bytes > MOST_BYTES
-              ? [`The page has ${bytes} bytes, and ${MOST_BYTES} is the limit`]
+              ? [
+                  `A visitor downloads ${bytes} bytes, compressed, and ${MOST_BYTES} is the limit`,
+                ]
               : []),
           ];
           return {

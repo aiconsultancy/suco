@@ -18,7 +18,7 @@ export class CheckSite extends Ability("check-site", {
     pages: Schema.Int,
     links: Schema.Int,
     bytes: Schema.Int.annotate({
-      description: "What a visitor of the largest page downloads",
+      description: "What a visitor of the largest page downloads, compressed",
     }),
   },
   errors: [SiteBroken],
