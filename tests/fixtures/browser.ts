@@ -11,41 +11,44 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { Schema } from "effect";
 
-const { Array, Int, optionalKey, Record, String, Struct, Unknown } = Schema;
-export const World = Struct({
+export interface World {
   /** What it says on stderr before it ends at once. */
-  refusal: optionalKey(String),
+  readonly refusal?: string;
   /** What it says before it closes the pipe, and lives on. */
-  farewell: optionalKey(String),
+  readonly farewell?: string;
   /** A command without an answer. The one that clicks or fills in is `act`. */
-  silent: optionalKey(String),
+  readonly silent?: string;
   /** Other answers than the usual ones. */
-  results: optionalKey(Record(String, Unknown)),
-  errors: optionalKey(Record(String, String)),
+  readonly results?: Readonly<Record<string, unknown>>;
+  readonly errors?: Readonly<Record<string, string>>;
   /** What happens when a page opens. */
-  onOpen: optionalKey(Array(Struct({ method: String, params: Unknown }))),
-  text: optionalKey(String),
+  readonly onOpen?: ReadonlyArray<{
+    readonly method: string;
+    readonly params: unknown;
+  }>;
+  readonly text?: string;
   /** Why nothing was clicked or filled in. */
-  act: optionalKey(String),
-  type: optionalKey(String),
-  frames: optionalKey(Array(String)),
+  readonly act?: string;
+  readonly type?: string;
+  readonly frames?: ReadonlyArray<string>;
   /** What it answers for a card, and a file that somebody else makes in the meantime. */
-  card: optionalKey(Unknown),
-  rival: optionalKey(String),
-});
-const Command = Struct({
-  id: Int,
-  method: String,
-  params: Record(String, Unknown),
-  sessionId: optionalKey(String),
-});
+  readonly card?: unknown;
+  readonly rival?: string;
+}
+interface Command {
+  readonly id: number;
+  readonly method: string;
+  /** The two names are only in `Runtime.callFunctionOn`. */
+  readonly params: {
+    readonly functionDeclaration?: string;
+    readonly arguments?: ReadonlyArray<{ readonly value: unknown }>;
+  };
+  readonly sessionId?: string;
+}
 
 const [, , file = "", ...args] = process.argv;
-const world = Schema.decodeSync(Schema.fromJsonString(World))(
-  readFileSync(file, "utf8"),
-);
+const world: World = JSON.parse(readFileSync(file, "utf8"));
 const keep = (what: unknown) => {
   appendFileSync(`${file}.log`, `${JSON.stringify(what)}\n`);
 };
@@ -69,16 +72,15 @@ if (world.farewell !== undefined) {
   await Bun.sleep(60_000);
 }
 
-const Call = Struct({
-  functionDeclaration: String,
-  arguments: Array(Struct({ value: Unknown })),
-});
-const isAct = (params: unknown) =>
-  JSON.stringify(params).includes("dispatchEvent");
-const valueOf = (params: unknown) => {
+const isAct = ({ functionDeclaration = "" }: Command["params"]) =>
+  functionDeclaration.includes("dispatchEvent");
+const valueOf = (params: Command["params"]) => {
   const { text = "Hello", type = "text/html", frames = [], act = "" } = world;
-  const call = Schema.decodeUnknownSync(Call)(params);
-  const [first] = call.arguments.map(({ value }) => value);
+  const { functionDeclaration, arguments: values } = params;
+  if (functionDeclaration === undefined || values === undefined) {
+    throw new Error("A real browser refuses this call");
+  }
+  const [first] = values;
   if (world.card !== undefined) {
     if (world.rival !== undefined) {
       writeFileSync(world.rival, "of somebody else");
@@ -88,12 +90,12 @@ const valueOf = (params: unknown) => {
   if (isAct(params)) {
     return act;
   }
-  if (call.functionDeclaration.includes(":focus")) {
+  if (functionDeclaration.includes(":focus")) {
     return true;
   }
-  if (call.functionDeclaration.includes("scrollTo")) {
+  if (functionDeclaration.includes("scrollTo")) {
     // It grows after somebody went down.
-    return { pageWidth: 1280, pageHeight: first === 0 ? 9000 : 1000 };
+    return { pageWidth: 1280, pageHeight: first?.value === 0 ? 9000 : 1000 };
   }
   return first === undefined
     ? {
@@ -105,9 +107,9 @@ const valueOf = (params: unknown) => {
         frames,
         type,
       }
-    : text.includes(globalThis.String(first));
+    : text.includes(String(first.value));
 };
-const resultOf = (method: string, params: unknown): unknown => {
+const resultOf = (method: string, params: Command["params"]): unknown => {
   switch (method) {
     case "Target.createTarget":
       return { targetId: "F1" };
@@ -132,7 +134,7 @@ for await (const chunk of Bun.file(3)
   const all = (rest + chunk).split("\0");
   rest = all.pop() ?? "";
   for (const line of all) {
-    const command = Schema.decodeSync(Schema.fromJsonString(Command))(line);
+    const command: Command = JSON.parse(line);
     const { id, method, params, sessionId } = command;
     keep({ method, params, sessionId });
     for (const event of method === "Page.navigate"
