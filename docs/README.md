@@ -59,6 +59,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Linear](linear.md): Find and create issues.
 - [Linux](linux.md): Patch Linux hosts and manage packages and services.
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
+- [MongoDB](mongodb.md): Inspect collections, sample fields, query documents and explain plans.
 - [Network](network.md): Look up DNS records, check TCP ports and check a website and its certificate.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
 - [Notion](notion.md): Find, read, add and change pages, and ask databases for their rows.
