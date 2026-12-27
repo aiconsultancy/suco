@@ -16,6 +16,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 
 | Name             | What you get                                                                 |
 | ---------------- | ---------------------------------------------------------------------------- |
+| `cloudflare`     | [List zones, manage DNS records and purge cached URLs](cloudflare.md)        |
 | `coding-agents`  | [Give Claude Code, Codex or OpenCode a question or a task](coding-agents.md) |
 | `digitalocean`   | [List, create and delete droplets](digitalocean.md)                          |
 | `docker`         | [Check containers, read logs and update Compose projects](docker.md)         |
@@ -31,6 +32,7 @@ They fit the version of Suco that you have. After an update of Suco, run the com
 | `linear`         | [Find and create issues](linear.md)                                          |
 | `linux`          | [Patch Linux hosts and manage packages and services](linux.md)               |
 | `messages`       | [Send a message to Telegram, Discord or ntfy](messages.md)                   |
+| `network`        | [Look up DNS, check TCP ports and check websites](network.md)                |
 | `nix`            | [Find packages, and see what a new configuration of NixOS changes](nix.md)   |
 | `proxmox`        | [List, start, stop and snapshot virtual machines and containers](proxmox.md) |
 | `ssh`            | [Run scripts, copy files and wait for servers](ssh.md)                       |

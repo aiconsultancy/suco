@@ -37,6 +37,7 @@ install Suco first, and then read the concepts.
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need.
 
+- [Cloudflare](cloudflare.md): List zones, manage DNS records and purge cached URLs.
 - [Coding agents](coding-agents.md): Give Claude Code, Codex or OpenCode a question or a task.
 - [DigitalOcean](digitalocean.md): List, create and delete droplets.
 - [Docker](docker.md): Check containers, read logs, restart containers and update Compose projects.
@@ -52,6 +53,7 @@ These come from the makers of Suco, and are not built in. [Add](add.md) only tho
 - [Linear](linear.md): Find and create issues.
 - [Linux](linux.md): Patch Linux hosts and manage packages and services.
 - [Messages](messages.md): Send a message to Telegram, Discord or ntfy.
+- [Network](network.md): Look up DNS records, check TCP ports and check a website and its certificate.
 - [Nix](nix.md): Find packages, and see what NixOS computers run and what a new configuration changes.
 - [Proxmox](proxmox.md): List, start, stop and snapshot virtual machines and containers.
 - [SSH](ssh.md): Run scripts, copy files, and wait for servers to answer.
