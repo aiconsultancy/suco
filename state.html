@@ -95,7 +95,7 @@
 <span class="word">suco</span> state watch-hosts --clear   <span class="remark"># forget it</span>
 </code></pre></div>
 <p>Each project has its own state. A project is a Git repository with all its worktrees, or a folder that is
-not in a repository. If you move a project, its abilities start without state.</p>
+not in a repository. With local storage, if you move a project, its abilities start without state.</p>
 <p>An ability can also share its state between all your projects. <code>suco show</code> and <code>suco state</code> then have
 <code>&quot;scope&quot;: &quot;user&quot;</code>.</p>
 <h2 id="give-your-ability-a-state">Give your ability a state<a class="anchor" href="#give-your-ability-a-state" aria-label="Link to this part">#</a></h2>
@@ -127,7 +127,7 @@ the ability. Do the slow work first, and call <code>modify</code> last.</p>
 call is lost.</p>
 <p>If Suco cannot read or write the state, or if others change it 100 times in between, the ability fails with
 <code>StateUnavailable</code>.</p>
-<p>State is plain text in the file <code>state.sqlite</code>, in the folder that
+<p>By default, state is plain text in the file <code>state.sqlite</code>, in the folder that
 <a href="history.html#where-suco-keeps-the-history"><code>SUCO_DATA</code></a> sets. Only your user can read the file. Do not put
 a secret in it.</p>
 <h2 id="kept-results">Kept results<a class="anchor" href="#kept-results" aria-label="Link to this part">#</a></h2>
@@ -144,13 +144,35 @@ a secret in it.</p>
 <p>Another ability can call <code>read-results</code>, if it lists it in <code>uses</code>. <code>suco state watch-hosts</code> shows the state
 and the results, and <code>--clear</code> removes both.</p>
 <ul>
-<li><strong>Results are plain text on your disk.</strong> Suco hides the <a href="secrets.html">declared secrets</a> in them, and
+<li><strong>Results are plain text.</strong> Suco hides the <a href="secrets.html">declared secrets</a> in them, and
 nothing else. Do not keep results that have personal data.</li>
 <li>All kept results of one ability have at most 1.5 MB. Suco removes the oldest first, and does not keep a
 result that is larger than that.</li>
 <li>If Suco cannot keep a result, there is a warning in the log. The ability does not fail.</li>
 </ul>
 <p>In <a href="alchemy.html">Alchemy</a>, state and results are in the database of your program.</p>
+<h2 id="share-state-in-a-bucket">Share state in a bucket<a class="anchor" href="#share-state-in-a-bucket" aria-label="Link to this part">#</a></h2>
+<p>To share state and kept results between computers, use a private S3 bucket. Give Suco permission to
+read and write objects under a dedicated prefix. Set these variables on each computer:</p>
+<div class="code"><pre><code><span class="word">export</span> SUCO_STATE=s3://my-bucket/suco
+<span class="word">export</span> AWS_REGION=us-east-1
+</code></pre></div>
+<p>Supply <code>AWS_ACCESS_KEY_ID</code> and <code>AWS_SECRET_ACCESS_KEY</code> in the environment. For temporary credentials,
+also supply <code>AWS_SESSION_TOKEN</code>. For another S3 service, set <code>AWS_ENDPOINT_URL_S3</code> to its base URL,
+without the bucket name. Suco uses <code>AWS_ENDPOINT_URL</code> if there is no service-specific URL.</p>
+<p>Suco takes the project name from the Git remote <code>origin</code>. For example, <code>git@github.com:Owner/Shop.git</code>
+and <code>https://github.com/owner/shop</code> both give <code>github.com/owner/shop</code>. Set <code>SUCO_PROJECT=shop</code> to
+choose a name instead. Do this if you have no <code>origin</code>, use a local path or SSH alias, or need to
+distinguish repositories that differ only in case. Everyone with the same bucket and prefix shares
+user-scoped state across projects. Use separate prefixes for separate users.</p>
+<p>Each ability has separate objects for its state and kept results. Suco checks conditional writes on a
+<code>conditions</code> object before it writes data. It requires <code>If-None-Match: *</code> for creation and <code>If-Match</code>
+with the last ETag for changes. Without permission to list the bucket, even a read can create an empty
+marker to check whether an object exists. Clearing state writes a marker instead of deleting the object.
+Bucket versioning can retain older values. If a write gets no answer, check <code>suco state</code> before you try
+again. The write might have succeeded.</p>
+<p>History stays local. <code>SUCO_STATE</code> overrides <code>SUCO_DATA</code> for state and results, even in memory mode.
+Suco does not copy existing data. Unset <code>SUCO_STATE</code> to use local storage again.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="workflows.html"><span>Previous</span>Workflows</a><a rel="next" href="repeated-work.html"><span>Next</span>Find work that agents repeat</a></nav>
@@ -165,7 +187,7 @@ result that is larger than that.</li>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li></ul></nav>
     </div>
   </body>
 </html>
