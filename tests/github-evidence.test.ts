@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as BunServices from "@effect/platform-bun/BunServices";
 import { Effect, Fiber, Layer, Schema } from "effect";
 import { TestClock } from "effect/testing";
@@ -18,6 +19,9 @@ import { AddPullRequestEvidenceImplementation } from "../abilities/github/add-pu
 import { addFor } from "./fixtures/add.ts";
 import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
+const MAIN = fileURLToPath(
+  new URL("../packages/cli/src/main.ts", import.meta.url),
+);
 const EVIDENCE = "add-pull-request-evidence";
 const SHA = "1a2b3c4d5e6f78901234567890abcdef12345678";
 const URL_OF_PULL = "https://github.com/acme/web/pull/42";
@@ -131,6 +135,26 @@ const run = async (
       suco,
     )
   ).output;
+const Json = Schema.fromJsonString(Schema.Json);
+/** A probe can be a pipe or a device, so it needs a child that the timeout can stop. */
+const runBounded = (items: ReadonlyArray<object>) => {
+  const { exitCode, stdout, stderr } = Bun.spawnSync(
+    [
+      process.execPath,
+      MAIN,
+      "run",
+      EVIDENCE,
+      "--input",
+      JSON.stringify(inputOf(items)),
+    ],
+    {
+      cwd: home,
+      env: { PATH: home, HOME: home, SUCO_DATA: "memory", FAKES: home },
+      timeout: 5000,
+    },
+  );
+  return Schema.decodeSync(Json)(String(exitCode === 0 ? stdout : stderr));
+};
 const failure = (_tag: string, ...parts: ReadonlyArray<string>) => ({
   error: {
     _tag,
@@ -230,7 +254,7 @@ test("only a file of at most 10 MB is read, or a link to one", async () => {
   Bun.spawnSync(["/usr/bin/mkfifo", join(home, "pipe.png")]);
   truncateSync(file("large.png", "x"), 10 * 1024 * 1024 + 1);
   for (const name of ["pipe.png", "/dev/zero", "large.png"]) {
-    expect(await run([ONE, { title: "The list", file: name }])).toMatchObject(
+    expect(runBounded([ONE, { title: "The list", file: name }])).toMatchObject(
       failure("GithubFailed", "Item 2, The list: ", name, "at most 10 MB"),
     );
   }
