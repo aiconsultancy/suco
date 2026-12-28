@@ -130,6 +130,23 @@ call is lost.</p>
 <p>By default, state is plain text in the file <code>state.sqlite</code>, in the folder that
 <a href="history.html#where-suco-keeps-the-history"><code>SUCO_DATA</code></a> sets. Only your user can read the file. Do not put
 a secret in it.</p>
+<h2 id="back-up-local-state">Back up local state<a class="anchor" href="#back-up-local-state" aria-label="Link to this part">#</a></h2>
+<p><a href="https://litestream.io/guides/file/">Litestream</a> can back up <code>state.sqlite</code> while Suco runs.
+The backup includes local state and kept results for all projects. Run history is in a separate
+file. For concurrent writes from several computers, use <a href="#choose-remote-storage-for-a-project">shared storage</a>.</p>
+<p>With Litestream 0.5.6 or later, set <code>data</code> to your local Suco folder and <code>replica</code> to a private
+backup directory on another disk. Use an absolute path. Run this once, or omit <code>-once</code> to keep
+replicating while the command runs:</p>
+<div class="code"><pre><code>data=<span class="text">&quot;$HOME/.local/state/suco&quot;</span>
+replica=<span class="text">&quot;file:///mnt/backup/suco&quot;</span>
+litestream replicate -once <span class="text">&quot;$data/state.sqlite&quot;</span> <span class="text">&quot;$replica&quot;</span>
+</code></pre></div>
+<p>Restore into a new directory. From the same project, check an ability you used before the backup.
+Make sure the project uses local storage, since remote settings override <code>SUCO_DATA</code>.</p>
+<div class="code"><pre><code>check=$(mktemp -d)
+litestream restore -o <span class="text">&quot;$check/state.sqlite&quot;</span> <span class="text">&quot;$replica&quot;</span>
+SUCO_DATA=<span class="text">&quot;$check&quot;</span> suco state watch-hosts
+</code></pre></div>
 <h2 id="kept-results">Kept results<a class="anchor" href="#kept-results" aria-label="Link to this part">#</a></h2>
 <p>To keep the last results of an ability, set <code>keepResults</code> in its contract:</p>
 <div class="code"><pre><code><span class="word">export</span> <span class="word">class</span> WatchHosts <span class="word">extends</span> Ability(<span class="text">&quot;watch-hosts&quot;</span>, {
@@ -224,7 +241,7 @@ in the file or storage address.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a href="#share-state-in-cloudflare-d1">Share state in Cloudflare D1</a></li><li><a href="#choose-remote-storage-for-a-project">Choose remote storage for a project</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#back-up-local-state">Back up local state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a href="#share-state-in-cloudflare-d1">Share state in Cloudflare D1</a></li><li><a href="#choose-remote-storage-for-a-project">Choose remote storage for a project</a></li></ul></nav>
     </div>
   </body>
 </html>
