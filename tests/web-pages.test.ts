@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Effect, Fiber, Layer, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -12,10 +11,8 @@ import { ReadWebFeedImplementation } from "../abilities/web-pages/read-web-feed/
 import { ReadWebPage } from "../abilities/web-pages/read-web-page/contract.ts";
 import { ReadWebPageImplementation } from "../abilities/web-pages/read-web-page/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const HTML = { "content-type": "text/html; charset=utf-8" };
 
 const world: {
@@ -47,23 +44,8 @@ afterAll(async () => {
   await server.stop(true);
 });
 
-const run = async (ability: string, input: object) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", ability, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
-      env: { PATH: process.env["PATH"], HOME: home, SUCO_DATA: "memory" },
-      stderr: "pipe",
-    },
-  );
-  const [stdout, stderr] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return Schema.decodeSync(Schema.fromJsonString(Schema.Json))(
-    (await child.exited) === 0 ? stdout : stderr,
-  );
-};
+const run = async (ability: string, input: object) =>
+  (await runAbility(ability, input, { folder: home })).output;
 const READ = "read-web-page";
 const PAGE = `${SITE}/docs/page`;
 const FEED = "read-web-feed";
@@ -347,7 +329,14 @@ test("it follows a redirect without cookies, and only to a public address", asyn
 
   const url = SITE.replace("//", "//user:pass-made-up@");
   world.asked = [];
-  const refused = await run(READ, { url });
+  // Check the actual process exit and stderr for a rejected input.
+  const { output: refused, exitCode } = await runAbility(
+    READ,
+    { url },
+    { folder: home },
+    asProgram,
+  );
+  expect(exitCode).toBe(1);
   expect(refused).toMatchObject({ _tag: "InvalidAbilityInput" });
   expect(JSON.stringify(refused)).not.toContain("pass-made-up");
   expect(world.asked).toEqual([]);
@@ -401,7 +390,7 @@ test("a page that wants to keep Suco busy does not", async () => {
   ]) {
     expect(await read(html)).toHaveProperty("text");
   }
-}, 20_000);
+});
 
 test("a text cannot become HTML, code or another link in the Markdown", async () => {
   const page =
@@ -599,7 +588,14 @@ test("a page gives the feed that it names, and the others that it has", async ()
     );
   world.answers["/a/feed"] = () =>
     new Response("<rss><channel><title>Posts</title></channel></rss>");
-  expect(await run(FEED, page)).toEqual({
+  const { output, exitCode } = await runAbility(
+    FEED,
+    page,
+    { folder: home },
+    asProgram,
+  );
+  expect(exitCode).toBe(0);
+  expect(output).toEqual({
     url: `${SITE}/a/feed?a=1&b=2`,
     title: "Posts",
     entries: [],
