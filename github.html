@@ -134,7 +134,8 @@ flowchart LR
 </code></pre></div>
 <h2 id="notes">Notes<a class="anchor" href="#notes" aria-label="Link to this part">#</a></h2>
 <ul>
-<li><code>ensure-github-issue</code> lists the open issues and stops without writing if more than one has the title or if the repository has more than 1000. A closed issue does not count, and two calls at the same time can still create two issues.</li>
+<li><code>ensure-github-issue</code> checks open issues. Set <code>includeClosed: true</code> to count closed issues too, without reopening them.
+It stops without writing if more than one has the title or the list has more than 1000 issues. Two calls at the same time can still create two issues.</li>
 <li>After <code>GithubFailed</code>, nothing has changed. After <code>GithubUncertain</code>, look on GitHub before you try again.</li>
 <li><code>wait-for-github-checks</code> waits briefly before returning <code>no checks</code> when <code>expected</code> is omitted, stops with <code>new commit</code> if the pull request head changes, names a check of a workflow as <code>workflow / name</code>, and lists only checks that did not pass (including <code>skipped</code>, <code>neutral</code>, <code>waiting</code>, or failed checks). A check that a rule of the repository needs, but that has not started, can be missing in the answer. Name the checks that you need in <code>expected</code>. Do not use <code>passed</code> alone to decide if you merge.</li>
 </ul>

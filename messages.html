@@ -125,7 +125,10 @@ text pings nobody, also if it contains <code>@everyone</code> or a user name.</p
 that goes to a public topic. Use an access token and your own server to keep a topic private.</li>
 <li>The message has at most 4096 bytes, and the title has at most 1024 bytes.</li>
 <li><code>priority</code> is 1 for the lowest and 5 for the highest. The default is 3.</li>
-<li>The setting <code>NTFY_URL</code> says which server Suco uses. It is <code>https://ntfy.sh</code> if it is not set.
+<li>The setting <code>NTFY_URL</code> says which server Suco uses. It is <code>https://ntfy.sh</code> if it is not set.</li>
+<li><code>requirePrivate: true</code> refuses ntfy.sh and requires HTTPS and <code>NTFY_ACCESS_TOKEN</code>. Only loopback IP
+addresses (<code>127.0.0.0/8</code> or <code>::1</code>) can use HTTP. Check the read permissions
+on your server yourself. A token does not guarantee a private topic.
 An input cannot choose another server, so the token goes only to your server.</li>
 <li><code>NTFY_ACCESS_TOKEN</code> is the secret that the server needs. Some servers need none. If it is not
 set, the ability sends the request without a token.</li>

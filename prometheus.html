@@ -123,7 +123,10 @@ time, ask for the highest between them too, such as <code>max_over_time(node_loa
 </code></pre></div>
 <ul>
 <li><code>targetsNotUp</code> also has the targets that Prometheus did not look at yet. Their <code>health</code> is <code>unknown</code>.</li>
-<li><code>alerts</code> has those that fire, and then those that are <code>pending</code>.</li>
+<li><code>alerts</code> has those that fire, and then those that are <code>pending</code>.
+Each has the rule <code>name</code> and a <code>summary</code>. Suco uses the <code>summary</code> annotation, then <code>description</code>, then
+the labels. It skips blank annotations and hides secrets it recognizes in rule names, summaries and
+label values. Check them before sharing.</li>
 <li><strong>Look at <code>brokenRules</code> too.</strong> If Prometheus cannot calculate a rule with the <code>type</code> <code>alerting</code>, its alert never fires.
 One with the type <code>recording</code> makes values that an alert can need. If <code>alertRules</code> is 0, there are no alerts at all.</li>
 <li>Each list has at most the first 50. <code>found</code> says how many there are.</li>

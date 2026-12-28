@@ -117,7 +117,8 @@ in it, and with <code>is:regressed</code> those that came back.</li>
 <li>You get the issues of all projects that you can see in Sentry, and not only those of your teams.</li>
 <li><strong>Sentry takes a filter with a wrong name for a tag.</strong> <code>relase:1.4.0</code> is no error, and finds nothing.</li>
 <li><code>period</code> is the last 24 hours if you do not set it, and <code>count</code> and <code>userCount</code> are for this time.</li>
-<li>You get 20 issues, or as many as you say in <code>limit</code>, up to 100. If <code>more</code> is true, ask for less, such as one project.</li>
+<li>You get one page of 20 issues. Set <code>limit</code> for up to 100 per page and <code>pages</code> for up to five pages.
+If <code>more</code> is true, narrow the search, for example to one project.</li>
 </ul>
 <h2 id="read-an-issue">Read an issue<a class="anchor" href="#read-an-issue" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> run read-sentry-issue --input <span class="text">'{&quot;organization&quot;:&quot;acme&quot;,&quot;issue&quot;:&quot;SHOP-12&quot;}'</span>
