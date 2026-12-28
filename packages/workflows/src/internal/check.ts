@@ -1,5 +1,6 @@
-import { Option, Schema, SchemaAST } from "effect";
-import type { AbilityContract } from "suco";
+import { Equal, Option, Schema, SchemaAST } from "effect";
+import { type AbilityContract, StateUnavailable } from "suco";
+import { StepRefused } from "../errors.ts";
 import type { Block, Each, Match, Run, Step, Workflow } from "../schemas.ts";
 import { pathsIn, problemOf } from "./conditions.ts";
 import { checkInput } from "./inputs.ts";
@@ -21,36 +22,58 @@ import {
   unionOf,
 } from "./types.ts";
 import { makeTypeOf, quoted, type Report, type Scope } from "./typing.ts";
-import { formOf, isData, valueOf } from "./values.ts";
+import { formOf, isData, plainKey, valueOf } from "./values.ts";
 
 type Json = Schema.Json;
 type Failure = AbilityContract["errors"][number];
+
+// Two errors can encode as the same JSON but decode a field to different types.
+const errorShape = (error: Failure) => ({
+  encoded: error.pipe(Schema.toCodecJson, Schema.toJsonSchemaDocument),
+  decoded: error.pipe(Schema.toType, Schema.toJsonSchemaDocument),
+});
 
 /** What the file says, as an ability declares it. */
 export interface Checked {
   readonly input: Readonly<Record<string, JsonCodec>>;
   readonly output: Readonly<Record<string, JsonCodec>>;
-  /** The value of each input that the caller can leave out. */
-  readonly defaults: Readonly<Record<string, Json>>;
   readonly uses: ReadonlySet<AbilityContract>;
   readonly errors: ReadonlyArray<Failure>;
+  /** Whether a step or the output needs the last result. */
+  readonly usesLast: boolean;
 }
+
+/**
+ * What the last call gave. There can be none, and an older version of the file can have given something else,
+ * so only the names of the fields are known.
+ */
+const lastOf = (output: Workflow["output"]) => {
+  const fields = Object.keys(output).map(
+    (name) => [plainKey(name), Schema.optionalKey(Schema.Json)] as const,
+  );
+  const result = Schema.Struct({
+    at: Schema.String,
+    output: Schema.Struct(Object.fromEntries(fields)),
+  });
+  return typed(result.ast, true);
+};
 
 /**
  * Follow the types through the file, so that a workflow that starts has all that its steps
  * need. `contractOf` gives an ability that it can call.
  */
 export const checkWorkflow = (
-  { input, ...file }: Workflow,
+  { input, keepResults, ...file }: Workflow,
   contractOf: (name: string) => AbilityContract | undefined,
   report: Report,
 ): Checked => {
   const uses = new Set<AbilityContract>();
   const errors = new Map<string, Failure>();
-  const { typeOf, typeOfPresent } = makeTypeOf(report);
-  const { typeOf: typeInCondition } = makeTypeOf(report, true);
+  const names = new Set<string>();
+  const { typeOf, typeOfPresent } = makeTypeOf(report, names);
+  const { typeOf: typeInCondition } = makeTypeOf(report, names, true);
   // For what an earlier check has reported already.
-  const quiet = makeTypeOf(() => undefined);
+  const quiet = makeTypeOf(() => undefined, names);
 
   const add = (scope: Scope, name: string, type: Typed, place: string) => {
     report(
@@ -67,7 +90,7 @@ export const checkWorkflow = (
     const other = errors.get(error.identifier) ?? error;
     report(
       place,
-      other === error
+      other === error || Equal.equals(errorShape(other), errorShape(error))
         ? undefined
         : `an earlier step has another error with the name ${error.identifier}, so catch one of them`,
     );
@@ -92,7 +115,7 @@ export const checkWorkflow = (
     scope: Scope,
     place: string,
   ) => {
-    const { ast } = Schema.toCodecJson(wanted);
+    const ast = jsonOf(wanted);
     const fields = SchemaAST.isObjects(ast) ? fieldsOf(ast) : [];
     for (const { name, maybe } of fields) {
       const isMissing = !maybe && !Object.hasOwn(given, name);
@@ -249,17 +272,26 @@ export const checkWorkflow = (
       : typeOfMatch(step, scope, place);
   };
 
-  const { fields, defaults, type } = checkInput(input, report);
-  const { ast } = typeOfBlock(file, new Map([["input", type]]), "");
+  const { fields, type } = checkInput(input, report);
+  const start = new Map([["input", type]]);
+  if (keepResults !== undefined) {
+    start.set("last", lastOf(file.output));
+  }
+  const { ast } = typeOfBlock(file, start, "");
   const outputs = SchemaAST.isObjects(ast) ? fieldsOf(ast) : undefined;
+  const usesLast = keepResults !== undefined && names.has("last");
+  addError(StepRefused, "steps");
+  if (usesLast) {
+    addError(StateUnavailable, "keepResults");
+  }
   report("output", outputs ? undefined : `${nameOf(ast)} has no fields`);
   return {
     input: fields,
     output: Object.fromEntries(
       (outputs ?? []).map((field) => [field.name, codecOf(field)]),
     ),
-    defaults,
     uses,
     errors: [...errors.values()],
+    usesLast,
   };
 };

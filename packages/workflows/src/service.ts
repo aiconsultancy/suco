@@ -1,7 +1,7 @@
 import { Array, Effect, Option, Schema } from "effect";
 import { Jsonc, Yaml } from "effect/encoding";
-import { Ability, type AbilityImplementation } from "suco";
-import { StepRefused, WorkflowInvalid } from "./errors.ts";
+import { Ability, type AbilityImplementation, lastResult } from "suco";
+import { WorkflowInvalid } from "./errors.ts";
 import { checkWorkflow } from "./internal/check.ts";
 import { problemsIn } from "./internal/problems.ts";
 import { makeRunBlock } from "./internal/run.ts";
@@ -72,7 +72,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
 ) {
   const byName = new Map(abilities.map((one) => [one.contract.name, one]));
   const problems: Array<string> = [];
-  const { input, output, defaults, uses, errors } = checkWorkflow(
+  const { input, output, uses, errors, usesLast } = checkWorkflow(
     file,
     (used) => byName.get(used)?.contract,
     (place, problem) => {
@@ -91,7 +91,7 @@ export const workflowAbility = Effect.fnUntraced(function* (
     effect: "reads",
     input,
     output,
-    errors: [...errors, StepRefused],
+    errors,
     uses: used,
     keepResults: file.keepResults ?? 0,
   });
@@ -101,12 +101,20 @@ export const workflowAbility = Effect.fnUntraced(function* (
       const runBlock = makeRunBlock(
         new Map(bound.map((one) => [one.contract.name, one])),
       );
-      return (given) =>
-        runBlock(file, { input: { ...defaults, ...given } }, "").pipe(
+      return Effect.fnUntraced(function* (given) {
+        const last = usesLast
+          ? Option.getOrUndefined(yield* lastResult)
+          : undefined;
+        const known = {
+          input: given,
+          ...(last && { last }),
+        };
+        return yield* runBlock(file, known, "").pipe(
           // The check refuses an output that has no fields.
           Effect.map(Option.filter(isFields)),
           Effect.map(Option.getOrElse(() => ({}))),
         );
+      });
     }),
   );
 });

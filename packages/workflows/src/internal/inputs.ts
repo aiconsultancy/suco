@@ -1,4 +1,10 @@
-import { type JsonSchema, Result, Schema, SchemaRepresentation } from "effect";
+import {
+  Effect,
+  type JsonSchema,
+  Result,
+  Schema,
+  SchemaRepresentation,
+} from "effect";
 import type { InputType, Workflow } from "../schemas.ts";
 import { codecOf, type JsonCodec, problemOfData, typed } from "./types.ts";
 import type { Report } from "./typing.ts";
@@ -35,7 +41,6 @@ export const checkInput = (input: Workflow["input"], report: Report) => {
   const fields: Record<string, JsonCodec> = {};
   /** The inputs as the steps see them. */
   const known: Record<string, JsonCodec> = {};
-  const defaults: Record<string, Schema.Json> = {};
   for (const [name, type] of Object.entries(input ?? {})) {
     const schema = schemaOf(type);
     if (Result.isFailure(schema)) {
@@ -44,11 +49,14 @@ export const checkInput = (input: Workflow["input"], report: Report) => {
     }
     const { ast } = schema.success;
     known[name] = codecOf(typed(ast));
-    fields[name] = codecOf(typed(ast, type.default !== undefined));
+    fields[name] = known[name];
     if (type.default !== undefined) {
-      defaults[name] = type.default;
+      // Keep the value used by this call, even if a later file changes the default.
+      fields[name] = known[name].pipe(
+        Schema.withDecodingDefaultKey(Effect.succeed(type.default)),
+      );
       report(`input.${name}.default`, problemOfData(known[name], type.default));
     }
   }
-  return { fields, defaults, type: typed(Schema.Struct(known).ast) };
+  return { fields, type: typed(Schema.Struct(known).ast) };
 };

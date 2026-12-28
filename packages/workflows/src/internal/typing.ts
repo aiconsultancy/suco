@@ -30,21 +30,29 @@ export const quoted = (names: Iterable<string>) =>
 const ANYTHING = typed(Schema.Json.ast);
 
 /**
- * Make the function that gets the type of a value in the file, and reports what is wrong in it. In a condition,
- * a list has a type for each position, because it must be the same as another one.
+ * Make the function that gets the type of a value in the file, and reports what is wrong in it. It adds each
+ * name that the file uses to `used`. In a condition, a list has a type for each position, because it must be the
+ * same as another one.
  */
-export const makeTypeOf = (report: Report, isCondition = false) => {
+export const makeTypeOf = (
+  report: Report,
+  used: Set<string>,
+  isCondition = false,
+) => {
   const typeOfPath = (
     [first = "", ...others]: ReadonlyArray<string>,
     scope: Scope,
     place: string,
   ): Typed => {
+    used.add(first);
     let at = scope.get(first);
     if (at === undefined) {
       const names = [...scope.keys()].filter((name) => !name.includes("."));
       report(
         place,
-        `there is no "${first}" before this, only ${quoted(names)}`,
+        first === "last"
+          ? "last is the last result that Suco has kept, so this needs keepResults at the top of the file"
+          : `there is no "${first}" before this, only ${quoted(names)}`,
       );
       return ANYTHING;
     }
