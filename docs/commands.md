@@ -1,17 +1,17 @@
 # Commands
 
-| Command                     | What it does                                                                                                     |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `suco list [words]`         | Lists the abilities that match each word, or all of them                                                         |
-| `suco show <ability>`       | Shows the contract of an ability, and the abilities that it uses                                                 |
-| `suco run <ability>`        | Runs an ability, and prints its output as JSON                                                                   |
-| `suco code <program>`       | Runs a [JavaScript program](code.md) that calls abilities                                                        |
-| `suco state <ability>`      | Shows or clears what an ability [remembers](state.md) in this project                                            |
-| `suco add <source> [names]` | [Adds or updates](add.md) abilities, of Suco or from a Git repository                                            |
-| `suco trust <names>`        | [Trusts abilities](trust.md), or approves [state settings](state.md#choose-a-bucket-for-a-project) without names |
-| `suco share`                | Checks the abilities of this repository, and [writes the index](share.md) for others                             |
-| `suco remind`               | [Reminds agents](agents.md#remind-agents-that-do-not-have-the-plugin) of Suco in `AGENTS.md`                     |
-| `suco mcp`                  | Starts the [MCP server](agents.md#use-another-agent), over stdio                                                 |
+| Command                     | What it does                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `suco list [words]`         | Lists the abilities that match each word, or all of them                                                               |
+| `suco show <ability>`       | Shows the contract of an ability, and the abilities that it uses                                                       |
+| `suco run <ability>`        | Runs an ability, and prints its output as JSON                                                                         |
+| `suco code <program>`       | Runs a [JavaScript program](code.md) that calls abilities                                                              |
+| `suco state <ability>`      | Shows or clears what an ability [remembers](state.md) in this project                                                  |
+| `suco add <source> [names]` | [Adds or updates](add.md) abilities, of Suco or from a Git repository                                                  |
+| `suco trust <names>`        | [Trusts abilities](trust.md), or approves [state settings](state.md#choose-remote-storage-for-a-project) without names |
+| `suco share`                | Checks the abilities of this repository, and [writes the index](share.md) for others                                   |
+| `suco remind`               | [Reminds agents](agents.md#remind-agents-that-do-not-have-the-plugin) of Suco in `AGENTS.md`                           |
+| `suco mcp`                  | Starts the [MCP server](agents.md#use-another-agent), over stdio                                                       |
 
 ## Flags of a command
 
@@ -20,7 +20,7 @@
 | `suco run`                                        | `--input <json>`        | The input. The default is `{}`. With `-`, Suco reads it from stdin               |
 | `suco run`, `suco code`                           | `--trace <name>`        | Joins all calls with this name in [one trace](traces.md#join-calls-in-one-trace) |
 | `suco run`, `suco code`                           | `--session <id>`        | Sets the session of the agent for the trace                                      |
-| `suco run`, `suco code`, `suco mcp`, `suco state` | `--state <address>`     | Selects the [state bucket](state.md#choose-a-bucket-for-a-project)               |
+| `suco run`, `suco code`, `suco mcp`, `suco state` | `--state <address>`     | Selects [remote storage](state.md#choose-remote-storage-for-a-project)           |
 | `suco run`, `suco code`, `suco mcp`, `suco state` | `--project-name <name>` | Sets the project name in the bucket                                              |
 | `suco state`                                      | `--clear`               | Forgets the state and the kept results                                           |
 | `suco add`                                        | `--project`             | Adds them to [this project](add.md#add-them-to-a-project), and not only for you  |

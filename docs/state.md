@@ -122,7 +122,19 @@ again. The write might have succeeded.
 History stays local. `SUCO_STATE` overrides `SUCO_DATA` for state and results, even in memory mode.
 Suco does not copy existing data. Unset `SUCO_STATE` to use local storage again.
 
-### Choose a bucket for a project
+## Share state in Cloudflare D1
+
+Set `SUCO_STATE` to `d1://<account-id>/<database-uuid>` for an existing database. Use lowercase
+hex digits and include the hyphens in the UUID. Supply `CLOUDFLARE_API_TOKEN` only in the environment.
+The token needs D1 edit access. The CLI uses `api.cloudflare.com` and creates `suco_cli_state` on
+first access, even for a read. It does not share the Alchemy Worker table. History stays local.
+
+Project names work as for S3. Each project has separate rows for state and kept results. User-scoped
+state is shared across the database. Use separate databases for separate users. Keep each row below
+the D1 limit of 2 MB, including keys. Cloudflare quotas and charges apply. Suco retries a change only
+when D1 confirms that no row changed. If a request fails, check `suco state` before you try again.
+
+## Choose remote storage for a project
 
 At the root of the Git worktree, or in the current folder outside Git, use one file:
 `suco.yaml` or `suco.json`. Do not use both. These are the only two keys, and each is optional:
@@ -148,4 +160,4 @@ suco state watch-hosts --state s3://my-bucket/test --project-name sandbox
 Only values Suco uses from the file need approval. Until then, state access fails instead of using
 local storage. If an ability only keeps results, it still runs but warns that it could not keep the
 result. `suco state` shows the source and destination. Keep credentials in the environment, never
-in the file or bucket address.
+in the file or storage address.

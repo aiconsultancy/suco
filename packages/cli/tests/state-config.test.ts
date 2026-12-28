@@ -33,6 +33,23 @@ const fixture = () => {
   };
 };
 const inspect = ["state", "watch-hosts"];
+test("D1 requires approval and only accepts credentials from the environment", () => {
+  using f = fixture();
+  const address =
+    "d1://0123456789abcdef0123456789abcdef/12345678-1234-4234-8234-123456789abc";
+  f.write(`state: ${address}\nproject: shop`);
+  expect(f.run(inspect).err).toContain("suco trust");
+  expect(f.run(["trust"], { CI: "true" }).out).toContain(address);
+  expect(f.run(inspect).err).toContain("CLOUDFLARE_API_TOKEN");
+  expect(
+    f.run([...inspect, "--state", "s3://test"], { SUCO_STATE: address }).err,
+  ).toContain("CLOUDFLARE_API_TOKEN");
+  f.write(`state: ${address}\nCLOUDFLARE_API_TOKEN: private`);
+  expect(f.run(inspect).err).toContain("Invalid root");
+  const bad = f.run(inspect, { SUCO_STATE: `${address}?token=private` });
+  expect(bad.err).toContain("Invalid SUCO_STATE");
+  expect(bad.err).not.toContain("private");
+}, 15000);
 test("only the approved destination is usable, even from below the project root", () => {
   using f = fixture();
   f.write("state: s3://test/one\nproject: shop");

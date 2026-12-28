@@ -4,9 +4,11 @@ import { projectOf } from "suco/local";
 import { BucketAddress, ProjectName } from "suco/state";
 import { projectAbilities } from "./abilities.ts";
 import { AppConfig, stateEnvironment } from "./config.ts";
+import { D1Address } from "./d1.ts";
 
+const Address = Schema.Union([BucketAddress, D1Address]);
 const Settings = Schema.Struct({
-  state: Schema.optionalKey(BucketAddress),
+  state: Schema.optionalKey(Address),
   project: Schema.optionalKey(ProjectName),
 });
 // Check the keys first. Only the values that win precedence need validation.
@@ -78,7 +80,7 @@ const readSettings = Effect.fnUntraced(function* (
   }).pipe(
     Effect.mapError(() =>
       invalid(
-        `Invalid ${file}: expected state (s3://bucket/prefix) or project (a project name). Keep credentials in the environment.`,
+        `Invalid ${file}: expected state (s3://bucket/prefix or d1://account-id/database-uuid) or project (a project name). Keep credentials in the environment.`,
       ),
     ),
   );
@@ -155,9 +157,9 @@ export const resolveState = Effect.fnUntraced(function* (flags: StateFlags) {
     "SUCO_PROJECT",
     "--project-name",
   );
-  if (state.value !== undefined && !Schema.is(BucketAddress)(state.value)) {
+  if (state.value !== undefined && !Schema.is(Address)(state.value)) {
     return yield* invalid(
-      `Invalid ${state.source}: use s3://bucket/prefix. Keep credentials in the environment.`,
+      `Invalid ${state.source}: use s3://bucket/prefix or d1://account-id/database-uuid. Keep credentials in the environment.`,
     );
   }
   const file =
