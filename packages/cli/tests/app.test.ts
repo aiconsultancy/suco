@@ -16,6 +16,7 @@ import { Ability, AbilityName } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { provider as secrets } from "suco/secrets";
+import { here } from "../../../tests/fixtures/run.ts";
 import { AppConfig } from "../src/config.ts";
 import { appLayer, hostLayer } from "../src/layer.ts";
 import { mcpTools } from "../src/mcp.ts";
@@ -43,6 +44,23 @@ const sucoWith =
       },
     );
     return { exitCode, stdout: String(stdout), stderr: String(stderr) };
+  };
+
+const sucoHere =
+  (env: Readonly<Record<string, string>>) =>
+  async (...args: ReadonlyArray<string>) => {
+    try {
+      return await here(args, {
+        folder: ROOT,
+        env: { HOME: undefined, SUCO_DATA: undefined, ...env },
+      });
+    } catch (error) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: error instanceof Error ? error.message : String(error),
+      };
+    }
   };
 
 test("AppConfig, catalogue registration, and word search work", () =>
@@ -230,9 +248,9 @@ test("MCP exposes annotations, runs abilities, records history, and handles empt
     }).pipe(Effect.scoped, Effect.provide(testApp)),
   ));
 
-test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () => {
-  const suco = sucoWith({ SUCO_DATA: "memory" });
-  const shown = suco("show", "check-hosts");
+test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", async () => {
+  const suco = sucoHere({ SUCO_DATA: "memory" });
+  const shown = await suco("show", "check-hosts");
   expect(shown.exitCode).toBe(0);
   expect(JSON.parse(shown.stdout)).toMatchObject({
     name: "check-hosts",
@@ -245,14 +263,14 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
     ],
   });
   expect(shown.stdout).toContain("FileNotWritten");
-  expect(suco("show", "ping-host").stdout).toContain('"pattern"');
+  expect((await suco("show", "ping-host")).stdout).toContain('"pattern"');
   expect(
-    JSON.parse(suco("show", "find-shared-abilities").stdout),
+    JSON.parse((await suco("show", "find-shared-abilities")).stdout),
   ).toMatchObject({
     secrets: { GITHUB_TOKEN: expect.any(String) },
   });
 
-  const failed = suco("run", "validate-config", "--input", "{}");
+  const failed = await suco("run", "validate-config", "--input", "{}");
   expect({ exitCode: failed.exitCode, stdout: failed.stdout }).toEqual({
     exitCode: 1,
     stdout: "",
@@ -273,11 +291,13 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
       '{"ability":"inspect-runs"}',
     ] as const;
     expect(
-      sucoWith({ XDG_STATE_HOME: join(dir, "state") })(
-        "run",
-        "ping-host",
-        "--input",
-        "{}",
+      (
+        await sucoHere({ XDG_STATE_HOME: join(dir, "state") })(
+          "run",
+          "ping-host",
+          "--input",
+          "{}",
+        )
       ).exitCode,
     ).toBe(1);
     expect(readdirSync(join(dir, "state", "suco"))).toContain("history.sqlite");
@@ -302,11 +322,15 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
   }
 }, 30_000);
 
-test("validate SUCO_PROJECT only for a bucket", () => {
+test("validate SUCO_PROJECT only for a bucket", async () => {
   const env = { SUCO_DATA: "memory", SUCO_PROJECT: "?" };
-  expect(sucoWith(env)("state", "watch-hosts").exitCode).toBe(0);
+  expect((await sucoHere(env)("state", "watch-hosts")).exitCode).toBe(0);
   expect(
-    sucoWith({ ...env, SUCO_STATE: "s3://test" })("state", "watch-hosts")
-      .stderr,
+    (
+      await sucoHere({ ...env, SUCO_STATE: "s3://test" })(
+        "state",
+        "watch-hosts",
+      )
+    ).stderr,
   ).toContain("Invalid SUCO_PROJECT");
 });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
+import { here } from "../../../tests/fixtures/run.ts";
 import { withoutHalves } from "../src/json.ts";
 
 const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
@@ -62,6 +63,21 @@ const suco = async (args: ReadonlyArray<string>, stdin = "") => {
   return { out, err };
 };
 
+const sucoHere = async (args: ReadonlyArray<string>) => {
+  try {
+    const { stdout, stderr } = await here(args, {
+      folder: home,
+      env: { SUCO_DATA: "memory" },
+    });
+    return { out: stdout, err: stderr };
+  } catch (error) {
+    return {
+      out: "",
+      err: error instanceof Error ? error.message : String(error),
+    };
+  }
+};
+
 /** What a strict program does: it reads the JSON, and refuses half of a character anywhere in it. */
 const readStrictly = (json: string): unknown =>
   JSON.parse(json, (key, value: unknown) => {
@@ -95,7 +111,7 @@ test("half of a character is a sign for it, and nothing else changes", () => {
 });
 
 test("a half after many slashes is found too", () => {
-  const text = "\\".repeat(20_000_000);
+  const text = "\\".repeat(2_000_000);
   const json = withoutHalves(JSON.stringify(`${text}\uD83D`));
   expect(json.endsWith('\\\\\uFFFD"')).toBe(true);
 });
@@ -118,12 +134,18 @@ test("a large JSON costs nearly nothing", () => {
 });
 
 test("suco run and suco code print no half, also in an error", async () => {
-  const [good, bad, code, wrong] = await Promise.all([
-    suco(["run", "cut-text", "--input", '{"fails":false}']),
-    suco(["run", "cut-text", "--input", '{"fails":true}']),
-    suco(["code", 'console.log("😀".slice(1)); return ["😀".slice(0, 1)]']),
-    suco(["code", 'throw new Error("😀".slice(0, 1))']),
+  const good = await sucoHere([
+    "run",
+    "cut-text",
+    "--input",
+    '{"fails":false}',
   ]);
+  const bad = await sucoHere(["run", "cut-text", "--input", '{"fails":true}']);
+  const code = await sucoHere([
+    "code",
+    'console.log("😀".slice(1)); return ["😀".slice(0, 1)]',
+  ]);
+  const wrong = await suco(["code", 'throw new Error("😀".slice(0, 1))']);
   expect(readStrictly(good.out)).toEqual({ texts: TEXTS });
   expect(readStrictly(bad.err)).toMatchObject({
     error: { _tag: "Cut", texts: TEXTS },

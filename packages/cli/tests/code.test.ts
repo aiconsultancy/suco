@@ -8,6 +8,7 @@ import { Ability } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { Server } from "../../../tests/e2e/program.ts";
+import { here } from "../../../tests/fixtures/run.ts";
 import {
   contract,
   implementation,
@@ -187,15 +188,28 @@ const fixture = () => {
   };
 };
 
-test("suco code stops an endless loop", () => {
+test("suco code stops an endless loop", async () => {
   using app = fixture();
-  const { exitCode, stdout, stderr } = app.run(
-    "-",
-    'await tools["inspect-runs"]({ ability: "code" }); while (true) {}',
+  const { exitCode, stdout, stderr } = await here(
+    [
+      "code",
+      'await tools["inspect-runs"]({ ability: "code" }); while (true) {}',
+    ],
+    { folder: app.home, env: { SUCO_DATA: "memory" }, speed: 100 },
   );
   expect({ exitCode, stdout }).toEqual({ exitCode: 1, stdout: "" });
   expect(JSON.parse(stderr)).toMatchObject({ kind: "TimeoutExceeded" });
 }, 20_000);
+
+test("suco code reads the program from stdin in a separate process", () => {
+  using app = fixture();
+  const { exitCode, stdout, stderr } = app.run("-", "return 1");
+  expect({ exitCode, stderr, value: JSON.parse(stdout) }).toEqual({
+    exitCode: 0,
+    stderr: "",
+    value: { value: 1 },
+  });
+});
 
 test("MCP runs calls in one history tree and reports program errors", async () => {
   using app = fixture();
@@ -268,13 +282,22 @@ test("calls run at the same time, and a program never sees a secret", async () =
       'import { Deferred, Redacted } from "effect"; import { Refused } from "./contract.ts";',
     ),
   });
-  const { stdout } = app.run(`
+  const { stdout } = await here(
+    [
+      "code",
+      `
     const [first, second] = await Promise.allSettled(
       ["first", "second"].map((subject) => tools["echo"]({ subject })),
     );
     console.log(first.value.result);
     return [first.value.result, second.reason.reason];
-  `);
+  `,
+    ],
+    {
+      folder: app.home,
+      env: { SUCO_DATA: "memory", CODE_TOKEN: "not-a-real-secret" },
+    },
+  );
   expect(JSON.parse(stdout)).toEqual({
     value: ["<redacted>", "<redacted>"],
     logs: ["<redacted>"],
