@@ -159,12 +159,15 @@ one after the other, or <code>atOnce: 8</code> at the same time. <code>match</co
 <li><strong>Keys with <code>$</code> are from Suco. All else is data.</strong> <code>$from</code> gives a value of the input or of an
 earlier step. <code>$text</code> joins texts, numbers and booleans. For data with such a key, write it with
 two: <code>$$schema</code>.</li>
+<li><strong><code>last</code> is the last result with the same input</strong>, if the file has <code>keepResults</code>. Without the same input, two
+callers that watch other things would each see the result of the other. So there is no <code>last.input</code>. Suco knows the
+names of the fields in <code>last.output</code>, but not their types, because an older version of the file can have kept it.</li>
 <li><strong>An input has a type of JSON Schema.</strong> A caller can leave out only one that has a <code>default</code>, so
 each input has a value in the steps.</li>
 <li><strong>A condition compares, and does not calculate.</strong> <code>matches</code> has the fields that must be equal, and
 says nothing about the others. A value in it can be a <code>$from</code> or a <code>$text</code> too.
 For more there are <code>$in</code>, <code>$not</code>, <code>$exists</code>, <code>$lt</code>, <code>$lte</code>, <code>$gt</code> and <code>$gte</code>. There are no
-regular expressions.</li>
+regular expressions. What a <code>$from</code> gives to <code>$in</code> is a list of values, and never of conditions.</li>
 <li><strong><code>catch</code> names an error of the ability</strong>, and its block can read the fields of it, as in
 <code>$from: error.reason</code>. So no step can have the ID <code>error</code> or <code>input</code>.</li>
 <li><strong>An error without a <code>catch</code> ends the workflow.</strong> <code>each</code> then starts no new item. It

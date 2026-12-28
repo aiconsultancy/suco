@@ -137,7 +137,8 @@ a secret in it.</p>
   keepResults: 20, <span class="remark">// the last 20, for each project</span>
 }) {}
 </code></pre></div>
-<p>In a <a href="workflows.html#the-parts-of-the-file">workflow</a>, it is a line at the top of the file: <code>keepResults: 20</code>.</p>
+<p>In a <a href="workflows.html#the-parts-of-the-file">workflow</a>, it is a line at the top of the file: <code>keepResults: 20</code>. The workflow can then
+<a href="workflows.html#the-last-result">look at its last result</a>.</p>
 <p><code>read-results</code> returns the time, the input and the output of the last calls that did not fail:</p>
 <div class="code"><pre><code><span class="word">suco</span> run read-results --input <span class="text">'{&quot;ability&quot;:&quot;watch-hosts&quot;,&quot;limit&quot;:5}'</span>
 </code></pre></div>

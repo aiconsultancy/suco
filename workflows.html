@@ -139,18 +139,49 @@
 </table></div>
 <p>And two ways to use a value:</p>
 <ul>
-<li><code>{ $from: ping.reachable }</code> is a value of the input or of an earlier step.</li>
+<li><code>{ $from: ping.reachable }</code> is a value of the input, of an earlier step or of the <a href="#the-last-result">last result</a>.</li>
 <li><code>{ $text: [&quot;Host &quot;, { $from: host }, &quot; is down&quot;] }</code> joins texts, numbers and booleans.</li>
 </ul>
 <p>If your data has a key that starts with <code>$</code>, write two of them, as in <code>$$from</code>.</p>
 <h2 id="conditions">Conditions<a class="anchor" href="#conditions" aria-label="Link to this part">#</a></h2>
 <p><code>matches</code> has the fields that must be equal. It ignores all other fields. For more than equality, use
-<code>$in</code>, <code>$not</code>, <code>$exists</code>, <code>$lt</code>, <code>$lte</code>, <code>$gt</code> or <code>$gte</code>:</p>
+<code>$in</code>, <code>$not</code>, <code>$exists</code>, <code>$lt</code>, <code>$lte</code>, <code>$gt</code> or <code>$gte</code>. <code>$in</code> takes a list, also from a <code>$from</code>:</p>
 <div class="code"><pre><code><span class="word">cases</span>:
   - <span class="word">matches</span>: { state: { $in: [open, new] }, age: { $gt: 30 } }
 </code></pre></div>
 <p>In a case, all that <code>matches</code> asks for is there. So after <code>matches: { certificate: { daysLeft: { $lt: 14 } } }</code>,
 its steps and its <code>output</code> can use <code>certificate.daysLeft</code>, also if a website can have no certificate.</p>
+<h2 id="the-last-result">The last result<a class="anchor" href="#the-last-result" aria-label="Link to this part">#</a></h2>
+<p>A workflow with <code>keepResults</code> can look at its own last result: <code>last.output</code>, and <code>last.at</code> for its time. These
+steps find the hosts that were not down at the last call:</p>
+<div class="code"><pre><code><span class="word">keepResults</span>: 20
+<span class="word">steps</span>:
+  <span class="remark"># First, a step makes the list `down`, as above.</span>
+  - <span class="word">id</span>: new
+    <span class="word">each</span>: { $from: down }
+    <span class="word">as</span>: host
+    <span class="word">steps</span>:
+      - <span class="word">id</span>: isNew
+        <span class="word">match</span>: { $from: host }
+        <span class="word">cases</span>:
+          - <span class="word">matches</span>: { $not: { $in: { $from: last.output.down } } }
+            <span class="word">output</span>: { $from: host }
+        <span class="word">else</span>: skip
+    <span class="word">output</span>: { $from: isNew }
+<span class="word">output</span>: { down: { $from: down }, new: { $from: new } }
+</code></pre></div>
+<ul>
+<li><strong><code>last</code> is the last result with the same input</strong>, so the results for two lists of hosts do not mix. <code>keepResults</code>
+counts those of all inputs together, so keep more than you have inputs.</li>
+<li>Suco compares the values used at each call, including defaults. Changing a default does not change past inputs.
+<code>{ $from: last }</code> gives only <code>at</code> and <code>output</code>, never the input.</li>
+<li>Suco skips results if it hid a field name or value in the input. It also skips older results that do not
+record whether it hid anything. A literal <code>&lt;redacted&gt;</code> does not match a hidden value.</li>
+<li>The first time there is none, so each value in <code>last</code> can be missing. <code>$in</code> then finds nothing, as here, and
+<code>$exists</code> asks if it is there.</li>
+<li>A call that fails keeps no result, so the next one compares with the one before.</li>
+<li>Two calls at the same moment both see the same <code>last</code>, and can both do the work.</li>
+</ul>
 <h2 id="wait-for-an-answer">Wait for an answer<a class="anchor" href="#wait-for-an-answer" aria-label="Link to this part">#</a></h2>
 <p>Use <code>until</code> to repeat a step until its answer matches a condition. It uses the same <code>matches</code>
 as <code>match</code>. Only an ability with the effect <code>reads</code> can repeat. This step waits for a host to
@@ -201,7 +232,7 @@ workflow. If you need to calculate something, <a href="write.html">write an abil
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-parts-of-the-file">The parts of the file</a></li><li><a href="#conditions">Conditions</a></li><li><a href="#wait-for-an-answer">Wait for an answer</a></li><li><a href="#errors">Errors</a></li><li><a href="#which-abilities-it-can-call">Which abilities it can call</a></li><li><a href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#no-code-on-purpose">No code, on purpose</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#the-parts-of-the-file">The parts of the file</a></li><li><a href="#conditions">Conditions</a></li><li><a href="#the-last-result">The last result</a></li><li><a href="#wait-for-an-answer">Wait for an answer</a></li><li><a href="#errors">Errors</a></li><li><a href="#which-abilities-it-can-call">Which abilities it can call</a></li><li><a href="#checked-before-it-runs">Checked before it runs</a></li><li><a href="#no-code-on-purpose">No code, on purpose</a></li></ul></nav>
     </div>
   </body>
 </html>
