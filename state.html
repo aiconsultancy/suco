@@ -174,6 +174,25 @@ Bucket versioning can retain older values. If a write gets no answer, check <cod
 again. The write might have succeeded.</p>
 <p>History stays local. <code>SUCO_STATE</code> overrides <code>SUCO_DATA</code> for state and results, even in memory mode.
 Suco does not copy existing data. Unset <code>SUCO_STATE</code> to use local storage again.</p>
+<h3 id="choose-a-bucket-for-a-project">Choose a bucket for a project<a class="anchor" href="#choose-a-bucket-for-a-project" aria-label="Link to this part">#</a></h3>
+<p>At the root of the Git worktree, or in the current folder outside Git, use one file:
+<code>suco.yaml</code> or <code>suco.json</code>. Do not use both. These are the only two keys, and each is optional:</p>
+<div class="code"><pre><code><span class="word">state</span>: s3://my-bucket/suco
+<span class="word">project</span>: shop
+</code></pre></div>
+<p>Run <code>suco trust</code> without an ability name. Check the values before you approve them in your terminal.
+Suco records the approved values on this computer. Approve changed values again before use.
+On a build server with <code>CI</code> set, <code>suco trust</code> records them without a prompt unless an agent runs it.
+Trusting an ability by name does not approve the settings.</p>
+<p>For <code>run</code>, <code>code</code>, <code>mcp</code> and <code>state</code>, Suco chooses each value separately. The environment
+(<code>SUCO_STATE</code>, <code>SUCO_PROJECT</code>) wins over flags (<code>--state</code>, <code>--project-name</code>), with a warning.
+Flags win over the file. For example:</p>
+<div class="code"><pre><code><span class="word">suco</span> state watch-hosts --state s3://my-bucket/test --project-name sandbox
+</code></pre></div>
+<p>Only values Suco uses from the file need approval. Until then, state access fails instead of using
+local storage. If an ability only keeps results, it still runs but warns that it could not keep the
+result. <code>suco state</code> shows the source and destination. Keep credentials in the environment, never
+in the file or bucket address.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="workflows.html"><span>Previous</span>Workflows</a><a rel="next" href="repeated-work.html"><span>Next</span>Find work that agents repeat</a></nav>
@@ -188,7 +207,7 @@ Suco does not copy existing data. Unset <code>SUCO_STATE</code> to use local sto
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a class="deep" href="#choose-a-bucket-for-a-project">Choose a bucket for a project</a></li></ul></nav>
     </div>
   </body>
 </html>
