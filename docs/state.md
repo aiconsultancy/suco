@@ -61,6 +61,31 @@ By default, state is plain text in the file `state.sqlite`, in the folder that
 [`SUCO_DATA`](history.md#where-suco-keeps-the-history) sets. Only your user can read the file. Do not put
 a secret in it.
 
+## Back up local state
+
+[Litestream](https://litestream.io/guides/file/) can back up `state.sqlite` while Suco runs.
+The backup includes local state and kept results for all projects. Run history is in a separate
+file. For concurrent writes from several computers, use [shared storage](#choose-remote-storage-for-a-project).
+
+With Litestream 0.5.6 or later, set `data` to your local Suco folder and `replica` to a private
+backup directory on another disk. Use an absolute path. Run this once, or omit `-once` to keep
+replicating while the command runs:
+
+```sh
+data="$HOME/.local/state/suco"
+replica="file:///mnt/backup/suco"
+litestream replicate -once "$data/state.sqlite" "$replica"
+```
+
+Restore into a new directory. From the same project, check an ability you used before the backup.
+Make sure the project uses local storage, since remote settings override `SUCO_DATA`.
+
+```sh
+check=$(mktemp -d)
+litestream restore -o "$check/state.sqlite" "$replica"
+SUCO_DATA="$check" suco state watch-hosts
+```
+
 ## Kept results
 
 To keep the last results of an ability, set `keepResults` in its contract:
