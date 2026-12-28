@@ -64,18 +64,11 @@ const suco = async (args: ReadonlyArray<string>, stdin = "") => {
 };
 
 const sucoHere = async (args: ReadonlyArray<string>) => {
-  try {
-    const { stdout, stderr } = await here(args, {
-      folder: home,
-      env: { SUCO_DATA: "memory" },
-    });
-    return { out: stdout, err: stderr };
-  } catch (error) {
-    return {
-      out: "",
-      err: error instanceof Error ? error.message : String(error),
-    };
-  }
+  const { stdout, stderr } = await here(args, {
+    folder: home,
+    env: { SUCO_DATA: "memory" },
+  });
+  return { out: stdout, err: stderr };
 };
 
 /** What a strict program does: it reads the JSON, and refuses half of a character anywhere in it. */
@@ -111,7 +104,7 @@ test("half of a character is a sign for it, and nothing else changes", () => {
 });
 
 test("a half after many slashes is found too", () => {
-  const text = "\\".repeat(2_000_000);
+  const text = "\\".repeat(20_000_000);
   const json = withoutHalves(JSON.stringify(`${text}\uD83D`));
   expect(json.endsWith('\\\\\uFFFD"')).toBe(true);
 });

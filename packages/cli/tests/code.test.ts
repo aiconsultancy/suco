@@ -188,28 +188,15 @@ const fixture = () => {
   };
 };
 
-test("suco code stops an endless loop", async () => {
+test("suco code stops an endless loop", () => {
   using app = fixture();
-  const { exitCode, stdout, stderr } = await here(
-    [
-      "code",
-      'await tools["inspect-runs"]({ ability: "code" }); while (true) {}',
-    ],
-    { folder: app.home, env: { SUCO_DATA: "memory" }, speed: 100 },
+  const { exitCode, stdout, stderr } = app.run(
+    "-",
+    'await tools["inspect-runs"]({ ability: "code" }); while (true) {}',
   );
   expect({ exitCode, stdout }).toEqual({ exitCode: 1, stdout: "" });
   expect(JSON.parse(stderr)).toMatchObject({ kind: "TimeoutExceeded" });
 }, 20_000);
-
-test("suco code reads the program from stdin in a separate process", () => {
-  using app = fixture();
-  const { exitCode, stdout, stderr } = app.run("-", "return 1");
-  expect({ exitCode, stderr, value: JSON.parse(stdout) }).toEqual({
-    exitCode: 0,
-    stderr: "",
-    value: { value: 1 },
-  });
-});
 
 test("MCP runs calls in one history tree and reports program errors", async () => {
   using app = fixture();

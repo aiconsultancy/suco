@@ -48,20 +48,11 @@ const sucoWith =
 
 const sucoHere =
   (env: Readonly<Record<string, string>>) =>
-  async (...args: ReadonlyArray<string>) => {
-    try {
-      return await here(args, {
-        folder: ROOT,
-        env: { HOME: undefined, SUCO_DATA: undefined, ...env },
-      });
-    } catch (error) {
-      return {
-        exitCode: 1,
-        stdout: "",
-        stderr: error instanceof Error ? error.message : String(error),
-      };
-    }
-  };
+  (...args: ReadonlyArray<string>) =>
+    here(args, {
+      folder: ROOT,
+      env: { HOME: undefined, SUCO_DATA: undefined, ...env },
+    });
 
 test("AppConfig, catalogue registration, and word search work", () =>
   Effect.runPromise(
@@ -322,15 +313,11 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", async
   }
 }, 30_000);
 
-test("validate SUCO_PROJECT only for a bucket", async () => {
+test("validate SUCO_PROJECT only for a bucket", () => {
   const env = { SUCO_DATA: "memory", SUCO_PROJECT: "?" };
-  expect((await sucoHere(env)("state", "watch-hosts")).exitCode).toBe(0);
+  expect(sucoWith(env)("state", "watch-hosts").exitCode).toBe(0);
   expect(
-    (
-      await sucoHere({ ...env, SUCO_STATE: "s3://test" })(
-        "state",
-        "watch-hosts",
-      )
-    ).stderr,
+    sucoWith({ ...env, SUCO_STATE: "s3://test" })("state", "watch-hosts")
+      .stderr,
   ).toContain("Invalid SUCO_PROJECT");
 });
