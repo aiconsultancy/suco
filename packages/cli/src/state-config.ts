@@ -6,9 +6,13 @@ import { projectAbilities } from "./abilities.ts";
 import { AppConfig, stateEnvironment } from "./config.ts";
 import { D1Address } from "./d1.ts";
 
-const Address = Schema.Union([BucketAddress, D1Address]);
+const Address = Schema.Union([
+  BucketAddress,
+  D1Address,
+  Schema.Literal("postgres"),
+]);
 const addresses =
-  "s3://bucket/prefix, d1://account-id/database-uuid or azure://account/container/prefix";
+  "postgres, s3://bucket/prefix, d1://account-id/database-uuid or azure://account/container/prefix";
 const Settings = Schema.Struct({
   state: Schema.optionalKey(Address),
   project: Schema.optionalKey(ProjectName),

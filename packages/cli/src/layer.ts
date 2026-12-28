@@ -25,6 +25,7 @@ import {
 import { catalogueLayer } from "./abilities.ts";
 import { AppConfig } from "./config.ts";
 import { d1StatesLayer } from "./d1.ts";
+import { postgresStatesLayer } from "./postgres.ts";
 import { secretsLayer } from "./secrets.ts";
 import { StateConfig, resolveState, type StateFlags } from "./state-config.ts";
 
@@ -90,24 +91,31 @@ const statesLayer = Layer.unwrap(
           },
         });
       }
-      return address !== undefined
-        ? (address.startsWith("d1://") ? d1StatesLayer : bucketStatesLayer)(
-            address,
-            name === undefined ? projectNameOf(".") : Effect.succeed(name),
-          ).pipe(
-            Layer.provide(
-              ConfigProvider.layer(
-                ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
-              ),
+      if (address !== undefined) {
+        const project =
+          name === undefined ? projectNameOf(".") : Effect.succeed(name);
+        const remote =
+          address === "postgres"
+            ? postgresStatesLayer(project)
+            : (address.startsWith("d1://") ? d1StatesLayer : bucketStatesLayer)(
+                address,
+                project,
+              );
+        return remote.pipe(
+          Layer.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
             ),
-          )
-        : Option.match(data, {
-            onNone: () => localStatesLayer(defaultDirectory),
-            onSome: (chosen) =>
-              chosen === "memory"
-                ? memoryStatesLayer
-                : localStatesLayer(Effect.succeed(chosen)),
-          });
+          ),
+        );
+      }
+      return Option.match(data, {
+        onNone: () => localStatesLayer(defaultDirectory),
+        onSome: (chosen) =>
+          chosen === "memory"
+            ? memoryStatesLayer
+            : localStatesLayer(Effect.succeed(chosen)),
+      });
     }),
   ),
 );

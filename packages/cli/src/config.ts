@@ -7,6 +7,7 @@ const DataSetting = Schema.String.check(
   }),
 );
 
+export const postgresUrl = Config.Redacted("SUCO_STATE_POSTGRES_URL");
 export const stateEnvironment = Config.all({
   state: Config.String("SUCO_STATE").pipe(Config.option),
   project: Config.String("SUCO_PROJECT").pipe(Config.option),
