@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { fileChange } from "./fixtures/file-change.ts";
 import { asProgram, runAbility } from "./fixtures/run.ts";
 
 const BACKUPS = "read-restic-backups";
@@ -47,7 +48,7 @@ name=$1
 if [ "$1" = restore ]; then
   case "$*" in
   *--dry-run*) name=plan ;;
-  *) mkdir -m 700 "\${2#--target=}" && cp -R "$FILES/." "\${2#--target=}" ;;
+  *) mkdir -m 700 "\${2#--target=}" && cp -R "$FILES/." "\${2#--target=}" && touch "$ANSWERS/copied" ;;
   esac
 fi
 [ ! -e "$ANSWERS/$name.slow" ] || exec sleep 20
@@ -477,6 +478,7 @@ test("nothing stays of a restore that fails or is stopped", async () => {
   );
   expect(readdirSync(work)).toEqual([]);
 
+  rmSync(join(answers, "copied"), { force: true });
   const suco = Bun.spawn(
     [process.execPath, MAIN, "run", RESTORE, "--input", JSON.stringify(input)],
     {
@@ -490,9 +492,12 @@ test("nothing stays of a restore that fails or is stopped", async () => {
     readdirSync(work).some((name) =>
       existsSync(join(work, name, "draft", "only-read", "a")),
     );
-  while (!isThere()) {
-    await Bun.sleep(10);
-  }
+  await fileChange(
+    answers,
+    () => existsSync(join(answers, "copied")),
+    suco.exited,
+  );
+  expect(isThere()).toBe(true);
   suco.kill("SIGTERM");
   await suco.exited;
   expect(readdirSync(work)).toEqual([]);

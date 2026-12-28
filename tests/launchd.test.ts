@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { fileChange } from "./fixtures/file-change.ts";
 import { asProgram, runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
@@ -504,9 +505,11 @@ test.each([
       stdout: "ignore",
       stderr: "ignore",
     });
-    while (!read("fakes/log").includes("bootout")) {
-      await Bun.sleep(20);
-    }
+    await fileChange(
+      join(home, "fakes"),
+      () => read("fakes/log").includes("bootout"),
+      running.exited,
+    );
     running.kill("SIGTERM");
     await running.exited;
     expect(readdirSync(join(home, "fakes/jobs"))).toEqual(left);
