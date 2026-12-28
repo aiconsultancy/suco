@@ -7,6 +7,7 @@ import { RunLog } from "suco/runs";
 import { CheckComments } from "../.agents/abilities/check-comments/contract.ts";
 import { CheckCommentsImplementation } from "../.agents/abilities/check-comments/run.ts";
 import {
+  envAt,
   git,
   withAbilities,
   write,
@@ -15,18 +16,6 @@ import { here } from "./fixtures/run.ts";
 
 const FOLDER = ".agents/abilities/check-comments";
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
-/** The variables that `withAbilities` gives to a command in its home folder. */
-const envAt = (home: string) => ({
-  HOME: home,
-  XDG_CONFIG_HOME: `${home}/.config`,
-  XDG_STATE_HOME: `${home}/.local/state`,
-  TMPDIR: home,
-  GIT_DIR: `${home}/project/.git`,
-  GIT_INDEX_FILE: `${home}/project/.git/index`,
-  GIT_COMMON_DIR: `${home}/project/.git`,
-  GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
-});
-
 test("no comment names something that is gone", () =>
   CheckComments.pipe(
     Effect.flatMap((check) => check({})),

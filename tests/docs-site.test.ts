@@ -13,6 +13,7 @@ import {
   withHelp,
 } from "../.agents/abilities/build-docs/page.ts";
 import {
+  envAt,
   withAbilities,
   write,
 } from "../packages/library/tests/fixtures/own-abilities.ts";
@@ -20,18 +21,6 @@ import { here } from "./fixtures/run.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const ABILITIES = ["_docs", "build-docs", "check-site"];
-/** The variables that `withAbilities` gives to a command in its home folder. */
-const envAt = (home: string) => ({
-  HOME: home,
-  XDG_CONFIG_HOME: `${home}/.config`,
-  XDG_STATE_HOME: `${home}/.local/state`,
-  TMPDIR: home,
-  GIT_DIR: `${home}/project/.git`,
-  GIT_INDEX_FILE: `${home}/project/.git/index`,
-  GIT_COMMON_DIR: `${home}/project/.git`,
-  GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
-});
-
 const Listed = Schema.Struct({ name: Schema.String }).pipe(
   Schema.Array,
   Schema.fromJsonString,

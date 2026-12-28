@@ -9,6 +9,7 @@ import { CheckDocs } from "../.agents/abilities/check-docs/contract.ts";
 import { CheckDocsImplementation } from "../.agents/abilities/check-docs/run.ts";
 import { modulesOfProviders } from "../packages/cli/src/providers.ts";
 import {
+  envAt,
   git,
   withAbilities,
   write,
@@ -17,18 +18,6 @@ import { here } from "./fixtures/run.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const MAIN = join(ROOT, "packages/cli/src/main.ts");
-/** The variables that `withAbilities` gives to a command in its home folder. */
-const envAt = (home: string) => ({
-  HOME: home,
-  XDG_CONFIG_HOME: `${home}/.config`,
-  XDG_STATE_HOME: `${home}/.local/state`,
-  TMPDIR: home,
-  GIT_DIR: `${home}/project/.git`,
-  GIT_INDEX_FILE: `${home}/project/.git/index`,
-  GIT_COMMON_DIR: `${home}/project/.git`,
-  GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
-});
-
 const checkDocs = CheckDocs.pipe(
   Effect.flatMap((check) => check({})),
   Effect.provide(
