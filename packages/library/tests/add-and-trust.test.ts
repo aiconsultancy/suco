@@ -461,7 +461,8 @@ scenarioHere(
       yield* write(source, {
         [helper]: 'import "../_text/main.ts"; export const word="B";',
       });
-      expect((yield* greetAt(work)).exitCode).toBe(1);
+      // Fresh processes force reevaluation, so cached imports cannot hide the marker.
+      expect((yield* freshGreetAt(work)).exitCode).toBe(1);
       expect(existsSync(ran)).toBe(false);
       expect((yield* trust("say-hello")).stdout).toContain('"_words"');
       expect((yield* greetAt(work)).exitCode).toBe(1);
@@ -471,7 +472,7 @@ scenarioHere(
       expect((yield* freshGreetAt(work)).stdout).toContain("B you");
       yield* write(dirname(copy), { [helper]: 'export const word="BAD";' });
       rmSync(ran);
-      expect((yield* greetAt(work)).exitCode).toBe(1);
+      expect((yield* freshGreetAt(work)).exitCode).toBe(1);
       expect(existsSync(ran)).toBe(false);
       yield* trust();
       yield* write(copy, { ".origin.json": "{" });
