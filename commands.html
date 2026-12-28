@@ -94,7 +94,7 @@
 <tr><td><code>suco code &lt;program&gt;</code></td><td>Runs a <a href="code.html">JavaScript program</a> that calls abilities</td></tr>
 <tr><td><code>suco state &lt;ability&gt;</code></td><td>Shows or clears what an ability <a href="state.html">remembers</a> in this project</td></tr>
 <tr><td><code>suco add &lt;source&gt; [names]</code></td><td><a href="add.html">Adds or updates</a> abilities, of Suco or from a Git repository</td></tr>
-<tr><td><code>suco trust &lt;names&gt;</code></td><td><a href="trust.html">Trusts abilities</a>, or approves <a href="state.html#choose-a-bucket-for-a-project">state settings</a> without names</td></tr>
+<tr><td><code>suco trust &lt;names&gt;</code></td><td><a href="trust.html">Trusts abilities</a>, or approves <a href="state.html#choose-remote-storage-for-a-project">state settings</a> without names</td></tr>
 <tr><td><code>suco share</code></td><td>Checks the abilities of this repository, and <a href="share.html">writes the index</a> for others</td></tr>
 <tr><td><code>suco remind</code></td><td><a href="agents.html#remind-agents-that-do-not-have-the-plugin">Reminds agents</a> of Suco in <code>AGENTS.md</code></td></tr>
 <tr><td><code>suco mcp</code></td><td>Starts the <a href="agents.html#use-another-agent">MCP server</a>, over stdio</td></tr>
@@ -109,7 +109,7 @@
 <tr><td><code>suco run</code></td><td><code>--input &lt;json&gt;</code></td><td>The input. The default is <code>{}</code>. With <code>-</code>, Suco reads it from stdin</td></tr>
 <tr><td><code>suco run</code>, <code>suco code</code></td><td><code>--trace &lt;name&gt;</code></td><td>Joins all calls with this name in <a href="traces.html#join-calls-in-one-trace">one trace</a></td></tr>
 <tr><td><code>suco run</code>, <code>suco code</code></td><td><code>--session &lt;id&gt;</code></td><td>Sets the session of the agent for the trace</td></tr>
-<tr><td><code>suco run</code>, <code>suco code</code>, <code>suco mcp</code>, <code>suco state</code></td><td><code>--state &lt;address&gt;</code></td><td>Selects the <a href="state.html#choose-a-bucket-for-a-project">state bucket</a></td></tr>
+<tr><td><code>suco run</code>, <code>suco code</code>, <code>suco mcp</code>, <code>suco state</code></td><td><code>--state &lt;address&gt;</code></td><td>Selects <a href="state.html#choose-remote-storage-for-a-project">remote storage</a></td></tr>
 <tr><td><code>suco run</code>, <code>suco code</code>, <code>suco mcp</code>, <code>suco state</code></td><td><code>--project-name &lt;name&gt;</code></td><td>Sets the project name in the bucket</td></tr>
 <tr><td><code>suco state</code></td><td><code>--clear</code></td><td>Forgets the state and the kept results</td></tr>
 <tr><td><code>suco add</code></td><td><code>--project</code></td><td>Adds them to <a href="add.html#add-them-to-a-project">this project</a>, and not only for you</td></tr>

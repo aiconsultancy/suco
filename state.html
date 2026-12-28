@@ -174,7 +174,16 @@ Bucket versioning can retain older values. If a write gets no answer, check <cod
 again. The write might have succeeded.</p>
 <p>History stays local. <code>SUCO_STATE</code> overrides <code>SUCO_DATA</code> for state and results, even in memory mode.
 Suco does not copy existing data. Unset <code>SUCO_STATE</code> to use local storage again.</p>
-<h3 id="choose-a-bucket-for-a-project">Choose a bucket for a project<a class="anchor" href="#choose-a-bucket-for-a-project" aria-label="Link to this part">#</a></h3>
+<h2 id="share-state-in-cloudflare-d1">Share state in Cloudflare D1<a class="anchor" href="#share-state-in-cloudflare-d1" aria-label="Link to this part">#</a></h2>
+<p>Set <code>SUCO_STATE</code> to <code>d1://&lt;account-id&gt;/&lt;database-uuid&gt;</code> for an existing database. Use lowercase
+hex digits and include the hyphens in the UUID. Supply <code>CLOUDFLARE_API_TOKEN</code> only in the environment.
+The token needs D1 edit access. The CLI uses <code>api.cloudflare.com</code> and creates <code>suco_cli_state</code> on
+first access, even for a read. It does not share the Alchemy Worker table. History stays local.</p>
+<p>Project names work as for S3. Each project has separate rows for state and kept results. User-scoped
+state is shared across the database. Use separate databases for separate users. Keep each row below
+the D1 limit of 2 MB, including keys. Cloudflare quotas and charges apply. Suco retries a change only
+when D1 confirms that no row changed. If a request fails, check <code>suco state</code> before you try again.</p>
+<h2 id="choose-remote-storage-for-a-project">Choose remote storage for a project<a class="anchor" href="#choose-remote-storage-for-a-project" aria-label="Link to this part">#</a></h2>
 <p>At the root of the Git worktree, or in the current folder outside Git, use one file:
 <code>suco.yaml</code> or <code>suco.json</code>. Do not use both. These are the only two keys, and each is optional:</p>
 <div class="code"><pre><code><span class="word">state</span>: s3://my-bucket/suco
@@ -192,7 +201,7 @@ Flags win over the file. For example:</p>
 <p>Only values Suco uses from the file need approval. Until then, state access fails instead of using
 local storage. If an ability only keeps results, it still runs but warns that it could not keep the
 result. <code>suco state</code> shows the source and destination. Keep credentials in the environment, never
-in the file or bucket address.</p>
+in the file or storage address.</p>
 </article>
         <footer>
           <nav aria-label="Next and previous page"><a rel="prev" href="workflows.html"><span>Previous</span>Workflows</a><a rel="next" href="repeated-work.html"><span>Next</span>Find work that agents repeat</a></nav>
@@ -207,7 +216,7 @@ in the file or bucket address.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a class="deep" href="#choose-a-bucket-for-a-project">Choose a bucket for a project</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a href="#share-state-in-cloudflare-d1">Share state in Cloudflare D1</a></li><li><a href="#choose-remote-storage-for-a-project">Choose remote storage for a project</a></li></ul></nav>
     </div>
   </body>
 </html>
