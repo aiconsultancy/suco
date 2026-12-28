@@ -1,11 +1,4 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  expect,
-  setDefaultTimeout,
-  test,
-} from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -17,18 +10,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { CheckTailscaleConnection } from "../abilities/tailscale/check-tailscale-connection/contract.ts";
 import { ReadTailscaleDevices } from "../abilities/tailscale/read-tailscale-devices/contract.ts";
 import { ReadTailscaleSettings } from "../abilities/tailscale/read-tailscale-settings/contract.ts";
 import { addFor } from "./fixtures/add.ts";
-
-// Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
-setDefaultTimeout(60_000);
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { runAbility } from "./fixtures/run.ts";
 
 /** A `tailscale` that gives the answers in FAKES, and keeps the arguments that it got. */
 const TAILSCALE = `#!${process.execPath}
@@ -131,24 +117,15 @@ const statusWith = (more: Readonly<Record<string, unknown>> = {}) => ({
   ...more,
 });
 
-const env = (more: Readonly<Record<string, string>> = {}) => ({
-  PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-  HOME: home,
-  FAKES: fakes,
-  SUCO_DATA: "memory",
-  ...more,
-});
-
-const run = (
+const run = async (
   name: string,
   input: Readonly<Record<string, unknown>> = {},
   more: Readonly<Record<string, string>> = {},
 ) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    { cwd: home, env: env(more) },
-  );
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
+  const { output } = await runAbility(name, input, {
+    folder: home,
+    env: { PATH: `${bin}:${process.env["PATH"] ?? ""}`, FAKES: fakes, ...more },
+  });
   return output;
 };
 
@@ -203,7 +180,7 @@ test("the descriptions ask the question in at most two sentences", () => {
   }
 });
 
-test("lists the devices, their state and the keys that end soon", () => {
+test("lists the devices, their state and the keys that end soon", async () => {
   setAnswer("status", {
     out: json(
       statusWith({
@@ -234,7 +211,7 @@ test("lists the devices, their state and the keys that end soon", () => {
       }),
     ),
   });
-  const result = run("read-tailscale-devices");
+  const result = await run("read-tailscale-devices");
   expect(result).toEqual({
     devices: [
       {
@@ -290,7 +267,7 @@ test("lists the devices, their state and the keys that end soon", () => {
     more: false,
   });
   expect(
-    run("read-tailscale-devices", { expiringWithinDays: 1 }),
+    await run("read-tailscale-devices", { expiringWithinDays: 1 }),
   ).toMatchObject({
     devices: [
       {},
@@ -299,7 +276,7 @@ test("lists the devices, their state and the keys that end soon", () => {
       { name: "web", keyExpiringSoon: false },
     ],
   });
-  expect(run("read-tailscale-devices", { limit: 2 })).toMatchObject({
+  expect(await run("read-tailscale-devices", { limit: 2 })).toMatchObject({
     devices: [{ name: "laptop" }, { name: "nas" }],
     found: 4,
     more: true,
@@ -307,8 +284,10 @@ test("lists the devices, their state and the keys that end soon", () => {
   expect(log()).toContain("status --json");
 });
 
-test("says what to do when Tailscale is missing, stopped or not signed in", () => {
-  expect(run("read-tailscale-devices", {}, { PATH: emptyBin })).toMatchObject({
+test("says what to do when Tailscale is missing, stopped or not signed in", async () => {
+  expect(
+    await run("read-tailscale-devices", {}, { PATH: emptyBin }),
+  ).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("Check that Tailscale is installed"),
@@ -320,13 +299,13 @@ test("says what to do when Tailscale is missing, stopped or not signed in", () =
       statusWith({ BackendState: "NeedsLogin", Self: null, Peer: null }),
     ),
   });
-  expect(run("read-tailscale-devices")).toMatchObject({
+  expect(await run("read-tailscale-devices")).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("NeedsLogin"),
     },
   });
-  expect(run("read-tailscale-devices")).toMatchObject({
+  expect(await run("read-tailscale-devices")).toMatchObject({
     error: { reason: expect.stringContaining("tailscale up") },
   });
 
@@ -334,7 +313,7 @@ test("says what to do when Tailscale is missing, stopped or not signed in", () =
     err: "failed to connect to local tailscaled; it doesn't appear to be running\n",
     code: 1,
   });
-  expect(run("read-tailscale-devices")).toMatchObject({
+  expect(await run("read-tailscale-devices")).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("doesn't appear to be running"),
@@ -342,7 +321,7 @@ test("says what to do when Tailscale is missing, stopped or not signed in", () =
   });
 
   setAnswer("status", { out: "not json\n" });
-  expect(run("read-tailscale-devices")).toMatchObject({
+  expect(await run("read-tailscale-devices")).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("cannot read the answer"),
@@ -350,11 +329,11 @@ test("says what to do when Tailscale is missing, stopped or not signed in", () =
   });
 });
 
-test("checks a direct connection and a relay connection", () => {
+test("checks a direct connection and a relay connection", async () => {
   setAnswer("ping", {
     out: "pong from web (100.64.0.2) via 192.0.2.10:41641 in 12ms\n",
   });
-  expect(run("check-tailscale-connection", { host: "web" })).toEqual({
+  expect(await run("check-tailscale-connection", { host: "web" })).toEqual({
     reachable: true,
     direct: true,
     relay: null,
@@ -370,7 +349,7 @@ test("checks a direct connection and a relay connection", () => {
     code: 1,
   });
   expect(
-    run("check-tailscale-connection", {
+    await run("check-tailscale-connection", {
       host: "100.64.0.2",
       pings: 2,
       timeoutSeconds: 2,
@@ -390,7 +369,7 @@ test("checks a direct connection and a relay connection", () => {
   setAnswer("ping", {
     out: "pong from web (100.64.0.2) via peer-relay(203.0.113.5:40000:vni1) in 30ms\n",
   });
-  expect(run("check-tailscale-connection", { host: "web" })).toEqual({
+  expect(await run("check-tailscale-connection", { host: "web" })).toEqual({
     reachable: true,
     direct: false,
     relay: "peer-relay(203.0.113.5:40000:vni1)",
@@ -400,7 +379,9 @@ test("checks a direct connection and a relay connection", () => {
   });
 
   setAnswer("ping", { out: "100.64.0.2 is local Tailscale IP\n" });
-  expect(run("check-tailscale-connection", { host: "100.64.0.2" })).toEqual({
+  expect(
+    await run("check-tailscale-connection", { host: "100.64.0.2" }),
+  ).toEqual({
     reachable: true,
     direct: true,
     relay: null,
@@ -410,13 +391,13 @@ test("checks a direct connection and a relay connection", () => {
   });
 });
 
-test("a device that does not answer is an output, an unknown name is an error", () => {
+test("a device that does not answer is an output, an unknown name is an error", async () => {
   setAnswer("ping", {
     out: 'ping "100.64.0.2" timed out\n',
     err: "no reply\n",
     code: 1,
   });
-  expect(run("check-tailscale-connection", { host: "web" })).toEqual({
+  expect(await run("check-tailscale-connection", { host: "web" })).toEqual({
     reachable: false,
     direct: false,
     relay: null,
@@ -429,7 +410,7 @@ test("a device that does not answer is an output, an unknown name is an error", 
     err: "peer's node key has expired\n",
     code: 1,
   });
-  expect(run("check-tailscale-connection", { host: "web" })).toEqual({
+  expect(await run("check-tailscale-connection", { host: "web" })).toEqual({
     reachable: false,
     direct: false,
     relay: null,
@@ -443,7 +424,7 @@ test("a device that does not answer is an output, an unknown name is an error", 
     code: 1,
   });
   expect(
-    run("check-tailscale-connection", { host: "100.64.0.99" }),
+    await run("check-tailscale-connection", { host: "100.64.0.99" }),
   ).toMatchObject({
     error: {
       _tag: "TailscaleDeviceNotFound",
@@ -456,7 +437,9 @@ test("a device that does not answer is an output, an unknown name is an error", 
     err: 'error looking up IP of "gone": lookup gone: no such host\n',
     code: 1,
   });
-  expect(run("check-tailscale-connection", { host: "gone" })).toMatchObject({
+  expect(
+    await run("check-tailscale-connection", { host: "gone" }),
+  ).toMatchObject({
     error: {
       _tag: "TailscaleDeviceNotFound",
       host: "gone",
@@ -468,7 +451,9 @@ test("a device that does not answer is an output, an unknown name is an error", 
     err: 'Tailscale is stopped.\nRun "tailscale up" to start it.\n',
     code: 1,
   });
-  expect(run("check-tailscale-connection", { host: "web" })).toMatchObject({
+  expect(
+    await run("check-tailscale-connection", { host: "web" }),
+  ).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("Tailscale is stopped"),
@@ -476,7 +461,7 @@ test("a device that does not answer is an output, an unknown name is an error", 
   });
 });
 
-test("reads the exit node, routes, DNS and Health warnings", () => {
+test("reads the exit node, routes, DNS and Health warnings", async () => {
   const warning =
     "Some peers are advertising routes but --accept-routes is false";
   setAnswer("status", {
@@ -519,7 +504,7 @@ test("reads the exit node, routes, DNS and Health warnings", () => {
       CertDomains: ["laptop.tail.example.ts.net"],
     }),
   });
-  expect(run("read-tailscale-settings")).toEqual({
+  expect(await run("read-tailscale-settings")).toEqual({
     exitNode: { name: "exit", online: true },
     routes: ["192.0.2.0/24", "0.0.0.0/0"],
     dns: {
@@ -536,7 +521,7 @@ test("reads the exit node, routes, DNS and Health warnings", () => {
   expect(log().join("\n")).not.toContain("debug prefs");
 });
 
-test("reads optional settings that are absent, and reports a DNS error", () => {
+test("reads optional settings that are absent, and reports a DNS error", async () => {
   setAnswer("status", {
     out: json(
       statusWith({
@@ -557,7 +542,7 @@ test("reads optional settings that are absent, and reports a DNS error", () => {
       SystemDNSError: "open /etc/resolv.conf: permission denied",
     }),
   });
-  expect(run("read-tailscale-settings")).toEqual({
+  expect(await run("read-tailscale-settings")).toEqual({
     exitNode: null,
     routes: [],
     dns: {
@@ -572,11 +557,11 @@ test("reads optional settings that are absent, and reports a DNS error", () => {
   });
 });
 
-test("settings say what to do when Tailscale is stopped or a command fails", () => {
+test("settings say what to do when Tailscale is stopped or a command fails", async () => {
   setAnswer("status", {
     out: json(statusWith({ BackendState: "Stopped" })),
   });
-  expect(run("read-tailscale-settings")).toMatchObject({
+  expect(await run("read-tailscale-settings")).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("Stopped"),
@@ -585,7 +570,7 @@ test("settings say what to do when Tailscale is stopped or a command fails", () 
 
   setAnswer("status", { out: json(statusWith()) });
   setAnswer("dns", { err: "unknown command: dns\n", code: 1 });
-  expect(run("read-tailscale-settings")).toMatchObject({
+  expect(await run("read-tailscale-settings")).toMatchObject({
     error: {
       _tag: "TailscaleUnavailable",
       reason: expect.stringContaining("unknown command: dns"),

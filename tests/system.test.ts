@@ -1,12 +1,11 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
-
-// Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
-setDefaultTimeout(60_000);
+import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -127,25 +126,15 @@ const failed = [
   },
 ];
 
-const run = (ability: string, input: Readonly<Record<string, unknown>>) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", ability, "--input", "-"],
-    {
-      cwd: folder,
-      env: {
-        PATH: `${folder}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
-        FAKES: folder,
-        SUCO_DATA: "memory",
-      },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-    },
-  );
-  expect({ stderr: String(stderr), exitCode }).toEqual({
-    stderr: "",
-    exitCode: 0,
+const run = async (
+  ability: string,
+  input: Readonly<Record<string, unknown>>,
+) => {
+  const { exitCode, output } = await runAbility(ability, input, {
+    folder,
+    env: { PATH: `${folder}:${process.env["PATH"] ?? ""}`, FAKES: folder },
   });
-  const output: unknown = JSON.parse(String(stdout));
+  expect(exitCode).toBe(0);
   return output;
 };
 
@@ -177,7 +166,27 @@ afterAll(() => {
 test("read-system-usage knows this computer", () => {
   const some = expect.any(Number);
   const text = expect.stringMatching(/./u);
-  expect(run("read-system-usage", {})).toEqual({
+  const { stdout, stderr, exitCode } = Bun.spawnSync(
+    [process.execPath, MAIN, "run", "read-system-usage", "--input", "-"],
+    {
+      cwd: folder,
+      env: {
+        PATH: `${folder}:${process.env["PATH"] ?? ""}`,
+        HOME: folder,
+        FAKES: folder,
+        SUCO_DATA: "memory",
+      },
+      stdin: new TextEncoder().encode("{}"),
+    },
+  );
+  expect({ stderr: String(stderr), exitCode }).toEqual({
+    stderr: "",
+    exitCode: 0,
+  });
+  const output = Schema.decodeSync(Schema.fromJsonString(Schema.Json))(
+    String(stdout),
+  );
+  expect(output).toEqual({
     hosts: [
       {
         name: "this computer",
@@ -199,9 +208,9 @@ test("read-system-usage knows this computer", () => {
   });
 });
 
-test("read-system-usage gives the real disks of each host, each one time", () => {
+test("read-system-usage gives the real disks of each host, each one time", async () => {
   const onMac = { totalBytes: 482_797_652 * K, availableBytes: 3e8 * K };
-  expect(run("read-system-usage", { hosts })).toEqual({
+  expect(await run("read-system-usage", { hosts })).toEqual({
     hosts: [
       {
         name: "mac",
@@ -261,8 +270,8 @@ test("read-system-usage gives the real disks of each host, each one time", () =>
   });
 });
 
-test("find-processes gives the first ones that fit, and arguments only if you ask", () => {
-  expect(run("find-processes", { hosts, limit: 1 })).toEqual({
+test("find-processes gives the first ones that fit, and arguments only if you ask", async () => {
+  expect(await run("find-processes", { hosts, limit: 1 })).toEqual({
     hosts: [
       {
         name: "mac",
@@ -302,22 +311,26 @@ test("find-processes gives the first ones that fit, and arguments only if you as
     { pid: 812, program: "postgres" },
     { pid: 900, program: "postgres" },
   ];
-  const usual = run("find-processes", input);
+  const usual = await run("find-processes", input);
   expect(usual).toMatchObject({
     hosts: [{ processes: [first, second], found: 2 }],
   });
   expect(JSON.stringify(usual)).not.toContain("hunter2");
   const secret = "postgres -D /data --password=hunter2";
-  expect(run("find-processes", { ...input, arguments: true })).toMatchObject({
+  expect(
+    await run("find-processes", { ...input, arguments: true }),
+  ).toMatchObject({
     hosts: [{ processes: [{ ...first, arguments: secret }, second] }],
   });
-  expect(run("find-processes", { hosts: linux, user: "web" })).toMatchObject({
+  expect(
+    await run("find-processes", { hosts: linux, user: "web" }),
+  ).toMatchObject({
     hosts: [{ processes: [{ program: "tmux: server" }], found: 1 }],
   });
 });
 
-test("read-open-ports gives each port with its address and its program", () => {
-  expect(run("read-open-ports", { hosts })).toEqual({
+test("read-open-ports gives each port with its address and its program", async () => {
+  expect(await run("read-open-ports", { hosts })).toEqual({
     hosts: [
       {
         name: "mac",
@@ -340,9 +353,9 @@ test("read-open-ports gives each port with its address and its program", () => {
   });
 });
 
-test("a host with an old or another system says what is missing", () => {
+test("a host with an old or another system says what is missing", async () => {
   const input = { hosts: [{ name: "old", address: "old" }] };
-  expect(run("read-system-usage", input)).toMatchObject({
+  expect(await run("read-system-usage", input)).toMatchObject({
     hosts: [
       {
         disks: [{ mount: "/", source: "overlay", usedPercent: 90 }],
@@ -353,11 +366,11 @@ test("a host with an old or another system says what is missing", () => {
   });
   // It must not say that there are no CPUs.
   const bad = { hosts: [{ name: "bad", address: "bad" }] };
-  expect(run("read-system-usage", bad)).toMatchObject({
+  expect(await run("read-system-usage", bad)).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining('["cpus"]') }],
   });
-  expect(run("find-processes", input)).toEqual({
+  expect(await run("find-processes", input)).toEqual({
     hosts: [],
     failed: [
       {
@@ -366,7 +379,7 @@ test("a host with an old or another system says what is missing", () => {
       },
     ],
   });
-  expect(run("read-open-ports", input)).toEqual({
+  expect(await run("read-open-ports", input)).toEqual({
     hosts: [],
     failed: [
       {
@@ -377,14 +390,14 @@ test("a host with an old or another system says what is missing", () => {
   });
 });
 
-test("a host whose connection breaks can still be at work", () => {
+test("a host whose connection breaks can still be at work", async () => {
   const input = {
     hosts: ["lost", "forced", "noLsof"].map((name) => ({
       name,
       address: name,
     })),
   };
-  expect(run("read-open-ports", input)).toEqual({
+  expect(await run("read-open-ports", input)).toEqual({
     hosts: [],
     failed: [
       {

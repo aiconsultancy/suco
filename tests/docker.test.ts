@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import {
   cpSync,
   mkdirSync,
@@ -10,16 +10,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility } from "./fixtures/run.ts";
 
-// Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
-setDefaultTimeout(60_000);
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const ROOT = mkdtempSync(join(tmpdir(), "suco-docker-"));
 const ID = "a".repeat(64);
 const OLD = `sha256:${"b".repeat(64)}`;
@@ -117,7 +111,11 @@ beforeAll(() => {
   addFor(ADDED_DOCKER, "docker");
 });
 
-const run = (name: string, input: (home: string) => object, mode = "") => {
+const run = async (
+  name: string,
+  input: (home: string) => object,
+  mode = "",
+) => {
   const home = mkdtempSync(join(ROOT, "home-"));
   cpSync(join(ADDED_DOCKER, ".agents"), join(home, ".agents"), {
     recursive: true,
@@ -140,31 +138,18 @@ const run = (name: string, input: (home: string) => object, mode = "") => {
     }
   }
   mkdirSync(join(home, "work"));
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [
-      process.execPath,
-      MAIN,
-      "run",
-      name,
-      "--input",
-      JSON.stringify(input(home)),
-    ],
-    {
-      cwd: join(home, "work"),
-      env: {
-        HOME: home,
-        SUCO_DATA: "memory",
-        PATH: `${home}:${process.env["PATH"] ?? ""}`,
-        FAKE_MODE: mode,
-        COMPOSE_PROFILES: "other",
-        COMPOSE_ENV_FILES: "wrong.env",
-        COMPOSE_FILE: "wrong.yaml",
-        COMPOSE_REMOVE_ORPHANS: "true",
-      },
+  const { output, text } = await runAbility(name, input(home), {
+    folder: join(home, "work"),
+    env: {
+      HOME: home,
+      PATH: `${home}:${process.env["PATH"] ?? ""}`,
+      FAKE_MODE: mode,
+      COMPOSE_PROFILES: "other",
+      COMPOSE_ENV_FILES: "wrong.env",
+      COMPOSE_FILE: "wrong.yaml",
+      COMPOSE_REMOVE_ORPHANS: "true",
     },
-  );
-  const text = String(exitCode === 0 ? stdout : stderr);
-  const output = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))(text);
+  });
   return {
     output,
     text,
@@ -175,8 +160,8 @@ const run = (name: string, input: (home: string) => object, mode = "") => {
 
 afterAll(() => rmSync(ROOT, { recursive: true, force: true }));
 
-test("lists container state and disk use over SSH without exposing environment variables", () => {
-  const { output, text } = run("read-docker-inventory", () => ({
+test("lists container state and disk use over SSH without exposing environment variables", async () => {
+  const { output, text } = await run("read-docker-inventory", () => ({
     sudo: true,
     hosts: [
       { name: "office", address: "office" },
@@ -223,8 +208,8 @@ test("lists container state and disk use over SSH without exposing environment v
   expect(text).not.toContain("DO_NOT_RETURN");
 });
 
-test("flags an inventory that exceeds 100 containers", () => {
-  const { output } = run("read-docker-inventory", () => ({}), "many");
+test("flags an inventory that exceeds 100 containers", async () => {
+  const { output } = await run("read-docker-inventory", () => ({}), "many");
   expect(output).toMatchObject({
     hosts: [
       {
@@ -235,20 +220,26 @@ test("flags an inventory that exceeds 100 containers", () => {
   });
 });
 
-test("says that it cannot read another answer", () => {
-  const { output } = run("read-docker-inventory", () => ({}), "malformed");
+test("says that it cannot read another answer", async () => {
+  const { output } = await run(
+    "read-docker-inventory",
+    () => ({}),
+    "malformed",
+  );
   expect(output).toMatchObject({
     hosts: [],
     failed: [{ reason: expect.stringContaining("Suco cannot read") }],
   });
 });
 
-test("returns the end of stdout and stderr and says that older lines are missing", () => {
+test("returns the end of stdout and stderr and says that older lines are missing", async () => {
   expect(
-    run(
-      "read-docker-logs",
-      () => ({ container: "web", lines: 2 }),
-      "standalone",
+    (
+      await run(
+        "read-docker-logs",
+        () => ({ container: "web", lines: 2 }),
+        "standalone",
+      )
     ).output,
   ).toEqual({
     hosts: [
@@ -258,8 +249,8 @@ test("returns the end of stdout and stderr and says that older lines are missing
   });
 });
 
-test("caps large log lines and gives the reason of Docker", () => {
-  const logs = run(
+test("caps large log lines and gives the reason of Docker", async () => {
+  const logs = await run(
     "read-docker-logs",
     () => ({ container: "web", hosts: [{ name: "lab", address: "capture" }] }),
     "big-log",
@@ -267,7 +258,7 @@ test("caps large log lines and gives the reason of Docker", () => {
   expect(logs.sshBytes).toBeLessThan(48_050);
   expect(logs.text).not.toContain("x".repeat(8001));
   expect(logs.output).toMatchObject({ hosts: [{ truncated: true }] });
-  const failed = run(
+  const failed = await run(
     "read-docker-logs",
     () => ({ container: "web" }),
     "logs-error",
@@ -278,10 +269,10 @@ test("caps large log lines and gives the reason of Docker", () => {
   });
 });
 
-test("hides secrets in logs, also one that starts before the lines that you get", () => {
+test("hides secrets in logs, also one that starts before the lines that you get", async () => {
   const read = (mode: string, lines: number) =>
     run("read-docker-logs", () => ({ container: "web", lines }), mode);
-  const cut = read("cut-key", 100);
+  const cut = await read("cut-key", 100);
   expect(cut.text).not.toContain("n0body");
   expect(cut.output).toMatchObject({
     hosts: [
@@ -291,27 +282,30 @@ test("hides secrets in logs, also one that starts before the lines that you get"
       },
     ],
   });
-  expect(read("long-key", 2).output).toMatchObject({
+  expect((await read("long-key", 2)).output).toMatchObject({
     hosts: [{ log: "<key>\nrecent", truncated: false }],
   });
   // Docker gives only the end of the first key.
-  for (const some of [read("three-keys", 10), read("blank-end", 15)]) {
+  for (const some of [
+    await read("three-keys", 10),
+    await read("blank-end", 15),
+  ]) {
     expect(some.text).not.toContain("n0body");
     expect(some.output).toMatchObject({
       hosts: [{ log: "\nrecent", truncated: true }],
     });
   }
-  expect(read("wide-log", 2).output).toMatchObject({
+  expect((await read("wide-log", 2)).output).toMatchObject({
     hosts: [{ log: "x".repeat(7999), truncated: true }],
   });
-  expect(read("half-log", 2).output).toMatchObject({
+  expect((await read("half-log", 2)).output).toMatchObject({
     hosts: [],
     failed: [{ reason: "Error response from daemon: gone" }],
   });
 });
 
-test("rejects a nonexact container name without a restart", () => {
-  const { output, calls } = run("restart-docker-container", () => ({
+test("rejects a nonexact container name without a restart", async () => {
+  const { output, calls } = await run("restart-docker-container", () => ({
     container: "we",
   }));
   expect(output).toMatchObject({
@@ -321,8 +315,8 @@ test("rejects a nonexact container name without a restart", () => {
   expect(calls).not.toContain('"restart"');
 });
 
-test("reports a container that exits after restart", () => {
-  const stable = run(
+test("reports a container that exits after restart", async () => {
+  const stable = await run(
     "restart-docker-container",
     () => ({ container: "web" }),
     "standalone",
@@ -331,7 +325,7 @@ test("reports a container that exits after restart", () => {
     hosts: [{ stayedUp: true, container: { project: null } }],
     failed: [],
   });
-  const crash = run(
+  const crash = await run(
     "restart-docker-container",
     () => ({ container: "web" }),
     "crash",
@@ -349,9 +343,9 @@ const update = (mode = "") =>
     mode,
   );
 
-test("updates the services that are there, with the files of the project", () => {
+test("updates the services that are there, with the files of the project", async () => {
   for (const mode of ["", "same", "job"]) {
-    const { output, calls } = update(mode);
+    const { output, calls } = await update(mode);
     expect(output).toMatchObject({
       hosts: [
         {
@@ -373,20 +367,20 @@ test("updates the services that are there, with the files of the project", () =>
   }
 });
 
-test("ignores inherited Compose settings and keeps brackets in project paths", () => {
-  const { output, calls } = update("brackets");
+test("ignores inherited Compose settings and keeps brackets in project paths", async () => {
+  const { output, calls } = await update("brackets");
   expect(output).toMatchObject({ hosts: [{ ready: true }], failed: [] });
   expect(calls).toMatch(
     /"--file","[^"]+\/a\[1\]\/compose.yaml","--file","[^"]+\/a\[1\]\/more.yaml","--env-file","[^"]+\/a\[1\]\/shop.env"/u,
   );
 });
 
-test("changes nothing if the project is not there, or comes from two places", () => {
+test("changes nothing if the project is not there, or comes from two places", async () => {
   for (const [mode, reason] of [
     ["none", "no container of the project shop"],
     ["two-places", "different files"],
   ] as const) {
-    const { output, calls } = update(mode);
+    const { output, calls } = await update(mode);
     expect(output).toMatchObject({
       hosts: [],
       failed: [{ reason: expect.stringContaining(reason) }],
@@ -395,12 +389,12 @@ test("changes nothing if the project is not there, or comes from two places", ()
   }
 });
 
-test("says what Compose said if it failed, and does not run up after a failed pull", () => {
+test("says what Compose said if it failed, and does not run up after a failed pull", async () => {
   for (const [mode, problem] of [
     ["pull-error", "no such image"],
     ["up-error", "port is taken"],
   ] as const) {
-    const { output, calls } = update(mode);
+    const { output, calls } = await update(mode);
     expect(output).toMatchObject({
       hosts: [{ ready: false, problem, containers: [{ service: "web" }] }],
       failed: [],
@@ -409,20 +403,25 @@ test("says what Compose said if it failed, and does not run up after a failed pu
   }
 });
 
-test("a service that is not healthy or has failed is not ready", () => {
+test("a service that is not healthy or has failed is not ready", async () => {
   for (const mode of ["not-ready", "failed"]) {
     const [host] = Schema.decodeUnknownSync(
       Schema.Struct({ hosts: Schema.Array(Schema.Json) }),
-    )(update(mode).output).hosts;
+    )((await update(mode)).output).hosts;
     expect(host).toMatchObject({ ready: false });
     expect(host).not.toHaveProperty("problem");
   }
 });
 
-test("detects a restart loop even when both observations show running", () => {
+test("detects a restart loop even when both observations show running", async () => {
   expect(
-    run("restart-docker-container", () => ({ container: "web" }), "flapping")
-      .output,
+    (
+      await run(
+        "restart-docker-container",
+        () => ({ container: "web" }),
+        "flapping",
+      )
+    ).output,
   ).toMatchObject({
     hosts: [{ stayedUp: false, container: { state: "running" } }],
     failed: [],
