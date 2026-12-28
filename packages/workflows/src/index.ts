@@ -1,4 +1,4 @@
-export { StepRefused, WorkflowInvalid } from "./errors.ts";
+export { StepRefused, WorkflowFailed, WorkflowInvalid } from "./errors.ts";
 export { Workflow } from "./schemas.ts";
 export {
   abilitiesIn,

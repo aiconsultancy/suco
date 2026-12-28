@@ -107,7 +107,13 @@ export interface Match {
   readonly else: Block | "skip";
 }
 
-export type Step = Each | Match | Run;
+/** End the workflow with an error that has this reason. */
+export interface Fail {
+  readonly id: string;
+  readonly fail: Schema.Json;
+}
+
+export type Step = Each | Fail | Match | Run;
 
 const ItsStep = Schema.suspend((): Schema.Codec<Step> => Step);
 const blockFields = {
@@ -141,6 +147,7 @@ const Step = Schema.Union([
     ),
     else: Schema.Union([Schema.Literal("skip"), Block]),
   }),
+  Schema.Struct({ id: Id, fail: Schema.Json }),
 ]);
 
 /** `workflow.yaml` or `workflow.jsonc`: an ability that needs no code. */
@@ -150,6 +157,6 @@ export const Workflow = Schema.Struct({
   keepResults: optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
   input: optional(Schema.Record(Id, InputType)),
   steps: Schema.NonEmptyArray(Step),
-  output: Schema.Record(Schema.String, Schema.Json),
+  output: optional(Schema.Record(Schema.String, Schema.Json)),
 });
 export type Workflow = typeof Workflow.Type;

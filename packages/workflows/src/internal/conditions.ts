@@ -47,10 +47,10 @@ const COMPARE: Readonly<
 };
 const OPERATORS = ["$in", "$not", "$exists", ...Object.keys(COMPARE)];
 
-/** Whether a condition is a value to compare with, from a `$from` or a `$text`. */
+/** Whether a condition is a value to compare with, such as from a `$from`. */
 const isReference = (condition: Json) =>
   isFields(condition) &&
-  (Object.hasOwn(condition, "$from") || Object.hasOwn(condition, "$text"));
+  ["$from", "$text", "$lines"].some((key) => Object.hasOwn(condition, key));
 
 /** Whether a list from outside has this value. Its items are data, and never conditions. */
 const isIn = (found: Found, list: Found) =>
@@ -190,28 +190,47 @@ export const problemOf = (
   return undefined;
 };
 
-/** The paths below `path` that have a value if this condition is true, also `path` itself. */
-export const pathsIn = (
-  condition: Json,
-  path: string,
-): ReadonlyArray<string> => {
-  if (!isFields(condition) || isReference(condition)) {
-    return [path];
-  }
-  return Object.entries(condition).flatMap(([key, wanted]) => {
-    if (!isKeyOfSuco(key)) {
+/** Whether a condition compares with a value that Suco knows only when the workflow runs. */
+const needsRun = (condition: Json): boolean =>
+  isReference(condition) ||
+  Object.values(isFields(condition) || isList(condition) ? condition : []).some(
+    needsRun,
+  );
+
+/** What is certain about a value if a condition is true for it. */
+export interface Fact {
+  readonly path: string;
+  readonly isThere: boolean;
+  readonly canBeNull: boolean;
+}
+
+/** What is certain about the values at `path` and below it, if this condition is true. */
+export const factsIn = (condition: Json, path: string): ReadonlyArray<Fact> => {
+  const below =
+    isFields(condition) && !isReference(condition)
+      ? Object.entries(condition)
+      : [];
+  return [
+    {
+      path,
+      // This is so for each value that it compares with.
+      isThere: !holds(Option.none(), condition, {}),
+      canBeNull:
+        below.length === 0
+          ? needsRun(condition) || holds(Option.some(null), condition, {})
+          : below.every(
+              ([key, wanted]) =>
+                !Object.hasOwn(COMPARE, key) &&
+                (needsRun(wanted) ||
+                  holds(Option.some(null), { [key]: wanted }, {})),
+            ),
+    },
+    ...below.flatMap(([key, wanted]) => {
       const name = plainKey(key);
-      const below = pathsIn(wanted, `${path}.${name}`);
-      if (below.length === 0) {
-        return [];
-      }
       // In a path, `a.b` is the field b of a, and never one field with this name.
-      return name.includes(".") ? [path] : [path, ...below];
-    }
-    const isThere =
-      key === "$in"
-        ? !isList(wanted) || wanted.every((one) => pathsIn(one, "").length > 0)
-        : key !== "$not" && wanted !== false;
-    return isThere ? [path] : [];
-  });
+      return isKeyOfSuco(key) || name.includes(".")
+        ? []
+        : factsIn(wanted, `${path}.${name}`);
+    }),
+  ];
 };

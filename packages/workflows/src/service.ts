@@ -52,6 +52,9 @@ const abilitiesOf = (step: Step): ReadonlyArray<string> => {
   if ("each" in step) {
     return abilitiesIn(step);
   }
+  if ("fail" in step) {
+    return [];
+  }
   const { cases, else: other } = step;
   return [...cases, ...(other === "skip" ? [] : [other])].flatMap(abilitiesIn);
 };

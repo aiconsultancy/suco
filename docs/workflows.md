@@ -46,18 +46,28 @@ suco run find-down-hosts --input '{"hosts":["127.0.0.1"]}'
 | `output`      | The fields that the workflow returns. A field whose value is missing is left out           |
 | `keepResults` | How many of its last results Suco [keeps](state.md#kept-results). Without this line: none  |
 
-There are three kinds of step:
+There are four kinds of step:
 
 | Step    | Its keys                          | What it does                                                                                                                        |
 | ------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `run`   | `with`, `catch`, `until`          | Calls an ability                                                                                                                    |
 | `each`  | `as`, `atOnce`, `steps`, `output` | Does its steps for each item of a list, one after the other. With `atOnce`, from 1 to 100, it does up to that many at the same time |
 | `match` | `cases`, `else`                   | Takes the first case that fits. `else` is required: it has `steps`, an `output` or both, or it is `skip`                            |
+| `fail`  | none                              | Ends the workflow with an [error](#errors) that has this text as its reason                                                         |
 
-And two ways to use a value:
+And three ways to use a value:
 
 - `{ $from: ping.reachable }` is a value of the input, of an earlier step or of the [last result](#the-last-result).
 - `{ $text: ["Host ", { $from: host }, " is down"] }` joins texts, numbers and booleans.
+- `{ $lines: { $from: down }, $maxLength: 1000 }` makes one text of a list, with a line for each item. If the text
+  would be longer than `$maxLength`, it leaves out the last lines, and ends with how many: `And 12 more`. The list
+  can have lists in it. The limit must be a positive integer. It counts whole characters, including joined emoji. If the first line and
+  the count do not fit, Suco cuts the text at a character boundary and adds `…` within the limit.
+
+**Breaking change:** `$text` no longer turns `null` into the word `null`. Suco rejects a part that can be
+`null` or missing. Use a `match` case with `{ $exists: true, $not: null }` and give a fallback in `else`.
+`$exists: true` alone allows `null`. A successful `$lt`, `$lte`, `$gt` or `$gte` comparison rules out both
+missing values and `null`, even if the limit comes from `$from`.
 
 If your data has a key that starts with `$`, write two of them, as in `$$from`.
 
@@ -137,6 +147,25 @@ an `output`. Suco checks that output against `matches` too.
 An error ends the workflow, and the caller gets it. To handle the error instead, name it in the `catch` of the
 step. Inside `catch`, `steps` and `output` can read the fields of the error, such as
 `{ $from: error.reason }`.
+
+Omit `output` when a workflow or block always ends in `fail`, including when every branch fails.
+Suco rejects any later step in the same block because it cannot run.
+A workflow that can succeed still needs `output`. To end the workflow yourself, use `fail` with the reason:
+
+```yaml
+- id: status
+  match: { $from: site.status }
+  cases:
+    - matches: { $not: null }
+      output: { $from: site.status }
+  else:
+    steps:
+      - id: down
+        fail: { $text: [{ $from: input.url }, " does not answer"] }
+```
+
+The caller gets the error `WorkflowFailed` with this `reason`, and can `catch` it. The steps after this one know that
+`status` is a number.
 
 ## Which abilities it can call
 

@@ -3,7 +3,7 @@ import { Array, SchemaIssue } from "effect";
 type Issue = SchemaIssue.Issue;
 
 /** The key that says which kind of step it is. */
-const KINDS: ReadonlyArray<PropertyKey> = ["run", "each", "match"];
+const KINDS: ReadonlyArray<PropertyKey> = ["run", "each", "match", "fail"];
 
 /** Whether this is about a kind of step that the author did not write. */
 const isOfOtherKind = (issue: Issue) =>
