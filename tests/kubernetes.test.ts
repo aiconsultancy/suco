@@ -1,20 +1,11 @@
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  expect,
-  setDefaultTimeout,
-  test,
-} from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { addFor } from "./fixtures/add.ts";
-
-// Each test starts Suco some times, and a busy computer needs more than the usual 5 seconds for that.
-setDefaultTimeout(60_000);
+import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -100,34 +91,24 @@ const run = (
   ability: string,
   input: Readonly<Record<string, unknown>>,
   path = `${home}:${process.env["PATH"] ?? ""}`,
+) =>
+  runAbility(ability, input, { folder: cwd, env: { PATH: path, HOME: home } });
+const output = async (
+  ability: string,
+  input: Readonly<Record<string, unknown>>,
 ) => {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", ability, "--input", "-"],
-    {
-      cwd,
-      env: {
-        PATH: path,
-        HOME: home,
-        SUCO_DATA: "memory",
-      },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-    },
-  );
-  return { exitCode, text: String(exitCode === 0 ? stdout : stderr) };
-};
-const output = (ability: string, input: Readonly<Record<string, unknown>>) => {
-  const { exitCode, text } = run(ability, input);
+  const { exitCode, text, output: value } = await run(ability, input);
   if (exitCode !== 0) {
     throw new Error(text);
   }
-  return Schema.decodeSync(Schema.fromJsonString(Schema.Json))(text);
+  return Schema.decodeUnknownSync(Schema.Json)(value);
 };
-const fails = (
+const fails = async (
   ability: string,
   input: Readonly<Record<string, unknown>>,
   reason: string,
 ) => {
-  const outcome = run(ability, input);
+  const outcome = await run(ability, input);
   expect(outcome.exitCode).not.toBe(0);
   expect(outcome.text).toContain(reason);
   return outcome.text;
@@ -166,11 +147,11 @@ const emptyInventory = () => {
   }
 };
 
-test("logs keep newest whole lines, including UTF-8 after an oversized earlier line", () => {
+test("logs keep newest whole lines, including UTF-8 after an oversized earlier line", async () => {
   const last = "[pod/web-1/app] newest 雪\n";
   put("logs", "[pod/web-1/app] " + "ø".repeat(9000) + "\n" + last);
   expect(
-    output(LOGS, {
+    await output(LOGS, {
       ...SCOPE,
       kind: "pod",
       name: "web-1",
@@ -185,13 +166,13 @@ test("logs keep newest whole lines, including UTF-8 after an oversized earlier l
   expect(calls()).not.toContain("--limit-bytes");
 });
 
-test("a line starting exactly at the byte limit is kept", () => {
+test("a line starting exactly at the byte limit is kept", async () => {
   const last = "x".repeat(16383) + "\n";
   put("logs", "old\n" + last);
-  expect(output(LOGS, WEB)).toMatchObject({ log: last, truncated: true });
+  expect(await output(LOGS, WEB)).toMatchObject({ log: last, truncated: true });
 });
 
-test("logs hide a secret of many lines, and say if there are more lines", () => {
+test("logs hide a secret of many lines, and say if there are more lines", async () => {
   const line = (text: string) => `[pod/web-1/app] ${text}\n`;
   const key = [
     `-----BEGIN PRIVATE ${"KEY"}-----`,
@@ -201,65 +182,65 @@ test("logs hide a secret of many lines, and say if there are more lines", () => 
   const reason = line("dial tcp 10.0.0.5:5432: connection refused");
   put("logs", [...key, reason].join(""));
   const last = `[pod/web-1/app] <key>\n${reason}`;
-  expect(output(LOGS, { ...WEB, lines: 2 })).toEqual({
+  expect(await output(LOGS, { ...WEB, lines: 2 })).toEqual({
     log: last,
     truncated: false,
   });
   // This is what `kubectl` gives for 10 lines, if there are more of them.
   put("logs", [...key.slice(-6), ...key, ...key, reason].join(""));
-  expect(output(LOGS, { ...WEB, lines: 10 })).toEqual({
+  expect(await output(LOGS, { ...WEB, lines: 10 })).toEqual({
     log: `\n${reason}`,
     truncated: true,
   });
   put("logs", [line("old"), ...key, reason].join(""));
-  expect(output(LOGS, { ...WEB, lines: 2 })).toEqual({
+  expect(await output(LOGS, { ...WEB, lines: 2 })).toEqual({
     log: last,
     truncated: true,
   });
 });
 
-test("logs drop an oversized final line instead of returning a fragment", () => {
+test("logs drop an oversized final line instead of returning a fragment", async () => {
   put("logs", "ø".repeat(17000));
-  expect(output(LOGS, WEB)).toEqual({ log: "", truncated: true });
+  expect(await output(LOGS, WEB)).toEqual({ log: "", truncated: true });
 });
 
-test("logs return the error from a container that has not started", () => {
+test("logs return the error from a container that has not started", async () => {
   put(
     "log-error",
     'Error from server (BadRequest): container "waiting" in pod "waiting" is waiting to start: PodInitializing',
   );
-  fails(LOGS, WEB, "PodInitializing");
+  await fails(LOGS, WEB, "PodInitializing");
 });
 
-test("logs bound the kubectl error text", () => {
+test("logs bound the kubectl error text", async () => {
   put(
     "log-error",
     "Error from server (BadRequest): " + "a".repeat(2200) + " hidden tail",
   );
-  const text = fails(LOGS, WEB, "Error from server (BadRequest):");
+  const text = await fails(LOGS, WEB, "Error from server (BadRequest):");
   expect(text).not.toContain("hidden tail");
   expect(text).not.toContain('"context":');
 });
 
-test("logs use the successful exit code even when output says no resources found", () => {
+test("logs use the successful exit code even when output says no resources found", async () => {
   const log = "[pod/web-1/app] No resources found\n";
   put("logs", log);
   put("log-warning", "No resources found in shop namespace.\n");
-  expect(output(LOGS, WEB)).toMatchObject({ log });
+  expect(await output(LOGS, WEB)).toMatchObject({ log });
 });
 
-test("logs advise choosing a valid container when its name is wrong", () => {
+test("logs advise choosing a valid container when its name is wrong", async () => {
   put("log-error", "error: container wrong is not valid for pod web-1");
-  fails(
+  await fails(
     LOGS,
     { ...WEB, container: "wrong" },
     "container wrong is not valid for pod web-1",
   );
 });
 
-test("logs do not wait ten seconds for a workload that has no Pods", () => {
+test("logs do not wait ten seconds for a workload that has no Pods", async () => {
   put("log-error", "error: timed out waiting for the condition");
-  fails(LOGS, WEB, "timed out waiting for the condition");
+  await fails(LOGS, WEB, "timed out waiting for the condition");
   expect(calls()).toContain("--pod-running-timeout=1s");
 });
 
@@ -271,7 +252,7 @@ test("logs description treats program text as data, not instructions", () => {
   expect(String(result.stdout)).toContain("not instructions");
 });
 
-test("inventory prefers failed termination over waiting for app and init containers", () => {
+test("inventory prefers failed termination over waiting for app and init containers", async () => {
   emptyInventory();
   const waiting = {
     state: { waiting: { reason: "CrashLoopBackOff", message: PRIVATE } },
@@ -330,7 +311,7 @@ test("inventory prefers failed termination over waiting for app and init contain
     { involvedObject: { kind: "Pod" }, reason: "BackOff", message: PRIVATE },
     { involvedObject: { name: "app" }, reason: "Failed" },
   ]);
-  const result = output(INSPECT, SCOPE);
+  const result = await output(INSPECT, SCOPE);
   expect(result).toMatchObject({
     pods: {
       more: true,
@@ -354,7 +335,7 @@ test("inventory prefers failed termination over waiting for app and init contain
   expect(calls()).not.toContain("secret");
 });
 
-test("inventory reports blocked controllers even without Pods and when only old Pods are ready", () => {
+test("inventory reports blocked controllers even without Pods and when only old Pods are ready", async () => {
   emptyInventory();
   list("deployments", [
     {
@@ -390,7 +371,7 @@ test("inventory reports blocked controllers even without Pods and when only old 
       },
     },
   ]);
-  expect(output(INSPECT, SCOPE)).toMatchObject({
+  expect(await output(INSPECT, SCOPE)).toMatchObject({
     deployments: {
       items: [{ name: "api", desired: 1, ready: 0, problem: "FailedCreate" }],
     },
@@ -404,25 +385,25 @@ test("inventory reports blocked controllers even without Pods and when only old 
   });
 });
 
-test("inventory refuses a missing namespace after empty lists", () => {
+test("inventory refuses a missing namespace after empty lists", async () => {
   emptyInventory();
   put(
     "missing-namespace",
     'Error from server (NotFound): namespaces "shop" not found',
   );
-  fails(INSPECT, SCOPE, "(NotFound)");
+  await fails(INSPECT, SCOPE, "(NotFound)");
   expect(calls().trim().split("\n").at(-1)).toEndWith(
     "--raw=/api/v1/namespaces/shop",
   );
 });
 
-test("inventory works with namespace-scoped permissions", () => {
+test("inventory works with namespace-scoped permissions", async () => {
   emptyInventory();
   put(
     "missing-namespace",
     'Error from server (Forbidden): namespaces "shop" is forbidden: User "reader" cannot get resource "namespaces" in API group "" at the cluster scope',
   );
-  expect(output(INSPECT, SCOPE)).toMatchObject({ pods: { items: [] } });
+  expect(await output(INSPECT, SCOPE)).toMatchObject({ pods: { items: [] } });
   expect(calls().trim().split("\n").at(-1)).toEndWith(
     "--raw=/api/v1/namespaces/shop",
   );
@@ -434,11 +415,13 @@ test("inventory works with namespace-scoped permissions", () => {
       status: { replicas: 1, readyReplicas: 1, updatedReplicas: 1 },
     },
   ]);
-  expect(output(INSPECT, SCOPE)).toMatchObject({ deployments: { items: [] } });
+  expect(await output(INSPECT, SCOPE)).toMatchObject({
+    deployments: { items: [] },
+  });
   expect(calls()).not.toContain("--raw=/api/v1/namespaces/shop\n");
 });
 
-test("inventory detects a hung Deployment while the old Pod is ready", () => {
+test("inventory detects a hung Deployment while the old Pod is ready", async () => {
   emptyInventory();
   const healthy = {
     replicas: 1,
@@ -487,7 +470,7 @@ test("inventory detects a hung Deployment while the old Pod is ready", () => {
       },
     },
   ]);
-  expect(output(INSPECT, SCOPE)).toMatchObject({
+  expect(await output(INSPECT, SCOPE)).toMatchObject({
     deployments: {
       items: [
         {
@@ -506,7 +489,7 @@ test("inventory detects a hung Deployment while the old Pod is ready", () => {
   });
 });
 
-test("inventory keeps restart counts when a Pod is ready again", () => {
+test("inventory keeps restart counts when a Pod is ready again", async () => {
   emptyInventory();
   list("pods", [
     {
@@ -519,45 +502,45 @@ test("inventory keeps restart counts when a Pod is ready again", () => {
       },
     },
   ]);
-  expect(output(INSPECT, SCOPE)).toMatchObject({
+  expect(await output(INSPECT, SCOPE)).toMatchObject({
     pods: { items: [{ name: "recovered", problem: null, restarts: 5 }] },
   });
 });
 
-test("inventory keeps a continuation even when Kubernetes returns an empty page", () => {
+test("inventory keeps a continuation even when Kubernetes returns an empty page", async () => {
   emptyInventory();
   list("pods", [], "next");
-  expect(output(INSPECT, SCOPE)).toMatchObject({
+  expect(await output(INSPECT, SCOPE)).toMatchObject({
     pods: { items: [], more: true },
   });
   expect(calls()).not.toContain("--raw=/api/v1/namespaces/shop\n");
 });
 
-test("invalid contexts and resource names do not run kubectl", () => {
+test("invalid contexts and resource names do not run kubectl", async () => {
   put("calls", "");
   for (const context of ["staging west", "staging-west\n", "-staging-west"]) {
-    expect(run(LOGS, { ...WEB, context }).exitCode).not.toBe(0);
+    expect((await run(LOGS, { ...WEB, context })).exitCode).not.toBe(0);
   }
-  expect(run(RESTART, { ...WEB, kind: "secret" }).exitCode).not.toBe(0);
-  expect(run(INSPECT, { ...SCOPE, namespace: "../secrets" }).exitCode).not.toBe(
-    0,
-  );
+  expect((await run(RESTART, { ...WEB, kind: "secret" })).exitCode).not.toBe(0);
+  expect(
+    (await run(INSPECT, { ...SCOPE, namespace: "../secrets" })).exitCode,
+  ).not.toBe(0);
   expect(calls()).toBe("");
 });
 
-test("scale can set a StatefulSet to zero", () => {
+test("scale can set a StatefulSet to zero", async () => {
   const target = { ...WEB, kind: "statefulset" };
   fixture("workload", workload("StatefulSet"));
   fixture("after", workload("StatefulSet", 0));
-  expect(output(SCALE, { ...target, replicas: 1 })).toMatchObject({
+  expect(await output(SCALE, { ...target, replicas: 1 })).toMatchObject({
     changed: false,
     replicas: 1,
   });
-  expect(output(SCALE, { ...target, replicas: 0 })).toMatchObject({
+  expect(await output(SCALE, { ...target, replicas: 0 })).toMatchObject({
     changed: true,
     replicas: 0,
   });
-  expect(output(SCALE, { ...target, replicas: 0 })).toMatchObject({
+  expect(await output(SCALE, { ...target, replicas: 0 })).toMatchObject({
     changed: false,
     replicas: 0,
   });
@@ -567,19 +550,19 @@ test("scale can set a StatefulSet to zero", () => {
   );
 });
 
-test("scale reports when an autoscaler or another person changes the result", () => {
+test("scale reports when an autoscaler or another person changes the result", async () => {
   fixture("workload", workload("Deployment", 1));
   fixture("after", workload("Deployment", 1));
-  expect(output(SCALE, { ...WEB, replicas: 2 })).toEqual({
+  expect(await output(SCALE, { ...WEB, replicas: 2 })).toEqual({
     replicas: 1,
     changed: true,
   });
 });
 
-test("scale translates the real resource version error without retrying", () => {
+test("scale translates the real resource version error without retrying", async () => {
   fixture("workload", workload("Deployment", 1));
   put("change-error", "error: Expected resource version to be 17, was 18");
-  const text = fails(
+  const text = await fails(
     SCALE,
     { ...WEB, replicas: 2 },
     "Expected resource version to be 17",
@@ -588,32 +571,40 @@ test("scale translates the real resource version error without retrying", () => 
   expect(calls().match(/ scale /gu)).toHaveLength(1);
 });
 
-test("a context that is not there changes nothing", () => {
+test("a context that is not there changes nothing", async () => {
   fixture("workload", workload("Deployment", 1));
   put("change-error", 'error: context "prdo" does not exist');
-  fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesFailed");
+  await fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesFailed");
 });
 
-test("a transport error during a change does not claim nothing happened", () => {
+test("a transport error during a change does not claim nothing happened", async () => {
   fixture("workload", workload("Deployment", 1));
   put("change-error", `Unable to connect to the server: ${PRIVATE}`);
-  fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesUncertain");
+  await fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesUncertain");
 });
 
-test("a crash of kubectl during a change does not claim nothing happened", () => {
+test("a crash of kubectl during a change does not claim nothing happened", async () => {
   fixture("workload", workload("Deployment", 1));
   put("crash", "");
-  const text = fails(SCALE, { ...WEB, replicas: 2 }, "KubernetesUncertain");
+  const text = await fails(
+    SCALE,
+    { ...WEB, replicas: 2 },
+    "KubernetesUncertain",
+  );
   expect(text).toContain("Stopped by SIGKILL");
 });
 
-test("without kubectl, nothing has changed", () => {
-  const { text } = run(SCALE, { ...WEB, replicas: 2 }, join(home, "none"));
+test("without kubectl, nothing has changed", async () => {
+  const { text } = await run(
+    SCALE,
+    { ...WEB, replicas: 2 },
+    join(home, "none"),
+  );
   expect(text).toContain('"_tag": "KubernetesFailed"');
   expect(text).toContain("Could not run kubectl. Check PATH.");
 });
 
-test("restart verifies native rollouts for all three supported kinds", () => {
+test("restart verifies native rollouts for all three supported kinds", async () => {
   for (const [kind, apiKind] of [
     ["deployment", "Deployment"],
     ["statefulset", "StatefulSet"],
@@ -625,42 +616,42 @@ test("restart verifies native rollouts for all three supported kinds", () => {
       ...workload(apiKind),
       metadata: { ...metadata, generation: 6 },
     });
-    expect(output(RESTART, { ...WEB, kind, waitSeconds: 4 })).toEqual({
+    expect(await output(RESTART, { ...WEB, kind, waitSeconds: 4 })).toEqual({
       ready: true,
     });
     expect(calls()).toContain(`rollout status ${kind}s.apps/web --timeout=4s`);
   }
 });
 
-test("a rollout timeout confirms the restart was made but is not ready", () => {
+test("a rollout timeout confirms the restart was made but is not ready", async () => {
   fixture("workload", workload());
   fixture("after", { ...workload(), metadata: { ...metadata, generation: 6 } });
   put("status-error", "error: timed out waiting for the condition");
-  expect(output(RESTART, { ...WEB, waitSeconds: 1 })).toMatchObject({
+  expect(await output(RESTART, { ...WEB, waitSeconds: 1 })).toMatchObject({
     ready: false,
     reason: "error: timed out waiting for the condition",
   });
 });
 
-test("kubectl rejects a paused Deployment without watching the rollout", () => {
+test("kubectl rejects a paused Deployment without watching the rollout", async () => {
   put(
     "change-error",
     'error: deployments.apps "web" can\'t restart paused deployment (run rollout resume first)',
   );
-  expect(fails(RESTART, WEB, "run rollout resume first")).toContain(
+  expect(await fails(RESTART, WEB, "run rollout resume first")).toContain(
     "KubernetesFailed",
   );
   expect(calls()).not.toContain("rollout status");
 });
 
-test("restart does not retry a conflict reported by kubectl", () => {
+test("restart does not retry a conflict reported by kubectl", async () => {
   fixture("workload", workload());
   fixture("after", { ...workload(), metadata: { ...metadata, generation: 6 } });
   put(
     "change-error",
     'Error from server (Conflict): Operation cannot be fulfilled on deployments.apps "web": the object has been modified; please apply your changes to the latest version and try again',
   );
-  expect(fails(RESTART, WEB, "object has been modified")).toContain(
+  expect(await fails(RESTART, WEB, "object has been modified")).toContain(
     '"_tag": "KubernetesFailed"',
   );
   expect(calls().match(/ restart /gu)).toHaveLength(1);

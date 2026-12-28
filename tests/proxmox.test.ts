@@ -2,12 +2,8 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { runAbility } from "./fixtures/run.ts";
 
 const GB = 1024 ** 3;
 const node = (name: string, more = {}) => ({
@@ -182,21 +178,11 @@ const write = async (name: string, text: string) => {
 const reply = (path: string, value: unknown) =>
   write(`replies${path.replaceAll("/", "_")}`, JSON.stringify(value));
 
-const run = (input: Readonly<Record<string, unknown>>) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", "read-proxmox-inventory", "--input", "-"],
-    {
-      cwd: folder,
-      env: {
-        PATH: `${folder}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
-        FAKES: folder,
-        SUCO_DATA: "memory",
-      },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
-    },
-  );
-  const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
+const run = async (input: Readonly<Record<string, unknown>>) => {
+  const { output } = await runAbility("read-proxmox-inventory", input, {
+    folder,
+    env: { PATH: `${folder}:${process.env["PATH"] ?? ""}`, FAKES: folder },
+  });
   return output;
 };
 
@@ -232,7 +218,7 @@ const onPve1 = (id: number, kind: string, name: string, more = {}) => ({
   ...more,
 });
 
-test("read-proxmox-inventory gives the cluster, its nodes, guests and storages", () => {
+test("read-proxmox-inventory gives the cluster, its nodes, guests and storages", async () => {
   const input = { address: "pve1", user: "homelab", sudo: true };
   const off = {
     status: "stopped",
@@ -249,7 +235,7 @@ test("read-proxmox-inventory gives the cluster, its nodes, guests and storages",
     onPve1(204, "vm", "agent-refuses"),
     onPve1(9000, "vm", "9000", { status: "stopped", template: true }),
   ];
-  expect(run(input)).toEqual({
+  expect(await run(input)).toEqual({
     cluster: { name: "home", quorate: true },
     nodes: [
       {
@@ -293,7 +279,7 @@ test("read-proxmox-inventory gives the cluster, its nodes, guests and storages",
     [202, []],
     [204, []],
   ]);
-  expect(run({ ...input, addresses: true })).toMatchObject({
+  expect(await run({ ...input, addresses: true })).toMatchObject({
     guests: guests.map((one) => {
       const addresses = found.get(one.id);
       return addresses === undefined ? one : { ...one, addresses };
@@ -313,7 +299,7 @@ test("read-proxmox-inventory asks no guest if it has no place for the answers", 
     `#!/bin/sh\n[ "$1" = -d ] && { echo "no space left" >&2; exit 1; }\nexec ${real} "$@"\n`,
   );
   // Else the answers would go to files in the root folder.
-  expect(run({ address: "pve1", addresses: true })).toMatchObject({
+  expect(await run({ address: "pve1", addresses: true })).toMatchObject({
     error: { _tag: "ProxmoxFailed", reason: "no space left" },
   });
   expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("/lxc/");
@@ -329,7 +315,7 @@ test("read-proxmox-inventory works without a cluster, and says what is wrong", a
     guest("qemu", 7, { node: undefined }),
   ]);
   await write("log", "");
-  expect(run({ address: "alone", addresses: true })).toEqual({
+  expect(await run({ address: "alone", addresses: true })).toEqual({
     cluster: null,
     nodes: [{ name: "alone", online: true, address: "192.0.2.9" }],
     guests: [{ ...onPve1(7, "vm", "guest-7"), node: "" }],
@@ -344,11 +330,13 @@ test("read-proxmox-inventory works without a cluster, and says what is wrong", a
     },
   });
   await reply("/cluster/resources", [node("a b; reboot")]);
-  expect(run({ address: "alone" })).toMatchObject(failure("resources"));
+  expect(await run({ address: "alone" })).toMatchObject(failure("resources"));
   await write("pvesh", "#!/bin/sh\necho 'permission denied' >&2\nexit 13\n");
-  expect(run({ address: "alone" })).toMatchObject(failure("permission denied"));
+  expect(await run({ address: "alone" })).toMatchObject(
+    failure("permission denied"),
+  );
   await write("ssh", "#!/bin/sh\necho 'no route' >&2\nexit 255\n");
-  expect(run({ address: "alone" })).toMatchObject(
+  expect(await run({ address: "alone" })).toMatchObject(
     failure("not reached: no route"),
   );
 }, 60_000);

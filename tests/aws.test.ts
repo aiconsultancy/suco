@@ -12,6 +12,7 @@ import { makeConnect } from "../abilities/aws/_aws/index.ts";
 import { CompareAwsCosts } from "../abilities/aws/compare-aws-costs/contract.ts";
 import { CompareAwsCostsImplementation } from "../abilities/aws/compare-aws-costs/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -77,24 +78,22 @@ beforeEach(() => {
 });
 
 const json = Schema.decodeSync(Schema.fromJsonString(Schema.Json));
-const run = (ability: string, input: object, path = `${home}:/usr/bin`) => {
-  const { exitCode, stdout, stderr } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", ability, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
-      env: {
-        PATH: path,
-        HOME: home,
-        SUCO_DATA: "memory",
-        FAKES: home,
-        AWS_RETRY_MODE: "legacy",
-      },
-    },
-  );
+const run = async (
+  ability: string,
+  input: object,
+  path = `${home}:/usr/bin`,
+) => {
+  const { exitCode, output } = await runAbility(ability, input, {
+    folder: home,
+    env: { PATH: path, FAKES: home, AWS_RETRY_MODE: "legacy" },
+  });
+  if (exitCode === 0) {
+    return Schema.decodeUnknownSync(Schema.Json)(output);
+  }
   const { error } = Schema.decodeUnknownSync(
     Schema.Struct({ error: Schema.optionalKey(Schema.Json) }),
-  )(json(String(exitCode === 0 ? stdout : stderr)));
-  return exitCode === 0 ? json(String(stdout)) : { failed: error ?? null };
+  )(output);
+  return { failed: error ?? null };
 };
 const calls = () =>
   readFileSync(join(home, "calls"), "utf8")
@@ -102,7 +101,7 @@ const calls = () =>
     .filter(Boolean)
     .map((line) => json(line));
 
-test("the inventory looks in all regions that are on, and says where nobody may look", () => {
+test("the inventory looks in all regions that are on, and says where nobody may look", async () => {
   const web = { id: "i-1", name: "web", type: "t3.micro", state: "running" };
   answer({
     "ec2 describe-regions": ["eu-west-1", "us-east-1"],
@@ -118,7 +117,7 @@ test("the inventory looks in all regions that are on, and says where nobody may 
     // Another form is also not "there is nothing".
     "us-east-1 ecs list-clusters": {},
   });
-  expect(run(INVENTORY, {})).toMatchObject({
+  expect(await run(INVENTORY, {})).toMatchObject({
     account: ACCOUNT,
     regions: ["eu-west-1", "us-east-1"],
     resources: [
@@ -145,8 +144,8 @@ test("the inventory looks in all regions that are on, and says where nobody may 
   }
 });
 
-test("the inventory asks only in the regions that the caller names, also to sign in", () => {
-  run(INVENTORY, { regions: ["eusc-de-east-1"], limit: 3 });
+test("the inventory asks only in the regions that the caller names, also to sign in", async () => {
+  await run(INVENTORY, { regions: ["eusc-de-east-1"], limit: 3 });
   const all = calls();
   expect(all).toHaveLength(8);
   expect(all).not.toContainEqual(
@@ -159,15 +158,17 @@ test("the inventory asks only in the regions that the caller names, also to sign
   );
 });
 
-test("exactly 20 resources fit at limit 20", () => {
+test("exactly 20 resources fit at limit 20", async () => {
   const first = Array.from({ length: 20 }, (_, i) => ({ id: `f${i}` }));
   answer({ "lambda list-functions": { found: 20, first } });
-  expect(run(INVENTORY, { regions: ["eu-west-1"], limit: 20 })).toMatchObject({
+  expect(
+    await run(INVENTORY, { regions: ["eu-west-1"], limit: 20 }),
+  ).toMatchObject({
     resources: [{ service: "lambda", found: 20, first, more: false }],
   });
 });
 
-test("logs give the newest errors first, and say if there are more", () => {
+test("logs give the newest errors first, and say if there are more", async () => {
   const time = Date.parse("2026-12-26T20:00:00Z");
   const events = Array.from({ length: 26 }, (_, i) => ({
     time: time - i,
@@ -175,7 +176,7 @@ test("logs give the newest errors first, and say if there are more", () => {
     message: i === 0 ? "E".repeat(1001) : `ERROR ${i}`,
   }));
   answer({ "logs filter-log-events": events });
-  const found = run(LOGS, { ...GROUP, to: "2026-12-26T21:00:00+01:00" });
+  const found = await run(LOGS, { ...GROUP, to: "2026-12-26T21:00:00+01:00" });
   expect(found).toMatchObject({
     account: ACCOUNT,
     region: "eu-west-1",
@@ -201,10 +202,10 @@ test("logs give the newest errors first, and say if there are more", () => {
     },
   });
   answer({ "logs filter-log-events": events.slice(1) });
-  expect(run(LOGS, GROUP)).toMatchObject({ more: false });
+  expect(await run(LOGS, GROUP)).toMatchObject({ more: false });
 });
 
-test("logs hide a secret before they are cut, and keep the reason", () => {
+test("logs hide a secret before they are cut, and keep the reason", async () => {
   const time = Date.parse("2026-12-26T20:00:00Z");
   const stream = "worker";
   const reason = "ERROR 10.0.0.5: password authentication failed for ada";
@@ -219,7 +220,7 @@ test("logs hide a secret before they are cut, and keep the reason", () => {
       message,
     })),
   });
-  expect(run(LOGS, GROUP)).toMatchObject({
+  expect(await run(LOGS, GROUP)).toMatchObject({
     events: [
       { message: `${"x".repeat(970)} PASSWORD=<hidden>`, truncated: false },
       { message: reason },
@@ -243,12 +244,12 @@ test("the logs contract explains the older results and inclusive continuation", 
   expect(shown).toContain("some events come again, and none is lost");
 });
 
-test("a text of the input cannot be a flag, a file or an address", () => {
+test("a text of the input cannot be a flag, a file or an address", async () => {
   answer({ "logs filter-log-events": [] });
   const logGroup = "file:///etc/hostname";
   const pattern = "--endpoint-url=http://example.com";
   const profile = "--debug";
-  run(LOGS, { ...GROUP, logGroup, pattern, profile });
+  await run(LOGS, { ...GROUP, logGroup, pattern, profile });
   const [signIn, ask] = calls();
   const args = expect.arrayContaining(["--profile=--debug"]);
   expect(signIn).toMatchObject({ args });
@@ -259,30 +260,30 @@ test("a text of the input cannot be a flag, a file or an address", () => {
   expect(ask).toMatchObject({
     args: expect.not.arrayContaining([logGroup, pattern, profile]),
   });
-  expect(run(LOGS, { ...GROUP, region: "x.example.com/" })).toEqual({
+  expect(await run(LOGS, { ...GROUP, region: "x.example.com/" })).toEqual({
     failed: null,
   });
 });
 
-test("profiles with NUL or line breaks are rejected before starting aws", () => {
+test("profiles with NUL or line breaks are rejected before starting aws", async () => {
   for (const profile of ["ab\0cd", "ab\ncd", "ab\r", "ab\u2028cd"]) {
-    expect(run(LOGS, { ...GROUP, profile })).toEqual({ failed: null });
+    expect(await run(LOGS, { ...GROUP, profile })).toEqual({ failed: null });
   }
   expect(calls()).toHaveLength(0);
 });
 
-test("an error has the words of aws, and says in which account it was", () => {
+test("an error has the words of aws, and says in which account it was", async () => {
   const expired =
     "aws: [ERROR]: Error when retrieving token from sso: Token has expired and refresh failed";
   answer({ "sts get-caller-identity": expired });
-  expect(run(COSTS, { profile: "staging" })).toEqual({
+  expect(await run(COSTS, { profile: "staging" })).toEqual({
     failed: { _tag: "AwsFailed", reason: expired, region: "us-east-1" },
   });
   expect(calls()).toHaveLength(1);
   const missing =
     "aws: [ERROR]: An error occurred (ResourceNotFoundException) when calling the FilterLogEvents operation: The specified log group does not exist.";
   answer({ "logs filter-log-events": missing });
-  expect(run(LOGS, GROUP)).toEqual({
+  expect(await run(LOGS, GROUP)).toEqual({
     failed: {
       _tag: "AwsFailed",
       reason: missing,
@@ -290,7 +291,7 @@ test("an error has the words of aws, and says in which account it was", () => {
       region: "eu-west-1",
     },
   });
-  expect(run(LOGS, GROUP, "/nowhere")).toMatchObject({
+  expect(await run(LOGS, GROUP, "/nowhere")).toMatchObject({
     failed: { reason: expect.stringContaining("Install the AWS CLI") },
   });
 });
@@ -445,12 +446,12 @@ test("small refunds round to zero, but larger refunds stay negative", () => {
   }).pipe(Effect.runPromise);
 });
 
-test("a throttled Cost Explorer request is sent once in standard retry mode", () => {
+test("a throttled Cost Explorer request is sent once in standard retry mode", async () => {
   answer({
     "ce get-cost-and-usage":
       "An error occurred (ThrottlingException) when calling the GetCostAndUsage operation",
   });
-  expect(run(COSTS, {})).toMatchObject({
+  expect(await run(COSTS, {})).toMatchObject({
     failed: { reason: expect.stringContaining("ThrottlingException") },
   });
   expect(calls()).toMatchObject([
@@ -463,13 +464,13 @@ test("a throttled Cost Explorer request is sent once in standard retry mode", ()
   ]);
 });
 
-test("Cost Explorer gets no request a second time, and at most five", () => {
+test("Cost Explorer gets no request a second time, and at most five", async () => {
   const pages = Array.from({ length: 6 }, (_, i) => ({
     days: [],
     next: String(i + 1),
   }));
   answer({ "ce get-cost-and-usage": { pages } });
-  expect(run(COSTS, {})).toMatchObject({
+  expect(await run(COSTS, {})).toMatchObject({
     failed: { reason: expect.stringContaining("more than 5 pages") },
   });
   const [, ...asked] = calls();
