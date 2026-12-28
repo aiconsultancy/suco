@@ -2,7 +2,6 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { ConfigProvider, Effect, Fiber, Layer, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { TestClock } from "effect/testing";
@@ -10,10 +9,8 @@ import { RunLog } from "suco/runs";
 import { FindJiraIssues } from "../abilities/atlassian/find-jira-issues/contract.ts";
 import { FindJiraIssuesImplementation } from "../abilities/atlassian/find-jira-issues/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const EMAIL = "dev@example.com";
 const TOKEN = "ATATT3xFfGF0-made-up";
 const BASIC = Buffer.from(`${EMAIL}:${TOKEN}`).toString("base64");
@@ -242,30 +239,17 @@ afterAll(async () => {
   await server.stop(true);
 });
 
-const run = async (ability: string, input: object, token = TOKEN) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", ability, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
+const run = async (ability: string, input: object, token = TOKEN) =>
+  (
+    await runAbility(ability, input, {
+      folder: home,
       env: {
-        PATH: process.env["PATH"],
-        HOME: home,
-        SUCO_DATA: "memory",
         ATLASSIAN_URL: `${SITE}/`,
         ATLASSIAN_EMAIL: EMAIL,
         ATLASSIAN_API_TOKEN: token,
       },
-      stderr: "pipe",
-    },
-  );
-  const [stdout, stderr] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return Schema.decodeSync(Schema.fromJsonString(Schema.Json))(
-    (await child.exited) === 0 ? stdout : stderr,
-  );
-};
+    })
+  ).output;
 const failure = (_tag: string, ...parts: ReadonlyArray<string>) => ({
   error: {
     _tag,
@@ -710,24 +694,37 @@ test("with a cloud id, the token goes to the address for tokens with scopes", as
 });
 
 test("a search that never ends stops after 60 seconds", () => {
+  const gates = Array.from({ length: 3 }, () => ({
+    requested: Promise.withResolvers<void>(),
+    release: Promise.withResolvers<void>(),
+  }));
   let asked = 0;
   const endless = findWith(async (url) => {
+    if (url.endsWith("/myself")) {
+      return Response.json({ accountId: "u1" });
+    }
     asked += 1;
-    await Bun.sleep(1);
-    return Response.json(
-      url.endsWith("/myself")
-        ? { accountId: "u1" }
-        : { issues: [], isLast: false, nextPageToken: `${asked}` },
-    );
+    if (asked % 5 === 0) {
+      const gate = gates[asked / 5 - 1];
+      if (!gate) {
+        throw new Error("Search continued after 60 seconds");
+      }
+      gate.requested.resolve();
+      await gate.release.promise;
+    }
+    return Response.json({
+      issues: [],
+      isLast: false,
+      nextPageToken: `${asked}`,
+    });
   });
   return Effect.gen(function* () {
     const fiber = yield* endless.pipe(Effect.flip, Effect.forkChild);
-    // In steps, because each request also has its own limit.
-    for (const more of [5, 10, 15]) {
-      yield* Effect.promise(() => Bun.sleep(5)).pipe(
-        Effect.repeat({ until: () => asked > more }),
-      );
+    // Each page takes less than the request timeout, but the search reaches its limit.
+    for (const gate of gates) {
+      yield* Effect.promise(() => gate.requested.promise);
       yield* TestClock.adjust("20 seconds");
+      gate.release.resolve();
     }
     expect(yield* Fiber.join(fiber)).toMatchObject({
       _tag: "RequestFailed",

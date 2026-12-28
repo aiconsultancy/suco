@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -136,30 +137,13 @@ const run = async (
   name: string,
   input: object,
   env: Readonly<Record<string, string>> = {},
-) => {
-  const child = Bun.spawn(
-    [process.execPath, MAIN, "run", name, "--input", JSON.stringify(input)],
-    {
-      cwd: home,
-      env: {
-        PATH: process.env["PATH"],
-        HOME: home,
-        SUCO_DATA: "memory",
-        PROMETHEUS_URL,
-        ...env,
-      },
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  const output: unknown = JSON.parse(exitCode === 0 ? stdout : stderr);
-  return output;
-};
+) =>
+  (
+    await runAbility(name, input, {
+      folder: home,
+      env: { PROMETHEUS_URL, ...env },
+    })
+  ).output;
 const ask = (input: object, env?: Readonly<Record<string, string>>) =>
   run("query-prometheus", { query: "up", ...input }, env);
 const failure = (reason: string, more = {}) => ({
@@ -216,7 +200,7 @@ test("a query for one moment gives one value of each series", async () => {
     more: false,
     warnings: ["a store did not answer"],
   });
-}, 60_000);
+});
 
 test("a native histogram is no number, and the error says what to ask for", async () => {
   const point = [
@@ -244,7 +228,7 @@ test("a native histogram is no number, and the error says what to ask for", asyn
       },
     });
   }
-}, 60_000);
+});
 
 test("a series without a value is no answer", async () => {
   for (const resultType of ["vector", "matrix"]) {
@@ -256,7 +240,7 @@ test("a series without a value is no answer", async () => {
       },
     });
   }
-}, 60_000);
+});
 
 test("a query for a time gives the lowest and the highest of all points", async () => {
   const matrix = (values: ReadonlyArray<string>) => ({
@@ -316,7 +300,7 @@ test("a query for a time gives the lowest and the highest of all points", async 
   });
   world.answers = matrix(["NaN"]);
   expect(await ask(day)).not.toHaveProperty("series.0.lowest");
-}, 60_000);
+});
 
 test("read-prometheus-status says what is down, what fires, and which rules are broken", async () => {
   const list = (...first: ReadonlyArray<unknown>) => ({
@@ -393,7 +377,7 @@ test("read-prometheus-status says what is down, what fires, and which rules are 
       failure(`${missing} is not allowed`, { status: 403 }),
     );
   }
-}, 60_000);
+});
 
 test("an error has the words of Prometheus, and the token goes only to its address", async () => {
   world.answers = { query: "odd" };
@@ -428,7 +412,7 @@ test("an error has the words of Prometheus, and the token goes only to its addre
     );
   }
   expect(world.asked).toEqual([]);
-}, 60_000);
+});
 
 test("an agent sees what each time means", () => {
   const { stdout } = Bun.spawnSync(

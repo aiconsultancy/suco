@@ -10,6 +10,7 @@ import { RunLog } from "suco/runs";
 import { ReadGitlabPipelineFailure } from "../abilities/gitlab/read-gitlab-pipeline-failure/contract.ts";
 import { ReadGitlabPipelineFailureImplementation } from "../abilities/gitlab/read-gitlab-pipeline-failure/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { runAbility as runHere } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -67,7 +68,13 @@ let server: ReturnType<typeof Bun.serve> | undefined;
 let baseUrl = "";
 let home = "";
 
-const runAbility = async (
+const runAbility = (
+  name: string,
+  input: object,
+  env: Readonly<Record<string, string>>,
+) => runHere(name, input, { folder: home, env });
+
+const runWithStdin = async (
   name: string,
   input: Readonly<Record<string, unknown>>,
   env: Readonly<Record<string, string>> = {},
@@ -243,7 +250,7 @@ afterAll(() => {
 });
 
 test("read-gitlab-pipeline-failure omits logs by default, caps logs at 4000 chars, reports unreadable logs and more, and works without token", async () => {
-  const withoutLogs = await runAbility(
+  const withoutLogs = await runWithStdin(
     "read-gitlab-pipeline-failure",
     { project: "team/sub/api", pipelineId: 101 },
     { GITLAB_URL: baseUrl },
@@ -330,7 +337,7 @@ test("read-gitlab-pipeline-failure omits logs by default, caps logs at 4000 char
   expect(missing.output).toMatchObject({
     error: { _tag: "RequestFailed", status: 404 },
   });
-}, 60_000);
+});
 
 test("ensure-gitlab-issue paginates open issues, reports RequestUncertain on 500, and refuses limit or duplicates", async () => {
   const noSecret = await runAbility(
@@ -432,7 +439,7 @@ test("ensure-gitlab-issue paginates open issues, reports RequestUncertain on 500
       reason: expect.stringContaining("More than one open issue"),
     },
   });
-}, 60_000);
+});
 
 test("rejects bad projects or input url, redacts echoed token, and refuses redirects", async () => {
   const extraUrl = await runAbility(
@@ -463,7 +470,7 @@ test("rejects bad projects or input url, redacts echoed token, and refuses redir
   }
 
   state.echoTokenInError = true;
-  const echoed = await runAbility(
+  const echoed = await runWithStdin(
     "read-gitlab-pipeline-failure",
     { project: "team/sub/api", pipelineId: 101 },
     { GITLAB_URL: baseUrl, GITLAB_TOKEN: TOKEN },
@@ -489,7 +496,7 @@ test("rejects bad projects or input url, redacts echoed token, and refuses redir
       reason: expect.stringContaining("redirects"),
     },
   });
-}, 60_000);
+});
 
 test("suco/http timeout covers slow response bodies", () =>
   Effect.runPromise(
