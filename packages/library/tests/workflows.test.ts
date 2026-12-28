@@ -253,7 +253,7 @@ scenarioHere(
 
 scenarioHere(
   "abilities of a project use those beside them, and the user keeps the own ones",
-  (_, home, __, sucoIn) =>
+  (_, home, __, sucoIn, _program, programIn) =>
     Effect.gen(function* () {
       const project = `${home}/shop`;
       const place = `${project}/${FOLDER}`;
@@ -285,6 +285,9 @@ scenarioHere(
           ["the project 127.0.0.2"],
         ],
       });
+      // Positive control: running this code writes the marker that the checks below look for.
+      expect(existsSync(`${home}/ran`)).toBe(true);
+      rmSync(`${home}/ran`);
       expect((yield* suco("run", "greet", ...YOU)).stdout).toContain(
         "the project you",
       );
@@ -338,7 +341,9 @@ scenarioHere(
         yield* write(folder, { "say-hello/run.ts": `${before}// Changed.` });
         rmSync(`${home}/ran`, { force: true });
         for (const one of ["both", "greet"]) {
-          const { stderr } = yield* suco(
+          // A fresh process reevaluates run.ts, so a cached import cannot hide a marker.
+          const { stderr } = yield* programIn(
+            project,
             "run",
             one,
             ...(one === "both" ? TWO : YOU),
@@ -358,7 +363,12 @@ scenarioHere(
         expect(broken).not.toBe(origin);
         writeFileSync(file, broken);
         rmSync(`${home}/ran`, { force: true });
-        const { stdout, stderr } = yield* suco("run", "greet", ...YOU);
+        const { stdout, stderr } = yield* programIn(
+          project,
+          "run",
+          "greet",
+          ...YOU,
+        );
         expect(stdout).toBe("");
         expect(stderr).toContain("do not trust as they are now: both, greet.");
         expect(existsSync(`${home}/ran`)).toBe(false);
@@ -375,7 +385,7 @@ scenarioHere(
         rmSync(`${place}/${one}`, { recursive: true });
       }
       rmSync(`${home}/ran`);
-      const other = yield* suco("run", "say-hello", ...YOU);
+      const other = yield* programIn(project, "run", "say-hello", ...YOU);
       expect(other.stdout).toContain("the user you");
       expect(other.stderr).toContain("have their names: ");
       expect(existsSync(`${home}/ran`)).toBe(false);
