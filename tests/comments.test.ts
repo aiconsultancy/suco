@@ -11,9 +11,21 @@ import {
   withAbilities,
   write,
 } from "../packages/library/tests/fixtures/own-abilities.ts";
+import { here } from "./fixtures/run.ts";
 
 const FOLDER = ".agents/abilities/check-comments";
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
+/** The variables that `withAbilities` gives to a command in its home folder. */
+const envAt = (home: string) => ({
+  HOME: home,
+  XDG_CONFIG_HOME: `${home}/.config`,
+  XDG_STATE_HOME: `${home}/.local/state`,
+  TMPDIR: home,
+  GIT_DIR: `${home}/project/.git`,
+  GIT_INDEX_FILE: `${home}/project/.git/index`,
+  GIT_COMMON_DIR: `${home}/project/.git`,
+  GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
+});
 
 test("no comment names something that is gone", () =>
   CheckComments.pipe(
@@ -50,7 +62,7 @@ const isWeb = (text) => /^\\/\\/[\`]/u.test(text); // \`web\`
 test(
   "check-comments finds the names that are only in comments",
   () =>
-    withAbilities({}, (_suco, home, _start, sucoIn) =>
+    withAbilities({}, (_suco, home, _start, _sucoIn) =>
       Effect.gen(function* () {
         const project = `${home}/project`;
         yield* write(project, {
@@ -74,8 +86,12 @@ test(
           "Makefile",
           FOLDER,
         );
-        expect(sucoIn(project, "trust", "check-comments").exitCode).toBe(0);
-        const { stdout } = sucoIn(project, "run", "check-comments");
+        const inProject = (...args: ReadonlyArray<string>) =>
+          Effect.promise(() =>
+            here(args, { folder: project, env: envAt(home) }),
+          );
+        expect((yield* inProject("trust", "check-comments")).exitCode).toBe(0);
+        const { stdout } = yield* inProject("run", "check-comments");
         expect(yield* decodeJson(stdout)).toEqual({
           comments: expect.any(Number),
           problems: [
