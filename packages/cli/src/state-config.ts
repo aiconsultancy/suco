@@ -7,6 +7,8 @@ import { AppConfig, stateEnvironment } from "./config.ts";
 import { D1Address } from "./d1.ts";
 
 const Address = Schema.Union([BucketAddress, D1Address]);
+const addresses =
+  "s3://bucket/prefix, d1://account-id/database-uuid or azure://account/container/prefix";
 const Settings = Schema.Struct({
   state: Schema.optionalKey(Address),
   project: Schema.optionalKey(ProjectName),
@@ -80,7 +82,7 @@ const readSettings = Effect.fnUntraced(function* (
   }).pipe(
     Effect.mapError(() =>
       invalid(
-        `Invalid ${file}: expected state (s3://bucket/prefix or d1://account-id/database-uuid) or project (a project name). Keep credentials in the environment.`,
+        `Invalid ${file}: expected state (${addresses}) or project (a project name). Keep credentials in the environment.`,
       ),
     ),
   );
@@ -159,7 +161,7 @@ export const resolveState = Effect.fnUntraced(function* (flags: StateFlags) {
   );
   if (state.value !== undefined && !Schema.is(Address)(state.value)) {
     return yield* invalid(
-      `Invalid ${state.source}: use s3://bucket/prefix or d1://account-id/database-uuid. Keep credentials in the environment.`,
+      `Invalid ${state.source}: use ${addresses}. Keep credentials in the environment.`,
     );
   }
   const file =

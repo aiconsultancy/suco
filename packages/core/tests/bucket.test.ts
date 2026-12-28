@@ -71,13 +71,21 @@ const serve = Effect.fnUntraced(function* (
     ),
     (one) => Effect.promise(() => one.stop(true)),
   );
+  const options: Array<RequestInit> = [];
+  const client = HttpClient.tapRequest(
+    yield* HttpClient.HttpClient.pipe(Effect.provide(FetchHttpClient.layer)),
+    () =>
+      Effect.serviceOption(FetchHttpClient.RequestInit).pipe(
+        Effect.map((init) => options.push(Option.getOrElse(init, () => ({})))),
+      ),
+  );
   const layer = (project: string) =>
     bucketStatesLayer("s3://test/prefix", Effect.succeed(project)).pipe(
       Layer.provide(
         Layer.mergeAll(
           Digest.layerWebCrypto,
           Mac.layerWebCrypto,
-          FetchHttpClient.layer,
+          Layer.succeed(HttpClient.HttpClient, client),
           ConfigProvider.layer(
             ConfigProvider.fromUnknown({
               AWS_ACCESS_KEY_ID: "test",
@@ -93,12 +101,43 @@ const serve = Effect.fnUntraced(function* (
     );
   const states = (project = "shop") =>
     AbilityStates.pipe(Effect.provide(layer(project)));
-  return { states, objects, writes };
+  return { states, objects, writes, options };
 });
 const bump = (stored: Option.Option<unknown>) => {
   const next = Number(Option.getOrElse(stored, () => 0)) + 1;
   return Effect.succeed([next, Option.some(next)] as const);
 };
+
+test("S3 ignores caller redirect and keepalive defaults on reads and writes", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const { states, options } = yield* serve();
+      yield* (yield* states()).slot("count", "project").modify(bump);
+      expect(options).toHaveLength(5);
+      for (const init of options) {
+        expect(init).toMatchObject({ redirect: "manual", keepalive: false });
+      }
+    }).pipe(
+      Effect.provideService(FetchHttpClient.RequestInit, {
+        redirect: "follow",
+        keepalive: true,
+      }),
+      Effect.scoped,
+    ),
+  ));
+
+test("S3 keeps existing keys for projects with slashes", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const { states, objects } = yield* serve();
+      objects.set("/test/prefix/projects/team/shop/count.json", {
+        body: '{"version":"old","state":1}',
+        etag: '"old"',
+      });
+      const slot = (yield* states("team/shop")).slot("count", "project");
+      expect(yield* slot.read).toEqual(Option.some(1));
+    }).pipe(Effect.scoped),
+  ));
 
 test("a lost PUT answer is not a conflict: the change must not run again", () =>
   Effect.runPromise(

@@ -105,8 +105,16 @@ const show = Command.make("show", { ability }, ({ ability }) =>
 );
 
 const location = {
-  state: Flag.String("state").pipe(Flag.optional),
-  projectName: Flag.String("project-name").pipe(Flag.optional),
+  state: Flag.String("state").pipe(
+    Flag.withDescription(
+      "Remote state address: S3 (s3://), Cloudflare D1 (d1://) or Azure Blob Storage (azure://)",
+    ),
+    Flag.optional,
+  ),
+  projectName: Flag.String("project-name").pipe(
+    Flag.withDescription("Project name for remote state"),
+    Flag.optional,
+  ),
 };
 const run = Command.make(
   "run",

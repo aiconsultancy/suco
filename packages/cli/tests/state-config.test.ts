@@ -50,6 +50,20 @@ test("D1 requires approval and only accepts credentials from the environment", (
   expect(bad.err).toContain("Invalid SUCO_STATE");
   expect(bad.err).not.toContain("private");
 }, 15000);
+test("Azure trust covers the container and prefix, never credentials", () => {
+  using f = fixture();
+  const address = "azure://example/team-state/shop";
+  f.write(`state: ${address}\nproject: shop`);
+  expect(f.run(inspect).err).toContain("suco trust");
+  expect(f.run(["trust"], { CI: "true" }).out).toContain(address);
+  expect(f.run(inspect).err).toContain("AZURE_STORAGE_SAS_TOKEN");
+  f.write(`state: ${address}/other\nproject: shop`);
+  expect(f.run(inspect).err).toContain("suco trust");
+  f.write(`state: ${address}?sig=private`);
+  const refused = f.run(["trust"], { CI: "true" });
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.out + refused.err).not.toContain("private");
+});
 test("only the approved destination is usable, even from below the project root", () => {
   using f = fixture();
   f.write("state: s3://test/one\nproject: shop");
