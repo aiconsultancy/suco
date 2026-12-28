@@ -153,11 +153,12 @@ call a workflow, and that needs no new rule.</p>
 <ul>
 <li><strong>One shape, the block.</strong> A block has <code>steps</code>, and then an <code>output</code>. The file, the body of
 <code>each</code>, each case of <code>match</code> and each <code>catch</code> are blocks.</li>
-<li><strong>Three kinds of step.</strong> <code>run</code> calls an ability. <code>each</code> does a block for each item of a list,
+<li><strong>Four kinds of step.</strong> <code>run</code> calls an ability. <code>each</code> does a block for each item of a list,
 one after the other, or <code>atOnce: 8</code> at the same time. <code>match</code> takes the first case that fits.
-<code>else</code> is required. It is a block, or <code>skip</code>.</li>
+<code>else</code> is required. It is a block, or <code>skip</code>. <code>fail</code> ends the workflow with a reason.</li>
 <li><strong>Keys with <code>$</code> are from Suco. All else is data.</strong> <code>$from</code> gives a value of the input or of an
-earlier step. <code>$text</code> joins texts, numbers and booleans. For data with such a key, write it with
+earlier step. <code>$text</code> joins texts, numbers and booleans, and <code>$lines</code> joins the items of a
+list with line breaks. For data with such a key, write it with
 two: <code>$$schema</code>.</li>
 <li><strong><code>last</code> is the last result with the same input</strong>, if the file has <code>keepResults</code>. Without the same input, two
 callers that watch other things would each see the result of the other. So there is no <code>last.input</code>. Suco knows the
@@ -171,7 +172,8 @@ regular expressions. What a <code>$from</code> gives to <code>$in</code> is a li
 <li><strong><code>catch</code> names an error of the ability</strong>, and its block can read the fields of it, as in
 <code>$from: error.reason</code>. So no step can have the ID <code>error</code> or <code>input</code>.</li>
 <li><strong>An error without a <code>catch</code> ends the workflow.</strong> <code>each</code> then starts no new item. It
-stops the abilities that only read, and lets those that write come to their end.</li>
+stops the abilities that only read, and lets those that write come to their end. <code>fail</code> does the same, with the
+error <code>WorkflowFailed</code>.</li>
 <li><strong>What can be missing is allowed only where it can be left out:</strong> in an <code>output</code>, and in an input
 that is not required. There, the field is then not there. In a <code>$text</code>, an <code>each</code> or a required
 input, Suco refuses the file. <code>each</code> leaves out an item without an output.</li>

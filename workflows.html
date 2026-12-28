@@ -126,7 +126,7 @@
 <tr><td><code>keepResults</code></td><td>How many of its last results Suco <a href="state.html#kept-results">keeps</a>. Without this line: none</td></tr>
 </tbody>
 </table></div>
-<p>There are three kinds of step:</p>
+<p>There are four kinds of step:</p>
 <div class="table"><table>
 <thead>
 <tr><th>Step</th><th>Its keys</th><th>What it does</th></tr>
@@ -135,13 +135,22 @@
 <tr><td><code>run</code></td><td><code>with</code>, <code>catch</code>, <code>until</code></td><td>Calls an ability</td></tr>
 <tr><td><code>each</code></td><td><code>as</code>, <code>atOnce</code>, <code>steps</code>, <code>output</code></td><td>Does its steps for each item of a list, one after the other. With <code>atOnce</code>, from 1 to 100, it does up to that many at the same time</td></tr>
 <tr><td><code>match</code></td><td><code>cases</code>, <code>else</code></td><td>Takes the first case that fits. <code>else</code> is required: it has <code>steps</code>, an <code>output</code> or both, or it is <code>skip</code></td></tr>
+<tr><td><code>fail</code></td><td>none</td><td>Ends the workflow with an <a href="#errors">error</a> that has this text as its reason</td></tr>
 </tbody>
 </table></div>
-<p>And two ways to use a value:</p>
+<p>And three ways to use a value:</p>
 <ul>
 <li><code>{ $from: ping.reachable }</code> is a value of the input, of an earlier step or of the <a href="#the-last-result">last result</a>.</li>
 <li><code>{ $text: [&quot;Host &quot;, { $from: host }, &quot; is down&quot;] }</code> joins texts, numbers and booleans.</li>
+<li><code>{ $lines: { $from: down }, $maxLength: 1000 }</code> makes one text of a list, with a line for each item. If the text
+would be longer than <code>$maxLength</code>, it leaves out the last lines, and ends with how many: <code>And 12 more</code>. The list
+can have lists in it. The limit must be a positive integer. It counts whole characters, including joined emoji. If the first line and
+the count do not fit, Suco cuts the text at a character boundary and adds <code>…</code> within the limit.</li>
 </ul>
+<p><strong>Breaking change:</strong> <code>$text</code> no longer turns <code>null</code> into the word <code>null</code>. Suco rejects a part that can be
+<code>null</code> or missing. Use a <code>match</code> case with <code>{ $exists: true, $not: null }</code> and give a fallback in <code>else</code>.
+<code>$exists: true</code> alone allows <code>null</code>. A successful <code>$lt</code>, <code>$lte</code>, <code>$gt</code> or <code>$gte</code> comparison rules out both
+missing values and <code>null</code>, even if the limit comes from <code>$from</code>.</p>
 <p>If your data has a key that starts with <code>$</code>, write two of them, as in <code>$$from</code>.</p>
 <h2 id="conditions">Conditions<a class="anchor" href="#conditions" aria-label="Link to this part">#</a></h2>
 <p><code>matches</code> has the fields that must be equal. It ignores all other fields. For more than equality, use
@@ -204,6 +213,21 @@ an <code>output</code>. Suco checks that output against <code>matches</code> too
 <p>An error ends the workflow, and the caller gets it. To handle the error instead, name it in the <code>catch</code> of the
 step. Inside <code>catch</code>, <code>steps</code> and <code>output</code> can read the fields of the error, such as
 <code>{ $from: error.reason }</code>.</p>
+<p>Omit <code>output</code> when a workflow or block always ends in <code>fail</code>, including when every branch fails.
+Suco rejects any later step in the same block because it cannot run.
+A workflow that can succeed still needs <code>output</code>. To end the workflow yourself, use <code>fail</code> with the reason:</p>
+<div class="code"><pre><code>- <span class="word">id</span>: status
+  <span class="word">match</span>: { $from: site.status }
+  <span class="word">cases</span>:
+    - <span class="word">matches</span>: { $not: null }
+      <span class="word">output</span>: { $from: site.status }
+  <span class="word">else</span>:
+    <span class="word">steps</span>:
+      - <span class="word">id</span>: down
+        <span class="word">fail</span>: { $text: [{ $from: input.url }, <span class="text">&quot; does not answer&quot;</span>] }
+</code></pre></div>
+<p>The caller gets the error <code>WorkflowFailed</code> with this <code>reason</code>, and can <code>catch</code> it. The steps after this one know that
+<code>status</code> is a number.</p>
 <h2 id="which-abilities-it-can-call">Which abilities it can call<a class="anchor" href="#which-abilities-it-can-call" aria-label="Link to this part">#</a></h2>
 <p>A workflow can call the abilities of Suco, and those in the folders beside it, also other workflows. Suco
 works out the rest of the contract from them: the type of the output, the errors, the secrets and the
