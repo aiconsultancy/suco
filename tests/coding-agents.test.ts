@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addFor } from "./fixtures/add.ts";
+import { fileChange } from "./fixtures/file-change.ts";
 import { runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
@@ -675,9 +676,11 @@ test("the agent stops if Suco stops", async () => {
     stdout: "ignore",
     stderr: "ignore",
   });
-  while (!existsSync(join(fakes, "pid")) || read("fakes/pid") === "") {
-    await Bun.sleep(50);
-  }
+  await fileChange(
+    fakes,
+    () => existsSync(join(fakes, "pid")) && pid() > 0,
+    running.exited,
+  );
   running.kill("SIGTERM");
   await running.exited;
   expect(isAlive()).toBe(false);
