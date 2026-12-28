@@ -8,6 +8,7 @@ import { Ability } from "suco";
 import { Catalogue } from "suco/catalogue";
 import { RunLog } from "suco/runs";
 import { Server } from "../../../tests/e2e/program.ts";
+import { here } from "../../../tests/fixtures/run.ts";
 import {
   contract,
   implementation,
@@ -268,13 +269,22 @@ test("calls run at the same time, and a program never sees a secret", async () =
       'import { Deferred, Redacted } from "effect"; import { Refused } from "./contract.ts";',
     ),
   });
-  const { stdout } = app.run(`
+  const { stdout } = await here(
+    [
+      "code",
+      `
     const [first, second] = await Promise.allSettled(
       ["first", "second"].map((subject) => tools["echo"]({ subject })),
     );
     console.log(first.value.result);
     return [first.value.result, second.reason.reason];
-  `);
+  `,
+    ],
+    {
+      folder: app.home,
+      env: { SUCO_DATA: "memory", CODE_TOKEN: "not-a-real-secret" },
+    },
+  );
   expect(JSON.parse(stdout)).toEqual({
     value: ["<redacted>", "<redacted>"],
     logs: ["<redacted>"],

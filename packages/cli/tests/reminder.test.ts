@@ -48,14 +48,17 @@ test("remind shows the change first, writes it once, and takes it out again", as
   ].entries()) {
     writeFileSync(agents(), text);
     const remind = (...flags: ReadonlyArray<string>) =>
-      sucoAs(index === 0 ? asProgram : here, "remind", ...flags);
-    const shown = await remind();
+      sucoAs(here, "remind", ...flags);
+    const shown = await sucoAs(index === 0 ? asProgram : here, "remind");
     expect(shown).toMatchObject({ exitCode: 0, stderr: "" });
     expect(shown.stdout).toContain('"written": false');
     expect(shown.stdout).toContain(START);
     expect(read()).toBe(text);
 
-    expect((await remind("--write")).stdout).toContain('"written": true');
+    expect(
+      (await sucoAs(index === 0 ? asProgram : here, "remind", "--write"))
+        .stdout,
+    ).toContain('"written": true');
     const written = read();
     expect(written.startsWith(text)).toBe(true);
     expect(written.split(START)).toHaveLength(text.split(START).length + 1);

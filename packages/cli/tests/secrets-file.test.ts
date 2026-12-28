@@ -8,12 +8,11 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import { addFor } from "../../../tests/fixtures/add.ts";
 import { API_KEY, linearWorkspace } from "../../../tests/fixtures/linear.ts";
+import { asProgram, here } from "../../../tests/fixtures/run.ts";
 
-const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const home = mkdtempSync(join(tmpdir(), "suco-secrets-"));
 const dir = join(home, ".config/suco");
 const file = join(dir, "secrets.env");
@@ -22,32 +21,23 @@ afterAll(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const report = async (env: Readonly<Record<string, string>>) => {
-  const proc = Bun.spawn(
+const report = async (env: Readonly<Record<string, string>>, how = here) => {
+  const { stdout, stderr } = await how(
     [
-      MAIN,
       "run",
       "ensure-linear-issue",
       "--input",
       '{"team":"ENG","title":"Disk is full"}',
     ],
     {
-      cwd: home,
+      folder: home,
       env: {
-        PATH: process.env["PATH"],
-        HOME: home,
         XDG_CONFIG_HOME: join(home, ".config"),
         SUCO_DATA: "memory",
         ...env,
       },
-      stdout: "pipe",
-      stderr: "pipe",
     },
   );
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
   return { stdout, stderr };
 };
 
@@ -57,8 +47,8 @@ test(
     Effect.runPromise(
       Effect.gen(function* () {
         const { url } = yield* linearWorkspace;
-        const run = (env: Readonly<Record<string, string>> = {}) =>
-          Effect.promise(() => report({ LINEAR_API_URL: url, ...env }));
+        const run = (env: Readonly<Record<string, string>> = {}, how = here) =>
+          Effect.promise(() => report({ LINEAR_API_URL: url, ...env }, how));
 
         expect((yield* run()).stderr).toContain("LINEAR_API_KEY is not set");
 
@@ -69,7 +59,10 @@ test(
           stderr: "",
         });
 
-        const wrong = yield* run({ LINEAR_API_KEY: "lin_api_wrong" });
+        const wrong = yield* run(
+          { LINEAR_API_KEY: "lin_api_wrong" },
+          asProgram,
+        );
         expect(wrong.stderr).toContain("LinearAccessDenied");
         expect(wrong.stderr).not.toContain("lin_api_wrong");
 
