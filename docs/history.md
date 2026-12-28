@@ -18,7 +18,8 @@ You can ask for the runs of an ability, of the session of an agent, or of a
 
 ## Where Suco keeps the history
 
-The variable `SUCO_DATA` sets where Suco keeps the history, the state and the kept results:
+With [a bucket](state.md#share-state-in-a-bucket), `SUCO_DATA` sets only where Suco keeps history.
+Otherwise, `SUCO_DATA` sets where Suco keeps the history, the state and the kept results:
 
 | `SUCO_DATA`      | Where                                                                              |
 | ---------------- | ---------------------------------------------------------------------------------- |

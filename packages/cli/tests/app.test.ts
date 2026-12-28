@@ -301,3 +301,25 @@ test("CLI prints JSON, formats errors on stderr, and validates SUCO_DATA", () =>
     rmSync(dir, { recursive: true });
   }
 }, 30_000);
+
+test("validate SUCO_PROJECT only for a bucket", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const load = (env: Record<string, string>) =>
+        AppConfig.pipe(
+          Effect.provide(
+            AppConfig.layer.pipe(
+              Layer.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({ SUCO_PROJECT: "?", ...env }),
+                ),
+              ),
+            ),
+          ),
+        );
+      expect(yield* Effect.isSuccess(load({}))).toBe(true);
+      expect(yield* Effect.isSuccess(load({ SUCO_STATE: "s3://test" }))).toBe(
+        false,
+      );
+    }),
+  ));

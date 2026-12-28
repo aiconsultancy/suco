@@ -19,3 +19,13 @@ export class DatabaseFailed extends Schema.TaggedError<DatabaseFailed>()(
     return this.reason;
   }
 }
+
+/** Other computers cannot know that this is the same project. */
+export class ProjectUnnamed extends Schema.TaggedError<ProjectUnnamed>()(
+  "ProjectUnnamed",
+  {},
+) {
+  override get message() {
+    return "This project has no name that is the same on each computer, because its remote `origin` has no public address. Set SUCO_PROJECT to a name, such as shop";
+  }
+}

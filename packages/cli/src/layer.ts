@@ -1,14 +1,22 @@
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { Effect, Layer, Logger, Option, References } from "effect";
-import { Digest, SecureRandom } from "effect/crypto";
+import {
+  ConfigProvider,
+  Effect,
+  Layer,
+  Logger,
+  Option,
+  References,
+} from "effect";
+import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
 import {
   localHistoryLayer,
   localStatesLayer,
   memoryHistoryLayer,
+  projectNameOf,
 } from "suco/local";
-import { memoryStatesLayer } from "suco/state";
+import { bucketStatesLayer, memoryStatesLayer } from "suco/state";
 import { catalogueLayer } from "./abilities.ts";
 import { AppConfig } from "./config.ts";
 import { secretsLayer } from "./secrets.ts";
@@ -63,13 +71,29 @@ const historyLayer = Layer.unwrap(
  */
 const statesLayer = Layer.unwrap(
   AppConfig.pipe(
-    Effect.map(({ data }) =>
-      Option.match(data, {
-        onNone: () => localStatesLayer(defaultDirectory),
-        onSome: (chosen) =>
-          chosen === "memory"
-            ? memoryStatesLayer
-            : localStatesLayer(Effect.succeed(chosen)),
+    Effect.map(({ data, state, project }) =>
+      Option.match(state, {
+        onSome: (address) =>
+          bucketStatesLayer(
+            address,
+            Effect.fromOption(project).pipe(
+              Effect.catch(() => projectNameOf(".")),
+            ),
+          ).pipe(
+            Layer.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
+              ),
+            ),
+          ),
+        onNone: () =>
+          Option.match(data, {
+            onNone: () => localStatesLayer(defaultDirectory),
+            onSome: (chosen) =>
+              chosen === "memory"
+                ? memoryStatesLayer
+                : localStatesLayer(Effect.succeed(chosen)),
+          }),
       }),
     ),
   ),
@@ -88,5 +112,6 @@ export const appLayer = catalogueLayer.pipe(
   Layer.provideMerge(historyLayer),
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
   Layer.provide(FetchHttpClient.layer),
+  Layer.provide(Mac.layerWebCrypto),
   Layer.provide(SecureRandom.layerWebCrypto),
 );
