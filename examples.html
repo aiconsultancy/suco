@@ -98,6 +98,7 @@ command here and compares the result, so the examples work.</p>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/free-disk-space"><code>free-disk-space</code></a></td><td>Delete something, but only what the one above finds</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-servers"><code>check-servers</code></a></td><td>A workflow in YAML: join others without code</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-sites"><code>check-sites</code></a></td><td>A workflow that uses one ability many times</td></tr>
+<tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/write-status-page"><code>write-status-page</code></a></td><td>Write a local HTML page from past website checks</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-dns"><code>check-dns</code></a></td><td>A workflow that compares a file with what is there now</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/check-namespace"><code>check-namespace</code></a></td><td>Summarize Kubernetes workload problems</td></tr>
 <tr><td><a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/send-new-alerts"><code>send-new-alerts</code></a></td><td>Send new Prometheus alerts with Kubernetes details to ntfy</td></tr>
@@ -181,6 +182,22 @@ reaction, such as a message, and the check stays as it is.</p>
 </code></pre></div>
 <p>A website that is down has a <code>problem</code>, which says why. So does one whose certificate is wrong, or ends in
 less than 14 days.</p>
+<h3 id="a-local-status-page">A local status page<a class="anchor" href="#a-local-status-page" aria-label="Link to this part">#</a></h3>
+<p>Copy and read <code>write-status-page</code>, then run <code>suco trust write-status-page</code>.
+After the check above, choose which sites to show. Use the exact URLs you checked.
+Use letters, numbers, spaces and hyphens for the names. Keep secrets out of URLs:
+<code>check-sites</code> keeps its inputs and results in plain text.</p>
+<div class="code"><pre><code><span class="word">suco</span> run write-status-page --input <span class="text">'{&quot;sites&quot;:[
+  {&quot;name&quot;:&quot;Documentation&quot;,&quot;url&quot;:&quot;https://aiconsultancy.github.io/suco/&quot;},
+  {&quot;name&quot;:&quot;Repository&quot;,&quot;url&quot;:&quot;https://github.com/aiconsultancy/suco&quot;}
+]}'</span>
+</code></pre></div>
+<div class="code"><pre><code>{ <span class="word">&quot;path&quot;</span>: <span class="text">&quot;status.html&quot;</span> }
+</code></pre></div>
+<p>Open <code>status.html</code> in a browser. The page shows up to five checks per site, newest first,
+or “No checks recorded”. <code>read-results</code> reads the last 30 runs of <code>check-sites</code> in this
+project. The page leaves out URLs and error messages. It does not contact the sites or
+publish anything. Move the file before you run <code>write-status-page</code> again.</p>
 <h3 id="what-should-be-and-what-is">What should be, and what is<a class="anchor" href="#what-should-be-and-what-is" aria-label="Link to this part">#</a></h3>
 <p><a href="https://github.com/aiconsultancy/suco/blob/main/examples/config/dns.yaml"><code>config/dns.yaml</code></a> says which addresses the DNS should give for the website of Suco. This
 compares the file with what the DNS says now:</p>
@@ -448,7 +465,7 @@ it.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#small-abilities">Small abilities</a></li><li><a href="#a-bigger-ability">A bigger ability</a></li><li><a href="#a-workflow">A workflow</a></li><li><a href="#check-real-things-and-act-on-them">Check real things, and act on them</a></li><li><a class="deep" href="#one-check-for-many-websites">One check for many websites</a></li><li><a class="deep" href="#what-should-be-and-what-is">What should be, and what is</a></li><li><a class="deep" href="#an-issue-for-each-broken-website">An issue for each broken website</a></li><li><a class="deep" href="#each-day-without-an-agent">Each day, without an agent</a></li><li><a href="#tell-people-what-is-new">Tell people what is new</a></li><li><a class="deep" href="#prometheus-alerts-with-kubernetes-details">Prometheus alerts with Kubernetes details</a></li><li><a class="deep" href="#sentry-errors-as-github-issues">Sentry errors as GitHub issues</a></li><li><a href="#what-an-ability-did">What an ability did</a></li><li><a href="#look-ask-then-delete">Look, ask, then delete</a></li><li><a href="#ad-hoc-in-code">Ad hoc, in code</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#small-abilities">Small abilities</a></li><li><a href="#a-bigger-ability">A bigger ability</a></li><li><a href="#a-workflow">A workflow</a></li><li><a href="#check-real-things-and-act-on-them">Check real things, and act on them</a></li><li><a class="deep" href="#one-check-for-many-websites">One check for many websites</a></li><li><a class="deep" href="#a-local-status-page">A local status page</a></li><li><a class="deep" href="#what-should-be-and-what-is">What should be, and what is</a></li><li><a class="deep" href="#an-issue-for-each-broken-website">An issue for each broken website</a></li><li><a class="deep" href="#each-day-without-an-agent">Each day, without an agent</a></li><li><a href="#tell-people-what-is-new">Tell people what is new</a></li><li><a class="deep" href="#prometheus-alerts-with-kubernetes-details">Prometheus alerts with Kubernetes details</a></li><li><a class="deep" href="#sentry-errors-as-github-issues">Sentry errors as GitHub issues</a></li><li><a href="#what-an-ability-did">What an ability did</a></li><li><a href="#look-ask-then-delete">Look, ask, then delete</a></li><li><a href="#ad-hoc-in-code">Ad hoc, in code</a></li></ul></nav>
     </div>
   </body>
 </html>
