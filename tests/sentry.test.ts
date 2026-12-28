@@ -255,6 +255,28 @@ test("a search gives the issues, and only Sentry says if there are more", async 
   ]);
 }, 60_000);
 
+test("Sentry pagination uses only the next cursor regardless of parameter order", async () => {
+  world.headers = {
+    Link: '<https://example.invalid/other>; cursor="0:20:0"; results="true"; rel="next"',
+  };
+  expect(await find({ pages: 2 })).toMatchObject({ more: true });
+  expect(world.asked[1]?.searchParams.get("cursor")).toBe("0:20:0");
+  expect(world.asked[1]?.pathname).toBe(world.asked[0]?.pathname);
+});
+
+test("Sentry rejects incomplete continuation metadata even on the last requested page", async () => {
+  for (const parameters of [
+    'results="true"',
+    'cursor="x"',
+    'results="maybe"; cursor="x"',
+  ]) {
+    world.headers = {
+      Link: `<https://example.invalid/>; rel="next"; ${parameters}`,
+    };
+    expect(await find()).toMatchObject(failure("RequestFailed", "pagination"));
+  }
+});
+
 test("an event has the own code first, and names what is not here", async () => {
   const result = await read({ environment: "production" });
   expect(world.asked[1]?.search).toBe("?environment=production");

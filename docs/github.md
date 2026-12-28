@@ -68,6 +68,7 @@ flowchart LR
 
 ## Notes
 
-- `ensure-github-issue` lists the open issues and stops without writing if more than one has the title or if the repository has more than 1000. A closed issue does not count, and two calls at the same time can still create two issues.
+- `ensure-github-issue` checks open issues. Set `includeClosed: true` to count closed issues too, without reopening them.
+  It stops without writing if more than one has the title or the list has more than 1000 issues. Two calls at the same time can still create two issues.
 - After `GithubFailed`, nothing has changed. After `GithubUncertain`, look on GitHub before you try again.
 - `wait-for-github-checks` waits briefly before returning `no checks` when `expected` is omitted, stops with `new commit` if the pull request head changes, names a check of a workflow as `workflow / name`, and lists only checks that did not pass (including `skipped`, `neutral`, `waiting`, or failed checks). A check that a rule of the repository needs, but that has not started, can be missing in the answer. Name the checks that you need in `expected`. Do not use `passed` alone to decide if you merge.

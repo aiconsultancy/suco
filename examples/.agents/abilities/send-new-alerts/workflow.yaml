@@ -1,0 +1,102 @@
+description: >-
+  Send one message to a topic of ntfy with the alerts of Prometheus that are new since the last call, and what is wrong
+  in their namespaces of Kubernetes. If there is no new one, it sends nothing. To see first which alerts there are,
+  call `read-prometheus-status`.
+keepResults: 20
+input:
+  context: { type: string, description: The name of the cluster for kubectl }
+  topic: { type: string }
+steps:
+  - { id: prometheus, run: read-prometheus-status }
+  - id: complete
+    match: { $from: prometheus }
+    cases:
+      - matches:
+          { $not: { alerts: { more: false }, brokenRules: { more: false } } }
+        steps: [{ id: stop, fail: Incomplete Prometheus alert or rule list }]
+    else: skip
+  - id: rules
+    each: { $from: prometheus.brokenRules.first }
+    as: rule
+    steps:
+      - id: isReady
+        match: { $from: rule }
+        cases:
+          - matches: { type: alerting, health: unknown }
+            steps:
+              - {
+                  id: starting,
+                  fail: Prometheus has just started and does not know all alerts yet,
+                }
+        else: skip
+  - id: alerts
+    each: { $from: prometheus.alerts.first }
+    as: alert
+    atOnce: 4
+    steps:
+      - id: text
+        match: { $from: alert }
+        cases:
+          - matches: { state: { $not: firing } }
+          - matches: { labels: { $in: { $from: last.output.firing } } }
+          - matches: { labels: { namespace: { $exists: true } } }
+            steps:
+              - id: cluster
+                run: check-namespace
+                with:
+                  {
+                    context: { $from: input.context },
+                    namespace: { $from: alert.labels.namespace },
+                  }
+                # The alert is more important than what is wrong in the cluster.
+                catch:
+                  KubernetesFailed:
+                    { output: { problems: Cluster unavailable } }
+                  StepRefused: { output: { problems: Cluster unavailable } }
+            output:
+              {
+                $text:
+                  [
+                    { $from: alert.name },
+                    ": ",
+                    { $from: alert.summary },
+                    "\n",
+                    { $from: cluster.problems },
+                  ],
+              }
+        else:
+          {
+            output:
+              {
+                $text: [{ $from: alert.name }, ": ", { $from: alert.summary }],
+              },
+          }
+    output: { $from: text }
+  - id: firing
+    each: { $from: prometheus.alerts.first }
+    as: alert
+    steps:
+      - id: labels
+        match: { $from: alert.state }
+        cases: [{ matches: firing, output: { $from: alert.labels } }]
+        else: skip
+    output: { $from: labels }
+  - id: message
+    match: { $from: alerts }
+    cases: [{ matches: [] }]
+    else:
+      steps:
+        - id: sent
+          run: send-ntfy-message
+          with:
+            topic: { $from: input.topic }
+            title: New alerts
+            requirePrivate: true
+            message: { $lines: { $from: alerts }, $maxLength: 1000 }
+      output: { $from: sent.messageId }
+output:
+  new: { $from: alerts }
+  messageId: { $from: message }
+  firing: { $from: firing }
+  more: { $from: prometheus.alerts.more }
+  brokenRules: { $from: prometheus.brokenRules.found }

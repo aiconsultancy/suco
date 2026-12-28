@@ -36,7 +36,8 @@ suco run find-sentry-issues --input '{"organization":"acme","query":"is:unresolv
 - You get the issues of all projects that you can see in Sentry, and not only those of your teams.
 - **Sentry takes a filter with a wrong name for a tag.** `relase:1.4.0` is no error, and finds nothing.
 - `period` is the last 24 hours if you do not set it, and `count` and `userCount` are for this time.
-- You get 20 issues, or as many as you say in `limit`, up to 100. If `more` is true, ask for less, such as one project.
+- You get one page of 20 issues. Set `limit` for up to 100 per page and `pages` for up to five pages.
+  If `more` is true, narrow the search, for example to one project.
 
 ## Read an issue
 

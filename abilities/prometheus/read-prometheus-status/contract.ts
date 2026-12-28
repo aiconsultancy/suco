@@ -12,6 +12,14 @@ export const Alert = Struct({
   labels: Labels,
   activeAt: optionalKey(String),
 });
+const NamedAlert = Struct({
+  name: String,
+  summary: String.annotate({
+    description:
+      "What the rule says about it, or its labels if it says nothing",
+  }),
+  ...Alert.fields,
+});
 
 export class ReadPrometheusStatus extends Ability("read-prometheus-status", {
   description:
@@ -28,7 +36,7 @@ export class ReadPrometheusStatus extends Ability("read-prometheus-status", {
         lastError: String,
       }),
     ),
-    alerts: first50(Alert),
+    alerts: first50(NamedAlert),
     alertRules: Int.annotate({
       description: "How many there are. If it is 0, there can be no alert",
     }),

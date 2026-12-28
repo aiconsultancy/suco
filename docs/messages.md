@@ -59,6 +59,9 @@ suco run send-ntfy-message --input '{"topic":"backup-alerts","title":"Backup","m
 - The message has at most 4096 bytes, and the title has at most 1024 bytes.
 - `priority` is 1 for the lowest and 5 for the highest. The default is 3.
 - The setting `NTFY_URL` says which server Suco uses. It is `https://ntfy.sh` if it is not set.
+- `requirePrivate: true` refuses ntfy.sh and requires HTTPS and `NTFY_ACCESS_TOKEN`. Only loopback IP
+  addresses (`127.0.0.0/8` or `::1`) can use HTTP. Check the read permissions
+  on your server yourself. A token does not guarantee a private topic.
   An input cannot choose another server, so the token goes only to your server.
 - `NTFY_ACCESS_TOKEN` is the secret that the server needs. Some servers need none. If it is not
   set, the ability sends the request without a token.

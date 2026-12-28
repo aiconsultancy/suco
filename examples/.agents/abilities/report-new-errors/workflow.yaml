@@ -1,0 +1,60 @@
+description: >-
+  Make an issue in this GitHub repository, with the link to Sentry, for each error that Sentry saw for the first time
+  in the last 24 hours and has not resolved. Skip IDs in the last result. To preview candidates, call
+  `find-sentry-issues` with the query `age:-24h project:<project>` and sort by `new`.
+keepResults: 20
+input:
+  organization: { type: string }
+  project: { type: string, pattern: '^[\w-]+$' }
+  repository: { type: string }
+steps:
+  - id: sentry
+    run: find-sentry-issues
+    with:
+      organization: { $from: input.organization }
+      # Also those that somebody has resolved, so that one that comes back is still known.
+      query: { $text: ["age:-24h project:", { $from: input.project }] }
+      sort: new
+      pages: 5
+  - id: complete
+    match: { $from: sentry.more }
+    cases:
+      - matches: true
+        steps: [{ id: stop, fail: Incomplete Sentry results after five pages }]
+    else: skip
+  - id: errors
+    each: { $from: sentry.issues }
+    as: one
+    steps:
+      - id: known
+        match: { $from: one }
+        cases:
+          - matches: { id: { $in: { $from: last.output.known } } }
+            output: { id: { $from: one.id } }
+          - matches: { status: unresolved, url: { $not: null } }
+            steps:
+              - id: ensured
+                run: ensure-github-issue
+                with:
+                  repository: { $from: input.repository }
+                  includeClosed: true
+                  title:
+                    {
+                      $text:
+                        [
+                          "Sentry ",
+                          { $from: input.organization },
+                          "/",
+                          { $from: one.id },
+                        ],
+                    }
+                  # Anybody who uses the application can put text into an error, so none of it is here.
+                  body: { $from: one.url }
+            output: { id: { $from: one.id }, issue: { $from: ensured.url } }
+        else: skip
+    output: { $from: known }
+  - { id: ids, each: { $from: errors }, as: one, output: { $from: one.id } }
+output:
+  errors: { $from: errors }
+  known: { $from: ids }
+  more: { $from: sentry.more }

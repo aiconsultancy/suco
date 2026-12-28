@@ -11,6 +11,12 @@ export class FindSentryIssues extends Ability("find-sentry-issues", {
   effect: "reads",
   input: {
     organization: target.organization,
+    pages: optionalKey(
+      Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })).annotate({
+        description:
+          "Maximum pages to read. Default: 1. The limit applies to each page",
+      }),
+    ),
     query: optionalKey(
       String.annotate({
         description:

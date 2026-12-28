@@ -11,7 +11,9 @@ const Rule = Struct({
   ...Health,
   name: String,
   type: String,
-  alerts: optionalKey(Array(Alert)),
+  alerts: optionalKey(
+    Array(Struct({ ...Alert.fields, annotations: optionalKey(Labels) })),
+  ),
 });
 const Rules = Struct({ groups: Array(Struct({ rules: Array(Rule) })) });
 
@@ -45,11 +47,25 @@ export const ReadPrometheusStatusImplementation =
           ),
           alerts: cut(
             rules
-              .flatMap(({ alerts = [] }) => alerts)
-              .map((one) => ({
-                ...one,
-                labels: Record.map(one.labels, (label) => hideSecrets(label)),
-              }))
+              .flatMap(({ name, alerts = [] }) =>
+                alerts.map(({ annotations = {}, ...one }) => {
+                  const labels = Record.map(one.labels, (label) =>
+                    hideSecrets(label),
+                  );
+                  const summary =
+                    annotations["summary"]?.trim() ||
+                    annotations["description"]?.trim() ||
+                    Object.entries(labels)
+                      .map((label) => label.join("="))
+                      .join(", ");
+                  return {
+                    ...one,
+                    name: hideSecrets(name),
+                    summary: hideSecrets(summary),
+                    labels,
+                  };
+                }),
+              )
               // Those that fire come before those that are pending.
               .toSorted((a, b) => a.state.localeCompare(b.state)),
           ),
@@ -57,8 +73,10 @@ export const ReadPrometheusStatusImplementation =
           brokenRules: cut(
             rules
               .filter(({ health }) => health !== "ok")
-              .map(({ lastError = "", ...rule }) => ({
-                ...rule,
+              .map(({ lastError = "", name, type, health }) => ({
+                name: hideSecrets(name),
+                type,
+                health,
                 lastError: hideSecrets(lastError),
               })),
           ),

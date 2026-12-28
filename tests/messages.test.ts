@@ -507,6 +507,26 @@ test("send-discord-message pings nobody, checks length, and hides the webhook", 
   expect(seen).toEqual([]);
 }, 60_000);
 
+test("private ntfy rejects non-loopback HTTP before dispatch and never follows redirects", async () => {
+  const send = (address: string) =>
+    run(
+      "send-ntfy-message",
+      { topic: "alerts", message: "Hello", requirePrivate: true },
+      { NTFY_URL: `${address}/ntfy`, NTFY_ACCESS_TOKEN: NTFY_TOKEN },
+    );
+  answer = () => reply({ id: "unexpected" });
+  const refused = await send(origin.replace("127.0.0.1", "0.0.0.0"));
+  expect(seen).toEqual([]);
+  expect(errorOf(refused.output)).toMatchObject({
+    _tag: "RequestFailed",
+    reason: expect.stringContaining("HTTPS"),
+  });
+  answer = () => Response.redirect(`${origin}/other`, 307);
+  const redirected = await send(origin);
+  expect(errorOf(redirected.output)?.reason).toContain("307");
+  expect(onlySeen("ntfy").authorization).toBe(`Bearer ${NTFY_TOKEN}`);
+});
+
 test("send-ntfy-message sends with and without a token, and checks its limits", async () => {
   answer = async (request) => {
     const body = decodeNtfy(await request.json());
