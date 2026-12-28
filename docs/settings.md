@@ -4,6 +4,8 @@
 
 | Variable                      | What it does                                                                                                                                                           |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUCO_STATE`                  | [Bucket for state and kept results](state.md#share-state-in-a-bucket), such as `s3://my-bucket/suco`                                                                   |
+| `SUCO_PROJECT`                | Project name in the bucket instead of the name from Git `origin`                                                                                                       |
 | `SUCO_DATA`                   | Where Suco keeps [history, state and results](history.md#where-suco-keeps-the-history)                                                                                 |
 | `SUCO_TRACE`                  | Joins all calls in this shell in [one trace](traces.md#join-calls-in-one-trace)                                                                                        |
 | `SUCO_SESSION`                | Sets the session of the agent for the trace                                                                                                                            |

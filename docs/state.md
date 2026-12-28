@@ -16,7 +16,7 @@ suco state watch-hosts --clear   # forget it
 ```
 
 Each project has its own state. A project is a Git repository with all its worktrees, or a folder that is
-not in a repository. If you move a project, its abilities start without state.
+not in a repository. With local storage, if you move a project, its abilities start without state.
 
 An ability can also share its state between all your projects. `suco show` and `suco state` then have
 `"scope": "user"`.
@@ -57,7 +57,7 @@ call is lost.
 If Suco cannot read or write the state, or if others change it 100 times in between, the ability fails with
 `StateUnavailable`.
 
-State is plain text in the file `state.sqlite`, in the folder that
+By default, state is plain text in the file `state.sqlite`, in the folder that
 [`SUCO_DATA`](history.md#where-suco-keeps-the-history) sets. Only your user can read the file. Do not put
 a secret in it.
 
@@ -83,10 +83,40 @@ suco run read-results --input '{"ability":"watch-hosts","limit":5}'
 Another ability can call `read-results`, if it lists it in `uses`. `suco state watch-hosts` shows the state
 and the results, and `--clear` removes both.
 
-- **Results are plain text on your disk.** Suco hides the [declared secrets](secrets.md) in them, and
+- **Results are plain text.** Suco hides the [declared secrets](secrets.md) in them, and
   nothing else. Do not keep results that have personal data.
 - All kept results of one ability have at most 1.5 MB. Suco removes the oldest first, and does not keep a
   result that is larger than that.
 - If Suco cannot keep a result, there is a warning in the log. The ability does not fail.
 
 In [Alchemy](alchemy.md), state and results are in the database of your program.
+
+## Share state in a bucket
+
+To share state and kept results between computers, use a private S3 bucket. Give Suco permission to
+read and write objects under a dedicated prefix. Set these variables on each computer:
+
+```sh
+export SUCO_STATE=s3://my-bucket/suco
+export AWS_REGION=us-east-1
+```
+
+Supply `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the environment. For temporary credentials,
+also supply `AWS_SESSION_TOKEN`. For another S3 service, set `AWS_ENDPOINT_URL_S3` to its base URL,
+without the bucket name. Suco uses `AWS_ENDPOINT_URL` if there is no service-specific URL.
+
+Suco takes the project name from the Git remote `origin`. For example, `git@github.com:Owner/Shop.git`
+and `https://github.com/owner/shop` both give `github.com/owner/shop`. Set `SUCO_PROJECT=shop` to
+choose a name instead. Do this if you have no `origin`, use a local path or SSH alias, or need to
+distinguish repositories that differ only in case. Everyone with the same bucket and prefix shares
+user-scoped state across projects. Use separate prefixes for separate users.
+
+Each ability has separate objects for its state and kept results. Suco checks conditional writes on a
+`conditions` object before it writes data. It requires `If-None-Match: *` for creation and `If-Match`
+with the last ETag for changes. Without permission to list the bucket, even a read can create an empty
+marker to check whether an object exists. Clearing state writes a marker instead of deleting the object.
+Bucket versioning can retain older values. If a write gets no answer, check `suco state` before you try
+again. The write might have succeeded.
+
+History stays local. `SUCO_STATE` overrides `SUCO_DATA` for state and results, even in memory mode.
+Suco does not copy existing data. Unset `SUCO_STATE` to use local storage again.

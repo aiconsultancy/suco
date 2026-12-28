@@ -7,6 +7,7 @@ import { Ability, StateUnavailable } from "suco";
 import { RunLog } from "suco/runs";
 import { AbilityStates } from "suco/state";
 import { localStatesLayer } from "../src/index.ts";
+import { nameOfAddress } from "../src/internal/project.ts";
 import { countInProcess } from "./fixtures/states.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -355,3 +356,27 @@ test(
     ),
   30_000,
 );
+
+test("the same Git origin has one bucket name without credentials", () => {
+  for (const remote of [
+    "git@github.com:Owner/Shop.git",
+    "ssh://git@github.com/owner/shop.git/",
+    "https://user:password@GitHub.com/owner/shop",
+  ]) {
+    expect(nameOfAddress(remote)).toBe("github.com/owner/shop");
+  }
+  for (const remote of ["../shop", "file:///tmp/shop", "alias:owner/shop"]) {
+    expect(nameOfAddress(remote)).toBeUndefined();
+  }
+});
+
+test("Git origin keeps nondefault ports distinct", () => {
+  for (const port of [2222, 2223]) {
+    expect(
+      nameOfAddress(`ssh://git@host.example:${String(port)}/owner/shop.git`),
+    ).toBe(`host.example@${String(port)}/owner/shop`);
+  }
+  expect(nameOfAddress("ssh://git@host.example:22/owner/shop.git")).toBe(
+    "host.example/owner/shop",
+  );
+});
