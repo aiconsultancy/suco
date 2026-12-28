@@ -25,6 +25,7 @@ import {
   type Build,
   waitForBuild,
 } from "../abilities/github-pages/publish-github-pages/build.ts";
+import { here } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -87,18 +88,27 @@ const git = (...args: ReadonlyArray<string>) => {
 };
 const inRemote = (...args: ReadonlyArray<string>) =>
   git("--git-dir", join(folder, "remote.git"), ...args);
-const suco = (
+const suco = async (
   args: ReadonlyArray<string>,
   more: Readonly<Record<string, string>> = {},
 ) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, ...args],
-    { cwd: shop, env: { ...env, ...more } },
-  );
+  const { stdout, stderr, exitCode } = await here(args, {
+    folder: shop,
+    env: {
+      PATH: env.PATH,
+      HOME: folder,
+      FAKES: folder,
+      GIT_CONFIG_NOSYSTEM: env.GIT_CONFIG_NOSYSTEM,
+      ...more,
+    },
+  });
   const output: unknown = JSON.parse(String(exitCode === 0 ? stdout : stderr));
   return output;
 };
-const publish = (site = "dist", more: Readonly<Record<string, string>> = {}) =>
+const publish = async (
+  site = "dist",
+  more: Readonly<Record<string, string>> = {},
+) =>
   suco(
     [
       "run",
@@ -178,9 +188,9 @@ describe("publish-github-pages", () => {
     write("shop/dist/docs/a.js.map", "{\r\n}");
   });
 
-  test("a folder becomes a site, and the repository of the user stays as it is", () => {
+  test("a folder becomes a site, and the repository of the user stays as it is", async () => {
     const before = git("for-each-ref") + git("count-objects", "-v");
-    const first = publish();
+    const first = await publish();
     expect(first).toEqual({
       url: "https://laranja.github.io/shop/",
       commit: inRemote("rev-parse", "gh-pages"),
@@ -198,7 +208,7 @@ describe("publish-github-pages", () => {
     expect(inRemote("log", "-1", "--format=%an %ae %s", "gh-pages")).toBe(
       `Ana 1+ana@users.noreply.github.com Publish the site from ${git("rev-parse", "--short", "HEAD")}`,
     );
-    expect(publish()).toMatchObject({ changed: false });
+    expect(await publish()).toMatchObject({ changed: false });
 
     // The domain of the site is only on its branch. A file that is gone, is gone there too.
     const other = join(folder, "other");
@@ -217,15 +227,15 @@ describe("publish-github-pages", () => {
     );
     git("-C", other, "push", "-q");
     rmSync(join(shop, "dist/docs"), { recursive: true });
-    expect(publish("dist/")).toMatchObject({ changed: true });
+    expect(await publish("dist/")).toMatchObject({ changed: true });
     expect(filesOf("gh-pages")).toEqual([".nojekyll", "CNAME", "index.html"]);
     expect(inRemote("rev-list", "--count", "gh-pages")).toBe("3");
     write("shop/dist/CNAME", "new.example");
-    expect(publish()).toMatchObject({ changed: true });
+    expect(await publish()).toMatchObject({ changed: true });
     expect(inRemote("show", "gh-pages:CNAME")).toBe("new.example");
   }, 60_000);
 
-  test("it also leaves the repository as it is in a hook of Git", () => {
+  test("it also leaves the repository as it is in a hook of Git", async () => {
     const settings = readFileSync(join(shop, ".git/config"), "utf8");
     const index = readFileSync(join(shop, ".git/index"));
     const objects = git("count-objects", "-v");
@@ -242,7 +252,7 @@ describe("publish-github-pages", () => {
       GIT_COMMITTER_EMAIL: "bo@example.com",
       GIT_COMMITTER_DATE: "2020-01-01T00:00:00Z",
     };
-    expect(publish("dist", hook)).toMatchObject({ changed: true });
+    expect(await publish("dist", hook)).toMatchObject({ changed: true });
     expect(git("count-objects", "-v")).toBe(objects);
     const who = inRemote(
       "log",
@@ -256,7 +266,7 @@ describe("publish-github-pages", () => {
     expect(readFileSync(join(shop, ".git/index"))).toEqual(index);
   }, 60_000);
 
-  test("in a hook of another repository, the site goes to that of this folder", () => {
+  test("in a hook of another repository, the site goes to that of this folder", async () => {
     const other = join(folder, "other");
     git("init", "-q", other);
     git("-C", other, "remote", "add", "origin", join(folder, "nowhere.git"));
@@ -267,35 +277,35 @@ describe("publish-github-pages", () => {
       GIT_INDEX_FILE: join(other, ".git/index"),
       GIT_OBJECT_DIRECTORY: join(other, ".git/objects"),
     };
-    expect(publish("dist", hook)).toMatchObject({ changed: true });
+    expect(await publish("dist", hook)).toMatchObject({ changed: true });
     expect(inRemote("log", "-1", "--format=%s", "gh-pages")).toBe(
       `Publish the site from ${git("rev-parse", "--short", "HEAD")}`,
     );
   }, 60_000);
 
-  test("nothing is published if it is not a site, or if GitHub has another one", () => {
+  test("nothing is published if it is not a site, or if GitHub has another one", async () => {
     const refused = (reason: string) => ({
       error: {
         _tag: "SiteNotPublished",
         reason: expect.stringContaining(reason),
       },
     });
-    expect(publish("gone")).toMatchObject(refused("gone"));
+    expect(await publish("gone")).toMatchObject(refused("gone"));
     write("shop/empty/docs/index.html", "");
-    expect(publish("empty")).toMatchObject(refused("no index.html"));
+    expect(await publish("empty")).toMatchObject(refused("no index.html"));
     for (const name of [".env", "docs/.Env.local", "docs/.git/config"]) {
       write(`shop/dist/${name}`, "KEY=1");
-      expect(publish()).toMatchObject(refused("must not be public"));
+      expect(await publish()).toMatchObject(refused("must not be public"));
       rmSync(join(shop, "dist", name));
     }
     rmSync(join(shop, "dist/docs/.git"), { recursive: true });
     symlinkSync("../main.ts", join(shop, "dist/main.ts"));
-    expect(publish()).toMatchObject(refused("main.ts is a link"));
+    expect(await publish()).toMatchObject(refused("main.ts is a link"));
     rmSync(join(shop, "dist/main.ts"));
     git("config", "--unset", "user.email");
-    expect(publish()).toMatchObject(refused("no user.email"));
+    expect(await publish()).toMatchObject(refused("no user.email"));
     git("config", "user.email", "");
-    expect(publish()).toMatchObject(refused("no user.email"));
+    expect(await publish()).toMatchObject(refused("no user.email"));
     git("config", "user.email", "1+ana@users.noreply.github.com");
     const url = "https://laranja.github.io/shop/";
     for (const pages of [
@@ -305,15 +315,15 @@ describe("publish-github-pages", () => {
       { source: null },
     ]) {
       write("pages", JSON.stringify({ html_url: url, ...pages }));
-      expect(publish()).toMatchObject(refused("already has a site"));
+      expect(await publish()).toMatchObject(refused("already has a site"));
     }
     expect(inRemote("branch", "--list", "gh-pages")).toBe("");
     expect(readFileSync(join(folder, "log"), "utf8")).not.toContain("POST");
   }, 60_000);
 
-  test("it says so if GitHub does not build the site, or gives none", () => {
+  test("it says so if GitHub does not build the site, or gives none", async () => {
     write("plan", "");
-    expect(publish()).toMatchObject({
+    expect(await publish()).toMatchObject({
       error: {
         _tag: "SiteNotLive",
         commit: inRemote("rev-parse", "gh-pages"),
@@ -322,7 +332,7 @@ describe("publish-github-pages", () => {
     });
     rmSync(join(folder, "plan"));
     write("down", "");
-    expect(publish()).toMatchObject({
+    expect(await publish()).toMatchObject({
       error: {
         _tag: "SiteNotLive",
         url: "https://laranja.github.io/shop/",
@@ -335,7 +345,7 @@ describe("publish-github-pages", () => {
     );
     write("broken", "");
     write("shop/dist/new.html", "");
-    expect(publish()).toMatchObject({
+    expect(await publish()).toMatchObject({
       error: {
         _tag: "SiteNotLive",
         url: "https://laranja.github.io/shop/",
@@ -344,7 +354,7 @@ describe("publish-github-pages", () => {
       },
     });
     // The files are the same, but that build was not good.
-    expect(publish()).toMatchObject({ changed: false });
+    expect(await publish()).toMatchObject({ changed: false });
   }, 60_000);
 });
 

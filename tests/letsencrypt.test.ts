@@ -518,6 +518,7 @@ test.skipIf(process.getuid?.() === 0)(
 test("a lego that does not end leaves the outcome unknown", () => {
   make({ certificate: "waits" });
   const before = process.env["PATH"];
+  const beforeFakes = process.env["FAKES"];
   const waiting = Effect.gen(function* () {
     const ensureCertificate = yield* EnsureLetsencryptCertificate;
     const fiber = yield* ensureCertificate({ names: ["a.example.com"] }).pipe(
@@ -556,6 +557,11 @@ test("a lego that does not end leaves the outcome unknown", () => {
       Effect.ensuring(
         Effect.sync(() => {
           process.env["PATH"] = before;
+          if (beforeFakes === undefined) {
+            delete process.env["FAKES"];
+          } else {
+            process.env["FAKES"] = beforeFakes;
+          }
         }),
       ),
     ),

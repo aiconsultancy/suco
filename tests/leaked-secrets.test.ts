@@ -77,12 +77,14 @@ const runWith = async (
   name: string,
   input: object,
   how?: typeof asProgram,
+  speed = 1,
 ) => {
   const { output, text } = await runAbility(
     name,
     input,
     {
       folder: home,
+      speed,
       env: {
         PATH: `${programs}:/usr/bin:/bin`,
         // As in a Git hook, and with rules of the user.
@@ -311,8 +313,8 @@ const reportOf = (...given: Parameters<typeof findingsOf>) =>
 
 test("a scan without an end is an error, whatever the exit code is", async () => {
   const folder = mkdtempSync(join(home, "plain-"));
-  const check = (programs: string, input: object = {}) =>
-    runWith(programs, FILES, { folder, ...input });
+  const check = (programs: string, input: object = {}, speed = 1) =>
+    runWith(programs, FILES, { folder, ...input }, undefined, speed);
   const log = `7:21PM ERR [git] fatal: bad object ${KEY}\n`;
   expect(await check(makeFake({ log }))).toMatchObject(
     failure("fatal: bad object <key>"),
@@ -340,7 +342,7 @@ test("a scan without an end is an error, whatever the exit code is", async () =>
     failure("not a git repository"),
   );
   expect(
-    await check(makeFake({ work: "sleep 30" }), { timeoutSeconds: 1 }),
+    await check(makeFake({ work: "sleep 30" }), { timeoutSeconds: 1 }, 10),
   ).toMatchObject(failure("Not ready after 1 seconds"));
 });
 
