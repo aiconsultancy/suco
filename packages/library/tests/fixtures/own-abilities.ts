@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { BunServices } from "@effect/platform-bun";
 import { Effect, FileSystem } from "effect";
+import { asProgram, here } from "../../../../tests/fixtures/run.ts";
 
 const PATH = process.env["PATH"];
 const MAIN = resolve(import.meta.dir, "../../../cli/src/main.ts");
@@ -72,9 +73,26 @@ export const envAt = (home: string) => ({
   GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
 });
 
+export type Files = Readonly<Record<string, string>>;
+
+/** Run `use` in a temporary home with the abilities in `files`. */
+const withHome = <A, E>(
+  files: Files,
+  use: (home: string) => Effect.Effect<A, E>,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+    // Many people keep such folders in one place, and link to them.
+    yield* fs.makeDirectory(`${home}/dotfiles/agents`, { recursive: true });
+    yield* fs.symlink(`${home}/dotfiles/agents`, `${home}/.agents`);
+    yield* write(`${home}/.agents/abilities`, files);
+    return yield* use(home);
+  }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);
+
 /** Run `use` with the suco command of a user who has these abilities. */
 export const withAbilities = <A, E>(
-  files: Readonly<Record<string, string>>,
+  files: Files,
   use: (
     suco: (...args: ReadonlyArray<string>) => Output,
     home: string,
@@ -84,35 +102,31 @@ export const withAbilities = <A, E>(
     sucoIn: (folder: string, ...args: ReadonlyArray<string>) => Output,
   ) => Effect.Effect<A, E>,
 ) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const home = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
-    // Many people keep such folders in one place, and link to them.
-    yield* fs.makeDirectory(`${home}/dotfiles/agents`, { recursive: true });
-    yield* fs.symlink(`${home}/dotfiles/agents`, `${home}/.agents`);
-    yield* write(`${home}/.agents/abilities`, files);
-    // Not with the flags in the first line of the file, as in the README.
-    const command = ["bun", MAIN];
-    const options = {
-      cwd: home,
-      env: envAt(home),
-      stdout: "pipe",
-      stderr: "pipe",
-    } as const;
-    const sucoIn = (cwd: string, ...args: ReadonlyArray<string>) => {
-      const { stdout, stderr, exitCode } = Bun.spawnSync(
-        [...command, ...args],
-        { ...options, cwd },
+  withHome(files, (home) =>
+    Effect.gen(function* () {
+      // Not with the flags in the first line of the file, as in the README.
+      const command = [process.execPath, MAIN];
+      const options = {
+        cwd: home,
+        env: envAt(home),
+        stdout: "pipe",
+        stderr: "pipe",
+      } as const;
+      const sucoIn = (cwd: string, ...args: ReadonlyArray<string>) => {
+        const { stdout, stderr, exitCode } = Bun.spawnSync(
+          [...command, ...args],
+          { ...options, cwd },
+        );
+        return { stdout: String(stdout), stderr: String(stderr), exitCode };
+      };
+      return yield* use(
+        (...args) => sucoIn(home, ...args),
+        home,
+        (...args) => Bun.spawn([...command, ...args], options),
+        sucoIn,
       );
-      return { stdout: String(stdout), stderr: String(stderr), exitCode };
-    };
-    return yield* use(
-      (...args) => sucoIn(home, ...args),
-      home,
-      (...args) => Bun.spawn([...command, ...args], options),
-      sucoIn,
-    );
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer), Effect.runPromise);
+    }),
+  );
 
 /** A CLI scenario gets its own home, Git settings and trust store. */
 export const scenario = (
@@ -121,7 +135,53 @@ export const scenario = (
   files: Files = {},
 ) => test(name, () => withAbilities(files, use), 60_000);
 
-export type Files = Readonly<Record<string, string>>;
+/** Run `use` with an isolated home and the command in this process. */
+export const withAbilitiesHere = <A, E>(
+  files: Files,
+  use: (
+    suco: (...args: ReadonlyArray<string>) => Effect.Effect<Output>,
+    home: string,
+    start: (...args: ReadonlyArray<string>) => {
+      readonly exited: Promise<number>;
+    },
+    sucoIn: (
+      folder: string,
+      ...args: ReadonlyArray<string>
+    ) => Effect.Effect<Output>,
+    program: (...args: ReadonlyArray<string>) => Effect.Effect<Output>,
+    programIn: (
+      folder: string,
+      ...args: ReadonlyArray<string>
+    ) => Effect.Effect<Output>,
+  ) => Effect.Effect<A, E>,
+) =>
+  withHome(files, (home) => {
+    const env = envAt(home);
+    const command = (folder: string, args: ReadonlyArray<string>) =>
+      Effect.promise(() => here(args, { folder, env }));
+    /** A fresh process, for code that changes in the same folder. */
+    const fresh = (folder: string, args: ReadonlyArray<string>) =>
+      Effect.promise(() => asProgram(args, { folder, env }));
+    return use(
+      (...args) => command(home, args),
+      home,
+      (...args) => ({
+        exited: asProgram(args, { folder: home, env }).then(
+          ({ exitCode }) => exitCode,
+        ),
+      }),
+      (folder, ...args) => command(folder, args),
+      (...args) => fresh(home, args),
+      (folder, ...args) => fresh(folder, args),
+    );
+  });
+
+/** Like `scenario`, but its command runs in the process of the test. */
+export const scenarioHere = (
+  name: string,
+  use: Parameters<typeof withAbilitiesHere>[1],
+  files: Files = {},
+) => test(name, () => withAbilitiesHere(files, use), 60_000);
 
 export const write = (folder: string, files: Files) =>
   Effect.forEach(Object.entries(files), ([path, text]) =>

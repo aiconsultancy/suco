@@ -18,6 +18,7 @@ import {
   inFolder,
   sayHello,
   scenario,
+  scenarioHere,
   write,
 } from "./fixtures/own-abilities.ts";
 
@@ -75,26 +76,33 @@ const helloOf = (owner: string, imports = "") => ({
 const calling = (ability: string) =>
   `description: Made for a test.\nsteps: [{ id: a, run: ${ability} }]\noutput: {}\n`;
 
-scenario(
+scenarioHere(
   "a workflow is an ability in one file, also in a namespace",
   (suco, home) =>
     Effect.gen(function* () {
       yield* write(`${home}/${FOLDER}/laranja`, workflows);
       const greetings = ["Hello 127.0.0.1", "Hello localhost"];
       for (const place of ["", "laranja/"]) {
-        const one = suco("run", `${place}greet-hosts`, ...TWO);
+        const one = yield* suco("run", `${place}greet-hosts`, ...TWO);
         expect(one).toMatchObject({ stderr: "", exitCode: 0 });
         expect(yield* decode(one.stdout)).toEqual({ greetings });
-        const both = suco("run", `${place}both`, ...TWO);
+        const both = yield* suco("run", `${place}both`, ...TWO);
         expect(yield* decode(both.stdout)).toEqual({
           all: [greetings, ["Hello 127.0.0.2"]],
         });
       }
-      expect(yield* decode(suco("show", "greet-hosts").stdout)).toMatchObject({
+      expect(
+        yield* decode((yield* suco("show", "greet-hosts")).stdout),
+      ).toMatchObject({
         name: "greet-hosts",
         effect: "reads",
       });
-      const refused = suco("run", "greet-hosts", "--input", '{"hosts":[1]}');
+      const refused = yield* suco(
+        "run",
+        "greet-hosts",
+        "--input",
+        '{"hosts":[1]}',
+      );
       expect(refused.stderr).toContain("InvalidAbilityInput");
     }),
   workflows,
@@ -134,7 +142,7 @@ scenario(
   },
 );
 
-scenario(
+scenarioHere(
   "trust of a workflow is trust of all that it calls",
   (_, home, __, sucoIn) =>
     Effect.gen(function* () {
@@ -147,28 +155,36 @@ scenario(
       };
       yield* commit(project, inFolder(FOLDER, files));
       const suco = (...args: ReadonlyArray<string>) => sucoIn(project, ...args);
-      expect(suco("run", "both", ...TWO).stderr).toContain("AbilityNotFound");
-      const trusted = suco("trust", "both");
+      expect((yield* suco("run", "both", ...TWO)).stderr).toContain(
+        "AbilityNotFound",
+      );
+      const trusted = yield* suco("trust", "both");
       expect(trusted).toMatchObject({ exitCode: 0 });
       expect(yield* decode(trusted.stdout)).toMatchObject({
         abilities: ["both", "greet-hosts", "say-hello"],
       });
-      expect(suco("run", "both", ...TWO).stdout).toContain("Hello localhost");
+      expect((yield* suco("run", "both", ...TWO)).stdout).toContain(
+        "Hello localhost",
+      );
 
       const place = `${project}/${FOLDER}`;
       yield* write(place, { "say-hello/note.md": "A change." });
-      expect(suco("run", "both", ...TWO).stderr).toContain("AbilityNotFound");
-      expect(suco("trust", "unknown").stderr).toContain(
+      expect((yield* suco("run", "both", ...TWO)).stderr).toContain(
+        "AbilityNotFound",
+      );
+      expect((yield* suco("trust", "unknown")).stderr).toContain(
         "unknown runs nope, which is not beside it and not in Suco",
       );
-      expect(suco("trust", "calls-code").stderr).toContain("runs code");
-      expect(suco("trust", "not-yaml").stderr).toContain(
+      expect((yield* suco("trust", "calls-code")).stderr).toContain(
+        "runs code",
+      );
+      expect((yield* suco("trust", "not-yaml")).stderr).toContain(
         "not-yaml is not a correct workflow",
       );
     }),
 );
 
-scenario(
+scenarioHere(
   "trust says what is wrong, and trusts nothing of it",
   (_, home, __, sucoIn) =>
     Effect.gen(function* () {
@@ -201,7 +217,7 @@ scenario(
         ],
         [["empty"], ["empty does not work: run.ts must export one ability"]],
       ] as const) {
-        const refused = suco("trust", ...names);
+        const refused = yield* suco("trust", ...names);
         expect(refused).toMatchObject({ exitCode: 1, stdout: "" });
         const error = yield* decode(refused.stderr);
         expect(error).toMatchObject({ _tag: "AbilitiesNotAdded" });
@@ -211,33 +227,39 @@ scenario(
           });
         }
       }
-      const { stdout, stderr } = suco("list", "made", "for", "a", "test");
+      const { stdout, stderr } = yield* suco(
+        "list",
+        "made",
+        "for",
+        "a",
+        "test",
+      );
       expect(yield* decode(stdout)).toEqual([]);
       expect(stderr).toContain("that you do not trust");
 
       // The one that works stays, until somebody puts the file back or repairs it.
-      expect(suco("trust", "greet-hosts").exitCode).toBe(0);
+      expect((yield* suco("trust", "greet-hosts")).exitCode).toBe(0);
       yield* write(place, {
         "greet-hosts/workflow.yaml": calling("say-hello"),
       });
-      expect(suco("trust", "greet-hosts").exitCode).toBe(1);
+      expect((yield* suco("trust", "greet-hosts")).exitCode).toBe(1);
       yield* write(place, { "greet-hosts/workflow.yaml": GREET_HOSTS });
-      expect(suco("run", "greet-hosts", ...TWO)).toMatchObject({
+      expect(yield* suco("run", "greet-hosts", ...TWO)).toMatchObject({
         stderr: expect.not.stringContaining("greet-hosts"),
         exitCode: 0,
       });
     }),
 );
 
-scenario(
+scenarioHere(
   "abilities of a project use those beside them, and the user keeps the own ones",
-  (_, home, __, sucoIn) =>
+  (_, home, __, sucoIn, _program, programIn) =>
     Effect.gen(function* () {
       const project = `${home}/shop`;
       const place = `${project}/${FOLDER}`;
       const suco = (...args: ReadonlyArray<string>) => sucoIn(project, ...args);
       const listed = Effect.gen(function* () {
-        const { stdout } = suco("list", "made", "for", "a", "test");
+        const { stdout } = yield* suco("list", "made", "for", "a", "test");
         return (yield* decodeList(stdout)).map(({ name }) => name).toSorted();
       });
       yield* commit(
@@ -249,27 +271,38 @@ scenario(
         }),
       );
       // Nobody trusts them yet, so the workflow of the project does not get that of the user.
-      expect(suco("run", "both", ...TWO).stderr).toContain("AbilityNotFound");
+      expect((yield* suco("run", "both", ...TWO)).stderr).toContain(
+        "AbilityNotFound",
+      );
       expect(yield* listed).toEqual(["greet-hosts", "say-hello"]);
-      expect(suco("trust", "both", "greet").exitCode).toBe(0);
+      expect((yield* suco("trust", "both", "greet")).exitCode).toBe(0);
       rmSync(`${home}/ran`, { force: true });
 
-      const both = suco("run", "both", ...TWO);
+      const both = yield* suco("run", "both", ...TWO);
       expect(yield* decode(both.stdout)).toEqual({
         all: [
           ["the project 127.0.0.1", "the project localhost"],
           ["the project 127.0.0.2"],
         ],
       });
-      expect(suco("run", "greet", ...YOU).stdout).toContain("the project you");
+      // Positive control: running this code writes the marker that the checks below look for.
+      expect(existsSync(`${home}/ran`)).toBe(true);
+      rmSync(`${home}/ran`);
+      expect((yield* suco("run", "greet", ...YOU)).stdout).toContain(
+        "the project you",
+      );
       // The names that the user knows are those of the user.
-      expect(suco("run", "say-hello", ...YOU).stdout).toContain("the user you");
-      expect(suco("run", "greet-hosts", ...TWO).stdout).toContain(
+      expect((yield* suco("run", "say-hello", ...YOU)).stdout).toContain(
+        "the user you",
+      );
+      expect((yield* suco("run", "greet-hosts", ...TWO)).stdout).toContain(
         "the user localhost",
       );
       expect(
-        suco("code", `return await tools["say-hello"]({ subject: "you" })`)
-          .stdout,
+        (yield* suco(
+          "code",
+          `return await tools["say-hello"]({ subject: "you" })`,
+        )).stdout,
       ).toContain("the user you");
       expect(yield* listed).toEqual([
         "both",
@@ -282,16 +315,22 @@ scenario(
         { ability: "ping-host", uses: [] },
         { ability: hidden, uses: [] },
       ];
-      expect(yield* decode(suco("show", "both").stdout)).toMatchObject({
-        uses: [{ ability: "greet-hosts (of this project)", uses }],
-      });
-      expect(yield* decode(suco("show", "greet-hosts").stdout)).toMatchObject({
+      expect(yield* decode((yield* suco("show", "both")).stdout)).toMatchObject(
+        {
+          uses: [{ ability: "greet-hosts (of this project)", uses }],
+        },
+      );
+      expect(
+        yield* decode((yield* suco("show", "greet-hosts")).stdout),
+      ).toMatchObject({
         uses: [{ ability: "ping-host" }, { ability: "say-hello" }],
       });
       // Nobody sees it, but the whole name leads to it, also to what it keeps.
-      expect(suco("show", "gone").stderr).not.toContain("(of");
-      expect(suco("run", hidden, ...YOU).stdout).toContain("the project you");
-      expect(suco("state", hidden, "--clear").exitCode).toBe(0);
+      expect((yield* suco("show", "gone")).stderr).not.toContain("(of");
+      expect((yield* suco("run", hidden, ...YOU)).stdout).toContain(
+        "the project you",
+      );
+      expect((yield* suco("state", hidden, "--clear")).exitCode).toBe(0);
 
       // A change in the project, or in the copy of Suco, stops all that use it.
       const [name] = readdirSync(`${home}/.local/state/suco/trusted`);
@@ -302,7 +341,13 @@ scenario(
         yield* write(folder, { "say-hello/run.ts": `${before}// Changed.` });
         rmSync(`${home}/ran`, { force: true });
         for (const one of ["both", "greet"]) {
-          const { stderr } = suco("run", one, ...(one === "both" ? TWO : YOU));
+          // A fresh process reevaluates run.ts, so a cached import cannot hide a marker.
+          const { stderr } = yield* programIn(
+            project,
+            "run",
+            one,
+            ...(one === "both" ? TWO : YOU),
+          );
           expect(stderr).toContain("AbilityNotFound");
           expect(stderr).toContain(
             "do not trust as they are now: both, greet.",
@@ -318,22 +363,29 @@ scenario(
         expect(broken).not.toBe(origin);
         writeFileSync(file, broken);
         rmSync(`${home}/ran`, { force: true });
-        const { stdout, stderr } = suco("run", "greet", ...YOU);
+        const { stdout, stderr } = yield* programIn(
+          project,
+          "run",
+          "greet",
+          ...YOU,
+        );
         expect(stdout).toBe("");
         expect(stderr).toContain("do not trust as they are now: both, greet.");
         expect(existsSync(`${home}/ran`)).toBe(false);
         // The advice in the warning repairs it.
-        expect(suco("trust", "greet").exitCode).toBe(0);
+        expect((yield* suco("trust", "greet")).exitCode).toBe(0);
         expect(readFileSync(file, "utf8")).toBe(origin);
       }
-      expect(suco("run", "greet", ...YOU).stdout).toContain("the project you");
+      expect((yield* suco("run", "greet", ...YOU)).stdout).toContain(
+        "the project you",
+      );
 
       // Without one that uses it, Suco does not run it at all.
       for (const one of ["both", "greet"]) {
         rmSync(`${place}/${one}`, { recursive: true });
       }
       rmSync(`${home}/ran`);
-      const other = suco("run", "say-hello", ...YOU);
+      const other = yield* programIn(project, "run", "say-hello", ...YOU);
       expect(other.stdout).toContain("the user you");
       expect(other.stderr).toContain("have their names: ");
       expect(existsSync(`${home}/ran`)).toBe(false);
@@ -341,12 +393,12 @@ scenario(
       // With the same files in both places, there is nothing to say.
       rmSync(place, { recursive: true });
       yield* write(place, helloOf("the user"));
-      expect(suco("run", "say-hello", ...YOU).stderr).toBe("");
+      expect((yield* suco("run", "say-hello", ...YOU)).stderr).toBe("");
     }),
   { "greet-hosts/workflow.yaml": GREET_HOSTS, ...helloOf("the user") },
 );
 
-scenario("workflows can be shared and added", (suco, home, _, sucoIn) =>
+scenarioHere("workflows can be shared and added", (suco, home, _, sucoIn) =>
   Effect.gen(function* () {
     const shared = `${home}/tools`;
     const files = {
@@ -359,11 +411,14 @@ scenario("workflows can be shared and added", (suco, home, _, sucoIn) =>
     };
     const licence = { LICENSE: "MIT" };
     yield* commit(shared, { ...inFolder("abilities", files), ...licence });
-    expect(sucoIn(shared, "share")).toMatchObject({ stderr: "", exitCode: 0 });
-    expect(suco("add", "./tools", "greet-hosts")).toMatchObject({
+    expect(yield* sucoIn(shared, "share")).toMatchObject({
+      stderr: "",
       exitCode: 0,
     });
-    expect(suco("run", "greet-hosts", ...TWO).stdout).toContain(
+    expect(yield* suco("add", "./tools", "greet-hosts")).toMatchObject({
+      exitCode: 0,
+    });
+    expect((yield* suco("run", "greet-hosts", ...TWO)).stdout).toContain(
       "Hello localhost",
     );
     yield* commit(shared, {
@@ -372,7 +427,7 @@ scenario("workflows can be shared and added", (suco, home, _, sucoIn) =>
         "Say hello to nobody at all.",
       ),
     });
-    expect(sucoIn(shared, "share").stderr).toContain(
+    expect((yield* sucoIn(shared, "share")).stderr).toContain(
       'wrong: steps[0].with: say-hello needs \\"subject\\"',
     );
   }),
