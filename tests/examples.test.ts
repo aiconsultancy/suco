@@ -10,6 +10,46 @@ import {
   startWebsite,
 } from "./fixtures/examples.ts";
 
+test("the status page shows only selected checks, newest first", async () => {
+  const { project, sh, run, remove } = startProject();
+  const statuses: number[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => new Response(null, { status: statuses.shift() ?? 200 }),
+  });
+  try {
+    await sh(
+      "suco add network --project && suco trust check-sites write-status-page",
+    );
+    const url = `${server.url}shop`;
+    await expect(
+      run("write-status-page", { sites: [{ name: "<script>", url }] }),
+    ).rejects.toThrow("InvalidAbilityInput");
+    await run("check-sites", {
+      sites: [url, url, url, url, `${server.url}private`],
+    });
+    statuses.push(200, 503);
+    await run("check-sites", { sites: [url, url] });
+    await run("write-status-page", {
+      sites: [
+        { name: "Shop", url },
+        { name: "Help", url: `${server.url}help` },
+      ],
+    });
+    const page = readFileSync(join(project, "status.html"), "utf8");
+    const observations = page.match(/OK|Problem/gu) ?? [];
+    expect(observations.slice(0, 2).sort()).toEqual(["OK", "Problem"]);
+    expect(observations.slice(2)).toEqual(["OK", "OK", "OK"]);
+    expect(page).toMatch(/Shop.*Help.*No checks/su);
+    expect(page.match(/\d{4}-\d\d-\d\dT/gu)).toHaveLength(5);
+    expect(page).not.toMatch(/127\.0\.0\.1|private|The status is/iu);
+  } finally {
+    await server.stop(true);
+    remove();
+  }
+});
+
 test("each command in the README of the examples gives the result there", async () => {
   const { home, project, sh, run, variables, remove } = startProject();
   const good = startWebsite(home, 60);
@@ -41,7 +81,7 @@ test("each command in the README of the examples gives the result there", async 
       git commit -q --allow-empty -m "feat: send mail"
       git commit -q --allow-empty -m "fix: send mail once"
       suco trust check-deploy && suco trust free-disk-space && suco trust check-servers
-      suco trust check-sites check-dns report-broken-sites
+      suco trust check-sites check-dns report-broken-sites write-status-page
       echo nested > .git/info/exclude
       for name in old-idea half-done hidden outer locked new-idea; do
         git worktree add -q -b $name ../$name
