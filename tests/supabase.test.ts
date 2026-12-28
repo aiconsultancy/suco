@@ -657,10 +657,7 @@ test("read-supabase-logs hides keys, tokens and passwords, also inside of a line
     const twice = JSON.stringify(json);
     return [json, twice, JSON.stringify(twice)].map((text) => ({ key, text }));
   });
-  const cut = ["cookie", "authorization", "password"].map((key) => {
-    const json = JSON.stringify({ [key]: 'a "b"; c\\', id: 7 });
-    return json.slice(0, json.indexOf(" c"));
-  });
+  const cut = full.map(({ text }) => text.slice(0, text.indexOf(" c")));
   const shown = await said(...full.map(({ text }) => text), ...cut);
   full.forEach(({ key }, at) => {
     expect(shown[at]?.replaceAll("\\", "")).toContain(

@@ -412,7 +412,7 @@ withServer(
   async (s) => {
     const host = s.here("web", trusted(s));
     const wait = (more: Record<string, unknown>) =>
-      s.runHere("wait-for-host", { host, ...more }, 10);
+      s.runHere("wait-for-host", { host, ...more }, 3);
     const { bootId, ...first } = decodeWait(
       s.run("wait-for-host", { host, timeoutSeconds: 10 }),
     );
