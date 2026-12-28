@@ -24,6 +24,7 @@ import {
 } from "suco/state";
 import { catalogueLayer } from "./abilities.ts";
 import { AppConfig } from "./config.ts";
+import { d1StatesLayer } from "./d1.ts";
 import { secretsLayer } from "./secrets.ts";
 import { StateConfig, resolveState, type StateFlags } from "./state-config.ts";
 
@@ -90,7 +91,7 @@ const statesLayer = Layer.unwrap(
         });
       }
       return address !== undefined
-        ? bucketStatesLayer(
+        ? (address.startsWith("d1://") ? d1StatesLayer : bucketStatesLayer)(
             address,
             name === undefined ? projectNameOf(".") : Effect.succeed(name),
           ).pipe(
