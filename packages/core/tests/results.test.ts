@@ -8,11 +8,42 @@ import {
   Schema,
 } from "effect";
 import { ReadResults, ReadResultsImplementation } from "suco/history";
-import { Ability } from "../src/ability/index.ts";
+import { Ability, lastResult, StateUnavailable } from "../src/ability/index.ts";
 import { RunLog } from "../src/runs/index.ts";
 import { AbilityStates, memoryStatesLayer } from "../src/state/index.ts";
 
 const TIME = "2026-12-24T07:00:00.000Z";
+
+test("a call sees only its own latest result for the same encoded input", () => {
+  class Recall extends Ability("recall", {
+    description: "Recall.",
+    effect: "reads",
+    input: { id: Schema.NumberFromString },
+    output: { previous: Schema.Json },
+    keepResults: 3,
+    errors: [StateUnavailable],
+  }) {}
+  const recall = Recall.implement(
+    Effect.succeed(() =>
+      Effect.map(lastResult, (previous) => ({
+        previous: Option.getOrNull(previous),
+      })),
+    ),
+  );
+  return Effect.gen(function* () {
+    const call = yield* Recall;
+    yield* call({ id: 1 });
+    expect(yield* call({ id: 2 })).toEqual({ previous: null });
+    expect(yield* call({ id: 1 })).toEqual({
+      previous: { at: expect.any(String), output: { previous: null } },
+    });
+  }).pipe(
+    Effect.provide(
+      recall.layer.pipe(Layer.provide([memoryStatesLayer, RunLog.layerNoop])),
+    ),
+    Effect.runPromise,
+  );
+});
 
 class Measure extends Ability("measure", {
   description: "Measure size.",

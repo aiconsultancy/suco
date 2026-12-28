@@ -3,10 +3,12 @@ import {
   canMeet,
   choicesOf,
   isOpen,
+  itemOf,
   lookUp,
   misfitOf,
   nameOf,
   type Typed,
+  unionOf,
 } from "./types.ts";
 import {
   fieldOf,
@@ -50,6 +52,15 @@ const isReference = (condition: Json) =>
   isFields(condition) &&
   (Object.hasOwn(condition, "$from") || Object.hasOwn(condition, "$text"));
 
+/** Whether a list from outside has this value. Its items are data, and never conditions. */
+const isIn = (found: Found, list: Found) =>
+  Option.exists(
+    list,
+    (items) =>
+      isList(items) &&
+      items.some((item) => Equal.equals(found, Option.some(item))),
+  );
+
 const operationHolds = (
   found: Found,
   operator: string,
@@ -58,7 +69,9 @@ const operationHolds = (
 ): boolean => {
   switch (operator) {
     case "$in":
-      return isList(wanted) && wanted.some((one) => holds(found, one, known));
+      return isReference(wanted)
+        ? isIn(found, valueOf(wanted, known))
+        : isList(wanted) && wanted.some((one) => holds(found, one, known));
     case "$not":
       return !holds(found, wanted, known);
     case "$exists":
@@ -95,6 +108,14 @@ const problemOfOperation = (
 ): string | undefined => {
   switch (operator) {
     case "$in": {
+      if (isReference(wanted)) {
+        const items = choicesOf(typeOf(wanted).ast).flatMap((one) =>
+          SchemaAST.isArrays(one) ? [itemOf(one)] : [one].filter(isOpen),
+        );
+        return items.length === 0
+          ? "$in needs a list"
+          : canBe(it, unionOf(items));
+      }
       if (!isList(wanted) || wanted.length === 0) {
         return "$in needs a list";
       }
@@ -189,7 +210,7 @@ export const pathsIn = (
     }
     const isThere =
       key === "$in"
-        ? isList(wanted) && wanted.every((one) => pathsIn(one, "").length > 0)
+        ? !isList(wanted) || wanted.every((one) => pathsIn(one, "").length > 0)
         : key !== "$not" && wanted !== false;
     return isThere ? [path] : [];
   });

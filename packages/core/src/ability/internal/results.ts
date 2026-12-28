@@ -1,4 +1,4 @@
-import { DateTime, Effect, Option, Schema } from "effect";
+import { Context, DateTime, Effect, Equal, Option, Schema } from "effect";
 import { AbilityStates, StateUnavailable } from "../../state/service.ts";
 
 /** The result of a call that did not fail, and what the caller gave. */
@@ -10,14 +10,24 @@ export const KeptResult = Schema.Struct({
 });
 export type KeptResult = typeof KeptResult.Type;
 
-const decodeResults = Schema.decodeUnknownEffect(Schema.Array(KeptResult));
+// A hidden field name can disappear when encoded. The stored JSON alone cannot tell us.
+const Stored = Schema.Struct({
+  ...KeptResult.fields,
+  inputIntact: Schema.optionalKey(Schema.Boolean),
+});
+const decodeResults = Schema.decodeUnknownEffect(Schema.Array(Stored));
+const publicResult = ({ at, input, output }: KeptResult) => ({
+  at,
+  input,
+  output,
+});
 
 /** D1 of Cloudflare keeps at most 2 MB in one value. This limit leaves some reserve. */
 const MAX_BYTES = 1_500_000;
 
 const encoder = new TextEncoder();
-const encodeResult = Schema.encodeEffect(Schema.fromJsonString(KeptResult));
-const bytesOf = (result: KeptResult) =>
+const encodeResult = Schema.encodeEffect(Schema.fromJsonString(Stored));
+const bytesOf = (result: typeof Stored.Type) =>
   encodeResult(result).pipe(
     Effect.orDie,
     // The comma after the result counts too.
@@ -49,14 +59,26 @@ export const resultsOf = (
         }),
       ),
     );
+  const read = slot.read.pipe(Effect.flatMap(decode), unavailable);
   return {
-    stored: slot.read.pipe(Effect.flatMap(decode), unavailable),
+    stored: read.pipe(Effect.map((all) => all.map(publicResult))),
+    last: (input: Schema.Json) =>
+      read.pipe(
+        Effect.map((all) => {
+          const found = all.findLast(
+            (one) => one.inputIntact === true && Equal.equals(one.input, input),
+          );
+          return found
+            ? Option.some({ at: found.at, output: found.output })
+            : Option.none();
+        }),
+      ),
     clear: slot
       .modify(() => Effect.succeed([undefined, Option.none()]))
       .pipe(unavailable),
     /** Keep one more, and forget the oldest if there are more than `count`. */
     keep: Effect.fnUntraced(function* (
-      result: Omit<KeptResult, "at">,
+      result: Omit<KeptResult, "at"> & { readonly inputIntact: boolean },
       count: number,
     ) {
       const at = DateTime.formatIso(yield* DateTime.now);
@@ -85,6 +107,18 @@ export const resultsOf = (
     }, unavailable),
   };
 };
+
+export const LastResult = Context.Reference<
+  Effect.Effect<
+    Option.Option<Pick<KeptResult, "at" | "output">>,
+    StateUnavailable
+  >
+>("suco/ability/LastResult", {
+  defaultValue: () => Effect.succeedNone,
+});
+
+/** The last result for this call's encoded input, without any caller's input. */
+export const lastResult = Effect.flatten(LastResult);
 
 /** Read the results that an ability keeps for this project, by its name. */
 export const keptResults = AbilityStates.pipe(

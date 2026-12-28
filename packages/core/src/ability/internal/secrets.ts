@@ -300,18 +300,20 @@ export const hideDeclared = (
       const change =
         texts.length === 0 ? alsoHide : flow(makeHide(texts), alsoHide);
       if (change === identity) {
-        return value;
+        return { value, intact: true };
       }
       const json = yield* encode(value);
       const hidden = mapTexts(json, change);
       // Decoding would lose what is not in the Schema, such as a `cause`.
-      return Equal.equals(hidden, json)
-        ? value
-        : yield* decode(hidden).pipe(
-            Effect.catch(() =>
-              decode(mapTexts(json, makeHideInBytes(texts, change))),
-            ),
-          );
+      if (Equal.equals(hidden, json)) {
+        return { value, intact: true };
+      }
+      const redacted = yield* decode(hidden).pipe(
+        Effect.catch(() =>
+          decode(mapTexts(json, makeHideInBytes(texts, change))),
+        ),
+      );
+      return { value: redacted, intact: false };
     });
   };
 };

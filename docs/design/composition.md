@@ -84,12 +84,15 @@ For one host that answers, one that does not, and one that Linear refuses, it gi
 - **Keys with `$` are from Suco. All else is data.** `$from` gives a value of the input or of an
   earlier step. `$text` joins texts, numbers and booleans. For data with such a key, write it with
   two: `$$schema`.
+- **`last` is the last result with the same input**, if the file has `keepResults`. Without the same input, two
+  callers that watch other things would each see the result of the other. So there is no `last.input`. Suco knows the
+  names of the fields in `last.output`, but not their types, because an older version of the file can have kept it.
 - **An input has a type of JSON Schema.** A caller can leave out only one that has a `default`, so
   each input has a value in the steps.
 - **A condition compares, and does not calculate.** `matches` has the fields that must be equal, and
   says nothing about the others. A value in it can be a `$from` or a `$text` too.
   For more there are `$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt` and `$gte`. There are no
-  regular expressions.
+  regular expressions. What a `$from` gives to `$in` is a list of values, and never of conditions.
 - **`catch` names an error of the ability**, and its block can read the fields of it, as in
   `$from: error.reason`. So no step can have the ID `error` or `input`.
 - **An error without a `catch` ends the workflow.** `each` then starts no new item. It

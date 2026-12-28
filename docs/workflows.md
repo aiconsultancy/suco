@@ -56,7 +56,7 @@ There are three kinds of step:
 
 And two ways to use a value:
 
-- `{ $from: ping.reachable }` is a value of the input or of an earlier step.
+- `{ $from: ping.reachable }` is a value of the input, of an earlier step or of the [last result](#the-last-result).
 - `{ $text: ["Host ", { $from: host }, " is down"] }` joins texts, numbers and booleans.
 
 If your data has a key that starts with `$`, write two of them, as in `$$from`.
@@ -64,7 +64,7 @@ If your data has a key that starts with `$`, write two of them, as in `$$from`.
 ## Conditions
 
 `matches` has the fields that must be equal. It ignores all other fields. For more than equality, use
-`$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt` or `$gte`:
+`$in`, `$not`, `$exists`, `$lt`, `$lte`, `$gt` or `$gte`. `$in` takes a list, also from a `$from`:
 
 ```yaml
 cases:
@@ -73,6 +73,40 @@ cases:
 
 In a case, all that `matches` asks for is there. So after `matches: { certificate: { daysLeft: { $lt: 14 } } }`,
 its steps and its `output` can use `certificate.daysLeft`, also if a website can have no certificate.
+
+## The last result
+
+A workflow with `keepResults` can look at its own last result: `last.output`, and `last.at` for its time. These
+steps find the hosts that were not down at the last call:
+
+```yaml
+keepResults: 20
+steps:
+  # First, a step makes the list `down`, as above.
+  - id: new
+    each: { $from: down }
+    as: host
+    steps:
+      - id: isNew
+        match: { $from: host }
+        cases:
+          - matches: { $not: { $in: { $from: last.output.down } } }
+            output: { $from: host }
+        else: skip
+    output: { $from: isNew }
+output: { down: { $from: down }, new: { $from: new } }
+```
+
+- **`last` is the last result with the same input**, so the results for two lists of hosts do not mix. `keepResults`
+  counts those of all inputs together, so keep more than you have inputs.
+- Suco compares the values used at each call, including defaults. Changing a default does not change past inputs.
+  `{ $from: last }` gives only `at` and `output`, never the input.
+- Suco skips results if it hid a field name or value in the input. It also skips older results that do not
+  record whether it hid anything. A literal `<redacted>` does not match a hidden value.
+- The first time there is none, so each value in `last` can be missing. `$in` then finds nothing, as here, and
+  `$exists` asks if it is there.
+- A call that fails keeps no result, so the next one compares with the one before.
+- Two calls at the same moment both see the same `last`, and can both do the work.
 
 ## Wait for an answer
 

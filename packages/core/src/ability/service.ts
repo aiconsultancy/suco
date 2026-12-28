@@ -21,7 +21,7 @@ import {
   InvalidAbilityInput,
 } from "./errors.ts";
 import { checkedBefore, keepFields } from "./internal/json.ts";
-import { type KeptResult, resultsOf } from "./internal/results.ts";
+import { type KeptResult, LastResult, resultsOf } from "./internal/results.ts";
 import {
   type AbilitySecrets,
   unlessHidden,
@@ -459,6 +459,8 @@ export const Ability = <
               }),
             );
         const log = yield* RunLog;
+        const states = yield* AbilityStates;
+        const { keep, last } = resultsOf(states, name);
         // An ability gets the abilities in its `uses` here, and no others. A
         // call hides the abilities of the caller, which are in its context.
         const handler = yield* build.pipe(showOnly(uses), inOwnFiber);
@@ -469,18 +471,20 @@ export const Ability = <
         const hideInOutput = hide(output);
         // Most of its text is of another program or service, which can print any secret.
         const hideInError = hide(error, hideSecrets);
-        const states = yield* AbilityStates;
         const own = { ...connectState(states, name, state), secrets };
-        const { keep } = resultsOf(states, name);
         /** The work is done, so it is not an error if Suco cannot keep the result. */
         const keepResult = (
           given: Schema.Struct<I>["Type"],
           result: Schema.Struct<O>["Type"],
         ) =>
           contract.keepResults >= 1
-            ? Effect.all({
-                input: Effect.flatMap(hideInInput(given), encodeInput),
-                output: encodeOutput(result),
+            ? Effect.gen(function* () {
+                const { value, intact } = yield* hideInInput(given);
+                return {
+                  input: yield* encodeInput(value),
+                  inputIntact: intact,
+                  output: yield* encodeOutput(result),
+                };
               }).pipe(
                 Effect.mapError(({ message }) =>
                   StateUnavailable.make({ ability: name, reason: message }),
@@ -501,6 +505,15 @@ export const Ability = <
                 // later member of a union has.
                 Effect.andThen(
                   Effect.suspend(() => handler(value, own)).pipe(
+                    Effect.provideService(
+                      LastResult,
+                      contract.keepResults < 1
+                        ? Effect.succeedNone
+                        : encodeInput(value).pipe(
+                            Effect.catch(violation("input")),
+                            Effect.flatMap(last),
+                          ),
+                    ),
                     showOnly([]),
                     inOwnFiber,
                   ),
@@ -508,6 +521,7 @@ export const Ability = <
                 Effect.catch((failure) =>
                   checkError(failure).pipe(
                     Effect.andThen(hideInError(failure)),
+                    Effect.map(({ value: hidden }) => hidden),
                     Effect.catch(violation("error")),
                     Effect.flatMap(Effect.fail),
                   ),
@@ -515,6 +529,7 @@ export const Ability = <
                 Effect.flatMap((result) =>
                   checkOutput(result).pipe(
                     Effect.flatMap(hideInOutput),
+                    Effect.map(({ value: hidden }) => hidden),
                     Effect.catch(violation("output")),
                   ),
                 ),
