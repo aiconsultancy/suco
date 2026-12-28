@@ -1,8 +1,16 @@
 import { Equal, Option, Schema, SchemaAST } from "effect";
 import { type AbilityContract, StateUnavailable } from "suco";
-import { StepRefused } from "../errors.ts";
-import type { Block, Each, Match, Run, Step, Workflow } from "../schemas.ts";
-import { pathsIn, problemOf } from "./conditions.ts";
+import { StepRefused, WorkflowFailed } from "../errors.ts";
+import type {
+  Block,
+  Each,
+  Fail,
+  Match,
+  Run,
+  Step,
+  Workflow,
+} from "../schemas.ts";
+import { factsIn, problemOf } from "./conditions.ts";
 import { checkInput } from "./inputs.ts";
 import {
   choicesOf,
@@ -22,7 +30,7 @@ import {
   unionOf,
 } from "./types.ts";
 import { makeTypeOf, quoted, type Report, type Scope } from "./typing.ts";
-import { formOf, isData, plainKey, valueOf } from "./values.ts";
+import { formOf, isData, isList, plainKey, valueOf } from "./values.ts";
 
 type Json = Schema.Json;
 type Failure = AbilityContract["errors"][number];
@@ -32,6 +40,11 @@ const errorShape = (error: Failure) => ({
   encoded: error.pipe(Schema.toCodecJson, Schema.toJsonSchemaDocument),
   decoded: error.pipe(Schema.toType, Schema.toJsonSchemaDocument),
 });
+
+/** The type of a step that always ends the workflow. No step after it needs its value. */
+const END = typed(SchemaAST.never);
+const endsWorkflow = ({ ast, maybe }: Typed) =>
+  maybe === false && SchemaAST.isNever(ast);
 
 /** What the file says, as an ability declares it. */
 export interface Checked {
@@ -48,7 +61,7 @@ export interface Checked {
  * so only the names of the fields are known.
  */
 const lastOf = (output: Workflow["output"]) => {
-  const fields = Object.keys(output).map(
+  const fields = Object.keys(output ?? {}).map(
     (name) => [plainKey(name), Schema.optionalKey(Schema.Json)] as const,
   );
   const result = Schema.Struct({
@@ -100,13 +113,26 @@ export const checkWorkflow = (
   /** A step sees the steps before it. Nothing outside of the block sees them. */
   const typeOfBlock = (block: Block, scope: Scope, place: string): Typed => {
     let known = scope;
+    let isEnd = false;
     for (const [i, step] of (block.steps ?? []).entries()) {
       const here = `${place}steps[${i}]`;
-      known = add(known, step.id, typeOfStep(step, known, here), `${here}.id`);
+      if (isEnd) {
+        report(here, "a step before this always ends the workflow");
+        continue;
+      }
+      const type = typeOfStep(step, known, here);
+      isEnd = endsWorkflow(type);
+      known = add(known, step.id, type, `${here}.id`);
     }
-    return block.output === undefined
-      ? NEVER
-      : typeOf(block.output, known, `${place}output`);
+    if (block.output === undefined) {
+      return isEnd ? END : NEVER;
+    }
+    const here = `${place}output`;
+    report(
+      here,
+      isEnd ? "a step before this always ends the workflow" : undefined,
+    );
+    return isEnd ? END : typeOf(block.output, known, here);
   };
 
   const checkGiven = (
@@ -224,20 +250,25 @@ export const checkWorkflow = (
       return Schema.Json.ast;
     });
     const inside = add(scope, as, typed(unionOf(items)), `${place}.as`);
-    const { ast } = typeOfBlock(block, inside, `${place}.`);
-    return typed(Schema.Array(codecOf(typed(ast))).ast);
+    const body = typeOfBlock(block, inside, `${place}.`);
+    return isList(each) && each.length > 0 && endsWorkflow(body)
+      ? END
+      : typed(Schema.Array(codecOf(typed(body.ast))).ast);
   };
 
-  /** In a case, all that `matches` asks for is there. */
+  /** In a case, each value is as `matches` asks for. */
   const scopeOfCase = (match: Json, matches: Json, scope: Scope): Scope => {
     const form = formOf(match);
-    const paths =
-      form._tag === "From" ? pathsIn(matches, form.path.join(".")) : [];
+    const facts =
+      form._tag === "From" ? factsIn(matches, form.path.join(".")) : [];
     return new Map([
       ...scope,
-      ...paths.map((path) => {
-        const { ast } = quiet.typeOf({ $from: path }, scope, "");
-        return [path, typed(ast)] as const;
+      ...facts.map(({ path, isThere, canBeNull }) => {
+        const { ast, maybe } = quiet.typeOf({ $from: path }, scope, "");
+        const choices = choicesOf(ast).filter(
+          (one) => canBeNull || !SchemaAST.isNull(one),
+        );
+        return [path, typed(unionOf(choices), !isThere && maybe)] as const;
       }),
     ]);
   };
@@ -263,9 +294,20 @@ export const checkWorkflow = (
     ]);
   };
 
+  const typeOfFail = ({ fail }: Fail, scope: Scope, place: string) => {
+    const here = `${place}.fail`;
+    const { ast } = typeOfPresent(fail, scope, here);
+    report(here, misfitOf(ast, SchemaAST.string));
+    addError(WorkflowFailed, place);
+    return END;
+  };
+
   const typeOfStep = (step: Step, scope: Scope, place: string) => {
     if ("run" in step) {
       return typeOfRun(step, scope, place);
+    }
+    if ("fail" in step) {
+      return typeOfFail(step, scope, place);
     }
     return "each" in step
       ? typeOfEach(step, scope, place)
@@ -277,14 +319,22 @@ export const checkWorkflow = (
   if (keepResults !== undefined) {
     start.set("last", lastOf(file.output));
   }
-  const { ast } = typeOfBlock(file, start, "");
+  const { ast, maybe } = typeOfBlock(file, start, "");
   const outputs = SchemaAST.isObjects(ast) ? fieldsOf(ast) : undefined;
   const usesLast = keepResults !== undefined && names.has("last");
   addError(StepRefused, "steps");
   if (usesLast) {
     addError(StateUnavailable, "keepResults");
   }
-  report("output", outputs ? undefined : `${nameOf(ast)} has no fields`);
+  if (file.output === undefined && maybe) {
+    report("output", "this is missing");
+  }
+  report(
+    "output",
+    outputs || SchemaAST.isNever(ast)
+      ? undefined
+      : `${nameOf(ast)} has no fields`,
+  );
   return {
     input: fields,
     output: Object.fromEntries(

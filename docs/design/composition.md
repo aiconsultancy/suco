@@ -78,11 +78,12 @@ For one host that answers, one that does not, and one that Linear refuses, it gi
 
 - **One shape, the block.** A block has `steps`, and then an `output`. The file, the body of
   `each`, each case of `match` and each `catch` are blocks.
-- **Three kinds of step.** `run` calls an ability. `each` does a block for each item of a list,
+- **Four kinds of step.** `run` calls an ability. `each` does a block for each item of a list,
   one after the other, or `atOnce: 8` at the same time. `match` takes the first case that fits.
-  `else` is required. It is a block, or `skip`.
+  `else` is required. It is a block, or `skip`. `fail` ends the workflow with a reason.
 - **Keys with `$` are from Suco. All else is data.** `$from` gives a value of the input or of an
-  earlier step. `$text` joins texts, numbers and booleans. For data with such a key, write it with
+  earlier step. `$text` joins texts, numbers and booleans, and `$lines` joins the items of a
+  list with line breaks. For data with such a key, write it with
   two: `$$schema`.
 - **`last` is the last result with the same input**, if the file has `keepResults`. Without the same input, two
   callers that watch other things would each see the result of the other. So there is no `last.input`. Suco knows the
@@ -96,7 +97,8 @@ For one host that answers, one that does not, and one that Linear refuses, it gi
 - **`catch` names an error of the ability**, and its block can read the fields of it, as in
   `$from: error.reason`. So no step can have the ID `error` or `input`.
 - **An error without a `catch` ends the workflow.** `each` then starts no new item. It
-  stops the abilities that only read, and lets those that write come to their end.
+  stops the abilities that only read, and lets those that write come to their end. `fail` does the same, with the
+  error `WorkflowFailed`.
 - **What can be missing is allowed only where it can be left out:** in an `output`, and in an input
   that is not required. There, the field is then not there. In a `$text`, an `each` or a required
   input, Suco refuses the file. `each` leaves out an item without an output.

@@ -1,13 +1,16 @@
 import { Effect, Option, Predicate, Ref, Schedule, Schema } from "effect";
 import { type AbilityContract, type BoundAbility, checkedBefore } from "suco";
-import { StepRefused } from "../errors.ts";
-import type { Block, Each, Match, Run, Step } from "../schemas.ts";
+import { StepRefused, WorkflowFailed } from "../errors.ts";
+import type { Block, Each, Fail, Match, Run, Step } from "../schemas.ts";
 import { holds } from "./conditions.ts";
 import { isList, type Known, valueOf } from "./values.ts";
 
 /** An error that an ability declares. */
 type Failure = AbilityContract["errors"][number]["Type"];
-type Output = Effect.Effect<Option.Option<Schema.Json>, Failure | StepRefused>;
+type Output = Effect.Effect<
+  Option.Option<Schema.Json>,
+  Failure | StepRefused | WorkflowFailed
+>;
 const textOf = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 /** The abilities that a workflow uses, by the names in its file. */
@@ -140,9 +143,20 @@ export const makeRunBlock = (abilities: Abilities, isBesideOthers = false) => {
     return runBlock(block, known, `${path}${id}/`);
   };
 
+  const failWith = ({ id, fail }: Fail, known: Known, path: string): Output => {
+    const step = path + id;
+    const reason = Option.getOrNull(valueOf(fail, known));
+    return typeof reason === "string"
+      ? WorkflowFailed.make({ step, reason })
+      : StepRefused.make({ step, reason: "fail needs a text" });
+  };
+
   const runStep = (step: Step, known: Known, path: string): Output => {
     if ("run" in step) {
       return runAbility(step, known, path);
+    }
+    if ("fail" in step) {
+      return failWith(step, known, path);
     }
     return "each" in step
       ? runEach(step, known, path)

@@ -3,6 +3,7 @@ import {
   choicesOf,
   codecOf,
   isOpen,
+  leavesOf,
   lookUp,
   nameOf,
   oneOf,
@@ -73,14 +74,19 @@ export const makeTypeOf = (
   };
 
   /**
-   * The type of a part of a `$text`. A value that can be anything can be a list or an object when
-   * the workflow runs, and neither is a text. Then the whole text is missing.
+   * The type of a text of values with these types. A value that can be anything can be a list, an object
+   * or null when the workflow runs, and these are no text. Then the whole text is missing.
    */
-  const typeOfPart = (part: Json, scope: Scope, place: string) => {
-    const { ast, maybe } = typeOfPresent(part, scope, place);
-    const choices = choicesOf(ast);
+  const typeOfText = (
+    choices: ReadonlyArray<SchemaAST.AST>,
+    maybe: Typed["maybe"],
+    place: string,
+  ) => {
     const wrong = choices.find(
-      (one) => SchemaAST.isArrays(one) || SchemaAST.isObjects(one),
+      (one) =>
+        SchemaAST.isArrays(one) ||
+        SchemaAST.isObjects(one) ||
+        SchemaAST.isNull(one),
     );
     report(place, wrong && `${nameOf(wrong)} cannot be a part of a text`);
     return typed(SchemaAST.string, choices.some(isOpen) ? "unknown" : maybe);
@@ -92,10 +98,21 @@ export const makeTypeOf = (
         typed(data === null ? SchemaAST.null : Schema.Literal(data).ast),
       From: ({ path }) => typeOfPath(path, scope, place),
       Text: ({ parts }) => {
-        const all = parts.map((part, i) =>
-          typeOfPart(part, scope, `${place}.$text[${i}]`),
-        );
+        const all = parts.map((part, i) => {
+          const here = `${place}.$text[${i}]`;
+          const { ast, maybe } = typeOfPresent(part, scope, here);
+          return typeOfText(choicesOf(ast), maybe, here);
+        });
         return typed(SchemaAST.string, worstOf(all));
+      },
+      Lines: ({ list }) => {
+        const here = `${place}.$lines`;
+        const { ast, maybe } = typeOfPresent(list, scope, here);
+        const wrong = choicesOf(ast).find(
+          (one) => !SchemaAST.isArrays(one) && !isOpen(one),
+        );
+        report(here, wrong && `${nameOf(wrong)} is not a list`);
+        return typeOfText(wrong ? [] : leavesOf(ast), maybe, here);
       },
       List: ({ items }) => {
         const all = items.map((item, i) =>

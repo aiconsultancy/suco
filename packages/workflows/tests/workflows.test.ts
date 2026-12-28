@@ -1100,13 +1100,15 @@ test.each<readonly [string, ReadonlyArray<string>]>([
     "[{ id: a, run: ping }, { id: b, each: [1] }, { id: c }, 5]",
     [
       "steps[1].as: this is missing",
-      "steps[2]: a step has one of run, each, match",
+      "steps[2]: a step has one of run, each, match, fail",
       "steps[3]: Expected object",
     ],
   ],
   [
     "[{ id: a, run: ping, catch: { Unavailable: { steps: [{ id: b, rnu: ping }] } } }]",
-    ["steps[0].catch.Unavailable.steps[0]: a step has one of run, each, match"],
+    [
+      "steps[0].catch.Unavailable.steps[0]: a step has one of run, each, match, fail",
+    ],
   ],
   [
     "[{ id: m, match: 1, cases: [{ matches: 1 }], else: { step: [] } }]",
@@ -1129,7 +1131,7 @@ test.each<readonly [string, ReadonlyArray<string>]>([
       "steps[0].as: Suco does not know this here",
       "steps[0].steps: Suco does not know this here",
       "steps[0].run: Suco does not know this here",
-      "steps[0].steps[0]: a step has one of run, each, match",
+      "steps[0].steps[0]: a step has one of run, each, match, fail",
     ],
   ],
   ["[]", ["steps[0]: this is missing"]],

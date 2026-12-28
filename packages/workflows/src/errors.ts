@@ -6,6 +6,12 @@ export class WorkflowInvalid extends Schema.TaggedError<WorkflowInvalid>()(
   { problems: Schema.NonEmptyArray(Schema.String) },
 ) {}
 
+/** A step with `fail` ended the workflow. */
+export class WorkflowFailed extends Schema.TaggedError<WorkflowFailed>()(
+  "WorkflowFailed",
+  { step: Schema.String, reason: Schema.String },
+) {}
+
 /** A value did not fit when a step ran, and Suco could not know that before. */
 export class StepRefused extends Schema.TaggedError<StepRefused>()(
   "StepRefused",

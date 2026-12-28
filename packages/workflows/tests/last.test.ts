@@ -89,6 +89,24 @@ output: { down: { $from: down }, new: { $from: new }, since: { $from: last.at } 
 `;
 const SINCE = expect.stringMatching(/^\d{4}-\d\d-\d\dT/u);
 
+test("a workflow with last can fail without an output", () =>
+  Effect.gen(function* () {
+    const flow = yield* made(`description: Test.
+keepResults: 1
+steps:
+  - id: decide
+    match: { $from: last.at }
+    cases:
+      - matches: { $exists: true }
+        steps: [{ id: again, fail: { $from: last.at } }]
+    else: { steps: [{ id: first, fail: no history }] }`);
+    expect(yield* callOf(flow)("flow", {})).toMatchObject({
+      _tag: "WorkflowFailed",
+      step: "decide/first",
+      reason: "no history",
+    });
+  }).pipe(Effect.provide(memoryStatesLayer), Effect.runPromise));
+
 test("last is the last result with the same input", () =>
   withMemory(
     Effect.gen(function* () {

@@ -112,6 +112,20 @@ export const nameOf = (ast: AST) =>
 export const itemOf = ({ elements, rest }: SchemaAST.Arrays) =>
   unionOf([...elements, ...rest]);
 
+/** The types in a list, and in the lists in it. */
+export const leavesOf = (
+  ast: AST,
+  begun: ReadonlySet<AST> = new Set(),
+): ReadonlyArray<AST> =>
+  choicesOf(ast).flatMap((one) => {
+    if (!SchemaAST.isArrays(one)) {
+      return [one];
+    }
+    return begun.has(one)
+      ? []
+      : leavesOf(itemOf(one), new Set([...begun, one]));
+  });
+
 export const fieldsOf = (ast: SchemaAST.Objects) =>
   ast.propertySignatures.map(({ name, type }) => ({
     name: String(name),

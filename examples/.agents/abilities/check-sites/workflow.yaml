@@ -20,7 +20,7 @@ steps:
             output: { $from: site.problem }
           - matches: { certificate: { problem: { $exists: true } } }
             output: { $from: site.certificate.problem }
-          - matches: { ok: false }
+          - matches: { ok: false, status: { $not: null } }
             output: { $text: ["The status is ", { $from: site.status }] }
           - matches: { certificate: { daysLeft: { $lt: 14 } } }
             output: The certificate ends in less than 14 days
