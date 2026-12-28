@@ -1,0 +1,47 @@
+description: >-
+  What is wrong with the workloads in this namespace of Kubernetes? It gives a line for each Pod and each controller
+  that is not ready. It looks at the first 40 Pods, and `morePods` says if there are more.
+input:
+  context: { type: string }
+  namespace: { type: string }
+steps:
+  - id: seen
+    run: inspect-kubernetes-workloads
+    with:
+      {
+        context: { $from: input.context },
+        namespace: { $from: input.namespace },
+      }
+  - id: lines
+    each:
+      - { name: Pod, items: { $from: seen.pods.items } }
+      - { name: Deployment, items: { $from: seen.deployments.items } }
+      - { name: StatefulSet, items: { $from: seen.statefulsets.items } }
+      - { name: DaemonSet, items: { $from: seen.daemonsets.items } }
+    as: kind
+    steps:
+      - id: ofKind
+        each: { $from: kind.items }
+        as: one
+        steps:
+          - id: line
+            match: { $from: one.problem }
+            cases:
+              - matches: { $not: null }
+                output:
+                  {
+                    $text:
+                      [
+                        { $from: kind.name },
+                        " ",
+                        { $from: one.name },
+                        ": ",
+                        { $from: one.problem },
+                      ],
+                  }
+            else: skip
+        output: { $from: line }
+    output: { $from: ofKind }
+output:
+  problems: { $lines: { $from: lines }, $maxLength: 500 }
+  morePods: { $from: seen.pods.more }

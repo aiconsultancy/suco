@@ -49,6 +49,9 @@ suco run read-prometheus-status
 
 - `targetsNotUp` also has the targets that Prometheus did not look at yet. Their `health` is `unknown`.
 - `alerts` has those that fire, and then those that are `pending`.
+  Each has the rule `name` and a `summary`. Suco uses the `summary` annotation, then `description`, then
+  the labels. It skips blank annotations and hides secrets it recognizes in rule names, summaries and
+  label values. Check them before sharing.
 - **Look at `brokenRules` too.** If Prometheus cannot calculate a rule with the `type` `alerting`, its alert never fires.
   One with the type `recording` makes values that an alert can need. If `alertRules` is 0, there are no alerts at all.
 - Each list has at most the first 50. `found` says how many there are.

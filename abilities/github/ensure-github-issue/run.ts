@@ -19,14 +19,20 @@ export const EnsureGithubIssueImplementation = EnsureGithubIssue.implement(
     const write = yield* makeWrite;
 
     // greybeard: two calls at the same moment can both create the issue, because GitHub has no conditional create.
-    return Effect.fn(function* ({ repository, title, body = "", labels = [] }) {
+    return Effect.fn(function* ({
+      repository,
+      title,
+      body = "",
+      labels = [],
+      includeClosed,
+    }) {
       // Without a filter, this does not use the search of GitHub, which does not know new issues.
       const issues = yield* read(
         [
           "issue",
           "list",
           `--repo=${repository}`,
-          "--state=open",
+          includeClosed ? "--state=all" : "--state=open",
           `--limit=${String(MOST + 1)}`,
           "--json=number,title,url",
         ],
@@ -34,7 +40,7 @@ export const EnsureGithubIssueImplementation = EnsureGithubIssue.implement(
       );
       if (issues.length > MOST) {
         return yield* GithubFailed.make({
-          reason: `${repository} has more than ${String(MOST)} open issues`,
+          reason: `${repository} has more than ${String(MOST)} ${includeClosed ? "issues" : "open issues"}`,
         });
       }
       const [found, ...others] = issues.filter(

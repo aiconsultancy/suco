@@ -25,7 +25,7 @@ install Suco first, and then read the concepts.
 - [Workflows](workflows.md): Join abilities in a YAML file, without code.
 - [State and kept results](state.md): Remember something between calls.
 - [Find work that agents repeat](repeated-work.md): Get ideas for abilities from your agent history.
-- [Examples](../examples/README.md): A small project with ten abilities that work.
+- [Examples](../examples/README.md): A project with abilities and workflows you can run.
 
 ## Share and trust
 

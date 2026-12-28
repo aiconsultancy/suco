@@ -14,6 +14,10 @@ export class SendNtfyMessage extends Ability("send-ntfy-message", {
       description: "Topic name, 1 to 64 letters, digits, _ and -",
     }),
     message: bytes(4096, "Notification body"),
+    requirePrivate: Schema.optionalKey(Schema.Boolean).annotate({
+      description:
+        "Require a token and HTTPS outside ntfy.sh. HTTP is only for loopback IP addresses. Check topic permissions separately",
+    }),
     title: Schema.optionalKey(bytes(1024, "Notification title")),
     priority: Schema.optionalKey(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 })),

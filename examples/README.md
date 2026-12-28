@@ -14,6 +14,9 @@ command here and compares the result, so the examples work.
 | [`check-servers`](.agents/abilities/check-servers)             | A workflow in YAML: join others without code                              |
 | [`check-sites`](.agents/abilities/check-sites)                 | A workflow that uses one ability many times                               |
 | [`check-dns`](.agents/abilities/check-dns)                     | A workflow that compares a file with what is there now                    |
+| [`check-namespace`](.agents/abilities/check-namespace)         | Summarize Kubernetes workload problems                                    |
+| [`send-new-alerts`](.agents/abilities/send-new-alerts)         | Send new Prometheus alerts with Kubernetes details to ntfy                |
+| [`report-new-errors`](.agents/abilities/report-new-errors)     | Turn new Sentry errors into GitHub issues                                 |
 | [`report-broken-sites`](.agents/abilities/report-broken-sites) | A workflow that writes: an issue for each problem, and never a second one |
 
 A workflow has only a `workflow.yaml`. The others have a `contract.ts`, which says what they take and
@@ -258,6 +261,91 @@ suco code '
 
 [Kept results](../docs/state.md#kept-results) are plain text on your disk, with the addresses. So do not check an
 address that has a password or a key in it. `suco state check-sites --clear` removes them.
+
+## Tell people what is new
+
+### Prometheus alerts with Kubernetes details
+
+In `examples/`, run `suco add prometheus --project`, `suco add kubernetes --project` and
+`suco add messages --project`. Review the workflows and run `suco trust check-namespace send-new-alerts`.
+Set [PROMETHEUS_URL](../docs/prometheus.md). Preview the alerts with `suco run read-prometheus-status`.
+Check the `kubectl` context and a namespace from the labels. This only reads:
+
+```sh
+suco run check-namespace --input '{"context":"prod","namespace":"shop"}'
+```
+
+```json
+{
+  "problems": "Pod api-7d9f: CrashLoopBackOff\nDeployment api: MinimumReplicasUnavailable",
+  "morePods": false
+}
+```
+
+**This sends a message you cannot recall (`destroys`).** Set `NTFY_URL` and `NTFY_ACCESS_TOKEN` for a
+[private server](../docs/messages.md#ntfy). Verify that only your team can read the topic. The workflow
+refuses ntfy.sh, where anyone who knows a topic name can read it. Check names, labels and summaries first.
+Redaction can miss secrets.
+
+```sh
+suco run send-new-alerts --input '{"context":"prod","topic":"shop-alerts-x7Kq"}'
+```
+
+```json
+{
+  "new": [
+    "KubePodCrashLooping: API keeps restarting\nPod api-7d9f: CrashLoopBackOff\nDeployment api: MinimumReplicasUnavailable",
+    "HostDown: db:9100 is down"
+  ],
+  "messageId": "xE73Iyuabi",
+  "firing": [
+    {
+      "alertname": "KubePodCrashLooping",
+      "namespace": "shop",
+      "severity": "critical"
+    },
+    { "alertname": "HostDown", "instance": "db:9100", "severity": "critical" }
+  ],
+  "more": false,
+  "brokenRules": 0
+}
+```
+
+Only new firing labels trigger a message. An alert that stops and returns is new again.
+The workflow stops if Prometheus returns more than 50 alerts or 50 broken rules. It remembers even the
+alerts omitted from a long message. If the shortened text still exceeds 4096 UTF-8 bytes, nothing goes out.
+
+### Sentry errors as GitHub issues
+
+Run `suco add sentry --project` and `suco add github --project`. Set [SENTRY_TOKEN](../docs/sentry.md)
+and check the account that `gh` uses. Preview candidates with
+`suco run find-sentry-issues --input '{"organization":"acme","query":"age:-24h project:shop","sort":"new","pages":5}'`.
+
+Review the workflow and run `suco trust report-new-errors`. **The next command creates GitHub issues
+(`writes`)** for unresolved errors with a link. **Public issues expose the Sentry link**, organization and
+issue ID, but not the error text.
+
+```sh
+suco run report-new-errors --input '{"organization":"acme","project":"shop","repository":"acme/shop"}'
+```
+
+```json
+{
+  "errors": [
+    { "id": "1341191803", "issue": "https://github.com/acme/shop/issues/2" }
+  ],
+  "known": ["1341191803"],
+  "more": false
+}
+```
+
+The workflow reads up to five pages from the past day. If there are more, it stops before writing.
+It skips known IDs and reuses open or closed issues titled `Sentry acme/1341191803` for that organization
+and ID. Changing a title can cause duplicates. The lookup stops above 1000 issues.
+
+Both workflows compare with the last success for the same input. They keep 20 [results](../docs/state.md#kept-results)
+in plain text, including inputs. Missing history, overlapping
+runs or a failure after a write can cause repeats. The previews read current data, not this history.
 
 ## What an ability did
 
