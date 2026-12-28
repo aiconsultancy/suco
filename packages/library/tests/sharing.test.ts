@@ -16,7 +16,7 @@ import {
   inFolder,
   implementation,
   sayHello,
-  scenario,
+  scenarioHere,
   write,
 } from "./fixtures/own-abilities.ts";
 
@@ -28,7 +28,7 @@ const decodeIndex = Schema.decodeEffect(Schema.fromJsonString(SharedIndex));
 const described = (id: string, name: string, description: string, more = "") =>
   contract(id, name, more).replace("Made for a test.", description);
 
-scenario(
+scenarioHere(
   "suco share writes an index of abilities that are ready for others",
   (_suco, home, _start, sucoIn) =>
     Effect.gen(function* () {
@@ -51,7 +51,7 @@ scenario(
       };
       yield* commit(project, { ...inFolder(FOLDER, ready), ...LICENSE });
 
-      const shared = sucoIn(`${project}/${FOLDER}`, "share");
+      const shared = yield* sucoIn(`${project}/${FOLDER}`, "share");
       expect(shared).toMatchObject({ stderr: "", exitCode: 0 });
       expect(shared.stdout).toContain("suco-abilities");
       const index = yield* Effect.promise(() =>
@@ -73,7 +73,9 @@ scenario(
         project,
         inFolder(FOLDER, { "_words/en.ts": 'import "unknown-package";' }),
       );
-      expect(sucoIn(project, "share").stderr).toContain("unknown-package");
+      expect((yield* sucoIn(project, "share")).stderr).toContain(
+        "unknown-package",
+      );
     }),
 );
 
@@ -86,13 +88,15 @@ const example = (
   [name + "/run.ts"]: code,
 });
 
-scenario(
+scenarioHere(
   "suco share says all that is not ready, and then writes nothing",
   (_suco, home, _start, sucoIn) =>
     Effect.gen(function* () {
       const project = `${home}/work`;
       const share = () => sucoIn(project, "share");
-      expect(sucoIn(home, "share").stderr).toContain("has no abilities");
+      expect((yield* sucoIn(home, "share")).stderr).toContain(
+        "has no abilities",
+      );
 
       yield* commit(
         project,
@@ -111,7 +115,7 @@ scenario(
         }),
       );
       symlinkSync("/etc/hostname", `${project}/${FOLDER}/linked/notes.md`);
-      const { stdout, stderr, exitCode } = share();
+      const { stdout, stderr, exitCode } = yield* share();
       expect({ stdout, exitCode }).toEqual({ stdout: "", exitCode: 1 });
       for (const problem of [
         "broken: Error: boom",
@@ -127,17 +131,19 @@ scenario(
 
       mkdirSync(`${project}/license-notes`);
       symlinkSync("nowhere", `${project}/LICENSE.old`);
-      expect(share().stderr).toContain("The repository has no LICENSE");
+      expect((yield* share()).stderr).toContain(
+        "The repository has no LICENSE",
+      );
       yield* write(project, LICENSE);
       for (const name of ["broken", "lines", "linked", "npm"]) {
         rmSync(`${project}/${FOLDER}/${name}`, { recursive: true });
       }
-      expect(share().stderr).not.toContain("LICENSE");
+      expect((yield* share()).stderr).not.toContain("LICENSE");
 
       // Git gives others the link, and not the folder.
       renameSync(`${project}/${FOLDER}`, `${project}/real`);
       symlinkSync("real", `${project}/${FOLDER}`);
-      expect(share().stderr).toContain("abilities is a link");
+      expect((yield* share()).stderr).toContain("abilities is a link");
       expect(existsSync(`${project}/abilities.json`)).toBe(false);
     }),
 );

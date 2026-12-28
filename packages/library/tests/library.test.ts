@@ -7,7 +7,7 @@ import {
   HELLO,
   implementation,
   sayHello,
-  scenario,
+  scenarioHere,
 } from "./fixtures/own-abilities.ts";
 
 const PROVIDERS = resolve(import.meta.dir, "../../../providers");
@@ -67,24 +67,26 @@ const Listed = Schema.fromJsonString(
   Schema.Struct({ name: Schema.String }).pipe(Schema.Array),
 );
 
-scenario(
+scenarioHere(
   "an ability in the user's folder works like one of Suco",
   (suco) =>
     Effect.gen(function* () {
       const input = '{"subject":"127.0.0.1"}';
-      const run = suco("run", "greet-host", "--input", input);
+      const run = yield* suco("run", "greet-host", "--input", input);
       expect(run).toMatchObject({ stderr: "", exitCode: 0 });
       expect(run.stdout).toContain('"Hello 127.0.0.1"');
-      expect(suco("show", "greet-host").stdout).toContain('"ping-host"');
+      expect((yield* suco("show", "greet-host")).stdout).toContain(
+        '"ping-host"',
+      );
     }),
   good,
 );
 
-scenario(
+scenarioHere(
   "an ability with the names from before Suco 0.7.0 works, with a warning",
   (suco) =>
     Effect.gen(function* () {
-      const run = suco("run", "say-old", "--input", '{"subject":"you"}');
+      const run = yield* suco("run", "say-old", "--input", '{"subject":"you"}');
       expect(run).toMatchObject({ exitCode: 0 });
       expect(run.stdout).toContain('"Hello you"');
       expect(run.stderr).toMatch(/say-old, rename live\.ts to run\.ts/u);
@@ -98,11 +100,11 @@ scenario(
   },
 );
 
-scenario(
+scenarioHere(
   "a folder that does not work is left out, and the others work",
   (suco) =>
     Effect.gen(function* () {
-      const result = suco("list", "made", "for", "a", "test");
+      const result = yield* suco("list", "made", "for", "a", "test");
       const { stdout, stderr, exitCode } = result;
       expect(exitCode).toBe(0);
       expect(stderr).not.toContain("a-file");
@@ -126,7 +128,9 @@ scenario(
           new RegExp(`${name} is left out[^\\n]*${reason}`, "u"),
         );
       }
-      expect(suco("show", "write-file").stdout).toContain('"contents"');
+      expect((yield* suco("show", "write-file")).stdout).toContain(
+        '"contents"',
+      );
     }),
   { ...good, ...bad },
 );
@@ -138,13 +142,13 @@ const imports = ["commands", ...providers]
   .map((name) => `import "suco/${name}";`)
   .join("\n");
 
-scenario(
+scenarioHere(
   "each provider of Suco can be used in a folder",
   (suco) =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       const expected = ["files", "history", "hosts", "workshop"];
       expect(providers).toEqual(expect.arrayContaining(expected));
-      expect(suco("list", "say-hello")).toMatchObject({
+      expect(yield* suco("list", "say-hello")).toMatchObject({
         stdout: expect.stringContaining("say-hello"),
         stderr: "",
         exitCode: 0,
@@ -153,19 +157,19 @@ scenario(
   { ...good, "say-hello/run.ts": imports + good["say-hello/run.ts"] },
 );
 
-scenario(
+scenarioHere(
   "suco says that it cannot read the folder of the user's abilities",
   (suco, home, _start, sucoIn) =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       const folder = `${home}/.agents/abilities`;
       // Something else can have the name of that folder.
       const project = `${home}/project`;
       mkdirSync(`${project}/.git`, { recursive: true });
       writeFileSync(`${project}/.agents`, "");
-      expect(sucoIn(project, "list")).toMatchObject({ stderr: "" });
+      expect(yield* sucoIn(project, "list")).toMatchObject({ stderr: "" });
 
       chmodSync(folder, 0o000);
-      const { stderr, exitCode } = suco("list");
+      const { stderr, exitCode } = yield* suco("list");
       chmodSync(folder, 0o755);
       expect(exitCode).toBe(0);
       expect(stderr).toContain(`cannot read the abilities in ${folder}`);

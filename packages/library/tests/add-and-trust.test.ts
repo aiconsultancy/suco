@@ -26,6 +26,7 @@ import {
   implementation,
   sayHello,
   scenario,
+  scenarioHere,
   write,
 } from "./fixtures/own-abilities.ts";
 
@@ -35,7 +36,7 @@ const github = (home: string) =>
   `[url "${home}/hub/"]\n  insteadOf = https://github.com/\n`;
 const refused = Schema.decodeEffect(Schema.fromJsonString(AbilitiesNotAdded));
 
-scenario(
+scenarioHere(
   "add lists all refused imports and checks every file before it installs anything",
   (suco, home) =>
     Effect.gen(function* () {
@@ -65,7 +66,7 @@ scenario(
         "say-hello/lib/package.json": '{"main":"../../a.ts"}',
         "say-hello/lib.ts/package.json": '{"main":"../../a.ts"}',
       });
-      const { reason } = yield* refused(suco("add", "./bad").stderr);
+      const { reason } = yield* refused((yield* suco("add", "./bad")).stderr);
       expect(reason).toBe(
         `say-hello imports ${specifiers.join(", ")}, which an ability cannot use`,
       );
@@ -73,7 +74,7 @@ scenario(
     }),
 );
 
-scenario("add refuses bad sources without exposing secrets", (suco, home) =>
+scenarioHere("add refuses bad sources without exposing secrets", (suco, home) =>
   Effect.gen(function* () {
     yield* commit(`${home}/empty`, { "README.md": "Nothing." });
     yield* commit(`${home}/module`, sayHello);
@@ -89,7 +90,7 @@ scenario("add refuses bad sources without exposing secrets", (suco, home) =>
       "ext::touch% ran": "not allowed",
       "--upload-pack=touch ran;": "AbilitiesNotAdded",
     })) {
-      const result = suco("add", "--", ...address.split(" "));
+      const result = yield* suco("add", "--", ...address.split(" "));
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain(reason);
       expect(result.stderr).not.toContain("hunter2");
@@ -99,7 +100,7 @@ scenario("add refuses bad sources without exposing secrets", (suco, home) =>
   }),
 );
 
-scenario(
+scenarioHere(
   "add respects a pinned commit, the owner, local edits and links",
   (suco, home) =>
     Effect.gen(function* () {
@@ -113,29 +114,32 @@ scenario(
       });
       yield* commit(`${home}/two`, sayHello);
       yield* write(`${home}/${FOLDER}`, sayHello);
-      const check = (source: string, reason: string) => {
-        const result = suco("add", source);
-        expect(result).toMatchObject({ exitCode: 1, stdout: "" });
-        expect(result.stderr).toContain(reason);
-      };
-      check("./one", `You have your own ability in ${own}`);
+      const check = (source: string, reason: string) =>
+        Effect.gen(function* () {
+          const result = yield* suco("add", source);
+          expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+          expect(result.stderr).toContain(reason);
+        });
+      yield* check("./one", `You have your own ability in ${own}`);
       rmSync(own, { recursive: true });
-      expect(suco("add", `./one#${first}`).stdout).toContain(first);
-      expect(suco("run", "say-hello", ...INPUT).stdout).toContain("Hello you");
-      check("./two", `from ${home}/one`);
+      expect((yield* suco("add", `./one#${first}`)).stdout).toContain(first);
+      expect((yield* suco("run", "say-hello", ...INPUT)).stdout).toContain(
+        "Hello you",
+      );
+      yield* check("./two", `from ${home}/one`);
       yield* write(own, { "notes.md": "Mine." });
-      check("./one", `You changed ${own}`);
+      yield* check("./one", `You changed ${own}`);
       expect(readFileSync(`${own}/notes.md`, "utf8")).toBe("Mine.");
       rmSync(`${own}/notes.md`);
       renameSync(own, `${home}/elsewhere`);
       symlinkSync(`${home}/elsewhere`, own);
-      check("./one", "your own ability");
+      yield* check("./one", "your own ability");
       expect(readlinkSync(own)).toBe(`${home}/elsewhere`);
       expect(existsSync(`${home}/project`)).toBe(false);
     }),
 );
 
-scenario(
+scenarioHere(
   "add and trust check every source file and reject built-ins, missing names and helpers",
   (suco, home, _start, run) =>
     Effect.gen(function* () {
@@ -166,8 +170,8 @@ scenario(
         missing: "no ability missing",
         _text: "no ability _text",
       })) {
-        const added = suco("add", "./work", name);
-        const trusted = run(project, "trust", name);
+        const added = yield* suco("add", "./work", name);
+        const trusted = yield* run(project, "trust", name);
         for (const result of [added, trusted]) {
           expect(result.exitCode).toBe(1);
           expect((yield* refused(result.stderr)).reason).toContain(reason);
@@ -176,7 +180,7 @@ scenario(
     }),
 );
 
-scenario(
+scenarioHere(
   "trust refuses links in an ability, its subfolders and helpers",
   (_suco, home, _start, run) =>
     Effect.gen(function* () {
@@ -210,7 +214,7 @@ scenario(
         deep: "deep has a link",
         "with-helper": "_text has a link",
       })) {
-        const result = run(project, "trust", name);
+        const result = yield* run(project, "trust", name);
         expect(result.exitCode).toBe(1);
         expect(result.stderr).toContain(reason);
       }
@@ -300,7 +304,7 @@ test("a yes is for the files that Suco has copied, and only these run", () =>
     Effect.runPromise,
   ));
 
-scenario(
+scenarioHere(
   "an unreadable sibling and a hidden import cannot bypass trust",
   (_suco, home, _start, run) =>
     Effect.gen(function* () {
@@ -330,19 +334,19 @@ scenario(
           chmodSync(closed, 0o755);
         }),
       );
-      expect(run(project, "trust", "say-hello").exitCode).toBe(0);
-      const result = run(project, "run", "say-hello", ...INPUT);
+      expect((yield* run(project, "trust", "say-hello")).exitCode).toBe(0);
+      const result = yield* run(project, "run", "say-hello", ...INPUT);
       expect(result.stdout).toContain("loaded: no");
       expect(result.stderr).toContain("as they are now: closed.");
       expect(result.stderr).not.toContain("notes");
       expect(existsSync(ran)).toBe(false);
-      expect(run(project, "trust", "closed").stderr).toContain(
+      expect((yield* run(project, "trust", "closed")).stderr).toContain(
         "AbilitiesNotAdded",
       );
     }).pipe(Effect.scoped),
 );
 
-scenario(
+scenarioHere(
   "checkout reads a link as text and never runs the user's smudge filter",
   (suco, home) =>
     Effect.gen(function* () {
@@ -357,7 +361,7 @@ scenario(
         ...sayHello,
         ".gitattributes": "*.ts filter=x\n",
       });
-      expect(suco("add", "./shared").exitCode).toBe(0);
+      expect((yield* suco("add", "./shared")).exitCode).toBe(0);
       expect(existsSync(`${home}/ran`)).toBe(false);
       expect(readFileSync(`${home}/${FOLDER}/${link}`, "utf8")).toBe(
         `${home}/private.txt`,
@@ -383,35 +387,36 @@ scenario(
     }),
 );
 
-scenario(
+scenarioHere(
   "an owner's namespace must not replace local code or a linked folder",
   (suco, home) =>
     Effect.gen(function* () {
       const owner = `${home}/${FOLDER}/laranja`;
       yield* write(home, { ".gitconfig": github(home) });
       yield* commit(`${home}/hub/laranja/tools.git`, sayHello);
-      const check = () => {
-        expect(suco("add", "laranja/tools").stderr).toContain(
-          "You have your own folder",
-        );
-        expect(existsSync(`${owner}/say-hello`)).toBe(false);
-      };
+      const check = () =>
+        Effect.gen(function* () {
+          expect((yield* suco("add", "laranja/tools")).stderr).toContain(
+            "You have your own folder",
+          );
+          expect(existsSync(`${owner}/say-hello`)).toBe(false);
+        });
       yield* write(owner, { "run.ts": "" });
-      check();
+      yield* check();
       rmSync(owner, { recursive: true });
       mkdirSync(`${home}/work`);
       symlinkSync(`${home}/work`, owner);
-      check();
+      yield* check();
       yield* write(`${home}/work`, sayHello);
-      expect(suco("run", "laranja/say-hello", ...INPUT).stdout).toContain(
-        "Hello you",
-      );
+      expect(
+        (yield* suco("run", "laranja/say-hello", ...INPUT)).stdout,
+      ).toContain("Hello you");
     }),
 );
 
-scenario(
+scenarioHere(
   "a project needs unchanged copies and sources, even across worktrees",
-  (_suco, home, _start, run) =>
+  (_suco, home, _start, run, _program, programIn) =>
     Effect.gen(function* () {
       const work = `${home}/work`;
       const tree = `${home}/tree`;
@@ -431,20 +436,23 @@ scenario(
       yield* commit(work, inFolder(FOLDER, content));
       git(work, "worktree", "add", "--quiet", tree);
       const greetAt = (dir: string) => run(dir, "run", "greet", ...INPUT);
+      const freshGreetAt = (dir: string) =>
+        programIn(dir, "run", "greet", ...INPUT);
       // Trust runs the code one time to see if it works, but only from a copy that Suco made.
-      const trust = (name = "greet") => {
-        const trusted = run(work, "trust", name);
-        expect(trusted.exitCode).toBe(0);
-        expect(readFileSync(ran, "utf8")).toStartWith(
-          `${home}/.local/state/suco/trusted/`,
-        );
-        rmSync(ran);
-        return trusted;
-      };
-      expect(greetAt(work).stderr).toContain("suco trust <name>");
+      const trust = (name = "greet") =>
+        Effect.gen(function* () {
+          const trusted = yield* run(work, "trust", name);
+          expect(trusted.exitCode).toBe(0);
+          expect(readFileSync(ran, "utf8")).toStartWith(
+            `${home}/.local/state/suco/trusted/`,
+          );
+          rmSync(ran);
+          return trusted;
+        });
+      expect((yield* greetAt(work)).stderr).toContain("suco trust <name>");
       expect(existsSync(ran)).toBe(false);
-      trust();
-      expect(greetAt(tree).stdout).toContain("A you");
+      yield* trust();
+      expect((yield* greetAt(tree)).stdout).toContain("A you");
       const copy = readFileSync(ran, "utf8");
       expect(copy).toStartWith(`${home}/.local/state/suco/trusted/`);
       rmSync(ran);
@@ -453,32 +461,33 @@ scenario(
       yield* write(source, {
         [helper]: 'import "../_text/main.ts"; export const word="B";',
       });
-      expect(greetAt(work).exitCode).toBe(1);
+      expect((yield* greetAt(work)).exitCode).toBe(1);
       expect(existsSync(ran)).toBe(false);
-      expect(trust("say-hello").stdout).toContain('"_words"');
-      expect(greetAt(work).exitCode).toBe(1);
-      trust();
-      expect(greetAt(tree).exitCode).toBe(1);
-      expect(greetAt(work).stdout).toContain("B you");
+      expect((yield* trust("say-hello")).stdout).toContain('"_words"');
+      expect((yield* greetAt(work)).exitCode).toBe(1);
+      yield* trust();
+      expect((yield* greetAt(tree)).exitCode).toBe(1);
+      // A fresh process reads the trusted copy that trust() wrote again.
+      expect((yield* freshGreetAt(work)).stdout).toContain("B you");
       yield* write(dirname(copy), { [helper]: 'export const word="BAD";' });
       rmSync(ran);
-      expect(greetAt(work).exitCode).toBe(1);
+      expect((yield* greetAt(work)).exitCode).toBe(1);
       expect(existsSync(ran)).toBe(false);
-      trust();
+      yield* trust();
       yield* write(copy, { ".origin.json": "{" });
-      expect(greetAt(work).stderr).toContain("now: greet, say-hello.");
-      trust();
+      expect((yield* greetAt(work)).stderr).toContain("now: greet, say-hello.");
+      yield* trust();
       yield* write(`${home}/${FOLDER}`, sayHello);
-      const taken = run(work, "run", "say-hello", ...INPUT);
+      const taken = yield* run(work, "run", "say-hello", ...INPUT);
       expect(taken.stdout).toContain("Hello you");
       expect(taken.stderr).toContain("have their names: say-hello.");
-      expect(greetAt(work).stdout).toContain("B you");
+      expect((yield* freshGreetAt(work)).stdout).toContain("B you");
     }),
 );
 
-scenario(
+scenarioHere(
   "add never runs imports or silently replaces another consumer's helper",
-  (suco, home) =>
+  (suco, home, _start, _in, program) =>
     Effect.gen(function* () {
       const repo = `${home}/hub/Laranja/tools.git`;
       const marker = `${home}/ran`;
@@ -503,60 +512,68 @@ scenario(
       yield* commit(`${home}/hub/aicd/abilities.git`, sayHello);
       const add = (...names: string[]) =>
         suco("add", "Laranja/tools", ...names);
-      const run = (name: string) => suco("run", name, ...INPUT).stdout;
-      const first = add("greet");
+      const run = (name: string) =>
+        suco("run", name, ...INPUT).pipe(Effect.map(({ stdout }) => stdout));
+      const first = yield* add("greet");
       expect(first.exitCode).toBe(0);
       expect(first.stdout).toContain("laranja/say-hello");
       expect(first.stdout).not.toContain("_text");
       expect(first.stdout).not.toContain("laranja/other");
       expect(existsSync(`${home}/${FOLDER}/laranja/_unused`)).toBe(false);
-      expect(add("_words").exitCode).toBe(1);
-      expect(add().exitCode).toBe(0);
-      expect(suco("add", "aicd/abilities").exitCode).toBe(0);
+      expect((yield* add("_words")).exitCode).toBe(1);
+      expect((yield* add()).exitCode).toBe(0);
+      expect((yield* suco("add", "aicd/abilities")).exitCode).toBe(0);
       expect(existsSync(marker)).toBe(false);
       yield* commit(repo, helper("B"));
-      expect(add("greet").stderr).toContain("Include other");
+      expect((yield* add("greet")).stderr).toContain("Include other");
       const words = `${home}/${FOLDER}/laranja/_words`;
       renameSync(words, `${home}/backup`);
-      expect(add("greet").stderr).toContain("Include other");
+      expect((yield* add("greet")).stderr).toContain("Include other");
       renameSync(`${home}/backup`, words);
       // An earlier version of Suco did not write what an ability imports.
       const origin = `${home}/${FOLDER}/laranja/other/.origin.json`;
       const now = readFileSync(origin, "utf8");
       writeFileSync(origin, now.replace(/,"imports":\{[^}]*\}/u, ""));
-      expect(add("greet").stderr).toContain("Include other");
+      expect((yield* add("greet")).stderr).toContain("Include other");
       writeFileSync(origin, now);
-      expect(run("laranja/greet")).toContain("A you");
-      expect(run("laranja/ping-host")).toContain("Hello you");
-      expect(suco("run", "ping-host", ...INPUT).stderr).toContain(
+      expect(yield* run("laranja/greet")).toContain("A you");
+      expect(yield* run("laranja/ping-host")).toContain("Hello you");
+      expect((yield* suco("run", "ping-host", ...INPUT)).stderr).toContain(
         "InvalidAbilityInput",
       );
-      expect(run("aicd/say-hello")).toContain("Hello you");
-      expect(add().exitCode).toBe(0);
-      expect(run("laranja/other")).toContain("B you");
+      expect(yield* run("aicd/say-hello")).toContain("Hello you");
+      expect((yield* add()).exitCode).toBe(0);
+      // A fresh process reads the helper that add() wrote again.
+      expect(
+        (yield* program("run", "laranja/other", ...INPUT)).stdout,
+      ).toContain("B you");
       yield* write(`${home}/${FOLDER}/laranja`, helper("MINE"));
-      expect(add().stderr).toContain("You changed");
-      expect(run("laranja/greet")).toContain("MINE you");
+      expect((yield* add()).stderr).toContain("You changed");
+      expect(
+        (yield* program("run", "laranja/greet", ...INPUT)).stdout,
+      ).toContain("MINE you");
     }),
 );
 
-scenario("a new ability of a project runs after trust", (_, home, __, run) =>
-  Effect.sync(() => {
-    const work = `${home}/work`;
-    git(home, "init", "--quiet", work);
-    const input = {
-      repository: ".",
-      name: "read-dns",
-      description: 'Say "hi" to `${DNS}`',
-    };
-    const create = () =>
-      run(work, "run", "create-ability", "--input", JSON.stringify(input));
-    expect(create().stdout).toContain("suco trust read-dns");
-    expect(create().stderr).toContain("FileExists");
-    const folder = '{"folder":"none"}';
-    const read = () => run(work, "run", "read-dns", "--input", folder);
-    expect(read().stderr).toContain("AbilityNotFound");
-    expect(run(work, "trust", "read-dns").exitCode).toBe(0);
-    expect(read().stderr).toContain('"path": "none"');
-  }),
+scenarioHere(
+  "a new ability of a project runs after trust",
+  (_, home, __, run) =>
+    Effect.gen(function* () {
+      const work = `${home}/work`;
+      git(home, "init", "--quiet", work);
+      const input = {
+        repository: ".",
+        name: "read-dns",
+        description: 'Say "hi" to `${DNS}`',
+      };
+      const create = () =>
+        run(work, "run", "create-ability", "--input", JSON.stringify(input));
+      expect((yield* create()).stdout).toContain("suco trust read-dns");
+      expect((yield* create()).stderr).toContain("FileExists");
+      const folder = '{"folder":"none"}';
+      const read = () => run(work, "run", "read-dns", "--input", folder);
+      expect((yield* read()).stderr).toContain("AbilityNotFound");
+      expect((yield* run(work, "trust", "read-dns")).exitCode).toBe(0);
+      expect((yield* read()).stderr).toContain('"path": "none"');
+    }),
 );
