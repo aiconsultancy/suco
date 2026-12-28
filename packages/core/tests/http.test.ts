@@ -47,19 +47,35 @@ const serve = Effect.fnUntraced(function* (...answers: ReadonlyArray<Answer>) {
 const run = <A, E>(effect: Effect.Effect<A, E, never>) =>
   Effect.runPromise(effect);
 
-/** Wait until the effect under test waits one second before it tries again. */
-const waitForRetry = Effect.gen(function* () {
-  const waiting = () =>
-    TestClock.testClockWith((clock) =>
-      Effect.sync(() => {
-        const { sleeps, timestamp } = clock.stateUnsafe();
-        return sleeps.some(([at]) => at - timestamp <= 1000);
-      }),
+/** The delay of the next retry, or failure if the request ends first. */
+const retryDelay = <A, E>(fiber: Fiber.Fiber<A, E>) =>
+  Effect.gen(function* () {
+    const nextDelay = () =>
+      TestClock.testClockWith((clock) =>
+        Effect.sync(() => {
+          const { sleeps, timestamp } = clock.stateUnsafe();
+          // One sleep is the 30 second timeout of the request. The retry is another.
+          if (sleeps.length < 2) {
+            return undefined;
+          }
+          const earliest = Math.min(...sleeps.map(([at]) => at));
+          return earliest - timestamp;
+        }),
+      );
+    const poll = Effect.gen(function* () {
+      while (true) {
+        const delay = yield* nextDelay();
+        if (delay !== undefined) {
+          return { _tag: "retry" as const, delay };
+        }
+        yield* TestClock.withLive(Effect.sleep("1 millis"));
+      }
+    });
+    const ended = Fiber.await(fiber).pipe(
+      Effect.map(() => ({ _tag: "ended" as const })),
     );
-  while (!(yield* waiting())) {
-    yield* TestClock.withLive(Effect.sleep("1 millis"));
-  }
-});
+    return yield* Effect.race(poll, ended);
+  });
 
 test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
   ["an answer", "read", [[200, '{"id":1}']], 1, { id: 1 }],
@@ -190,7 +206,13 @@ test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
       for (let i = 0; i < times; i += 1) {
         yield* arrived;
         if (i < times - 1) {
-          yield* waitForRetry;
+          const next = yield* retryDelay(fiber);
+          if (next._tag === "ended") {
+            return yield* Effect.die(
+              new Error("The request ended before its next try"),
+            );
+          }
+          expect(next.delay).toBe(1000);
           yield* TestClock.adjust("1 second");
         }
       }
