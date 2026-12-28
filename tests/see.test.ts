@@ -172,11 +172,10 @@ const PAGES: Readonly<Record<string, readonly [string, string]>> = {
 test.skipIf(!hasBrowser)(
   "capture-page waits for a text, replaces no file, and leaves no profile behind",
   async () => {
-    const before = process.env["TMPDIR"];
     const place = mkdtempSync(join(tmpdir(), "suco-see-"));
+    // Without its folder, the first page fails, but not those after it.
+    let temporary = join(place, "missing");
     try {
-      // Without its folder, the first page fails, but not those after it.
-      process.env["TMPDIR"] = join(place, "missing");
       await Effect.runPromise(
         Effect.gen(function* () {
           const fs = yield* FileSystem.FileSystem;
@@ -205,13 +204,13 @@ test.skipIf(!hasBrowser)(
 
           const early = yield* Effect.flip(capture("/", "page.png", ready));
           expect(early._tag).toBe("PageNotCaptured");
-          process.env["TMPDIR"] = place;
+          temporary = place;
           expect(yield* capture("/", "page.png", ready)).toEqual({
             path: `${folder}/page.png`,
             title: "Shop",
           });
           // Its profile is in a folder that goes away at the end.
-          expect(yield* fs.readDirectory(tmpdir())).toContainEqual(
+          expect(yield* fs.readDirectory(place)).toContainEqual(
             expect.stringContaining("suco-browser-"),
           );
           const png = yield* read("page.png");
@@ -258,7 +257,29 @@ test.skipIf(!hasBrowser)(
           Effect.provide(
             CapturePageImplementation.layer.pipe(
               Layer.provide(RunLog.layerNoop),
-              Layer.provideMerge(BunServices.layer),
+              Layer.provideMerge(
+                FileSystem.FileSystem.pipe(
+                  Effect.map((real): FileSystem.FileSystem => ({
+                    ...real,
+                    makeTempDirectory: (options) =>
+                      Effect.suspend(() =>
+                        real.makeTempDirectory({
+                          directory: temporary,
+                          ...options,
+                        }),
+                      ),
+                    makeTempDirectoryScoped: (options) =>
+                      Effect.suspend(() =>
+                        real.makeTempDirectoryScoped({
+                          directory: temporary,
+                          ...options,
+                        }),
+                      ),
+                  })),
+                  Layer.effect(FileSystem.FileSystem),
+                  Layer.provideMerge(BunServices.layer),
+                ),
+              ),
             ),
           ),
         ),
@@ -266,11 +287,6 @@ test.skipIf(!hasBrowser)(
       const left = readdirSync(place).filter((name) => /suco|bun/u.test(name));
       expect(left).toEqual([]);
     } finally {
-      if (before === undefined) {
-        delete process.env["TMPDIR"];
-      } else {
-        process.env["TMPDIR"] = before;
-      }
       rmSync(place, { recursive: true, force: true });
     }
   },

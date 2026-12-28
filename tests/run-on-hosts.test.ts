@@ -19,24 +19,32 @@ afterAll(() => {
 
 test.skipIf(SSHD === null)(
   "run-on-hosts asks before it trusts a new host, stops when the time is up, and leaves no file",
-  () => {
+  async () => {
     const s = server;
     if (s === undefined) {
       return;
     }
     const { folder } = s;
-    const run = (host: Record<string, unknown>, more: object) => {
+    const run = async (
+      host: Record<string, unknown>,
+      more: object,
+      speed = 1,
+    ) => {
       const { results } = decode(
-        s.run("run-on-hosts", { hosts: [host], ...more }),
+        await s.runHere("run-on-hosts", { hosts: [host], ...more }, speed),
       );
       return results[0];
     };
     const script = `echo "$0"; exit 4`;
-    expect(run(s.here("new"), { script })).toMatchObject({
+    // One call as a program keeps the process and its exit path covered.
+    expect(
+      decode(s.run("run-on-hosts", { hosts: [s.here("new")], script }))
+        .results[0],
+    ).toMatchObject({
       ok: false,
       problem: "not reached",
     });
-    const known = run(s.here("new", { acceptNewHostKey: true }), {
+    const known = await run(s.here("new", { acceptNewHostKey: true }), {
       script,
     });
     expect(known).toMatchObject({ ok: false, exitCode: 4 });
@@ -45,7 +53,7 @@ test.skipIf(SSHD === null)(
     expect(existsSync(file)).toBe(false);
     // It knows the host now.
     expect(
-      run(s.here("new"), { script: "sleep 20", timeoutSeconds: 1 }),
+      await run(s.here("new"), { script: "sleep 20", timeoutSeconds: 1 }, 10),
     ).toMatchObject({ ok: false, exitCode: null, problem: "time is up" });
   },
   60_000,
@@ -53,7 +61,7 @@ test.skipIf(SSHD === null)(
 
 test.skipIf(SSHD === null)(
   "run-on-hosts gives what the script did on each host, and one that fails stops no other",
-  () => {
+  async () => {
     const s = server;
     if (s === undefined) {
       return;
@@ -71,23 +79,27 @@ test.skipIf(SSHD === null)(
     const script = `cat\nprintf '%s\\n' "it's $((1 + 1))" 'a\\b "c"'\necho "$1$0" | grep -c / \necho bad >&2\nexit 3\n`;
     const stdout = `it's 2\na\\b "c"\n1\n`;
     expect(
-      s.run("run-on-hosts", {
-        hosts: [
-          s.here("one", trusted),
-          s.here("other key", {
-            hostKeys: [s.keyIn("other")],
-            acceptNewHostKey: true,
-          }),
-          // For this name, the user takes each key.
-          s.here("other type", {
-            address: "localhost",
-            hostKeys: [s.keyIn("ecdsa", "ecdsa")],
-          }),
-          s.here("nobody there", { ...trusted, port: 1 }),
-        ],
-        script,
-        okExitCodes: [0, 3],
-      }),
+      await s.runHere(
+        "run-on-hosts",
+        {
+          hosts: [
+            s.here("one", trusted),
+            s.here("other key", {
+              hostKeys: [s.keyIn("other")],
+              acceptNewHostKey: true,
+            }),
+            // For this name, the user takes each key.
+            s.here("other type", {
+              address: "localhost",
+              hostKeys: [s.keyIn("ecdsa", "ecdsa")],
+            }),
+            s.here("nobody there", { ...trusted, port: 1 }),
+          ],
+          script,
+          okExitCodes: [0, 3],
+        },
+        1,
+      ),
     ).toEqual({
       results: [
         { name: "one", ok: true, exitCode: 3, stdout, stderr: "bad\n" },

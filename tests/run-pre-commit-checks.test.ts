@@ -284,7 +284,7 @@ test("after the time limit, a tool can put back what is not staged", async () =>
 trap stop INT; ${start}; ${wait}`;
   install("prek", { work });
   const late = { timeoutSeconds: 10 };
-  expect(await check(late, {}, 10)).toMatchObject({
+  expect(await check(late, {}, 20)).toMatchObject({
     error: { _tag: "ChecksNotRun", reason: "Not ready after 10 seconds" },
   });
   expect(read(".git/started")).toBe("yes\n");
@@ -293,7 +293,7 @@ trap stop INT; ${start}; ${wait}`;
   // One that puts nothing back.
   const said = "[INFO] Stashing unstaged files to /my cache/patch17-42.";
   install("prek", { work: `echo "${said}"; ${start}; ${wait}` });
-  const lost = await check(late, {}, 10);
+  const lost = await check(late, {}, 20);
   expect(lost).toMatchObject(notRun("not as before: a.txt. If changes"));
   expect(lost).toMatchObject(notRun("git apply '/my cache/patch17-42'"));
 

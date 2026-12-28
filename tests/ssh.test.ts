@@ -322,13 +322,17 @@ withServer("copy-to-hosts can use sudo", async (s) => {
   await withSsh(
     s,
     `while [ "$1" != -- ]; do shift; done\nexec sh -c "$3"`,
-    () => {
+    async () => {
       expect(
-        s.run("copy-to-hosts", {
-          hosts: [s.here("web")],
-          files: files(s, "by root"),
-          sudo: true,
-        }),
+        await s.runHere(
+          "copy-to-hosts",
+          {
+            hosts: [s.here("web")],
+            files: files(s, "by root"),
+            sudo: true,
+          },
+          1,
+        ),
       ).toMatchObject({ hosts: [{ files: [{ status: "written" }] }] });
     },
   );
@@ -340,8 +344,8 @@ withServer(
   async (s) => {
     const input = { hosts: [s.here("web")], files: files(s, "a", "b") };
     const written = String.raw`printf 'suco-started\n{"status":"written","reason":""}\n'`;
-    await withSsh(s, `${written}; echo closed >&2; exit 255`, () => {
-      expect(s.run("copy-to-hosts", input)).toEqual({
+    await withSsh(s, `${written}; echo closed >&2; exit 255`, async () => {
+      expect(await s.runHere("copy-to-hosts", input, 1)).toEqual({
         hosts: [],
         failed: [
           {
@@ -352,8 +356,8 @@ withServer(
         ],
       });
     });
-    await withSsh(s, written, () => {
-      expect(s.run("copy-to-hosts", input)).toMatchObject({
+    await withSsh(s, written, async () => {
+      expect(await s.runHere("copy-to-hosts", input, 1)).toMatchObject({
         hosts: [
           {
             files: [
@@ -377,7 +381,7 @@ withServer("copy-to-hosts checks the files before it connects", async (s) => {
     writeFileSync(source, Buffer.alloc(3 * 1024 * 1024), { mode });
     return { source, destination: one.destination };
   };
-  await withSsh(s, `touch '${s.folder}/connected'; exit 255`, () => {
+  await withSsh(s, `touch '${s.folder}/connected'; exit 255`, async () => {
     for (const [given, reason] of [
       [Array.from({ length: 21 }, () => one), "files"],
       // Nobody can read the second, so it looks at the size first.
@@ -389,12 +393,15 @@ withServer("copy-to-hosts checks the files before it connects", async (s) => {
         (destination) => [[{ ...one, destination }], "destination"] as const,
       ),
     ] as const) {
-      const { exitCode, stderr } = s.call("copy-to-hosts", {
-        hosts: [s.here("web")],
-        files: given,
+      const output = await s.runHere(
+        "copy-to-hosts",
+        { hosts: [s.here("web")], files: given },
+        1,
+      );
+      expect(output).toMatchObject({
+        _tag: expect.stringMatching(/^(?:AbilityFailed|InvalidAbilityInput)$/u),
       });
-      expect(exitCode).not.toBe(0);
-      expect(stderr).toContain(reason);
+      expect(JSON.stringify(output)).toContain(reason);
     }
   });
   expect(readdirSync(s.folder)).not.toContain("connected");
@@ -405,15 +412,13 @@ withServer(
   async (s) => {
     const host = s.here("web", trusted(s));
     const wait = (more: Record<string, unknown>) =>
-      s.runHere("wait-for-host", { host, ...more }, 3);
+      s.runHere("wait-for-host", { host, ...more }, 10);
     const { bootId, ...first } = decodeWait(
       s.run("wait-for-host", { host, timeoutSeconds: 10 }),
     );
     expect(first).toEqual({ name: "web", ok: true });
     expect(bootId).toMatch(/^\S+$/u);
-    expect(
-      s.run("wait-for-host", { host, timeoutSeconds: 10, since: "another" }),
-    ).toEqual({
+    expect(await wait({ timeoutSeconds: 10, since: "another" })).toEqual({
       name: "web",
       ok: true,
       bootId,
