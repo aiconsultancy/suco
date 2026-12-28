@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
 import { expect, test } from "bun:test";
-import { Effect, Fiber, Schema, Tracer } from "effect";
+import { Effect, Fiber, Queue, Schema, Tracer } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
@@ -20,6 +20,7 @@ type Answer = readonly [number, string?, Record<string, string>?];
 /** A server that gives these answers one after the other, and the last one again and again. */
 const serve = Effect.fnUntraced(function* (...answers: ReadonlyArray<Answer>) {
   const asked: Array<string> = [];
+  const arrivals = yield* Queue.unbounded<void>();
   const server = yield* Effect.acquireRelease(
     Effect.sync(() =>
       Bun.serve({
@@ -28,17 +29,53 @@ const serve = Effect.fnUntraced(function* (...answers: ReadonlyArray<Answer>) {
           const [status, body, headers = {}] = answers[asked.length] ??
             answers.at(-1) ?? [404];
           asked.push(url);
+          Queue.offerUnsafe(arrivals, undefined);
           return new Response(body, { status, headers });
         },
       }),
     ),
     (one) => Effect.promise(() => one.stop(true)),
   );
-  return { asked, url: `${server.url.origin}/${KEY}`, host: server.url.host };
+  return {
+    asked,
+    arrived: Queue.take(arrivals),
+    url: `${server.url.origin}/${KEY}`,
+    host: server.url.host,
+  };
 });
 
 const run = <A, E>(effect: Effect.Effect<A, E, never>) =>
   Effect.runPromise(effect);
+
+/** The delay of the next retry, or failure if the request ends first. */
+const retryDelay = <A, E>(fiber: Fiber.Fiber<A, E>) =>
+  Effect.gen(function* () {
+    const nextDelay = () =>
+      TestClock.testClockWith((clock) =>
+        Effect.sync(() => {
+          const { sleeps, timestamp } = clock.stateUnsafe();
+          // One sleep is the 30 second timeout of the request. The retry is another.
+          if (sleeps.length < 2) {
+            return undefined;
+          }
+          const earliest = Math.min(...sleeps.map(([at]) => at));
+          return earliest - timestamp;
+        }),
+      );
+    const poll = Effect.gen(function* () {
+      while (true) {
+        const delay = yield* nextDelay();
+        if (delay !== undefined) {
+          return { _tag: "retry" as const, delay };
+        }
+        yield* TestClock.withLive(Effect.sleep("1 millis"));
+      }
+    });
+    const ended = Fiber.await(fiber).pipe(
+      Effect.map(() => ({ _tag: "ended" as const })),
+    );
+    return yield* Effect.race(poll, ended);
+  });
 
 test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
   ["an answer", "read", [[200, '{"id":1}']], 1, { id: 1 }],
@@ -150,11 +187,11 @@ test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
           return new Tracer.NativeSpan(options);
         },
       });
-      const { asked, url, host } = yield* serve(...answers);
+      const { asked, arrived, url, host } = yield* serve(...answers);
       const send: Effect.Success<typeof makeWrite> = yield* how === "read"
         ? makeRead
         : makeWrite;
-      const result = yield* send(post(url), Reply).pipe(
+      const fiber = yield* send(post(url), Reply).pipe(
         Effect.catch(({ _tag, ...why }) => {
           expect(why.host).toBe(host);
           return Effect.succeed({
@@ -164,12 +201,30 @@ test.each<[string, "read" | "write", ReadonlyArray<Answer>, number, object]>([
           });
         }),
         Effect.withTracer(tracer),
+        Effect.forkChild,
       );
+      for (let i = 0; i < times; i += 1) {
+        yield* arrived;
+        if (i < times - 1) {
+          const next = yield* retryDelay(fiber);
+          if (next._tag === "ended") {
+            return yield* Effect.die(
+              new Error("The request ended before its next try"),
+            );
+          }
+          expect(next.delay).toBe(1000);
+          yield* TestClock.adjust("1 second");
+        }
+      }
+      const result = yield* Fiber.join(fiber);
       expect<unknown>(result).toMatchObject(expected);
       expect(asked).toHaveLength(times);
       expect(Bun.inspect([result, spans])).not.toContain(KEY);
       expect(spans).toEqual([]);
-    }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer)),
+    }).pipe(
+      Effect.scoped,
+      Effect.provide([FetchHttpClient.layer, TestClock.layer()]),
+    ),
   ),
 );
 

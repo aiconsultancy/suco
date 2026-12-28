@@ -58,7 +58,8 @@ interface Output {
   readonly exitCode: number | null;
 }
 
-const environment = (home: string) => ({
+/** The environment that a command of a test gets for the home folder `home`. */
+export const envAt = (home: string) => ({
   PATH,
   HOME: home,
   XDG_CONFIG_HOME: `${home}/.config`,
@@ -107,7 +108,7 @@ export const withAbilities = <A, E>(
       const command = [process.execPath, MAIN];
       const options = {
         cwd: home,
-        env: environment(home),
+        env: envAt(home),
         stdout: "pipe",
         stderr: "pipe",
       } as const;
@@ -155,7 +156,7 @@ export const withAbilitiesHere = <A, E>(
   ) => Effect.Effect<A, E>,
 ) =>
   withHome(files, (home) => {
-    const env = environment(home);
+    const env = envAt(home);
     const command = (folder: string, args: ReadonlyArray<string>) =>
       Effect.promise(() => here(args, { folder, env }));
     /** A fresh process, for code that changes in the same folder. */

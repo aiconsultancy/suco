@@ -9,14 +9,15 @@ import { CheckDocs } from "../.agents/abilities/check-docs/contract.ts";
 import { CheckDocsImplementation } from "../.agents/abilities/check-docs/run.ts";
 import { modulesOfProviders } from "../packages/cli/src/providers.ts";
 import {
+  envAt,
   git,
   withAbilities,
   write,
 } from "../packages/library/tests/fixtures/own-abilities.ts";
+import { here } from "./fixtures/run.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const MAIN = join(ROOT, "packages/cli/src/main.ts");
-
 const checkDocs = CheckDocs.pipe(
   Effect.flatMap((check) => check({})),
   Effect.provide(
@@ -83,7 +84,7 @@ import { RunLog } from "suco/runs";
 test(
   "check-docs finds each mistake, with its line",
   () =>
-    withAbilities({}, (_suco, home, _start, sucoIn) =>
+    withAbilities({}, (_suco, home, _start, _sucoIn) =>
       Effect.gen(function* () {
         // The test sets `GIT_DIR` to the one of this folder, as a hook of Git does.
         const project = `${home}/project`;
@@ -107,8 +108,12 @@ test(
           );
         }
         git(project, "init", "-q");
-        expect(sucoIn(project, "trust", "check-docs").exitCode).toBe(0);
-        const { stdout } = sucoIn(project, "run", "check-docs");
+        const inProject = (...args: ReadonlyArray<string>) =>
+          Effect.promise(() =>
+            here(args, { folder: project, env: envAt(home) }),
+          );
+        expect((yield* inProject("trust", "check-docs")).exitCode).toBe(0);
+        const { stdout } = yield* inProject("run", "check-docs");
         expect(yield* decodeJson(stdout)).toEqual({
           files: 3,
           problems: [
@@ -171,20 +176,20 @@ test(
       };
       expect(Object.keys(files)).toHaveLength(5);
       yield* Effect.promise(() =>
-        withAbilities(files, (suco) =>
+        withAbilities(files, (_suco, home) =>
           Effect.gen(function* () {
             const run = (
               name: string,
               input: Readonly<Record<string, unknown>>,
             ) => {
-              const { stdout, stderr } = suco(
-                "run",
-                name,
-                "--input",
-                JSON.stringify(input),
-              );
-              expect(stderr).toBe("");
-              return decodeJson(stdout);
+              const args = ["run", name, "--input", JSON.stringify(input)];
+              return Effect.gen(function* () {
+                const { stdout, stderr } = yield* Effect.promise(() =>
+                  here(args, { folder: home, env: envAt(home) }),
+                );
+                expect(stderr).toBe("");
+                return yield* decodeJson(stdout);
+              });
             };
             const hosts = { one: "127.0.0.1", other: "gone.invalid" };
             expect(yield* run("say-hello", { name: "you" })).toEqual({
@@ -223,6 +228,13 @@ test("the page of the commands has each command and flag, and no other", async (
       ([, flag = ""]) => flag,
     );
   };
+  const helpHere = async (...args: ReadonlyArray<string>) => {
+    const { stdout } = await here([...args, "--help"], {
+      folder: ROOT,
+      env: { HOME: undefined },
+    });
+    return stdout;
+  };
   const page = await Bun.file(join(ROOT, "docs/commands.md")).text();
   const [commands = "", ofOne = "", ofAll = ""] = page.split(/^## Flags.*$/mu);
 
@@ -240,11 +252,15 @@ test("the page of the commands has each command and flag, and no other", async (
           ([, name = ""]) => `${name} ${flag}`,
         );
   });
+  const oneCommand = await Promise.all(
+    names.map(async (name) => ({
+      name,
+      flags: flagsIn(await helpHere(name), "FLAGS"),
+    })),
+  );
   expect(rows.toSorted()).toEqual(
-    names
-      .flatMap((name) =>
-        flagsIn(help(name), "FLAGS").map((flag) => `${name} ${flag}`),
-      )
+    oneCommand
+      .flatMap(({ name, flags }) => flags.map((flag) => `${name} ${flag}`))
       .toSorted(),
   );
   const global = [...ofAll.matchAll(/^\| `--([a-z-]+)/gmu)];
