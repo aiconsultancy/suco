@@ -592,14 +592,7 @@ test("read-supabase-logs makes the line of a request from its parts, without wha
 });
 
 test("read-supabase-logs hides keys, tokens and passwords, also inside of a line", async () => {
-  const said = async (event_message: string) => {
-    const [text] = await textsOf(
-      "functions",
-      line("function_logs", { event_message, level: "log" }),
-    );
-    return text;
-  };
-  for (const [event_message, shown] of [
+  const cases = [
     [`apikey ${JWT}!`, "apikey <token>!"],
     [`with sb_secret_${"of-nobody"}.`, "with <key>."],
     [`with sbp_${"of_nobody1"}.`, "with <key>."],
@@ -647,25 +640,35 @@ test("read-supabase-logs hides keys, tokens and passwords, also inside of a line
       "to https%3A%2F%2Fa.io%2F%23access_token%3Dabc now",
       "to https%3A%2F%2Fa.io%2F%23access_token%3D<hidden> now",
     ],
-  ] as const) {
-    expect(await said(event_message)).toBe(`log ${shown}`);
-  }
+  ] as const;
+  const said = async (...event_message: ReadonlyArray<string>) =>
+    textsOf(
+      "functions",
+      ...event_message.map((text) =>
+        line("function_logs", { event_message: text, level: "log" }),
+      ),
+    );
+  expect(await said(...cases.map(([event_message]) => event_message))).toEqual(
+    cases.map(([, shown]) => `log ${shown}`),
+  );
   // A text in quotes goes to its real end, also in JSON in JSON, and to the end of the line if that was cut.
-  for (const key of ["cookie", "authorization", "password"]) {
+  const full = ["cookie", "authorization", "password"].flatMap((key) => {
     const json = JSON.stringify({ [key]: 'a "b"; c\\', id: 7 });
     const twice = JSON.stringify(json);
-    for (const text of [json, twice, JSON.stringify(twice)]) {
-      const shown = await said(text);
-      expect(shown?.replaceAll("\\", "")).toContain(
-        `"${key}":<hidden>,"id":7}`,
-      );
-      expect(await said(text.slice(0, text.indexOf(" c")))).toEndWith(
-        ":<hidden>",
-      );
-    }
-  }
+    return [json, twice, JSON.stringify(twice)].map((text) => ({ key, text }));
+  });
+  const cut = full.map(({ text }) => text.slice(0, text.indexOf(" c")));
+  const shown = await said(...full.map(({ text }) => text), ...cut);
+  full.forEach(({ key }, at) => {
+    expect(shown[at]?.replaceAll("\\", "")).toContain(
+      `"${key}":<hidden>,"id":7}`,
+    );
+  });
+  cut.forEach((_, at) => {
+    expect(shown[full.length + at]).toEndWith(":<hidden>");
+  });
   // What helps to find the reason stays.
-  for (const useful of [
+  const useful = [
     "invalid token: signature is invalid",
     "Password should be at least 6 characters",
     "authorization: undefined, so nobody is there",
@@ -674,11 +677,10 @@ test("read-supabase-logs hides keys, tokens and passwords, also inside of a line
     "TypeError: undefined is not an object (evaluating 'a.b')\n    at file:///src/index.ts:12:5",
     "/rest/v1/orders?select=id",
     "/pay failed? The card is not valid",
-  ]) {
-    expect(await said(useful)).toBe(
-      `log ${useful.replace(/\?select=id$/u, "")}`,
-    );
-  }
+  ];
+  expect(await said(...useful)).toEqual(
+    useful.map((text) => `log ${text.replace(/\?select=id$/u, "")}`),
+  );
 });
 
 /** Prisma gives such names to a constraint. */

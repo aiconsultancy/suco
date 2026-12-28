@@ -19,6 +19,7 @@ import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 const ROOT = mkdtempSync(join(tmpdir(), "suco-pdf-test-"));
 const BIN = join(ROOT, "bin");
+const TEMP = join(ROOT, "tmp");
 const PROGRAMS = ["pdfinfo", "pdftotext", "pdftoppm", "qpdf"];
 const PASSWORD = "1234";
 
@@ -163,6 +164,7 @@ const putReal = (path: string, pdf: Pdf) => {
 
 setDefaultTimeout(60_000);
 mkdirSync(BIN);
+mkdirSync(TEMP);
 for (const program of PROGRAMS) {
   writeFileSync(join(BIN, program), IMITATION, { mode: 0o700 });
 }
@@ -195,10 +197,10 @@ const folderWith = (
     PDF_PASSWORD?: string,
     suco = here,
   ) => {
-    const env = { PATH: path, HOME: ROOT, PDF_PASSWORD };
+    const env = { PATH: path, HOME: ROOT, TMPDIR: TEMP, PDF_PASSWORD };
     // The time is only important for a program that hangs.
     return decode(
-      (await runAbility(name, input, { folder, env, speed: 2 }, suco)).text,
+      (await runAbility(name, input, { folder, env, speed: 5 }, suco)).text,
     );
   };
   return { folder, run };
@@ -360,7 +362,7 @@ test("the password is in no argument or env, and nobody asks for it without need
     "locked.pdf": { ...ABC, password: PASSWORD },
   });
   const copies = () =>
-    readdirSync(tmpdir()).filter((name) => /^suco-pdf-(?!test)/u.test(name));
+    readdirSync(TEMP).filter((name) => name.startsWith("suco-pdf-"));
   const before = copies();
   await run("read-pdf", { file: "locked.pdf" }, PASSWORD);
   // Its copy without a password is gone.

@@ -459,7 +459,7 @@ test("it is an error if osv-scanner did not look", async () => {
     failure("Install osv-scanner 2"),
   );
   put({ said: "waits" });
-  expect(await find({}, { speed: 200 })).toMatchObject(
+  expect(await find({}, { speed: 600 })).toMatchObject(
     failure("No answer in 3 minutes"),
   );
 });
@@ -588,7 +588,7 @@ test("a package has an answer before somebody adds it, for the newest version or
     ],
     "/v3/systems/npm/packages/%40nestjs%2Fcore": [newest("12.0.0")],
   };
-  expect(await check({ name: "lodash" }, { suco: asProgram })).toEqual({
+  expect(await check({ name: "lodash" })).toEqual({
     version: "4.18.0",
     newest: {
       version: "4.18.0",

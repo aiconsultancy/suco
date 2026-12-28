@@ -749,7 +749,7 @@ test("a query without an end is stopped", async () => {
     files: [{ file: await many() }],
     sql: "SELECT COUNT(*) FROM many a, many b, many c, many d",
   };
-  expect(await run("query-spreadsheet", input, { speed: 100 })).toMatchObject(
+  expect(await run("query-spreadsheet", input, { speed: 500 })).toMatchObject(
     failure("not ready in two minutes"),
   );
 });

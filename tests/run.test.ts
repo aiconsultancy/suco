@@ -38,7 +38,7 @@ afterAll(() => {
 });
 
 const input = (value: object) => ["--input", JSON.stringify(value)];
-test.each([
+test.concurrent.each([
   ["a list", ["list", "discord"]],
   ["a contract", ["show", "send-discord-message"]],
   ["the variables", ["run", "find-nix-packages", ...input({ words: ["a"] })]],
