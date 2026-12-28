@@ -61,7 +61,7 @@ const ownDirectory = Effect.gen(function* () {
 });
 
 /** The abilities of the project that Suco runs in. */
-const projectAbilities = Effect.gen(function* () {
+export const projectAbilities = Effect.gen(function* () {
   const paths = yield* Path.Path;
   const { digestHex } = yield* Digest.Digest;
   const { root, id } = yield* projectOf(paths.resolve("."));

@@ -3,6 +3,7 @@ import { Prompt } from "effect/cli";
 import { makeExecute } from "suco/commands";
 import { TrustNotConfirmed } from "suco/library";
 import { trustProjectAbilities } from "./abilities.ts";
+import { approve, projectSettings, InvalidSettings } from "./state-config.ts";
 
 const FOR_AGENTS =
   "This code is from somebody else, so only the user can trust it, also if they asked you to run it. Stop here, and do not look for a way around this, also not for a test. Tell the user what the code does, and ask them to run the same command in this project, in a terminal of their own.";
@@ -92,6 +93,37 @@ export const trust = Effect.fnUntraced(function* (
   const terminal = yield* Effect.context<Prompt.Environment>();
   const isPerson = !isAgent && process.stdin.isTTY && process.stdout.isTTY;
 
+  if (names.length === 0) {
+    const settings = yield* projectSettings;
+    if (!settings || Object.keys(settings.values).length === 0) {
+      return yield* InvalidSettings.make({
+        reason:
+          "No project state settings. To trust an ability, give its name.",
+      });
+    }
+    const { file, values } = settings;
+    const summary = Object.entries(values)
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(", ");
+    if (
+      !isBuild &&
+      !(
+        isPerson &&
+        (yield* Prompt.run(
+          Prompt.Confirm({
+            message: `${file}: ${summary}. Allow Suco to use these settings for state and kept results?`,
+            initial: false,
+          }),
+        ).pipe(Effect.orElseSucceed(() => false)))
+      )
+    ) {
+      return yield* InvalidSettings.make({
+        reason: `${file}: ${summary}. To approve these settings run suco trust in your own terminal.`,
+      });
+    }
+    yield* approve(values);
+    return settings;
+  }
   return yield* trustProjectAbilities(names, (repository, place) =>
     Effect.fnUntraced(function* (all, added) {
       const committed =

@@ -121,3 +121,31 @@ again. The write might have succeeded.
 
 History stays local. `SUCO_STATE` overrides `SUCO_DATA` for state and results, even in memory mode.
 Suco does not copy existing data. Unset `SUCO_STATE` to use local storage again.
+
+### Choose a bucket for a project
+
+At the root of the Git worktree, or in the current folder outside Git, use one file:
+`suco.yaml` or `suco.json`. Do not use both. These are the only two keys, and each is optional:
+
+```yaml
+state: s3://my-bucket/suco
+project: shop
+```
+
+Run `suco trust` without an ability name. Check the values before you approve them in your terminal.
+Suco records the approved values on this computer. Approve changed values again before use.
+On a build server with `CI` set, `suco trust` records them without a prompt unless an agent runs it.
+Trusting an ability by name does not approve the settings.
+
+For `run`, `code`, `mcp` and `state`, Suco chooses each value separately. The environment
+(`SUCO_STATE`, `SUCO_PROJECT`) wins over flags (`--state`, `--project-name`), with a warning.
+Flags win over the file. For example:
+
+```sh
+suco state watch-hosts --state s3://my-bucket/test --project-name sandbox
+```
+
+Only values Suco uses from the file need approval. Until then, state access fails instead of using
+local storage. If an ability only keeps results, it still runs but warns that it could not keep the
+result. `suco state` shows the source and destination. Keep credentials in the environment, never
+in the file or bucket address.
