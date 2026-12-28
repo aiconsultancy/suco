@@ -107,7 +107,7 @@ const show = Command.make("show", { ability }, ({ ability }) =>
 const location = {
   state: Flag.String("state").pipe(
     Flag.withDescription(
-      "Remote state address: S3 (s3://), Cloudflare D1 (d1://) or Azure Blob Storage (azure://)",
+      "Remote state address: Postgres (postgres), S3 (s3://), Cloudflare D1 (d1://) or Azure Blob Storage (azure://)",
     ),
     Flag.optional,
   ),

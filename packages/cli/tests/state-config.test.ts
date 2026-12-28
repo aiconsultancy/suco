@@ -33,6 +33,29 @@ const fixture = () => {
   };
 };
 const inspect = ["state", "watch-hosts"];
+test("Postgres approval and precedence never include the connection URL", () => {
+  using f = fixture();
+  const url = "postgres://reader:private@db.invalid/shop?sslmode=disable";
+  f.write("state: postgres\nproject: shop");
+  expect(f.run(inspect).err).toContain("suco trust");
+  const env = { SUCO_STATE_POSTGRES_URL: url };
+  const trust = f.run(["trust"], { CI: "true", ...env });
+  expect(trust.out).toContain("postgres");
+  expect(trust.out + trust.err).not.toContain("private");
+  expect(f.run(inspect, { DATABASE_URL: url }).err).toContain(
+    "SUCO_STATE_POSTGRES_URL",
+  );
+  const bad = f.run([...inspect, "--state", "s3://test"], {
+    ...env,
+    SUCO_STATE: "postgres",
+  });
+  expect(bad.err).toContain("Invalid SUCO_STATE_POSTGRES_URL");
+  expect(bad.out + bad.err).not.toContain("private");
+  f.write(`state: ${url}`);
+  const refused = f.run(["trust"], { CI: "true" });
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.out + refused.err).not.toContain("private");
+}, 15000);
 test("D1 requires approval and only accepts credentials from the environment", () => {
   using f = fixture();
   const address =

@@ -157,6 +157,20 @@ again. The write might have succeeded.
 History stays local. `SUCO_STATE` overrides `SUCO_DATA` for state and results, even in memory mode.
 Suco does not copy existing data. Unset `SUCO_STATE` to use local storage again.
 
+## Share state in Postgres
+
+Set `SUCO_STATE=postgres`, use `--state postgres` or put `state: postgres` in `suco.yaml`.
+Set `SUCO_STATE_POSTGRES_URL` only in the environment. Use a `postgres://` or `postgresql://`
+URL with a user, password, host and database. Suco verifies the server certificate and host name
+except on `127.0.0.1` and `::1`. Add `?sslmode=verify-full` to require TLS there too. No other
+URL options are accepted. Approval covers the selector and project, not the database URL.
+
+Use a dedicated Postgres 13 or later database. Suco creates `public.suco_cli_state` on first use.
+The role needs permission to create the table and to read, insert, update and delete rows.
+Everyone with access to the table can see all projects and user state. If a write loses its reply,
+`suco state` shows only the current value. It cannot prove that Postgres rolled back the write.
+Do not repeat the change unless you know it is safe to apply twice.
+
 ## Share state in Cloudflare D1
 
 Set `SUCO_STATE` to `d1://<account-id>/<database-uuid>` for an existing database. Use lowercase
