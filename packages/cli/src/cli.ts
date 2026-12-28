@@ -9,7 +9,8 @@ import { type Call, CallId, makeCalledBy, takeCall } from "./call.ts";
 import { makeCode } from "./code.ts";
 import { contractOf, summaryOf } from "./describe.ts";
 import { withoutHalves } from "./json.ts";
-import { appLayer } from "./layer.ts";
+import { appLayer, appFor } from "./layer.ts";
+import { StateConfig } from "./state-config.ts";
 import { TO_ADD } from "./to-add.ts";
 
 const Printable = Schema.fromJsonString(Schema.Unknown, { space: 2 });
@@ -103,6 +104,10 @@ const show = Command.make("show", { ability }, ({ ability }) =>
   Command.provide(appLayer),
 );
 
+const location = {
+  state: Flag.String("state").pipe(Flag.optional),
+  projectName: Flag.String("project-name").pipe(Flag.optional),
+};
 const run = Command.make(
   "run",
   {
@@ -113,6 +118,7 @@ const run = Command.make(
       ),
       Flag.withDefault("{}"),
     ),
+    ...location,
     ...caller,
   },
   Effect.fn(function* ({ ability, input: given, ...flags }) {
@@ -129,12 +135,12 @@ const run = Command.make(
   }, respond),
 ).pipe(
   Command.withDescription("Run an ability and print its output as JSON"),
-  Command.provide(appLayer),
+  Command.provide((args) => appFor(args)),
 );
 
 const code = Command.make(
   "code",
-  { program: Argument.String("program"), ...caller },
+  { program: Argument.String("program"), ...location, ...caller },
   Effect.fn(function* ({ program, ...flags }) {
     const runCode = yield* makeCode;
     const calledBy = yield* makeCalledBy;
@@ -147,13 +153,14 @@ const code = Command.make(
   Command.withDescription(
     "Combine abilities in JavaScript. Use - to read from stdin",
   ),
-  Command.provide(appLayer),
+  Command.provide((args) => appFor(args)),
 );
 
 const state = Command.make(
   "state",
   {
     ability,
+    ...location,
     clear: Flag.Boolean("clear").pipe(
       Flag.withDescription("Forget what the ability remembers"),
       Flag.withDefault(false),
@@ -177,6 +184,13 @@ const state = Command.make(
       return yield* AbilityHasNoState.make({ ability: args.ability });
     }
     return {
+      ...(yield* StateConfig.pipe(
+        Effect.map(({ address, name, data, source, projectSource }) => ({
+          source,
+          destination: address ?? Option.getOrElse(data, () => "local"),
+          ...(address && { project: name ?? "git origin", projectSource }),
+        })),
+      )),
       ...(state && {
         scope: state.scope,
         state: Option.getOrNull(yield* state.stored),
@@ -186,7 +200,7 @@ const state = Command.make(
   }, respond),
 ).pipe(
   Command.withDescription("Show or clear what an ability remembers here"),
-  Command.provide(appLayer),
+  Command.provide((args) => appFor(args)),
 );
 
 const addCommand = Command.make(
@@ -220,7 +234,7 @@ const trust = Command.make(
   {
     abilities: Argument.String("ability").pipe(
       Argument.withDescription("The abilities of this project to trust"),
-      Argument.variadic({ min: 1 }),
+      Argument.variadic(),
     ),
   },
   ({ abilities }) =>
@@ -229,7 +243,7 @@ const trust = Command.make(
     ),
 ).pipe(
   Command.withDescription(
-    "Let Suco run abilities of this project, as their files are now",
+    "Trust named abilities, or approve project state settings without a name",
   ),
 );
 
@@ -267,13 +281,13 @@ const remindCommand = Command.make(
   ),
 );
 
-const mcp = Command.make("mcp", {}, () =>
+const mcp = Command.make("mcp", location, () =>
   Effect.promise(() => import("./mcp.ts")).pipe(
     Effect.flatMap(({ mcpServer }) => mcpServer),
   ),
 ).pipe(
   Command.withDescription("Serve every ability to an agent over MCP (stdio)"),
-  Command.provide(appLayer),
+  Command.provide((args) => appFor(args)),
 );
 
 export const cli = Command.make("suco").pipe(

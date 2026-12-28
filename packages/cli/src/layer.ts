@@ -16,10 +16,16 @@ import {
   memoryHistoryLayer,
   projectNameOf,
 } from "suco/local";
-import { bucketStatesLayer, memoryStatesLayer } from "suco/state";
+import {
+  AbilityStates,
+  StateUnavailable,
+  bucketStatesLayer,
+  memoryStatesLayer,
+} from "suco/state";
 import { catalogueLayer } from "./abilities.ts";
 import { AppConfig } from "./config.ts";
 import { secretsLayer } from "./secrets.ts";
+import { StateConfig, resolveState, type StateFlags } from "./state-config.ts";
 
 /** Stdout carries results and MCP messages, so logs go to stderr. */
 export const loggingLayer = Layer.mergeAll(
@@ -70,34 +76,40 @@ const historyLayer = Layer.unwrap(
  * state would be lost.
  */
 const statesLayer = Layer.unwrap(
-  AppConfig.pipe(
-    Effect.map(({ data, state, project }) =>
-      Option.match(state, {
-        onSome: (address) =>
-          bucketStatesLayer(
+  StateConfig.pipe(
+    Effect.map(({ data, address, name, blocked }) => {
+      if (blocked) {
+        return Layer.succeed(AbilityStates, {
+          slot: (ability) => {
+            const unavailable = StateUnavailable.make({
+              ability,
+              reason: `Check the project settings (${address}, ${name ?? "git origin"}) and run suco trust in your terminal`,
+            });
+            return { read: unavailable, modify: () => unavailable };
+          },
+        });
+      }
+      return address !== undefined
+        ? bucketStatesLayer(
             address,
-            Effect.fromOption(project).pipe(
-              Effect.catch(() => projectNameOf(".")),
-            ),
+            name === undefined ? projectNameOf(".") : Effect.succeed(name),
           ).pipe(
             Layer.provide(
               ConfigProvider.layer(
                 ConfigProvider.fromEnv({ preserveEmptyStrings: true }),
               ),
             ),
-          ),
-        onNone: () =>
-          Option.match(data, {
+          )
+        : Option.match(data, {
             onNone: () => localStatesLayer(defaultDirectory),
             onSome: (chosen) =>
               chosen === "memory"
                 ? memoryStatesLayer
                 : localStatesLayer(Effect.succeed(chosen)),
-          }),
-      }),
-    ),
+          });
+    }),
   ),
-).pipe(Layer.provide(AppConfig.layer));
+);
 
 /** What every command needs. */
 export const hostLayer = Digest.layerWebCrypto.pipe(
@@ -107,11 +119,32 @@ export const hostLayer = Digest.layerWebCrypto.pipe(
 );
 
 /** The abilities. To build this runs the code of those that the user added. */
-export const appLayer = catalogueLayer.pipe(
-  Layer.provideMerge(statesLayer),
-  Layer.provideMerge(historyLayer),
-  // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-  Layer.provide(FetchHttpClient.layer),
-  Layer.provide(Mac.layerWebCrypto),
-  Layer.provide(SecureRandom.layerWebCrypto),
-);
+const makeApp = (flags?: StateFlags) =>
+  catalogueLayer.pipe(
+    Layer.provideMerge(statesLayer),
+    Layer.provideMerge(
+      Layer.effect(
+        StateConfig,
+        flags === undefined
+          ? Effect.succeed(
+              StateConfig.of({
+                address: undefined,
+                name: undefined,
+                blocked: false,
+                data: Option.some("memory"),
+                source: "memory",
+                projectSource: "git origin",
+              }),
+            )
+          : resolveState(flags),
+      ).pipe(Layer.provide(AppConfig.layer)),
+    ),
+    Layer.provideMerge(historyLayer),
+    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
+    Layer.provide(FetchHttpClient.layer),
+    Layer.provide(Mac.layerWebCrypto),
+    Layer.provide(SecureRandom.layerWebCrypto),
+  );
+
+export const appFor = (flags: StateFlags) => makeApp(flags);
+export const appLayer = makeApp();

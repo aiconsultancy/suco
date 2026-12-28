@@ -338,11 +338,11 @@ test(
           Effect.provide(countersIn(dir, ROOT)),
         );
         expect(suco("write-file").stdout).toBe(
-          '{"results":[{"at":"2026","input":{},"output":1}]}',
+          `{"source":"SUCO_DATA","destination":"${dir}","results":[{"at":"2026","input":{},"output":1}]}`,
         );
         expect(suco("write-file", "--clear")).toMatchObject({
           exitCode: 0,
-          stdout: "{}",
+          stdout: `{"source":"SUCO_DATA","destination":"${dir}"}`,
         });
         expect(suco("write-file").exitCode).toBe(1);
         expect(suco("ping-host").stderr).toContain("StateUnavailable");
