@@ -94,8 +94,18 @@ In [Alchemy](alchemy.md), state and results are in the database of your program.
 
 ## Share state in a bucket
 
-To share state and kept results between computers, use a private S3 bucket. Give Suco permission to
-read and write objects under a dedicated prefix. Set these variables on each computer:
+To share state and kept results between computers, use a private S3 bucket or Azure Blob container.
+
+For Azure, set `SUCO_STATE=azure://account/container/prefix` on each computer. Use an existing
+container on `account.blob.core.windows.net`. Supply a short-lived, HTTPS-only container shared
+access signature (SAS) with read and write permissions (`sr=c`, `sp=rw`). Set `AZURE_STORAGE_SAS_TOKEN`
+in the environment to the encoded query string, with or without the leading `?`. Never put the SAS
+in the address or project file. The SAS grants access to the whole container, not just the prefix.
+If Azure returns HTTP 403, check the permissions and expiry. Suco does not create containers.
+Do not include `api-version` in the SAS. Suco sets it separately from the signed version `sv`.
+
+For S3, give Suco permission to read and write objects under a dedicated prefix. Set these variables
+on each computer:
 
 ```sh
 export SUCO_STATE=s3://my-bucket/suco
@@ -114,7 +124,7 @@ user-scoped state across projects. Use separate prefixes for separate users.
 
 Each ability has separate objects for its state and kept results. Suco checks conditional writes on a
 `conditions` object before it writes data. It requires `If-None-Match: *` for creation and `If-Match`
-with the last ETag for changes. Without permission to list the bucket, even a read can create an empty
+with the last ETag for changes. On S3, without permission to list the bucket, even a read can create an empty
 marker to check whether an object exists. Clearing state writes a marker instead of deleting the object.
 Bucket versioning can retain older values. If a write gets no answer, check `suco state` before you try
 again. The write might have succeeded.

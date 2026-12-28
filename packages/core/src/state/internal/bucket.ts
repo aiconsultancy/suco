@@ -3,20 +3,23 @@ import { Effect, Layer, Option, Schema } from "effect";
 import { type Digest, type Mac, SecureRandom } from "effect/crypto";
 import type { HttpClient } from "effect/http";
 import { AbilityStates } from "../service.ts";
-import { failed, makeBucket } from "./s3.ts";
+import { makeAzure } from "./azure.ts";
+import { failed } from "./object.ts";
+import { makeBucket } from "./s3.ts";
 import { optimisticSlot } from "./slot.ts";
 
 /** Parts of only these characters are the same in an address, in a key and in a signature. */
 const PART = "(?!\\.{1,2}(?:/|$))[\\w.~@+-]+";
 const PATH = `${PART}(?:/${PART})*`;
+const CONTAINER = "[a-z0-9](?:[a-z0-9]|-(?!-)){1,61}[a-z0-9]";
 const ADDRESS = new RegExp(
-  `^s3://([a-z\\d][a-z\\d.-]+)(?:/(${PATH}))?/?$`,
+  `^(?:s3://([a-z\\d][a-z\\d.-]+)|azure://([a-z0-9]{3,24})/(${CONTAINER}))(?:/(${PATH}))?/?$`,
   "u",
 );
 /** Where a bucket keeps the state. */
 export const BucketAddress = Schema.String.check(
   Schema.isPattern(ADDRESS, {
-    message: "Expected an address such as s3://my-bucket/suco",
+    message: "Expected s3://bucket/prefix or azure://account/container/prefix",
   }),
 );
 /** The name of a project that is the same on each computer. */
@@ -41,13 +44,13 @@ const Json = Schema.fromJsonString(Schema.Json);
 const encodeJson = Schema.encodeEffect(Json);
 const decodeJson = Schema.decodeEffect(Json);
 /** The condition that there is no object yet. */
-const NEW = { "if-none-match": "*" };
+const NEW = undefined;
 /** No object has this version. */
-const OTHER = { "if-match": `"${"0".repeat(32)}"` };
+const OTHER = `"${"0".repeat(32)}"`;
 const NOTHING: Body = { version: "empty" };
 
 /**
- * Keep state in a bucket of S3, or of a service like it, for all computers that have the same
+ * Keep state in S3 or Azure Blob Storage for all computers that have the same
  * `address`. Each ability has an object of its own for each project. Nothing here deletes an object
  * or locks one: a write says which version it replaces, and the service refuses it if there is
  * another one.
@@ -63,46 +66,49 @@ export const bucketStatesLayer = <E extends { readonly message: string }, R>(
       const context = yield* Effect.context<
         Digest.Digest | HttpClient.HttpClient | Mac.Mac | R
       >();
-      const [, bucket = "", prefix] = ADDRESS.exec(address) ?? [];
+      const [, bucket, account, container, prefix] =
+        ADDRESS.exec(address) ?? [];
       // Only an ability with state needs the keys, so all others work without them.
-      const opened = yield* Effect.result(makeBucket(address, bucket));
+      const open = Effect.gen(function* () {
+        if (bucket !== undefined) {
+          return yield* makeBucket(address, bucket);
+        }
+        if (account !== undefined && container !== undefined) {
+          return yield* makeAzure(address, account, container);
+        }
+        return yield* failed("Invalid bucket address");
+      });
+      const opened = yield* Effect.result(open);
       const inBucket = Effect.fromResult(opened);
       const keyOf = (...parts: ReadonlyArray<string>) =>
         [...(prefix === undefined ? [] : [prefix]), ...parts].join("/");
 
       const probeKey = keyOf("conditions");
 
-      /** False if the object is not as `conditions` say. */
+      /** False only when the service refused the change. */
       const put = Effect.fnUntraced(function* (
         key: string,
-        conditions: Readonly<Record<string, string>>,
+        expected: string | undefined,
         body: Body,
       ) {
-        const { send } = yield* inBucket;
-        const { status, reason } = yield* send({
-          method: "PUT",
-          key,
-          conditions,
-          body: yield* encodeBody(body),
-        });
-        if (status >= 200 && status < 300) {
-          return true;
-        }
-        const isRefused =
-          status === 412 ||
-          // Only a failed precondition proves that the service enforced a probe.
-          (key !== probeKey &&
-            (status === 409 || (status === 404 && "if-match" in conditions)));
-        return isRefused ? false : yield* failed(reason);
+        const store = yield* inBucket;
+        return (
+          (yield* store.put(
+            key,
+            yield* encodeBody(body),
+            expected,
+            key === probeKey,
+          )) === "stored"
+        );
       });
 
       /** Some services write without a look at the condition. Then a change of somebody else would be gone. */
       const mustRefuse = Effect.fnUntraced(function* (
-        conditions: Readonly<Record<string, string>>,
+        expected: string | undefined,
       ) {
-        if (yield* put(probeKey, conditions, NOTHING)) {
+        if (yield* put(probeKey, expected, NOTHING)) {
           return yield* failed(
-            `${address} ignores ${Object.keys(conditions).join()}, so changes would get lost. Suco cannot use it`,
+            `${address} ignores ${expected === undefined ? "if-none-match" : "if-match"}, so changes would get lost. Suco cannot use it`,
           );
         }
       });
@@ -115,21 +121,15 @@ export const bucketStatesLayer = <E extends { readonly message: string }, R>(
       );
 
       const get = Effect.fnUntraced(function* (key: string) {
-        const { send } = yield* inBucket;
-        const { status, etag, text, reason } = yield* send({
-          method: "GET",
-          key,
-        });
-        if (status === 404) {
+        const store = yield* inBucket;
+        const found = yield* store.get(key);
+        if (found === "missing") {
           return { ...NOTHING, etag: undefined };
         }
-        // Without the right to list, S3 also says this if there is no such object.
-        if (status === 403) {
+        if (found === "hidden") {
           return undefined;
         }
-        return status === 200 && etag !== undefined
-          ? { ...(yield* decodeBody(text)), etag }
-          : yield* failed(reason);
+        return { ...(yield* decodeBody(found.text)), etag: found.etag };
       });
       /**
        * Find out what a 403 means. A new object can only be there after this if there was none, so
@@ -148,8 +148,15 @@ export const bucketStatesLayer = <E extends { readonly message: string }, R>(
         slot: (ability, scope) => {
           const group =
             scope === "user"
-              ? Effect.succeed("user")
-              : Effect.map(project, (name) => `projects/${name}`);
+              ? Effect.succeed(account === undefined ? "user" : "user/shared")
+              : Effect.map(project, (name) => {
+                  // Preserve S3 keys. Azure stores a literal %2F, not a path separator.
+                  const segment =
+                    account === undefined
+                      ? name
+                      : name.replaceAll("%", "%25").replaceAll("/", "%2F");
+                  return `projects/${segment}`;
+                });
           const object = group.pipe(
             Effect.map((name) =>
               keyOf(name, `${ability.replaceAll("/", "~")}.json`),
@@ -177,11 +184,7 @@ export const bucketStatesLayer = <E extends { readonly message: string }, R>(
                 const body = Option.isNone(after)
                   ? { version }
                   : { version, state: yield* decodeJson(after.value) };
-                return yield* put(
-                  key,
-                  etag === undefined ? NEW : { "if-match": etag },
-                  body,
-                );
+                return yield* put(key, etag, body);
               }, Effect.provideContext(context)),
             })),
           );

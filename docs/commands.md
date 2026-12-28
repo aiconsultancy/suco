@@ -21,7 +21,7 @@
 | `suco run`, `suco code`                           | `--trace <name>`        | Joins all calls with this name in [one trace](traces.md#join-calls-in-one-trace) |
 | `suco run`, `suco code`                           | `--session <id>`        | Sets the session of the agent for the trace                                      |
 | `suco run`, `suco code`, `suco mcp`, `suco state` | `--state <address>`     | Selects [remote storage](state.md#choose-remote-storage-for-a-project)           |
-| `suco run`, `suco code`, `suco mcp`, `suco state` | `--project-name <name>` | Sets the project name in the bucket                                              |
+| `suco run`, `suco code`, `suco mcp`, `suco state` | `--project-name <name>` | Sets the project name for remote state                                           |
 | `suco state`                                      | `--clear`               | Forgets the state and the kept results                                           |
 | `suco add`                                        | `--project`             | Adds them to [this project](add.md#add-them-to-a-project), and not only for you  |
 | `suco remind`                                     | `--write`               | Changes the file. Without this, Suco only shows the change                       |

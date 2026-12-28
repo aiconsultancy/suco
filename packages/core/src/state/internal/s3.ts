@@ -1,22 +1,14 @@
 // oxlint-disable effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
 import { Config, Effect, Option, Schedule, Schema } from "effect";
+import type { Digest, Mac } from "effect/crypto";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import {
+  conditional,
+  failed,
+  type ObjectRequest,
+  type ObjectStore,
+} from "./object.ts";
 import { signedHeaders } from "./signature.ts";
-
-export class BucketFailed extends Schema.TaggedError<BucketFailed>()(
-  "BucketFailed",
-  {
-    reason: Schema.String,
-    /** Nobody knows if the service did it. */
-    isLost: Schema.Boolean,
-  },
-) {
-  override get message() {
-    return this.reason;
-  }
-}
-export const failed = (reason: string, isLost = false) =>
-  BucketFailed.make({ reason, isLost });
 
 const Region = Schema.String.check(
   Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
@@ -61,20 +53,13 @@ const placeOf = (
     : `https://${bucket}.${amazon}`;
 };
 
-interface ObjectRequest {
-  readonly method: "GET" | "PUT";
-  readonly key: string;
-  /** `if-match` or `if-none-match`. */
-  readonly conditions?: Readonly<Record<string, string>>;
-  readonly body?: string;
-}
-
 /** Make a function that sends requests to a bucket, and retries only reads. */
 export const makeBucket = Effect.fnUntraced(function* (
   address: string,
   bucket: string,
 ) {
   const http = yield* HttpClient.HttpClient;
+  const crypto = yield* Effect.context<Digest.Digest | Mac.Mac>();
   const signer = yield* settings.pipe(
     Effect.mapError(() =>
       failed(
@@ -94,7 +79,11 @@ export const makeBucket = Effect.fnUntraced(function* (
       const url = new URL(`${place}/${path}`);
       const request = { method, url, headers: conditions, body };
       const signed = HttpClientRequest.make(method)(url).pipe(
-        HttpClientRequest.setHeaders(yield* signedHeaders(signer, request)),
+        HttpClientRequest.setHeaders(
+          yield* signedHeaders(signer, request).pipe(
+            Effect.provideContext(crypto),
+          ),
+        ),
         // R2 gives another ETag for an answer that it compresses.
         HttpClientRequest.setHeader("accept-encoding", "identity"),
       );
@@ -146,5 +135,42 @@ export const makeBucket = Effect.fnUntraced(function* (
             }),
           ),
   );
-  return { send };
+  const get: ObjectStore["get"] = Effect.fnUntraced(function* (key: string) {
+    const { status, etag, text, reason } = yield* send({ method: "GET", key });
+    if (status === 404) {
+      return "missing" as const;
+    }
+    // S3 can hide absence from a reader without list permission.
+    if (status === 403) {
+      return "hidden" as const;
+    }
+    return status === 200 && etag !== undefined
+      ? { text, etag }
+      : yield* failed(reason);
+  });
+  const put: ObjectStore["put"] = Effect.fnUntraced(function* (
+    key: string,
+    body: string,
+    expected: string | undefined,
+    probe: boolean,
+  ) {
+    const { status, reason } = yield* send({
+      method: "PUT",
+      key,
+      body,
+      conditions: conditional(expected),
+    });
+    if (status >= 200 && status < 300) {
+      return "stored" as const;
+    }
+    // Only a failed precondition proves that the service enforced a probe.
+    if (
+      status === 412 ||
+      (!probe && (status === 409 || (status === 404 && expected !== undefined)))
+    ) {
+      return "conflict" as const;
+    }
+    return yield* failed(reason);
+  });
+  return { get, put };
 });
