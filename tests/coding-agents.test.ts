@@ -510,18 +510,29 @@ test("much output does not fill the memory, and a line that is too long is left 
   write("fakes/event", JSON.stringify(says("x".repeat(4000))));
   write(
     "fakes/do",
-    `cat "$fakes/long"; yes "$(cat "$fakes/event")" | head -n 100000; tr '\\0' x </dev/zero | head -c 300000000`,
+    `cat "$fakes/long"; yes "$(cat "$fakes/event")" | head -n 125000; tr '\\0' x </dev/zero | head -c 300000000`,
   );
-  const { stdout, resourceUsage } = Bun.spawnSync(
-    command("ask-coding-agent", {}),
+  // On Linux the child can inherit the test runner's RSS at spawn. Start it from a fresh Bun.
+  const measure = `
+    const cli = Bun.spawnSync(process.argv.slice(1), { stdout: "inherit" });
+    if (!cli.success) {
+      console.error("CLI failed:", cli.signalCode ?? cli.exitCode, String(cli.stderr));
+      if (cli.signalCode) process.kill(process.pid, cli.signalCode);
+      process.exit(cli.exitCode ?? 1);
+    }
+    console.error(cli.resourceUsage.maxRSS);
+  `;
+  const { stdout, stderr, success } = Bun.spawnSync(
+    [process.execPath, "-e", measure, ...command("ask-coding-agent", {})],
     { cwd: home, env },
   );
+  expect(success, String(stderr)).toBe(true);
   expect(JSON.parse(String(stdout))).toMatchObject({
     ok: true,
     answer: "It is good.",
   });
-  // It needs about 350 MB, now and then more, and 1.4 GB if it keeps all lines.
-  expect(resourceUsage.maxRSS).toBeLessThan(1_000_000_000);
+  // Keeping all decoded events in memory takes more than 1 GB.
+  expect(JSON.parse(String(stderr))).toBeLessThan(1_000_000_000);
 }, 60_000);
 
 test("an agent can change files only in a Git repository, and can read everywhere", async () => {
