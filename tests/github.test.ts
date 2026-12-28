@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Duration, Effect, Fiber, Ref } from "effect";
 import { TestClock } from "effect/testing";
 import {
@@ -17,10 +16,7 @@ import {
   waitForChecks,
 } from "../abilities/github/wait-for-github-checks/run.ts";
 import { addFor } from "./fixtures/add.ts";
-
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
+import { asProgram, here, runAbility as runSuco } from "./fixtures/run.ts";
 
 /** Imitation of `gh` backed by state files in `FAKES`. */
 const FAKE_GH = `#!${process.execPath}
@@ -171,28 +167,26 @@ const makeState = () => {
   return state;
 };
 
-const runAbility = (
+const runAbility = async (
   name: string,
   input: Readonly<Record<string, unknown>>,
   extraEnv: Readonly<Record<string, string>> = {},
+  suco = here,
 ) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", name, "--input", "-"],
+  const { exitCode, output } = await runSuco(
+    name,
+    input,
     {
-      cwd: folder,
+      folder,
       env: {
         PATH: `${folder}:${process.env["PATH"] ?? ""}`,
-        HOME: folder,
         FAKES: folder,
-        SUCO_DATA: "memory",
         GH_HOST: "ghe.internal.example",
         ...extraEnv,
       },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
     },
+    suco,
   );
-  const raw = String(exitCode === 0 ? stdout : stderr);
-  const output: unknown = JSON.parse(raw);
   return { exitCode, output };
 };
 
@@ -209,12 +203,17 @@ afterAll(() => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicates, and pins GH_HOST", () => {
+test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicates, and pins GH_HOST", async () => {
   // Finds open issue on page 2 case-insensitively without POST.
-  const found = runAbility("ensure-github-issue", {
-    repository: "acme/api",
-    title: "  MEMORY LEAK ",
-  });
+  const found = await runAbility(
+    "ensure-github-issue",
+    {
+      repository: "acme/api",
+      title: "  MEMORY LEAK ",
+    },
+    {},
+    asProgram,
+  );
   expect(found.exitCode).toBe(0);
   expect(found.output).toEqual({
     number: 101,
@@ -226,7 +225,7 @@ test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicate
   expect(logLines.some((l) => l.includes('"api"'))).toBe(false);
 
   // Pull request #100 has title "Disk full" but must not stop issue creation.
-  const created = runAbility("ensure-github-issue", {
+  const created = await runAbility("ensure-github-issue", {
     repository: "acme/api",
     title: "Disk full",
     body: "On db-1",
@@ -240,7 +239,7 @@ test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicate
   });
 
   // Second call returns changed: false.
-  const second = runAbility("ensure-github-issue", {
+  const second = await runAbility("ensure-github-issue", {
     repository: "acme/api",
     title: "disk full",
   });
@@ -252,7 +251,7 @@ test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicate
   });
 
   // Exceeding 1000 open items fails without writing.
-  const huge = runAbility("ensure-github-issue", {
+  const huge = await runAbility("ensure-github-issue", {
     repository: "acme/huge",
     title: "New alert",
   });
@@ -269,7 +268,7 @@ test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicate
     html_url: "https://github.com/acme/api/issues/201",
   });
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
-  const dup = runAbility("ensure-github-issue", {
+  const dup = await runAbility("ensure-github-issue", {
     repository: "acme/api",
     title: "Memory leak",
   });
@@ -282,7 +281,7 @@ test("ensure-github-issue scans pages, ignores PRs, enforces limit and duplicate
   });
 }, 60_000);
 
-test("repository validation, error clipping, and end-to-end wait-for-github-checks", () => {
+test("repository validation, error clipping, and end-to-end wait-for-github-checks", async () => {
   for (const bad of [
     "-owner/repo",
     "owner/-repo",
@@ -292,7 +291,7 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
     "owner/.",
     "onlyname",
   ]) {
-    const res = runAbility("ensure-github-issue", {
+    const res = await runAbility("ensure-github-issue", {
       repository: bad,
       title: "x",
     });
@@ -301,7 +300,7 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   }
 
   // Passed PR with a skipped check reports passed and lists only the non-passing check.
-  const passed = runAbility("wait-for-github-checks", {
+  const passed = await runAbility("wait-for-github-checks", {
     repository: "acme/api",
     number: 7,
   });
@@ -323,7 +322,10 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   st.breaks = true;
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({
     output: {
       error: {
@@ -336,7 +338,7 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   st.errorText = "crash";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   const input = { repository: "acme/api", title: "x" };
-  expect(runAbility("ensure-github-issue", input)).toMatchObject({
+  expect(await runAbility("ensure-github-issue", input)).toMatchObject({
     output: {
       error: {
         _tag: "GithubUncertain",
@@ -345,7 +347,9 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
     },
   });
   expect(
-    runAbility("ensure-github-issue", input, { PATH: join(folder, "none") }),
+    await runAbility("ensure-github-issue", input, {
+      PATH: join(folder, "none"),
+    }),
   ).toMatchObject({
     output: {
       error: {
@@ -360,7 +364,10 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   st.errorText = "gh: Validation Failed (HTTP 422)";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({ output: { error: { _tag: "GithubFailed" } } });
 
   // gh can say more after the status.
@@ -369,7 +376,10 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
     'gh: Forbidden (HTTP 403)\ngh: This API operation needs the "repo" scope.';
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({ output: { error: { _tag: "GithubFailed" } } });
 
   // The text of GitHub can have another status. The last one is from gh.
@@ -377,25 +387,37 @@ test("repository validation, error clipping, and end-to-end wait-for-github-chec
   st.errorText = "gh: The other service said no (HTTP 403)\n(HTTP 502)";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({ output: { error: { _tag: "GithubUncertain" } } });
 
   st.errorStatus = 408;
   st.errorText = "gh: Request Timeout (HTTP 408)";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({ output: { error: { _tag: "GithubUncertain" } } });
 
   st.errorStatus = 500;
   st.errorText = "gh: please run gh auth login later";
   writeFileSync(join(folder, "state.json"), JSON.stringify(st));
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/api", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/api",
+      title: "x",
+    }),
   ).toMatchObject({ output: { error: { _tag: "GithubUncertain" } } });
 
   expect(
-    runAbility("ensure-github-issue", { repository: "acme/none", title: "x" }),
+    await runAbility("ensure-github-issue", {
+      repository: "acme/none",
+      title: "x",
+    }),
   ).toMatchObject({
     output: {
       error: {

@@ -9,9 +9,25 @@ import {
   startProject,
   startWebsite,
 } from "./fixtures/examples.ts";
+import { here } from "./fixtures/run.ts";
+
+/** The command in this process, as the project runs it, and with its error as the command gives it. */
+const abilityIn =
+  (project: string, variables: Readonly<Record<string, string>>) =>
+  async (name: string, input: object = {}): Promise<unknown> => {
+    const { exitCode, stdout, stderr } = await here(
+      ["run", name, "--input", JSON.stringify(input)],
+      { folder: project, env: variables },
+    );
+    if (exitCode !== 0) {
+      throw new Error(stderr);
+    }
+    return JSON.parse(stdout);
+  };
 
 test("the status page shows only selected checks, newest first", async () => {
-  const { project, sh, run, remove } = startProject();
+  const { project, sh, variables, remove } = startProject();
+  const run = abilityIn(project, variables);
   const statuses: number[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",

@@ -17,6 +17,7 @@ import { RunLog } from "suco/runs";
 import { AddPullRequestEvidence } from "../abilities/github/add-pull-request-evidence/contract.ts";
 import { AddPullRequestEvidenceImplementation } from "../abilities/github/add-pull-request-evidence/run.ts";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here, runAbility } from "./fixtures/run.ts";
 
 const MAIN = fileURLToPath(
   new URL("../packages/cli/src/main.ts", import.meta.url),
@@ -121,11 +122,31 @@ const inputOf = (items: ReadonlyArray<object>, commit = "1A2B3C4") => ({
   commit,
   items,
 });
+const run = async (
+  items: ReadonlyArray<object>,
+  commit = "1A2B3C4",
+  suco = here,
+) =>
+  (
+    await runAbility(
+      EVIDENCE,
+      inputOf(items, commit),
+      { folder: home, env: { PATH: home, FAKES: home } },
+      suco,
+    )
+  ).output;
 const Json = Schema.fromJsonString(Schema.Json);
-const run = (...given: Parameters<typeof inputOf>) => {
-  const input = JSON.stringify(inputOf(...given));
+/** A probe can be a pipe or a device, so it needs a child that the timeout can stop. */
+const runBounded = (items: ReadonlyArray<object>) => {
   const { exitCode, stdout, stderr } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", EVIDENCE, "--input", input],
+    [
+      process.execPath,
+      MAIN,
+      "run",
+      EVIDENCE,
+      "--input",
+      JSON.stringify(inputOf(items)),
+    ],
     {
       cwd: home,
       env: { PATH: home, HOME: home, SUCO_DATA: "memory", FAKES: home },
@@ -141,12 +162,12 @@ const failure = (_tag: string, ...parts: ReadonlyArray<string>) => ({
   },
 });
 
-test("the evidence comes below the text, and the text stays as it is", () => {
+test("the evidence comes below the text, and the text stays as it is", async () => {
   // Somebody writes about the marks, but this is no section.
   const text =
     "Summary\r\n\r\n```md\r\n<!-- suco-evidence -->\r\n<!-- /suco-evidence -->\r\n```\r\n";
   github({ body: text });
-  expect(run([ONE, REPORT, TWO])).toEqual({
+  expect(await run([ONE, REPORT, TWO], "1A2B3C4", asProgram)).toEqual({
     url: URL_OF_PULL,
     isPublic: true,
     changed: true,
@@ -163,22 +184,22 @@ test("the evidence comes below the text, and the text stays as it is", () => {
   expect(body).not.toContain("my two");
 });
 
-test("the same evidence again changes nothing, also if the website changed the line ends", () => {
+test("the same evidence again changes nothing, also if the website changed the line ends", async () => {
   github({ body: null, private: true });
-  expect(run([ONE])).toMatchObject({ isPublic: false, changed: true });
+  expect(await run([ONE])).toMatchObject({ isPublic: false, changed: true });
   github({ body: now().body?.replaceAll("\n", "\r\n") });
   file("calls", "");
-  expect(run([ONE], SHA)).toMatchObject({ changed: false });
+  expect(await run([ONE], SHA)).toMatchObject({ changed: false });
   expect(calls()).toBe("api repos/acme/web/pulls/42\n");
 });
 
-test("other evidence comes in the place of the old one", () => {
-  run([ONE]);
+test("other evidence comes in the place of the old one", async () => {
+  await run([ONE]);
   github({ body: `${now().body ?? ""}\r\nBelow $& it` });
   file("one.png", "another picture");
-  expect(run([ONE])).toMatchObject({ changed: true });
+  expect(await run([ONE])).toMatchObject({ changed: true });
   expect(now().uploads).toEqual(["another picture"]);
-  run([{ title: "Costs", markdown: "It is $1 and $& now" }]);
+  await run([{ title: "Costs", markdown: "It is $1 and $& now" }]);
   const { body } = now();
   expect(body).toStartWith("Summary\n\n<!-- suco-evidence ");
   expect(body).toEndWith(" -->\r\nBelow $& it");
@@ -187,66 +208,70 @@ test("other evidence comes in the place of the old one", () => {
   // Somebody changed it by hand, so it is not the same.
   github({ body: body?.replace("$1", "$2") });
   expect(
-    run([{ title: "Costs", markdown: "It is $1 and $& now" }]),
+    await run([{ title: "Costs", markdown: "It is $1 and $& now" }]),
   ).toMatchObject({ changed: true });
 });
 
-test("an address that somebody changed is not the same evidence", () => {
+test("an address that somebody changed is not the same evidence", async () => {
   const items = [{ ...ONE, markdown: "See [this](https://example.com/a)" }];
-  run(items);
+  await run(items);
   const body = now().body ?? "";
   for (const [ours, other] of [
     ["https://example.com/a", "https://example.com/b"],
     [`${ASSETS}1`, "https://example.com/1.png"],
   ] as const) {
     github({ body });
-    expect(run(items)).toMatchObject({ changed: false });
+    expect(await run(items)).toMatchObject({ changed: false });
     github({ body: body.replace(ours, other) });
-    expect(run(items)).toMatchObject({ changed: true });
+    expect(await run(items)).toMatchObject({ changed: true });
   }
 });
 
-test("a picture of somebody else with a name like ours stays as it is", () => {
+test("a picture of somebody else with a name like ours stays as it is", async () => {
   const theirs = "![Theirs](./1.png)";
   github({ body: theirs });
   const report = { title: "The report", markdown: theirs };
-  expect(run([ONE, report])).toMatchObject({ changed: true });
+  expect(await run([ONE, report])).toMatchObject({ changed: true });
   const { body } = now();
   expect(body).toStartWith(`${theirs}\n\n<!-- suco-evidence`);
   expect(body).toContain(`### The report\n\n${theirs}\n`);
   expect(body).toContain(`![The export](${ASSETS}1)`);
 });
 
-test("a text between two sections is not lost", () => {
-  run([ONE]);
+test("a text between two sections is not lost", async () => {
+  await run([ONE]);
   const body = `${now().body ?? ""}\n\nOf a person\n\n${now().body ?? ""}`;
   github({ body });
   for (const items of [[ONE], [REPORT]]) {
-    expect(run(items)).toMatchObject(failure("GithubFailed", "marks of Suco"));
+    expect(await run(items)).toMatchObject(
+      failure("GithubFailed", "marks of Suco"),
+    );
   }
   expect(now().body).toBe(body);
 });
 
-test("only a file of at most 10 MB is read, or a link to one", () => {
+test("only a file of at most 10 MB is read, or a link to one", async () => {
   Bun.spawnSync(["/usr/bin/mkfifo", join(home, "pipe.png")]);
   truncateSync(file("large.png", "x"), 10 * 1024 * 1024 + 1);
   for (const name of ["pipe.png", "/dev/zero", "large.png"]) {
-    expect(run([ONE, { title: "The list", file: name }])).toMatchObject(
+    expect(runBounded([ONE, { title: "The list", file: name }])).toMatchObject(
       failure("GithubFailed", "Item 2, The list: ", name, "at most 10 MB"),
     );
   }
   symlinkSync(join(home, "one.png"), join(home, "link.png"));
-  expect(run([{ ...ONE, file: "link.png" }])).toMatchObject({ changed: true });
+  expect(await run([{ ...ONE, file: "link.png" }])).toMatchObject({
+    changed: true,
+  });
 });
 
-test("if a picture does not come through, the answer names it, and the same call repairs it", () => {
+test("if a picture does not come through, the answer names it, and the same call repairs it", async () => {
   github({ body: "Summary", failsAt: 1 });
-  expect(run([ONE, TWO])).toMatchObject(
+  expect(await run([ONE, TWO])).toMatchObject(
     failure("GithubUncertain", "not complete", "failed to upload my two.png"),
   );
   expect(now().body).toContain("-2.png)");
   github({ body: now().body });
-  expect(run([ONE, TWO])).toMatchObject({ changed: true });
+  expect(await run([ONE, TWO])).toMatchObject({ changed: true });
   expect(now().body?.match(/!\[.*?\]\(https:/gu)).toHaveLength(2);
   expect(now().body).not.toContain("](./");
 });
@@ -269,9 +294,9 @@ test.each([
   ],
   [{ old: true }, failure("GithubFailed", "unknown flag: --attach")],
   [{ failsAt: 0 }, failure("GithubFailed", "one.png", "was not changed")],
-])("after %j, the answer is what is on GitHub now", (state, answer) => {
+])("after %j, the answer is what is on GitHub now", async (state, answer) => {
   github({ body: "Summary", ...state });
-  expect(run([ONE])).toMatchObject(answer);
+  expect(await run([ONE])).toMatchObject(answer);
 });
 
 const MARK = `<!-- /suco-evidence ${"0".repeat(64)} -->`;
@@ -285,28 +310,28 @@ test.each([
   { what: "one mark in the text", body: MARK, reason: "marks of Suco" },
   { what: "a long text", body: "a".repeat(65_200), reason: "65536" },
   { what: "another commit", commit: "deadbee", reason: `is ${SHA}, and not` },
-])("$what is refused, and nothing is sent", (given) => {
+])("$what is refused, and nothing is sent", async (given) => {
   github({ body: given.body ?? "Summary" });
-  expect(run(given.items ?? [ONE], given.commit ?? SHA)).toMatchObject(
+  expect(await run(given.items ?? [ONE], given.commit ?? SHA)).toMatchObject(
     failure("GithubFailed", given.reason),
   );
   expect(calls()).not.toContain("pr edit");
 });
 
-test("what gh refuses has the name of the file, and an item needs something to show", () => {
+test("what gh refuses has the name of the file, and an item needs something to show", async () => {
   file("empty $&.png", "");
   file("notes.txt", "x");
   for (const [name, reason] of [
     ["empty $&.png", String.raw`^empty \$&\.png is empty`],
     ["notes.txt", "^notes.txt is not a supported file type"],
   ] as const) {
-    expect(run([{ ...ONE, file: name }])).toMatchObject(
+    expect(await run([{ ...ONE, file: name }])).toMatchObject(
       failure("GithubFailed", reason),
     );
   }
   // `make-review-card` gives no file if there is no difference.
   for (const item of [{ title: "x" }, { title: "x", file: null }]) {
-    expect(run([item])).toMatchObject({ _tag: "InvalidAbilityInput" });
+    expect(await run([item])).toMatchObject({ _tag: "InvalidAbilityInput" });
   }
   expect(now()).toEqual({ body: "Summary", uploads: [] });
 });
@@ -314,9 +339,10 @@ test("what gh refuses has the name of the file, and an item needs something to s
 test.each([
   { isLost: false, answer: "changed" },
   { isLost: true, answer: "The text is as it was before. gh said: No answer" },
-])("after 300 seconds, it looks if it happened: $answer", (given) => {
+])("after 300 seconds, it looks if it happened: $answer", async (given) => {
   github({ body: "Summary", waits: true, isLost: given.isLost });
   const before = process.env["PATH"];
+  const beforeFakes = process.env["FAKES"];
   process.env["PATH"] = `${home}:${before ?? ""}`;
   process.env["FAKES"] = home;
   return Effect.gen(function* () {
@@ -354,6 +380,11 @@ test.each([
     Effect.ensuring(
       Effect.sync(() => {
         process.env["PATH"] = before;
+        if (beforeFakes === undefined) {
+          delete process.env["FAKES"];
+        } else {
+          process.env["FAKES"] = beforeFakes;
+        }
       }),
     ),
     Effect.runPromise,

@@ -11,16 +11,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Schema } from "effect";
 import { FindMergedBranches } from "../abilities/git/find-merged-branches/contract.ts";
 import { ReadGitRepositories } from "../abilities/git/read-git-repositories/contract.ts";
 import { git } from "../packages/library/tests/fixtures/own-abilities.ts";
 import { addFor } from "./fixtures/add.ts";
+import { asProgram, here } from "./fixtures/run.ts";
 
-const MAIN = fileURLToPath(
-  new URL("../packages/cli/src/main.ts", import.meta.url),
-);
 const decodeRepositories = Schema.decodeUnknownSync(
   ReadGitRepositories.contract.output,
 );
@@ -45,25 +42,29 @@ const write = (path: string, text: string) => {
   writeFileSync(path, text);
 };
 
-const call = (ability: string, input: Readonly<Record<string, unknown>>) => {
-  const { stdout, stderr, exitCode } = Bun.spawnSync(
-    [process.execPath, MAIN, "run", ability, "--input", "-"],
+const call = async (
+  ability: string,
+  input: Readonly<Record<string, unknown>>,
+  suco = here,
+) => {
+  const { stdout, stderr, exitCode } = await suco(
+    ["run", ability, "--input", JSON.stringify(input)],
     {
-      cwd: home,
+      folder: home,
       env: {
         PATH: `${home}/bin:${process.env["PATH"] ?? ""}`,
-        HOME: home,
         TMPDIR: home,
-        SUCO_DATA: "memory",
       },
-      stdin: new TextEncoder().encode(JSON.stringify(input)),
     },
   );
-  return { stdout: String(stdout), stderr: String(stderr), exitCode };
+  return { stdout, stderr, exitCode };
 };
 
-const run = (ability: string, input: Readonly<Record<string, unknown>>) => {
-  const { stdout, stderr, exitCode } = call(ability, input);
+const run = async (
+  ability: string,
+  input: Readonly<Record<string, unknown>>,
+) => {
+  const { stdout, stderr, exitCode } = await call(ability, input);
   expect({ stderr, exitCode }).toEqual({ stderr: "", exitCode: 0 });
   const output: unknown = JSON.parse(stdout);
   return output;
@@ -79,19 +80,22 @@ const initRepo = (folder: string) => {
   git(folder, "init", "-q");
 };
 
-const withGitWrapper = (body: string, use: () => void) => {
+const withGitWrapper = async (
+  body: string,
+  use: () => void | Promise<void>,
+) => {
   const wrapper = join(home, "bin", "git");
   mkdirSync(dirname(wrapper), { recursive: true });
   writeFileSync(wrapper, `#!/bin/sh\n${body}\n`);
   chmodSync(wrapper, 0o755);
   try {
-    use();
+    await use();
   } finally {
     rmSync(join(home, "bin"), { recursive: true, force: true });
   }
 };
 
-test("read-git-repositories reads each repository below a folder, without changing the index", () => {
+test("read-git-repositories reads each repository below a folder, without changing the index", async () => {
   const work = mkdtempSync(join(home, "work-"));
   const remote = join(home, `remote-${Date.now()}.git`);
   mkdirSync(remote, { recursive: true });
@@ -127,7 +131,7 @@ test("read-git-repositories reads each repository below a folder, without changi
   commitAll(c, "first");
 
   const result = decodeRepositories(
-    run("read-git-repositories", { folder: work }),
+    await run("read-git-repositories", { folder: work }),
   );
   expect(result).toEqual({
     repositories: [
@@ -166,7 +170,7 @@ test("read-git-repositories reads each repository below a folder, without changi
   expect(after).toEqual(before);
 }, 60_000);
 
-test("read-git-repositories limits the depth and the number, and says if there are more", () => {
+test("read-git-repositories limits the depth and the number, and says if there are more", async () => {
   const work = mkdtempSync(join(home, "limits-"));
   for (const name of ["one", "two", "deep/a/b/repo"]) {
     const repo = join(work, name);
@@ -175,19 +179,19 @@ test("read-git-repositories limits the depth and the number, and says if there a
     commitAll(repo, "first");
   }
   const limited = decodeRepositories(
-    run("read-git-repositories", { folder: work, maxRepositories: 1 }),
+    await run("read-git-repositories", { folder: work, maxRepositories: 1 }),
   );
   expect(limited.repositories.map(({ path }) => path)).toEqual(["one"]);
   expect(limited.more).toBe(true);
 
   const shallow = decodeRepositories(
-    run("read-git-repositories", { folder: work, maxDepth: 3 }),
+    await run("read-git-repositories", { folder: work, maxDepth: 3 }),
   );
   expect(shallow.repositories.map(({ path }) => path)).toEqual(["one", "two"]);
   expect(shallow.more).toBe(false);
 
   const deep = decodeRepositories(
-    run("read-git-repositories", { folder: work, maxDepth: 4 }),
+    await run("read-git-repositories", { folder: work, maxDepth: 4 }),
   );
   expect(deep.repositories.map(({ path }) => path)).toEqual([
     "deep/a/b/repo",
@@ -196,12 +200,12 @@ test("read-git-repositories limits the depth and the number, and says if there a
   ]);
 
   const itself = decodeRepositories(
-    run("read-git-repositories", { folder: join(work, "one") }),
+    await run("read-git-repositories", { folder: join(work, "one") }),
   );
   expect(itself.repositories[0]).toMatchObject({ path: "." });
 }, 60_000);
 
-test("read-git-repositories reads a bare repository, a linked worktree and a submodule", () => {
+test("read-git-repositories reads a bare repository, a linked worktree and a submodule", async () => {
   const work = mkdtempSync(join(home, "kinds-"));
   const bare = join(work, "bare.git");
   mkdirSync(bare, { recursive: true });
@@ -241,7 +245,7 @@ test("read-git-repositories reads a bare repository, a linked worktree and a sub
   );
 
   const result = decodeRepositories(
-    run("read-git-repositories", { folder: work }),
+    await run("read-git-repositories", { folder: work }),
   );
   expect(result.repositories.map(({ path }) => path)).toEqual([
     "bare.git",
@@ -260,7 +264,7 @@ test("read-git-repositories reads a bare repository, a linked worktree and a sub
   });
 }, 60_000);
 
-test("read-git-repositories reports unreadable folders and failed commands without stopping", () => {
+test("read-git-repositories reports unreadable folders and failed commands without stopping", async () => {
   const work = mkdtempSync(join(home, "problems-"));
   const good = join(work, "good");
   initRepo(good);
@@ -274,7 +278,7 @@ test("read-git-repositories reports unreadable folders and failed commands witho
   write(join(broken, ".git"), "gitdir: /gone\n");
   try {
     const result = decodeRepositories(
-      run("read-git-repositories", { folder: work }),
+      await run("read-git-repositories", { folder: work }),
     );
     expect(result.repositories).toEqual([
       {
@@ -295,12 +299,12 @@ test("read-git-repositories reports unreadable folders and failed commands witho
   }
 }, 60_000);
 
-test("read-git-repositories gives null for no commits, and an empty count is a problem", () => {
+test("read-git-repositories gives null for no commits, and an empty count is a problem", async () => {
   const work = mkdtempSync(join(home, "empty-"));
   const empty = join(work, "empty");
   initRepo(empty);
   const result = decodeRepositories(
-    run("read-git-repositories", { folder: work }),
+    await run("read-git-repositories", { folder: work }),
   );
   expect(result.repositories[0]).toMatchObject({
     path: "empty",
@@ -315,16 +319,16 @@ test("read-git-repositories gives null for no commits, and an empty count is a p
   initRepo(repo);
   write(join(repo, "file.txt"), "1\n");
   commitAll(repo, "first");
-  withGitWrapper(
+  await withGitWrapper(
     `for arg in "$@"; do
   if [ "$arg" = "log" ]; then
     exit 0
   fi
 done
 exec '${REAL_GIT}' "$@"`,
-    () => {
+    async () => {
       const blank = decodeRepositories(
-        run("read-git-repositories", { folder: work }),
+        await run("read-git-repositories", { folder: work }),
       );
       expect(blank.unreadable).toEqual([
         {
@@ -336,7 +340,7 @@ exec '${REAL_GIT}' "$@"`,
   );
 }, 60_000);
 
-test("read-git-repositories and find-merged-branches pass the safe Git options on each call", () => {
+test("read-git-repositories and find-merged-branches pass the safe Git options on each call", async () => {
   const work = mkdtempSync(join(home, "safe-"));
   const repo = join(work, "repo");
   initRepo(repo);
@@ -348,11 +352,11 @@ test("read-git-repositories and find-merged-branches pass the safe Git options o
   git(repo, "checkout", "-q", "main");
   const log = join(home, "args.log");
   write(log, "");
-  withGitWrapper(
+  await withGitWrapper(
     `printf '%s\\n' "$*" >> '${log}'\nexec '${REAL_GIT}' "$@"`,
-    () => {
-      run("read-git-repositories", { folder: repo });
-      run("find-merged-branches", { folder: repo });
+    async () => {
+      await run("read-git-repositories", { folder: repo });
+      await run("find-merged-branches", { folder: repo });
     },
   );
   const calls = readFileSync(log, "utf8").trim().split("\n");
@@ -369,7 +373,7 @@ test("read-git-repositories and find-merged-branches pass the safe Git options o
   ).toBe(true);
 }, 60_000);
 
-test("find-merged-branches finds ancestry and real squash merges and no false matches", () => {
+test("find-merged-branches finds ancestry and real squash merges and no false matches", async () => {
   const repo = mkdtempSync(join(home, "branches-"));
   git(repo, "init", "-q");
   write(join(repo, "base.txt"), "base\n");
@@ -468,7 +472,9 @@ test("find-merged-branches finds ancestry and real squash merges and no false ma
 
   const mergeCommit = git(repo, "rev-parse", "refs/heads/real-merge");
   const squashCommit = git(repo, "rev-parse", "refs/heads/real-squash");
-  const result = decodeMerged(run("find-merged-branches", { folder: repo }));
+  const result = decodeMerged(
+    await run("find-merged-branches", { folder: repo }),
+  );
   expect(result).toEqual({
     repository: repo,
     main: "main",
@@ -495,7 +501,7 @@ test("find-merged-branches finds ancestry and real squash merges and no false ma
   ).toContain("linked");
 }, 120_000);
 
-test("find-merged-branches uses only ancestry on Git older than 2.38 and says so", () => {
+test("find-merged-branches uses only ancestry on Git older than 2.38 and says so", async () => {
   const repo = mkdtempSync(join(home, "oldgit-"));
   git(repo, "init", "-q");
   write(join(repo, "base.txt"), "base\n");
@@ -511,7 +517,7 @@ test("find-merged-branches uses only ancestry on Git older than 2.38 and says so
   git(repo, "checkout", "-q", "main");
   git(repo, "merge", "-q", "--squash", "squashed");
   git(repo, "commit", "-qm", "squash squashed");
-  withGitWrapper(
+  await withGitWrapper(
     `for arg in "$@"; do
   if [ "$arg" = "--write-tree" ]; then
     echo "fatal: unknown rev --write-tree" >&2
@@ -519,9 +525,9 @@ test("find-merged-branches uses only ancestry on Git older than 2.38 and says so
   fi
 done
 exec '${REAL_GIT}' "$@"`,
-    () => {
+    async () => {
       const result = decodeMerged(
-        run("find-merged-branches", { folder: repo }),
+        await run("find-merged-branches", { folder: repo }),
       );
       expect(result.main).toBe("main");
       expect(result.branches.map(({ name }) => name)).toEqual(["merged"]);
@@ -530,7 +536,7 @@ exec '${REAL_GIT}' "$@"`,
   );
 }, 60_000);
 
-test("find-merged-branches reports a custom main and a missing main, and works on master", () => {
+test("find-merged-branches reports a custom main and a missing main, and works on master", async () => {
   const master = mkdtempSync(join(home, "master-"));
   git(master, "init", "-q", "--initial-branch=master");
   write(join(master, "base.txt"), "base\n");
@@ -541,7 +547,7 @@ test("find-merged-branches reports a custom main and a missing main, and works o
   git(master, "checkout", "-q", "master");
   git(master, "merge", "-q", "old");
   expect(
-    decodeMerged(run("find-merged-branches", { folder: master })),
+    decodeMerged(await run("find-merged-branches", { folder: master })),
   ).toMatchObject({
     main: "master",
     branches: [{ name: "old", how: "merged" }],
@@ -558,27 +564,35 @@ test("find-merged-branches reports a custom main and a missing main, and works o
   git(custom, "merge", "-q", "old");
   expect(
     decodeMerged(
-      run("find-merged-branches", { folder: custom, main: "trunk" }),
+      await run("find-merged-branches", { folder: custom, main: "trunk" }),
     ),
   ).toMatchObject({
     main: "trunk",
     branches: [{ name: "old", how: "merged" }],
   });
-  const missing = call("find-merged-branches", {
-    folder: custom,
-    main: "gone",
-  });
+  const missing = await call(
+    "find-merged-branches",
+    {
+      folder: custom,
+      main: "gone",
+    },
+    asProgram,
+  );
   expect(missing.exitCode).not.toBe(0);
   expect(missing.stderr).toContain("MainBranchNotFound");
   expect(missing.stderr).toContain("gone");
 
   const empty = mkdtempSync(join(home, "empty-"));
-  const notRepo = call("find-merged-branches", { folder: empty });
+  const notRepo = await call(
+    "find-merged-branches",
+    { folder: empty },
+    asProgram,
+  );
   expect(notRepo.exitCode).not.toBe(0);
   expect(notRepo.stderr).toContain("not a git repository");
 }, 60_000);
 
-test("find-merged-branches does not run a merge driver from the repository", () => {
+test("find-merged-branches does not run a merge driver from the repository", async () => {
   const repo = mkdtempSync(join(home, "driver-"));
   const marker = join(repo, "driver-ran");
   git(repo, "init", "-q");
@@ -592,12 +606,14 @@ test("find-merged-branches does not run a merge driver from the repository", () 
   write(join(repo, "conflict.txt"), "main\n");
   commitAll(repo, "main");
   git(repo, "config", "merge.ours.driver", `sh -c "touch '${marker}'"`);
-  const result = decodeMerged(run("find-merged-branches", { folder: repo }));
+  const result = decodeMerged(
+    await run("find-merged-branches", { folder: repo }),
+  );
   expect(result.branches).toEqual([]);
   expect(existsSync(marker)).toBe(false);
 }, 60_000);
 
-test("read-git-repositories handles a gone upstream and untracked files turned off", () => {
+test("read-git-repositories handles a gone upstream and untracked files turned off", async () => {
   const work = mkdtempSync(join(home, "upstream-"));
   const repo = join(work, "repo");
   initRepo(repo);
@@ -613,7 +629,7 @@ test("read-git-repositories handles a gone upstream and untracked files turned o
   git(repo, "config", "status.showUntrackedFiles", "no");
   write(join(repo, "untracked.txt"), "new\n");
   const result = decodeRepositories(
-    run("read-git-repositories", { folder: work }),
+    await run("read-git-repositories", { folder: work }),
   );
   expect(result.repositories[0]).toEqual({
     path: "repo",
@@ -625,7 +641,7 @@ test("read-git-repositories handles a gone upstream and untracked files turned o
   });
 }, 60_000);
 
-test("read-git-repositories refuses input limits outside their range", () => {
+test("read-git-repositories refuses input limits outside their range", async () => {
   const work = mkdtempSync(join(home, "ranges-"));
   for (const input of [
     { folder: work, maxDepth: 11 },
@@ -635,26 +651,30 @@ test("read-git-repositories refuses input limits outside their range", () => {
     { folder: work, timeoutSeconds: 0 },
     { folder: work, timeoutSeconds: 301 },
   ]) {
-    expect(call("read-git-repositories", input).exitCode).not.toBe(0);
+    expect((await call("read-git-repositories", input)).exitCode).not.toBe(0);
   }
   expect(
-    call("find-merged-branches", { folder: work, timeoutSeconds: 301 })
-      .exitCode,
+    (
+      await call("find-merged-branches", {
+        folder: work,
+        timeoutSeconds: 301,
+      })
+    ).exitCode,
   ).not.toBe(0);
 }, 60_000);
 
-test("read-git-repositories does not call a folder with HEAD and objects a bare repository", () => {
+test("read-git-repositories does not call a folder with HEAD and objects a bare repository", async () => {
   const work = mkdtempSync(join(home, "fake-bare-"));
   const fake = join(work, "normal");
   mkdirSync(join(fake, "objects"), { recursive: true });
   write(join(fake, "HEAD"), "ref: refs/heads/main\n");
   const result = decodeRepositories(
-    run("read-git-repositories", { folder: work }),
+    await run("read-git-repositories", { folder: work }),
   );
   expect(result.repositories).toEqual([]);
 }, 60_000);
 
-test("find-merged-branches ignores replace objects and grafts", () => {
+test("find-merged-branches ignores replace objects and grafts", async () => {
   const work = mkdtempSync(join(home, "history-"));
   const replaced = join(work, "replaced");
   initRepo(replaced);
@@ -670,7 +690,8 @@ test("find-merged-branches ignores replace objects and grafts", () => {
   const mainSha = git(replaced, "rev-parse", "refs/heads/main");
   git(replaced, "replace", otherSha, mainSha);
   expect(
-    decodeMerged(run("find-merged-branches", { folder: replaced })).branches,
+    decodeMerged(await run("find-merged-branches", { folder: replaced }))
+      .branches,
   ).toEqual([]);
 
   const grafted = join(work, "grafted");
@@ -687,11 +708,12 @@ test("find-merged-branches ignores replace objects and grafts", () => {
   const head = git(grafted, "rev-parse", "refs/heads/main");
   write(join(grafted, ".git", "info", "grafts"), `${head} ${oldSha}\n`);
   expect(
-    decodeMerged(run("find-merged-branches", { folder: grafted })).branches,
+    decodeMerged(await run("find-merged-branches", { folder: grafted }))
+      .branches,
   ).toEqual([]);
 }, 60_000);
 
-test("find-merged-branches replaces the union merge driver for merge-tree", () => {
+test("find-merged-branches replaces the union merge driver for merge-tree", async () => {
   const repo = mkdtempSync(join(home, "union-"));
   const log = join(repo, "env.log");
   initRepo(repo);
@@ -704,7 +726,7 @@ test("find-merged-branches replaces the union merge driver for merge-tree", () =
   write(join(repo, "base.txt"), "main\n");
   git(repo, "config", "merge.default", "union");
   commitAll(repo, "main");
-  withGitWrapper(
+  await withGitWrapper(
     `for arg in "$@"; do
   if [ "$arg" = "merge-tree" ]; then
     {
@@ -714,9 +736,9 @@ test("find-merged-branches replaces the union merge driver for merge-tree", () =
   fi
 done
 exec '${REAL_GIT}' "$@"`,
-    () => {
+    async () => {
       const result = decodeMerged(
-        run("find-merged-branches", { folder: repo }),
+        await run("find-merged-branches", { folder: repo }),
       );
       expect(result.branches).toEqual([]);
       const recorded = readFileSync(log, "utf8");
