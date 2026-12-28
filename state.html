@@ -199,6 +199,17 @@ Bucket versioning can retain older values. If a write gets no answer, check <cod
 again. The write might have succeeded.</p>
 <p>History stays local. <code>SUCO_STATE</code> overrides <code>SUCO_DATA</code> for state and results, even in memory mode.
 Suco does not copy existing data. Unset <code>SUCO_STATE</code> to use local storage again.</p>
+<h2 id="share-state-in-postgres">Share state in Postgres<a class="anchor" href="#share-state-in-postgres" aria-label="Link to this part">#</a></h2>
+<p>Set <code>SUCO_STATE=postgres</code>, use <code>--state postgres</code> or put <code>state: postgres</code> in <code>suco.yaml</code>.
+Set <code>SUCO_STATE_POSTGRES_URL</code> only in the environment. Use a <code>postgres://</code> or <code>postgresql://</code>
+URL with a user, password, host and database. Suco verifies the server certificate and host name
+except on <code>127.0.0.1</code> and <code>::1</code>. Add <code>?sslmode=verify-full</code> to require TLS there too. No other
+URL options are accepted. Approval covers the selector and project, not the database URL.</p>
+<p>Use a dedicated Postgres 13 or later database. Suco creates <code>public.suco_cli_state</code> on first use.
+The role needs permission to create the table and to read, insert, update and delete rows.
+Everyone with access to the table can see all projects and user state. If a write loses its reply,
+<code>suco state</code> shows only the current value. It cannot prove that Postgres rolled back the write.
+Do not repeat the change unless you know it is safe to apply twice.</p>
 <h2 id="share-state-in-cloudflare-d1">Share state in Cloudflare D1<a class="anchor" href="#share-state-in-cloudflare-d1" aria-label="Link to this part">#</a></h2>
 <p>Set <code>SUCO_STATE</code> to <code>d1://&lt;account-id&gt;/&lt;database-uuid&gt;</code> for an existing database. Use lowercase
 hex digits and include the hyphens in the UUID. Supply <code>CLOUDFLARE_API_TOKEN</code> only in the environment.
@@ -241,7 +252,7 @@ in the file or storage address.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#back-up-local-state">Back up local state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a href="#share-state-in-cloudflare-d1">Share state in Cloudflare D1</a></li><li><a href="#choose-remote-storage-for-a-project">Choose remote storage for a project</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#see-and-clear-the-state">See and clear the state</a></li><li><a href="#give-your-ability-a-state">Give your ability a state</a></li><li><a href="#back-up-local-state">Back up local state</a></li><li><a href="#kept-results">Kept results</a></li><li><a href="#share-state-in-a-bucket">Share state in a bucket</a></li><li><a href="#share-state-in-postgres">Share state in Postgres</a></li><li><a href="#share-state-in-cloudflare-d1">Share state in Cloudflare D1</a></li><li><a href="#choose-remote-storage-for-a-project">Choose remote storage for a project</a></li></ul></nav>
     </div>
   </body>
 </html>
