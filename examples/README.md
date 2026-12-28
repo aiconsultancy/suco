@@ -13,6 +13,7 @@ command here and compares the result, so the examples work.
 | [`free-disk-space`](.agents/abilities/free-disk-space)         | Delete something, but only what the one above finds                       |
 | [`check-servers`](.agents/abilities/check-servers)             | A workflow in YAML: join others without code                              |
 | [`check-sites`](.agents/abilities/check-sites)                 | A workflow that uses one ability many times                               |
+| [`write-status-page`](.agents/abilities/write-status-page)     | Write a local HTML page from past website checks                          |
 | [`check-dns`](.agents/abilities/check-dns)                     | A workflow that compares a file with what is there now                    |
 | [`check-namespace`](.agents/abilities/check-namespace)         | Summarize Kubernetes workload problems                                    |
 | [`send-new-alerts`](.agents/abilities/send-new-alerts)         | Send new Prometheus alerts with Kubernetes details to ntfy                |
@@ -129,6 +130,29 @@ suco run check-sites --input '{"sites":[
 
 A website that is down has a `problem`, which says why. So does one whose certificate is wrong, or ends in
 less than 14 days.
+
+### A local status page
+
+Copy and read `write-status-page`, then run `suco trust write-status-page`.
+After the check above, choose which sites to show. Use the exact URLs you checked.
+Use letters, numbers, spaces and hyphens for the names. Keep secrets out of URLs:
+`check-sites` keeps its inputs and results in plain text.
+
+```sh
+suco run write-status-page --input '{"sites":[
+  {"name":"Documentation","url":"https://aiconsultancy.github.io/suco/"},
+  {"name":"Repository","url":"https://github.com/aiconsultancy/suco"}
+]}'
+```
+
+```json
+{ "path": "status.html" }
+```
+
+Open `status.html` in a browser. The page shows up to five checks per site, newest first,
+or “No checks recorded”. `read-results` reads the last 30 runs of `check-sites` in this
+project. The page leaves out URLs and error messages. It does not contact the sites or
+publish anything. Move the file before you run `write-status-page` again.
 
 ### What should be, and what is
 
