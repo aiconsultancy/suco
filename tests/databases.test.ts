@@ -46,12 +46,13 @@ const run = async (
   input: object,
   address = SQLITE,
   suco?: typeof asProgram,
+  speed = 1,
 ) => {
-  const around = { folder: home, env: { SUCO_DATABASE: address } };
+  const around = { folder: home, env: { SUCO_DATABASE: address }, speed };
   return (await runAbility(name, input, around, suco)).output;
 };
-const ask = (sql: string, more = {}, address?: string) =>
-  run("query-database", { sql, ...more }, address);
+const ask = (sql: string, more = {}, address?: string, speed = 1) =>
+  run("query-database", { sql, ...more }, address, undefined, speed);
 const failure = (reason: string) => ({
   error: { _tag: "DatabaseFailed", reason: expect.stringContaining(reason) },
 });
@@ -467,16 +468,20 @@ test("the time is up, also in a query of SQLite and with a silent server", async
       ask(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT max(i) FROM n",
         { timeoutSeconds: 1 },
+        undefined,
+        10,
       ),
       ask(
         "SELECT 1",
         { timeoutSeconds: 1 },
         `postgres://me:p%40ss@127.0.0.1:${String(silent.port)}/shop`,
+        10,
       ),
       ask(
         "SELECT 1",
         { timeoutSeconds: 1 },
         `mysql://me:p%40ss@127.0.0.1:${String(silent.port)}/shop`,
+        10,
       ),
     ]);
     expect(sqliteResult).toMatchObject(failure("No answer in 1 seconds"));

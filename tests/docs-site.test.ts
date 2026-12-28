@@ -13,13 +13,14 @@ import {
   withHelp,
 } from "../.agents/abilities/build-docs/page.ts";
 import {
+  envAt,
   withAbilities,
   write,
 } from "../packages/library/tests/fixtures/own-abilities.ts";
+import { here } from "./fixtures/run.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const ABILITIES = ["_docs", "build-docs", "check-site"];
-
 const Listed = Schema.Struct({ name: Schema.String }).pipe(
   Schema.Array,
   Schema.fromJsonString,
@@ -56,20 +57,27 @@ test(
         });
         const suco = (...args: ReadonlyArray<string>) =>
           sucoIn(project, ...args);
+        /** Run in this process until the project changes the command that it starts. */
+        const inProcess = (...args: ReadonlyArray<string>) =>
+          Effect.promise(() =>
+            here(args, { folder: project, env: envAt(home) }),
+          );
         const read = (name: string) =>
           Effect.promise(() => Bun.file(`${site}/${name}`).text());
         const check = () =>
-          suco("run", "check-site", "--input", '{"folder":"dist/docs"}');
+          inProcess("run", "check-site", "--input", '{"folder":"dist/docs"}');
 
-        expect(suco("trust", "build-docs", "check-site").exitCode).toBe(0);
-        expect(suco("run", "build-docs")).toMatchObject({
+        expect(
+          (yield* inProcess("trust", "build-docs", "check-site")).exitCode,
+        ).toBe(0);
+        expect(yield* inProcess("run", "build-docs")).toMatchObject({
           stderr: "",
           exitCode: 0,
         });
-        expect(check()).toMatchObject({ stderr: "", exitCode: 0 });
+        expect(yield* check()).toMatchObject({ stderr: "", exitCode: 0 });
 
         const abilities = yield* Schema.decodeEffect(Listed)(
-          suco("list").stdout,
+          (yield* inProcess("list")).stdout,
         );
         const catalogue = yield* read("catalogue.html");
         for (const { name } of abilities) {
@@ -127,7 +135,7 @@ test(
             .replace('href="trust.html"', 'href="trust.html#gone"')
             .replace('href="code.html"', 'href="gone.html"'),
         });
-        const { stderr } = check();
+        const { stderr } = yield* check();
         expect(stderr).toContain("write.html: The link trust.html#gone leads");
         expect(stderr).toContain("write.html: The link gone.html leads");
 
@@ -151,7 +159,7 @@ test(
           "long.html": "word ".repeat(200_000),
           "large.html": randomBytes(100_000).toString("base64"),
         });
-        const broken = check();
+        const broken = yield* check();
         expect(broken.exitCode).toBe(1);
         for (const problem of [
           "The link #gone leads nowhere",

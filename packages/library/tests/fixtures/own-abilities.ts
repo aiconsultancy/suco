@@ -57,6 +57,21 @@ interface Output {
   readonly exitCode: number | null;
 }
 
+/** The environment that a command of a test gets for the home folder `home`. */
+export const envAt = (home: string) => ({
+  PATH,
+  HOME: home,
+  XDG_CONFIG_HOME: `${home}/.config`,
+  TMPDIR: home,
+  XDG_STATE_HOME: `${home}/.local/state`,
+  SUCO_DATA: "memory",
+  // Git sets these when it runs a hook, for example before a commit.
+  GIT_DIR: `${home}/project/.git`,
+  GIT_INDEX_FILE: `${home}/project/.git/index`,
+  GIT_COMMON_DIR: `${home}/project/.git`,
+  GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
+});
+
 /** Run `use` with the suco command of a user who has these abilities. */
 export const withAbilities = <A, E>(
   files: Readonly<Record<string, string>>,
@@ -80,19 +95,7 @@ export const withAbilities = <A, E>(
     const command = ["bun", MAIN];
     const options = {
       cwd: home,
-      env: {
-        PATH,
-        HOME: home,
-        XDG_CONFIG_HOME: `${home}/.config`,
-        TMPDIR: home,
-        XDG_STATE_HOME: `${home}/.local/state`,
-        SUCO_DATA: "memory",
-        // Git sets these when it runs a hook, for example before a commit.
-        GIT_DIR: `${home}/project/.git`,
-        GIT_INDEX_FILE: `${home}/project/.git/index`,
-        GIT_COMMON_DIR: `${home}/project/.git`,
-        GIT_OBJECT_DIRECTORY: `${home}/project/.git/objects`,
-      },
+      env: envAt(home),
       stdout: "pipe",
       stderr: "pipe",
     } as const;
