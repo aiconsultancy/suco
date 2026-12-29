@@ -45,6 +45,10 @@ and target. If the new configuration cannot take over safely, the previous
 configuration stays active. Use `suco daemon stop` to shut down and
 `suco daemon remove` to remove the OS service definition.
 
+If foreground shutdown exceeds its deadline, `suco daemon stop` exits
+with an error. Cleanup continues. Run the command again after cleanup
+finishes to stop the foreground process.
+
 ## Connect a service
 
 `suco service list` shows installed types, including `cron`, even when
@@ -57,12 +61,21 @@ Review the code before configuring it. A service runs as your user.
 Each instance names a service type and supplies its `config`. You can
 run an instance without triggers or connect several triggers to one event.
 
+When writing a service, finish startup before emitting events. During
+reload, Suco interrupts emissions from a replacement that is still
+starting. After startup, emissions wait for the switch and are interrupted
+if the reload fails.
+
 Use `match` for exact field values and `input` for constants or field
 references such as `$event.scheduledAt`. For a custom message format,
 pass the body to an ability that parses it. The event cannot choose the
 target. For a project ability, set `project` to its absolute directory
 and [trust it first](trust.md). A target with the `destroys` effect
 requires `allowDestroys: true` on that trigger.
+
+After changing a project ability or its helpers, review and trust the
+updated files, then run `suco daemon restart`. Until the reload succeeds,
+the daemon refuses new runs of the changed ability.
 
 By default a trigger skips a new event while its previous run is active.
 Set `overlap: allow` to permit concurrent runs. Suco does not queue

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Deferred, Effect, Fiber, Layer, Ref, Schema } from "effect";
+import { Deferred, Effect, Exit, Fiber, Layer, Ref, Schema } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Ability } from "suco";
 import { Catalogue } from "suco/catalogue";
@@ -364,22 +364,28 @@ test("failed reload (invalid config or replacement startup failure) rolls back a
     }),
   ));
 
-test("successful reload replaces changed service cleanly and ignores events emitted while staged", () =>
+test("reload interrupts staged pre-start emissions without deadlock, retains post-start emissions until commit, and drops nothing silently on rollback", () =>
   Effect.runPromise(
     Effect.gen(function* () {
       const received = yield* Ref.make<ReadonlyArray<string>>([]);
+      const startEmitExits = yield* Ref.make<ReadonlyArray<Exit.Exit<void>>>(
+        [],
+      );
       const starts = yield* Ref.make(0);
       const cleanups = yield* Ref.make(0);
       const handles = yield* Ref.make<ReadonlyArray<TickHandle>>([]);
+      const gateEntered = yield* Deferred.make<void>();
+      const gateRelease = yield* Deferred.make<void>();
+      const gateShouldFail = yield* Ref.make(false);
 
       const Work = Ability("swap-job", {
         description: "Capture sequence values",
         effect: "reads",
-        input: { seq: Schema.String },
+        input: { gen: Schema.String, seq: Schema.String },
         output: { ok: Schema.Boolean },
       }).implement(
-        Effect.succeed(({ seq }) =>
-          Ref.update(received, (items) => [...items, seq]).pipe(
+        Effect.succeed(({ gen, seq }) =>
+          Ref.update(received, (items) => [...items, `${gen}:${seq}`]).pipe(
             Effect.as({ ok: true }),
           ),
         ),
@@ -387,7 +393,7 @@ test("successful reload replaces changed service cleanly and ignores events emit
 
       const Swappable = EventService("swap-src", {
         description:
-          "Service emitting one event during startup and then live events",
+          "Service emitting synchronously during start and exposing handle for post-start emissions",
         config: { version: Schema.String },
         events: { tick: { seq: Schema.String } },
       }).implement(
@@ -396,8 +402,12 @@ test("successful reload replaces changed service cleanly and ignores events emit
             Ref.update(starts, (n) => n + 1),
             () => Ref.update(cleanups, (n) => n + 1),
           );
-          if (config.version === "2") {
-            yield* runtime.emit("tick", { seq: "staged-ignored" });
+          if (config.version !== "1") {
+            // Synchronous pre-start emission must not deadlock and must be interrupted rather than silently accepted.
+            const emitExit = yield* Effect.exit(
+              runtime.emit("tick", { seq: `in-start-${config.version}` }),
+            );
+            yield* Ref.update(startEmitExits, (list) => [...list, emitExit]);
           }
           yield* Ref.update(handles, (list) => [
             ...list,
@@ -406,6 +416,23 @@ test("successful reload replaces changed service cleanly and ignores events emit
               fail: (reason) => runtime.fail(reason).pipe(Effect.ignore),
             },
           ]);
+        }),
+      );
+
+      const GateService = EventService("gate-svc", {
+        description: "Holds reload in staging until released",
+        config: { round: Schema.optionalKey(Schema.String) },
+        events: {},
+      }).implement(() =>
+        Effect.gen(function* () {
+          yield* Deferred.succeed(gateEntered, undefined);
+          yield* Deferred.await(gateRelease);
+          if (yield* Ref.get(gateShouldFail)) {
+            return yield* EventServiceFailed.make({
+              service: "gate-svc",
+              reason: "gate rejected reload",
+            });
+          }
         }),
       );
 
@@ -418,6 +445,191 @@ test("successful reload replaces changed service cleanly and ignores events emit
             service: "src",
             event: "tick",
             target: "swap-job",
+            input: { gen: "g1", seq: "$event.seq" },
+            overlap: "allow",
+          },
+        },
+      });
+
+      const catalogueLayer = Catalogue.layer([Work]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        Layer.succeed(
+          DaemonConfigSource,
+          DaemonConfigSource.of({ read: Ref.get(configRef) }),
+        ),
+        DaemonServiceLoader.layerWithExternal((type) =>
+          Effect.succeed(
+            type === "swap-src"
+              ? { implementation: Swappable, digest: "d1" }
+              : { implementation: GateService, digest: "g1" },
+          ),
+        ),
+        DaemonTargetResolver.layerFromCatalogue.pipe(
+          Layer.provide(catalogueLayer),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime();
+
+          // Phase 1: Reload to v2 + gate-svc that COMMITS.
+          yield* Ref.set(configRef, {
+            services: {
+              src: { service: "swap-src", config: { version: "2" } },
+              gate: { service: "gate-svc", config: {} },
+            },
+            triggers: {
+              job: {
+                service: "src",
+                event: "tick",
+                target: "swap-job",
+                input: { gen: "g2", seq: "$event.seq" },
+                overlap: "allow",
+              },
+            },
+          });
+
+          const reload1 = yield* Effect.forkChild(runtime.reload);
+          yield* Deferred.await(gateEntered);
+          yield* waitRef(handles, (list) => list.length === 2);
+
+          // Pre-start emission was explicitly interrupted instead of silently accepted or deadlocked.
+          const v2StartExits = yield* Ref.get(startEmitExits);
+          expect(v2StartExits.length).toBe(1);
+          expect(
+            Exit.hasInterrupts(
+              requireDefined(v2StartExits[0], "v2StartExits[0]"),
+            ),
+          ).toBe(true);
+          expect(yield* Ref.get(received)).toEqual([]);
+
+          // Post-start staged emission from v2 while gate-svc is still starting.
+          const v2Handle = requireDefined((yield* Ref.get(handles))[1], "v2");
+          const stagedBgEmit = yield* Effect.forkChild(
+            v2Handle.emit("after-start-2"),
+          );
+          yield* Effect.yieldNow;
+          expect(yield* Ref.get(received)).toEqual([]);
+
+          // Release gate -> reload commits and flushes the post-start staged emission through g2.
+          yield* Deferred.succeed(gateRelease, undefined);
+          const reloaded = yield* Fiber.join(reload1);
+          expect(reloaded).toEqual({ reloaded: true, generation: 2 });
+          yield* Fiber.join(stagedBgEmit);
+
+          // Retired v1 intake is closed; live v2 intake works.
+          const [oldRt, newRt] = yield* Ref.get(handles);
+          yield* requireDefined(oldRt, "oldRt").emit("from-old");
+          yield* requireDefined(newRt, "newRt").emit("from-new");
+          yield* waitRef(received, (list) => list.length === 2);
+          yield* waitUntil(
+            runtime.runs.pipe(Effect.map((list) => list.length === 0)),
+          );
+          expect(yield* Ref.get(received)).toEqual([
+            "g2:after-start-2",
+            "g2:from-new",
+          ]);
+          expect(yield* Ref.get(cleanups)).toBe(1);
+
+          // Phase 2: Reload to v3 where gate-svc FAILS -> pre-start emission is interrupted and nothing leaks into g2.
+          yield* Ref.set(gateShouldFail, true);
+          yield* Ref.set(configRef, {
+            services: {
+              src: { service: "swap-src", config: { version: "3" } },
+              gate: { service: "gate-svc", config: { round: "2" } },
+            },
+            triggers: {
+              job: {
+                service: "src",
+                event: "tick",
+                target: "swap-job",
+                input: { gen: "g3", seq: "$event.seq" },
+                overlap: "allow",
+              },
+            },
+          });
+          const failedReload = yield* Effect.result(runtime.reload);
+          expect(failedReload._tag).toBe("Failure");
+          const allStartExits = yield* Ref.get(startEmitExits);
+          expect(allStartExits.length).toBe(2);
+          expect(
+            Exit.hasInterrupts(
+              requireDefined(allStartExits[1], "allStartExits[1]"),
+            ),
+          ).toBe(true);
+          expect(yield* Ref.get(received)).toEqual([
+            "g2:after-start-2",
+            "g2:from-new",
+          ]);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("post-start staged emission is explicitly interrupted when reload rolls back", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const received = yield* Ref.make<ReadonlyArray<string>>([]);
+      const handles = yield* Ref.make<ReadonlyArray<TickHandle>>([]);
+      const gateEntered = yield* Deferred.make<void>();
+      const gateFailNow = yield* Deferred.make<void>();
+
+      const Work = Ability("rb-job", {
+        description: "Capture seq",
+        effect: "reads",
+        input: { seq: Schema.String },
+        output: { ok: Schema.Boolean },
+      }).implement(
+        Effect.succeed(({ seq }) =>
+          Ref.update(received, (list) => [...list, seq]).pipe(
+            Effect.as({ ok: true }),
+          ),
+        ),
+      );
+
+      const StagedEmitter = EventService("rb-src", {
+        description: "Emits via handle",
+        config: { version: Schema.String },
+        events: { tick: { seq: Schema.String } },
+      }).implement(
+        Effect.fnUntraced(function* (_config, runtime) {
+          yield* Ref.update(handles, (list) => [
+            ...list,
+            {
+              emit: (seq) => runtime.emit("tick", { seq }),
+              fail: (reason) => runtime.fail(reason).pipe(Effect.ignore),
+            },
+          ]);
+        }),
+      );
+
+      const FailingPeer = EventService("rb-fail-peer", {
+        description: "Blocks until told to fail",
+        config: {},
+        events: {},
+      }).implement(() =>
+        Deferred.succeed(gateEntered, undefined).pipe(
+          Effect.andThen(Deferred.await(gateFailNow)),
+          Effect.andThen(
+            EventServiceFailed.make({
+              service: "rb-fail-peer",
+              reason: "peer failed during staging",
+            }),
+          ),
+        ),
+      );
+
+      const configRef = yield* Ref.make<DaemonConfig>({
+        services: { src: { service: "rb-src", config: { version: "1" } } },
+        triggers: {
+          job: {
+            service: "src",
+            event: "tick",
+            target: "rb-job",
             input: { seq: "$event.seq" },
           },
         },
@@ -432,8 +644,12 @@ test("successful reload replaces changed service cleanly and ignores events emit
           DaemonConfigSource,
           DaemonConfigSource.of({ read: Ref.get(configRef) }),
         ),
-        DaemonServiceLoader.layerWithExternal(() =>
-          Effect.succeed({ implementation: Swappable, digest: "d1" }),
+        DaemonServiceLoader.layerWithExternal((type) =>
+          Effect.succeed(
+            type === "rb-src"
+              ? { implementation: StagedEmitter, digest: "r1" }
+              : { implementation: FailingPeer, digest: "f1" },
+          ),
         ),
         DaemonTargetResolver.layerFromCatalogue.pipe(
           Layer.provide(catalogueLayer),
@@ -443,33 +659,44 @@ test("successful reload replaces changed service cleanly and ignores events emit
       yield* Effect.scoped(
         Effect.gen(function* () {
           const runtime = yield* makeDaemonRuntime();
+
           yield* Ref.set(configRef, {
             services: {
-              src: { service: "swap-src", config: { version: "2" } },
+              src: { service: "rb-src", config: { version: "2" } },
+              peer: { service: "rb-fail-peer", config: {} },
             },
             triggers: {
               job: {
                 service: "src",
                 event: "tick",
-                target: "swap-job",
+                target: "rb-job",
                 input: { seq: "$event.seq" },
               },
             },
           });
 
-          const reloaded = yield* runtime.reload;
-          expect(reloaded).toEqual({ reloaded: true, generation: 2 });
-          expect(yield* Ref.get(starts)).toBe(2);
-          expect(yield* Ref.get(cleanups)).toBe(1);
+          const reloadFiber = yield* Effect.forkChild(runtime.reload);
+          yield* Deferred.await(gateEntered);
+          yield* waitRef(handles, (list) => list.length === 2);
 
-          const [oldRt, newRt] = yield* Ref.get(handles);
-          yield* requireDefined(oldRt, "oldRt").emit("from-old");
-          yield* requireDefined(newRt, "newRt").emit("from-new");
-          yield* waitRef(received, (list) => list.length === 1);
-          yield* waitUntil(
-            runtime.runs.pipe(Effect.map((list) => list.length === 0)),
+          const stagedHandle = requireDefined(
+            (yield* Ref.get(handles))[1],
+            "stagedHandle",
           );
-          expect(yield* Ref.get(received)).toEqual(["from-new"]);
+          const emitFiber = yield* Effect.forkChild(
+            stagedHandle.emit("must-not-silently-succeed"),
+          );
+          yield* Effect.yieldNow;
+
+          // Trigger rollback via peer failure.
+          yield* Deferred.succeed(gateFailNow, undefined);
+          const reloadRes = yield* Fiber.await(reloadFiber);
+          expect(Exit.isFailure(reloadRes)).toBe(true);
+
+          // Staged emission MUST exit with interruption, never silently succeed.
+          const emitExit = yield* Fiber.await(emitFiber);
+          expect(Exit.hasInterrupts(emitExit)).toBe(true);
+          expect(yield* Ref.get(received)).toEqual([]);
         }),
       ).pipe(Effect.provide(layer));
     }),
@@ -830,6 +1057,267 @@ test("interrupting reload mid-staging cleans up all staged services and candidat
           });
           const recovered = yield* runtime.reload;
           expect(recovered).toEqual({ reloaded: true, generation: 2 });
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("accepted dispatch from a service's scoped fiber survives service retirement during reload", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const trustEntered = yield* Deferred.make<void>();
+      const trustRelease = yield* Deferred.make<void>();
+      const triggerEmit = yield* Deferred.make<void>();
+      const scopedInterrupted = yield* Deferred.make<void>();
+      const ran = yield* Ref.make<ReadonlyArray<string>>([]);
+      const v1Cleanups = yield* Ref.make(0);
+      const gen1Closed = yield* Ref.make(false);
+      const prepareCount = yield* Ref.make(0);
+      const trustCalls = yield* Ref.make(0);
+
+      const Job = Ability("retire-survive-job", {
+        description: "Record seq after surviving retirement",
+        effect: "reads",
+        input: { label: Schema.String, seq: Schema.String },
+        output: { ok: Schema.Boolean },
+      }).implement(
+        Effect.succeed(({ label, seq }) =>
+          Ref.update(ran, (list) => [...list, `${label}:${seq}`]).pipe(
+            Effect.as({ ok: true }),
+          ),
+        ),
+      );
+
+      const ScopedEmitter = EventService("scoped-src", {
+        description: "Emits from a fiber scoped to the service instance",
+        config: { version: Schema.String },
+        events: { tick: { seq: Schema.String } },
+      }).implement(
+        Effect.fnUntraced(function* (config, runtime) {
+          if (config.version === "1") {
+            yield* Effect.addFinalizer(() =>
+              Ref.update(v1Cleanups, (n) => n + 1),
+            );
+            yield* Deferred.await(triggerEmit).pipe(
+              Effect.andThen(runtime.emit("tick", { seq: "before-retire" })),
+              Effect.onInterrupt(() =>
+                Deferred.succeed(scopedInterrupted, undefined).pipe(
+                  Effect.asVoid,
+                ),
+              ),
+              Effect.forkScoped,
+            );
+          }
+        }),
+      );
+
+      const configRef = yield* Ref.make<DaemonConfig>({
+        services: { src: { service: "scoped-src", config: { version: "1" } } },
+        triggers: {
+          job: {
+            service: "src",
+            event: "tick",
+            target: "retire-survive-job",
+            project: "/tmp/retire-proj",
+            input: { label: "g1", seq: "$event.seq" },
+          },
+        },
+      });
+
+      const catalogueLayer = Catalogue.layer([Job]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const resolverLayer = Layer.effect(
+        DaemonTargetResolver,
+        Effect.gen(function* () {
+          const catalogue = yield* Catalogue;
+          return DaemonTargetResolver.of({
+            prepare: () =>
+              Effect.gen(function* () {
+                const genNum = yield* Ref.updateAndGet(
+                  prepareCount,
+                  (n) => n + 1,
+                );
+                if (genNum === 1) {
+                  yield* Effect.addFinalizer(() => Ref.set(gen1Closed, true));
+                }
+                const targets: GenerationTargets = {
+                  resolve: (trigger, target) =>
+                    catalogue.get(target).pipe(
+                      Effect.mapError((error) =>
+                        DaemonTargetUnavailable.make({
+                          trigger,
+                          target,
+                          reason: error.message,
+                        }),
+                      ),
+                    ),
+                  verifyTrust: () =>
+                    Ref.updateAndGet(trustCalls, (n) => n + 1).pipe(
+                      Effect.flatMap((n) =>
+                        genNum === 1 && n === 2
+                          ? Deferred.succeed(trustEntered, undefined).pipe(
+                              Effect.andThen(Deferred.await(trustRelease)),
+                            )
+                          : Effect.void,
+                      ),
+                    ),
+                };
+                return targets;
+              }),
+          });
+        }),
+      ).pipe(Layer.provide(catalogueLayer));
+
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        resolverLayer,
+        Layer.succeed(
+          DaemonConfigSource,
+          DaemonConfigSource.of({ read: Ref.get(configRef) }),
+        ),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: ScopedEmitter, digest: "s1" }),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime();
+
+          // Trigger v1's scoped fiber to emit and pause inside Gen 1's verifyTrust.
+          yield* Deferred.succeed(triggerEmit, undefined);
+          yield* Deferred.await(trustEntered);
+
+          // Reload replacing v1 with v2 -> closes v1.scope and interrupts v1's scoped fiber.
+          yield* Ref.set(configRef, {
+            services: {
+              src: { service: "scoped-src", config: { version: "2" } },
+            },
+            triggers: {
+              job: {
+                service: "src",
+                event: "tick",
+                target: "retire-survive-job",
+                project: "/tmp/retire-proj",
+                input: { label: "g2", seq: "$event.seq" },
+              },
+            },
+          });
+
+          const reloaded = yield* runtime.reload;
+          expect(reloaded).toEqual({ reloaded: true, generation: 2 });
+          // v1's scoped emitter fiber WAS interrupted and v1 cleaned up, while Gen 1 stays open!
+          yield* Deferred.await(scopedInterrupted);
+          expect(yield* Ref.get(v1Cleanups)).toBe(1);
+          expect(yield* Ref.get(gen1Closed)).toBe(false);
+
+          // Release verifyTrust -> accepted dispatch survives retirement and executes with g1's original mapping!
+          yield* Deferred.succeed(trustRelease, undefined);
+          yield* waitRef(ran, (list) => list.length === 1);
+          yield* waitRef(gen1Closed, (closed) => closed);
+          expect(yield* Ref.get(ran)).toEqual(["g1:before-retire"]);
+          expect(yield* Ref.get(gen1Closed)).toBe(true);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop serializes against in-flight reload so no staged service can commit after stop", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const v1Opened = yield* Ref.make(0);
+      const v1Closed = yield* Ref.make(0);
+      const v2Opened = yield* Ref.make(0);
+      const v2Closed = yield* Ref.make(0);
+      const v2Entered = yield* Deferred.make<void>();
+      const v2Release = yield* Deferred.make<void>();
+
+      const StagedSvc = EventService("stop-race-src", {
+        description: "v2 pauses in start so stop can race reload",
+        config: { version: Schema.String },
+        events: {},
+      }).implement(
+        Effect.fnUntraced(function* (config) {
+          if (config.version === "1") {
+            yield* Effect.acquireRelease(
+              Ref.update(v1Opened, (n) => n + 1),
+              () => Ref.update(v1Closed, (n) => n + 1),
+            );
+            return;
+          }
+          yield* Effect.acquireRelease(
+            Ref.update(v2Opened, (n) => n + 1),
+            () => Ref.update(v2Closed, (n) => n + 1),
+          );
+          yield* Deferred.succeed(v2Entered, undefined);
+          yield* Deferred.await(v2Release);
+        }),
+      );
+
+      const configRef = yield* Ref.make<DaemonConfig>({
+        services: {
+          src: { service: "stop-race-src", config: { version: "1" } },
+        },
+        triggers: {},
+      });
+
+      const catalogueLayer = Catalogue.layer<never>([]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        Layer.succeed(
+          DaemonConfigSource,
+          DaemonConfigSource.of({ read: Ref.get(configRef) }),
+        ),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: StagedSvc, digest: "r1" }),
+        ),
+        DaemonTargetResolver.layerFromCatalogue.pipe(
+          Layer.provide(catalogueLayer),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "2 seconds",
+          });
+
+          yield* Ref.set(configRef, {
+            services: {
+              src: { service: "stop-race-src", config: { version: "2" } },
+            },
+            triggers: {},
+          });
+
+          // Start reload and wait until v2 is mid-staging (acquired resource, awaiting v2Release).
+          const reloadFiber = yield* Effect.forkChild(runtime.reload);
+          yield* Deferred.await(v2Entered);
+
+          // Call stop while reload is mid-staging -> stop aborts reload and closes both v1 and staged v2.
+          const stopRes = yield* runtime.stop;
+          expect(stopRes).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+
+          // Even if v2Release resolves, reload MUST have failed (never committed generation 2).
+          yield* Deferred.succeed(v2Release, undefined);
+          const reloadExit = yield* Fiber.await(reloadFiber);
+          expect(Exit.isFailure(reloadExit)).toBe(true);
+          expect((yield* runtime.status).generation).toBe(1);
+          expect(yield* Ref.get(v1Opened)).toBe(1);
+          expect(yield* Ref.get(v1Closed)).toBe(1);
+          expect(yield* Ref.get(v2Opened)).toBe(1);
+          expect(yield* Ref.get(v2Closed)).toBe(1);
+
+          // Reload invoked after stop fails immediately.
+          const afterStop = yield* Effect.result(runtime.reload);
+          expect(afterStop._tag).toBe("Failure");
         }),
       ).pipe(Effect.provide(layer));
     }),

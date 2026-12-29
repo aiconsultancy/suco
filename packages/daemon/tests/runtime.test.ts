@@ -3,7 +3,16 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as BunServices from "@effect/platform-bun/BunServices";
-import { Deferred, Effect, Fiber, Layer, Ref, Schema } from "effect";
+import {
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  Ref,
+  Schema,
+} from "effect";
 import { SecureRandom } from "effect/crypto";
 import { TestClock } from "effect/testing";
 import { Ability } from "suco";
@@ -108,6 +117,12 @@ const waitRef = <A>(
   ref: Ref.Ref<A>,
   check: (value: A) => boolean,
 ): Effect.Effect<void> => waitUntil(ref.pipe(Ref.get, Effect.map(check)));
+
+const waitForSleep = waitUntil(
+  TestClock.testClockWith((clock) =>
+    Effect.sync(() => clock.stateUnsafe().sleeps.length > 0),
+  ),
+);
 
 const baseInfraLayer = Layer.mergeAll(
   memoryHistoryLayer(1_000_000),
@@ -949,6 +964,665 @@ test("concurrent events for overlap:skip reserve atomically before async guards 
             runtime.runs.pipe(Effect.map((list) => list.length === 0)),
           );
           expect(yield* Ref.get(ran)).toEqual(["third"]);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop enforces one overall deadline even with uninterruptible run and service finalizers and repeats same terminal result", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const runEntered = yield* Deferred.make<void>();
+      const releaseRunFinalizer = yield* Deferred.make<void>();
+      const releaseServiceFinalizer = yield* Deferred.make<void>();
+      const handleRef = yield* Ref.make<ManualHandle | undefined>(undefined);
+
+      const StuckJob = Ability("stuck-job", {
+        description: "Blocks inside an uninterruptible finalizer on interrupt",
+        effect: "reads",
+        input: {},
+        output: { ok: Schema.Boolean },
+      }).implement(
+        Effect.succeed(() =>
+          Deferred.succeed(runEntered, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.ensuring(Deferred.await(releaseRunFinalizer)),
+            Effect.as({ ok: true }),
+          ),
+        ),
+      );
+
+      const StuckService = EventService("stuck-svc", {
+        description: "Blocks inside an uninterruptible scope finalizer",
+        config: {},
+        events: { msg: {} },
+      }).implement(
+        Effect.fnUntraced(function* (_config, runtime) {
+          yield* Effect.addFinalizer(() =>
+            Deferred.await(releaseServiceFinalizer),
+          );
+          yield* Ref.set(handleRef, {
+            emit: () => runtime.emit("msg", {}),
+            fail: (reason) => runtime.fail(reason).pipe(Effect.ignore),
+          });
+        }),
+      );
+
+      const config: DaemonConfig = {
+        services: { stuck: { service: "stuck-svc", config: {} } },
+        triggers: {
+          job: { service: "stuck", event: "msg", target: "stuck-job" },
+        },
+      };
+
+      const catalogueLayer = Catalogue.layer([StuckJob]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        TestClock.layer(),
+        DaemonConfigSource.layerStatic(config),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: StuckService, digest: "s1" }),
+        ),
+        DaemonTargetResolver.layerFromCatalogue.pipe(
+          Layer.provide(catalogueLayer),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "100 millis",
+          });
+          const rt = requireDefined(yield* Ref.get(handleRef), "rt");
+
+          yield* rt.emit({});
+          yield* Deferred.await(runEntered);
+
+          const stopFiber1 = yield* Effect.forkChild(runtime.stop);
+          yield* waitForSleep;
+          const stopFiber2 = yield* Effect.forkChild(runtime.stop);
+          // Single 100ms deadline bounds BOTH uninterruptible run AND service finalizers (not 200ms).
+          yield* TestClock.adjust("100 millis");
+          const result1 = yield* Fiber.join(stopFiber1);
+          const result2 = yield* Fiber.join(stopFiber2);
+          expect(result1.stopped).toBe(false);
+          expect(result1.timedOut).toBe(true);
+          expect(result1.pendingRuns).toBe(1);
+          expect(result1.pendingServices).toBe(1);
+          expect(result1.reason).toBeDefined();
+          // Concurrent stop callers share the exact same timed-out result.
+          expect(result2).toEqual(result1);
+
+          // Release stuck finalizers -> the detached cleanup completes and a later stop succeeds.
+          yield* Deferred.succeed(releaseRunFinalizer, undefined);
+          yield* Deferred.succeed(releaseServiceFinalizer, undefined);
+          const eventual = yield* runtime.stop;
+          expect(eventual).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop shares one overall deadline across admission drain and service cleanup", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const trustEntered = yield* Deferred.make<void>();
+      const trustRelease = yield* Deferred.make<void>();
+      const releaseServiceFinalizer = yield* Deferred.make<void>();
+      const trustCalls = yield* Ref.make(0);
+      const handleRef = yield* Ref.make<ManualHandle | undefined>(undefined);
+
+      const SimpleJob = Ability("budget-job", {
+        description: "Simple job",
+        effect: "reads",
+        input: {},
+        output: { ok: Schema.Boolean },
+      }).implement(Effect.succeed(() => Effect.succeed({ ok: true })));
+
+      const SlowCloseService = EventService("slow-close-svc", {
+        description: "Service with uninterruptible close finalizer",
+        config: {},
+        events: { msg: {} },
+      }).implement(
+        Effect.fnUntraced(function* (_config, runtime) {
+          yield* Effect.addFinalizer(() =>
+            Deferred.await(releaseServiceFinalizer),
+          );
+          yield* Ref.set(handleRef, {
+            emit: () => runtime.emit("msg", {}),
+            fail: (reason) => runtime.fail(reason).pipe(Effect.ignore),
+          });
+        }),
+      );
+
+      const config: DaemonConfig = {
+        services: { src: { service: "slow-close-svc", config: {} } },
+        triggers: {
+          job: {
+            service: "src",
+            event: "msg",
+            target: "budget-job",
+            project: "/tmp/budget-proj",
+          },
+        },
+      };
+
+      const catalogueLayer = Catalogue.layer([SimpleJob]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const resolverLayer = Layer.effect(
+        DaemonTargetResolver,
+        Effect.gen(function* () {
+          const catalogue = yield* Catalogue;
+          return DaemonTargetResolver.of({
+            prepare: () =>
+              Effect.succeed<GenerationTargets>({
+                resolve: (trigger, target) =>
+                  catalogue.get(target).pipe(
+                    Effect.mapError((error) =>
+                      DaemonTargetUnavailable.make({
+                        trigger,
+                        target,
+                        reason: error.message,
+                      }),
+                    ),
+                  ),
+                verifyTrust: () =>
+                  Ref.updateAndGet(trustCalls, (n) => n + 1).pipe(
+                    Effect.flatMap((n) =>
+                      n === 2
+                        ? Deferred.succeed(trustEntered, undefined).pipe(
+                            Effect.andThen(Deferred.await(trustRelease)),
+                          )
+                        : Effect.void,
+                    ),
+                  ),
+              }),
+          });
+        }),
+      ).pipe(Layer.provide(catalogueLayer));
+
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        resolverLayer,
+        TestClock.layer(),
+        DaemonConfigSource.layerStatic(config),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: SlowCloseService, digest: "s1" }),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "100 millis",
+          });
+          const rt = requireDefined(yield* Ref.get(handleRef), "rt");
+
+          const emitFiber = yield* Effect.forkChild(rt.emit({}));
+          yield* Deferred.await(trustEntered);
+
+          const stopFiber = yield* Effect.forkChild(runtime.stop);
+          yield* waitForSleep;
+          // Consume 60ms while admitted dispatch drains, then release dispatch.
+          yield* TestClock.adjust("60 millis");
+          yield* Deferred.succeed(trustRelease, undefined);
+          yield* Fiber.await(emitFiber);
+
+          // Only 40ms remain of the single 100ms overall deadline.
+          yield* TestClock.adjust("40 millis");
+          const result = yield* Fiber.join(stopFiber);
+          expect(result.stopped).toBe(false);
+          expect(result.timedOut).toBe(true);
+          expect(result.pendingRuns).toBe(0);
+          expect(result.pendingServices).toBe(1);
+
+          yield* Deferred.succeed(releaseServiceFinalizer, undefined);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop closes admission atomically and drains admitted dispatches before final snapshot", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const trustEntered = yield* Deferred.make<void>();
+      const trustRelease = yield* Deferred.make<void>();
+      const trustCalls = yield* Ref.make(0);
+      const jobCalls = yield* Ref.make(0);
+      const handleRef = yield* Ref.make<ManualHandle | undefined>(undefined);
+
+      const Job = Ability("drain-job", {
+        description: "Count runs",
+        effect: "reads",
+        input: {},
+        output: { ok: Schema.Boolean },
+      }).implement(
+        Effect.succeed(() =>
+          Ref.update(jobCalls, (n) => n + 1).pipe(Effect.as({ ok: true })),
+        ),
+      );
+
+      const svc = makeManualEmitterService("bus", {
+        starts: yield* Ref.make(0),
+        cleanups: yield* Ref.make(0),
+        handleRef,
+      });
+
+      const config: DaemonConfig = {
+        services: { bus: { service: "bus", config: {} } },
+        triggers: {
+          job: {
+            service: "bus",
+            event: "msg",
+            target: "drain-job",
+            project: "/tmp/drain-proj",
+          },
+        },
+      };
+
+      const catalogueLayer = Catalogue.layer([Job]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const resolverLayer = Layer.effect(
+        DaemonTargetResolver,
+        Effect.gen(function* () {
+          const catalogue = yield* Catalogue;
+          return DaemonTargetResolver.of({
+            prepare: () =>
+              Effect.succeed<GenerationTargets>({
+                resolve: (trigger, target) =>
+                  catalogue.get(target).pipe(
+                    Effect.mapError((error) =>
+                      DaemonTargetUnavailable.make({
+                        trigger,
+                        target,
+                        reason: error.message,
+                      }),
+                    ),
+                  ),
+                verifyTrust: () =>
+                  Ref.updateAndGet(trustCalls, (n) => n + 1).pipe(
+                    Effect.flatMap((n) =>
+                      n === 2
+                        ? Deferred.succeed(trustEntered, undefined).pipe(
+                            Effect.andThen(Deferred.await(trustRelease)),
+                          )
+                        : Effect.void,
+                    ),
+                  ),
+              }),
+          });
+        }),
+      ).pipe(Layer.provide(catalogueLayer));
+
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        resolverLayer,
+        DaemonConfigSource.layerStatic(config),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: svc, digest: "v1" }),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime();
+          const rt = requireDefined(yield* Ref.get(handleRef), "rt");
+
+          // Event 1 is admitted before stop and pauses in verifyTrust.
+          const emit1 = yield* Effect.forkChild(rt.emit({ body: "e1" }));
+          yield* Deferred.await(trustEntered);
+
+          const stopFiber = yield* Effect.forkChild(runtime.stop);
+          yield* Effect.yieldNow;
+          yield* Effect.yieldNow;
+
+          // Stop must wait for admitted Event 1 to drain.
+          const stopStillWaiting = yield* Fiber.await(stopFiber).pipe(
+            Effect.timeoutOption("10 millis"),
+          );
+          expect(Option.isNone(stopStillWaiting)).toBe(true);
+
+          // Event 2 arrives after stop closed admission -> rejected without touching verifyTrust.
+          yield* rt.emit({ body: "e2" });
+          expect(yield* Ref.get(trustCalls)).toBe(2);
+
+          // Release Event 1 -> drains cleanly, stop completes with 0 pending runs and no post-stop runs.
+          yield* Deferred.succeed(trustRelease, undefined);
+          yield* Fiber.await(emit1);
+          const stopRes = yield* Fiber.join(stopFiber);
+          expect(stopRes).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+          expect(yield* Ref.get(jobCalls)).toBe(0);
+          expect(yield* runtime.runs).toEqual([]);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("repeated stop awaits the same terminal result even when first stop caller is interrupted", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const runEntered = yield* Deferred.make<void>();
+      const releaseCleanup = yield* Deferred.make<void>();
+      const handleRef = yield* Ref.make<ManualHandle | undefined>(undefined);
+
+      const SlowCleanupJob = Ability("slow-cleanup-job", {
+        description: "Waits for release during cleanup",
+        effect: "reads",
+        input: {},
+        output: { ok: Schema.Boolean },
+      }).implement(
+        Effect.succeed(() =>
+          Deferred.succeed(runEntered, undefined).pipe(
+            Effect.andThen(Effect.never),
+            Effect.ensuring(Deferred.await(releaseCleanup)),
+            Effect.as({ ok: true }),
+          ),
+        ),
+      );
+
+      const svc = makeManualEmitterService("bus", {
+        starts: yield* Ref.make(0),
+        cleanups: yield* Ref.make(0),
+        handleRef,
+      });
+
+      const config: DaemonConfig = {
+        services: { bus: { service: "bus", config: {} } },
+        triggers: {
+          job: { service: "bus", event: "msg", target: "slow-cleanup-job" },
+        },
+      };
+
+      const catalogueLayer = Catalogue.layer([SlowCleanupJob]).pipe(
+        Layer.provideMerge(baseInfraLayer),
+      );
+      const layer = Layer.mergeAll(
+        catalogueLayer,
+        DaemonConfigSource.layerStatic(config),
+        DaemonServiceLoader.layerWithExternal(() =>
+          Effect.succeed({ implementation: svc, digest: "v1" }),
+        ),
+        DaemonTargetResolver.layerFromCatalogue.pipe(
+          Layer.provide(catalogueLayer),
+        ),
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "5 seconds",
+          });
+          const rt = requireDefined(yield* Ref.get(handleRef), "rt");
+
+          yield* rt.emit({});
+          yield* Deferred.await(runEntered);
+
+          // Caller 1 starts stop, then gets interrupted before cleanup completes.
+          const stop1 = yield* Effect.forkChild(runtime.stop);
+          yield* Effect.yieldNow;
+          yield* Fiber.interrupt(stop1);
+          const exit1 = yield* Fiber.await(stop1);
+          expect(Exit.hasInterrupts(exit1)).toBe(true);
+
+          // Caller 2 joins the same in-progress shutdown and waits until cleanup actually finishes.
+          const stop2 = yield* Effect.forkChild(runtime.stop);
+          const premature = yield* Fiber.await(stop2).pipe(
+            Effect.timeoutOption("10 millis"),
+          );
+          expect(Option.isNone(premature)).toBe(true);
+
+          yield* Deferred.succeed(releaseCleanup, undefined);
+          const result2 = yield* Fiber.join(stop2);
+          expect(result2).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+
+          const result3 = yield* runtime.stop;
+          expect(result3).toEqual(result2);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop tracks delayed active generation finalizer and succeeds on a later stop only after actual completion", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const genFinalizerEntered = yield* Deferred.make<void>();
+      const releaseGenFinalizer = yield* Deferred.make<void>();
+
+      const resolverLayer = Layer.succeed(
+        DaemonTargetResolver,
+        DaemonTargetResolver.of({
+          prepare: () =>
+            Effect.addFinalizer(() =>
+              Deferred.succeed(genFinalizerEntered, undefined).pipe(
+                Effect.andThen(Deferred.await(releaseGenFinalizer)),
+              ),
+            ).pipe(
+              Effect.as<GenerationTargets>({
+                resolve: (trigger, target) =>
+                  Effect.fail(
+                    DaemonTargetUnavailable.make({
+                      trigger,
+                      target,
+                      reason: "unused",
+                    }),
+                  ),
+                verifyTrust: () => Effect.void,
+              }),
+            ),
+        }),
+      );
+
+      const layer = Layer.mergeAll(
+        emptyCatalogueLayer,
+        resolverLayer,
+        TestClock.layer(),
+        DaemonConfigSource.layerStatic({ services: {}, triggers: {} }),
+        DaemonServiceLoader.layerBuiltin,
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "100 millis",
+          });
+
+          // First stop + concurrent stop both time out while generation finalizer is blocked.
+          const stop1 = yield* Effect.forkChild(runtime.stop);
+          yield* Deferred.await(genFinalizerEntered);
+          yield* waitForSleep;
+          const stop2 = yield* Effect.forkChild(runtime.stop);
+          yield* TestClock.adjust("100 millis");
+          const res1 = yield* Fiber.join(stop1);
+          const res2 = yield* Fiber.join(stop2);
+          expect(res1.stopped).toBe(false);
+          expect(res1.timedOut).toBe(true);
+          expect(res1.pendingRuns).toBe(0);
+          expect(res1.pendingServices).toBe(0);
+          expect(res1.reason).toContain("1 generation(s)");
+          expect(res2).toEqual(res1);
+
+          // A later stop while generation cleanup is STILL blocked must NOT falsely succeed.
+          const stop3 = yield* Effect.forkChild(runtime.stop);
+          yield* waitForSleep;
+          yield* TestClock.adjust("100 millis");
+          const res3 = yield* Fiber.join(stop3);
+          expect(res3.stopped).toBe(false);
+          expect(res3.timedOut).toBe(true);
+          expect(res3.reason).toContain("1 generation(s)");
+
+          // Once the delayed generation finalizer finishes, a later stop succeeds cleanly.
+          const stop4 = yield* Effect.forkChild(runtime.stop);
+          yield* Deferred.succeed(releaseGenFinalizer, undefined);
+          const res4 = yield* Fiber.join(stop4);
+          expect(res4).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+
+          // Subsequent stops remain idempotently stopped.
+          expect(yield* runtime.stop).toEqual(res4);
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("stop tracks delayed retired generation cleanup from prior reload until completion", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const gen1FinalizerEntered = yield* Deferred.make<void>();
+      const releaseGen1Finalizer = yield* Deferred.make<void>();
+      const prepareCount = yield* Ref.make(0);
+
+      const resolverLayer = Layer.succeed(
+        DaemonTargetResolver,
+        DaemonTargetResolver.of({
+          prepare: () =>
+            Effect.gen(function* () {
+              const genNum = yield* Ref.updateAndGet(
+                prepareCount,
+                (n) => n + 1,
+              );
+              if (genNum === 1) {
+                yield* Effect.addFinalizer(() =>
+                  Deferred.succeed(gen1FinalizerEntered, undefined).pipe(
+                    Effect.andThen(Deferred.await(releaseGen1Finalizer)),
+                  ),
+                );
+              }
+              const targets: GenerationTargets = {
+                resolve: (trigger, target) =>
+                  Effect.fail(
+                    DaemonTargetUnavailable.make({
+                      trigger,
+                      target,
+                      reason: "unused",
+                    }),
+                  ),
+                verifyTrust: () => Effect.void,
+              };
+              return targets;
+            }),
+        }),
+      );
+
+      const layer = Layer.mergeAll(
+        emptyCatalogueLayer,
+        resolverLayer,
+        TestClock.layer(),
+        DaemonConfigSource.layerStatic({ services: {}, triggers: {} }),
+        DaemonServiceLoader.layerBuiltin,
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "100 millis",
+          });
+
+          // Reload retires generation 1 whose finalizer is delayed on releaseGen1Finalizer.
+          expect(yield* runtime.reload).toEqual({
+            reloaded: true,
+            generation: 2,
+          });
+          yield* Deferred.await(gen1FinalizerEntered);
+
+          // Stop times out because retired generation 1 has not finished closing.
+          const stop1 = yield* Effect.forkChild(runtime.stop);
+          yield* waitForSleep;
+          yield* TestClock.adjust("100 millis");
+          const res1 = yield* Fiber.join(stop1);
+          expect(res1.stopped).toBe(false);
+          expect(res1.timedOut).toBe(true);
+          expect(res1.reason).toContain("1 generation(s)");
+
+          // Release retired generation 1 finalizer -> eventual stop succeeds.
+          yield* Deferred.succeed(releaseGen1Finalizer, undefined);
+          const res2 = yield* runtime.stop;
+          expect(res2).toEqual({
+            stopped: true,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+          });
+        }),
+      ).pipe(Effect.provide(layer));
+    }),
+  ));
+
+test("generation finalizer defect persists cleanup failure for current and later stop with generic reason", () =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      const resolverLayer = Layer.succeed(
+        DaemonTargetResolver,
+        DaemonTargetResolver.of({
+          prepare: () =>
+            Effect.addFinalizer(() =>
+              Effect.die("secret-internal-generation-defect"),
+            ).pipe(
+              Effect.as<GenerationTargets>({
+                resolve: (trigger, target) =>
+                  Effect.fail(
+                    DaemonTargetUnavailable.make({
+                      trigger,
+                      target,
+                      reason: "unused",
+                    }),
+                  ),
+                verifyTrust: () => Effect.void,
+              }),
+            ),
+        }),
+      );
+
+      const layer = Layer.mergeAll(
+        emptyCatalogueLayer,
+        resolverLayer,
+        DaemonConfigSource.layerStatic({ services: {}, triggers: {} }),
+        DaemonServiceLoader.layerBuiltin,
+      );
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const runtime = yield* makeDaemonRuntime({
+            shutdownTimeout: "1 second",
+          });
+
+          const res1 = yield* runtime.stop;
+          expect(res1).toEqual({
+            stopped: false,
+            timedOut: false,
+            pendingRuns: 0,
+            pendingServices: 0,
+            reason: "Daemon shutdown failed during cleanup.",
+          });
+          expect(res1.reason).not.toContain(
+            "secret-internal-generation-defect",
+          );
+
+          // Later stop persists the failed cleanup outcome rather than reporting success.
+          const res2 = yield* runtime.stop;
+          expect(res2).toEqual(res1);
         }),
       ).pipe(Effect.provide(layer));
     }),

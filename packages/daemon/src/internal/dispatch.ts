@@ -103,7 +103,11 @@ export class DaemonServiceLoader extends Context.Service<
   {
     readonly load: (
       serviceType: string,
-    ) => Effect.Effect<LoadedEventService, DaemonServiceLoadFailed>;
+    ) => Effect.Effect<
+      LoadedEventService,
+      DaemonServiceLoadFailed,
+      Scope.Scope
+    >;
   }
 >()("suco/packages/daemon/src/internal/dispatch/DaemonServiceLoader") {
   /** Resolve built-in `cron` only; reject unknown service types. */
@@ -129,7 +133,11 @@ export class DaemonServiceLoader extends Context.Service<
   static readonly layerWithExternal = (
     loadExternal: (
       serviceType: string,
-    ) => Effect.Effect<LoadedEventService, DaemonServiceLoadFailed>,
+    ) => Effect.Effect<
+      LoadedEventService,
+      DaemonServiceLoadFailed,
+      Scope.Scope
+    >,
   ) =>
     Layer.succeed(
       DaemonServiceLoader,
@@ -198,17 +206,21 @@ export class DaemonTargetResolver extends Context.Service<
   );
 }
 
-/** Active or retired daemon generation holding compiled triggers and ref-counted targets. */
+/** Immutable daemon generation holding compiled triggers, targets, and its catalogue scope closer. */
 export interface Generation {
   readonly id: number;
   readonly config: DaemonConfig;
   readonly triggers: ReadonlyArray<CompiledTrigger>;
   readonly boundTargets: ReadonlyMap<string, BoundAbility>;
   readonly targets: GenerationTargets;
-  readonly tryAcquire: Effect.Effect<boolean>;
-  readonly acquireRun: Effect.Effect<void>;
-  readonly releaseRun: Effect.Effect<void>;
-  readonly retire: Effect.Effect<void>;
+  readonly closeScope: Effect.Effect<void>;
+}
+
+/** Coordinator callbacks linking run launch to generation leases and shutdown admission. */
+export interface DispatchHooks {
+  readonly canLaunch: Effect.Effect<boolean>;
+  readonly acquireRunLease: Effect.Effect<void>;
+  readonly releaseRunLease: Effect.Effect<void>;
 }
 
 const checkTriggerGuards = Effect.fnUntraced(function* (
@@ -253,6 +265,7 @@ const launchTriggerRun = Effect.fn("DaemonDispatch.launchTriggerRun")(
     readonly generation: Generation;
     readonly runs: RunRegistry;
     readonly reservation: RunReservation;
+    readonly hooks: DispatchHooks;
   }) {
     const random = yield* SecureRandom.SecureRandom;
     const {
@@ -264,51 +277,60 @@ const launchTriggerRun = Effect.fn("DaemonDispatch.launchTriggerRun")(
       generation,
       runs,
       reservation,
+      hooks,
     } = options;
 
-    // Handshake runs uninterruptibly so run lease, fiber registration, and reservation transfer stay balanced.
+    // Handshake runs uninterruptibly so shutdown gate, run lease, and fiber registration stay balanced.
     yield* Effect.uninterruptible(
       Effect.gen(function* () {
+        if (!(yield* hooks.canLaunch)) {
+          return;
+        }
         const runId = RunId.make(yield* random.uuidV7().pipe(Effect.orDie));
         const startedAt = DateTime.formatIso(yield* DateTime.now);
-        yield* generation.acquireRun;
-        const startGate = yield* Deferred.make<void>();
-        const cleanup = runs
-          .complete(runId)
-          .pipe(Effect.andThen(generation.releaseRun));
+        yield* hooks.acquireRunLease;
+        const startGate = yield* Deferred.make<boolean>();
+        const cleanup = hooks.releaseRunLease.pipe(
+          Effect.ensuring(runs.complete(runId)),
+        );
 
         const runWork = Deferred.await(startGate).pipe(
-          Effect.andThen(
-            bound.invoke(mappedInput).pipe(
-              Effect.provideService(CurrentCaller, {
-                session: `daemon:${trigger.name}`,
-                trace: eventId,
-              }),
-              withRunId(runId),
-              Effect.catchTags({
-                InvalidAbilityInput: (error) =>
-                  Effect.logWarning(
-                    `Trigger "${trigger.name}" rejected by target input schema: ${error.issue}`,
+          Effect.flatMap((accepted) =>
+            !accepted
+              ? Effect.void
+              : bound.invoke(mappedInput).pipe(
+                  Effect.provideService(CurrentCaller, {
+                    session: `daemon:${trigger.name}`,
+                    trace: eventId,
+                  }),
+                  withRunId(runId),
+                  Effect.catchTags({
+                    InvalidAbilityInput: (error) =>
+                      Effect.logWarning(
+                        `Trigger "${trigger.name}" rejected by target input schema: ${error.issue}`,
+                      ),
+                    AbilityFailed: (error) =>
+                      Effect.logWarning(
+                        `Trigger "${trigger.name}" run ${runId} failed: ${String(error.ability)}`,
+                      ),
+                  }),
+                  Effect.catchCauseIf(
+                    (cause) => !Cause.hasInterruptsOnly(cause),
+                    (cause) =>
+                      Effect.logError(
+                        `Trigger "${trigger.name}" run ${runId} died: ${Cause.pretty(cause)}`,
+                      ),
                   ),
-                AbilityFailed: (error) =>
-                  Effect.logWarning(
-                    `Trigger "${trigger.name}" run ${runId} failed: ${String(error.ability)}`,
-                  ),
-              }),
-              Effect.catchCauseIf(
-                (cause) => !Cause.hasInterruptsOnly(cause),
-                (cause) =>
-                  Effect.logError(
-                    `Trigger "${trigger.name}" run ${runId} died: ${Cause.pretty(cause)}`,
-                  ),
-              ),
-            ),
+                ),
           ),
           Effect.asVoid,
           Effect.ensuring(cleanup),
         );
 
-        const fiber = yield* Effect.forkDetach(runWork);
+        // Install cleanup before cancellation can see this fiber.
+        const fiber = yield* Effect.forkDetach(runWork, {
+          startImmediately: true,
+        });
         const info: ActiveRunInfo = {
           runId,
           eventId,
@@ -317,12 +339,12 @@ const launchTriggerRun = Effect.fn("DaemonDispatch.launchTriggerRun")(
           target: bound.contract.name,
           startedAt,
         };
-        yield* runs.activate(reservation, {
+        const accepted = yield* runs.activate(reservation, {
           info,
           fiber,
           generationId: generation.id,
         });
-        yield* Deferred.succeed(startGate, undefined);
+        yield* Deferred.succeed(startGate, accepted);
       }),
     );
   },
@@ -335,9 +357,17 @@ const dispatchSingleTrigger = Effect.fnUntraced(function* (options: {
   readonly serviceInstance: string;
   readonly generation: Generation;
   readonly runs: RunRegistry;
+  readonly hooks: DispatchHooks;
 }) {
-  const { trigger, payload, eventId, serviceInstance, generation, runs } =
-    options;
+  const {
+    trigger,
+    payload,
+    eventId,
+    serviceInstance,
+    generation,
+    runs,
+    hooks,
+  } = options;
   const bound = generation.boundTargets.get(trigger.name);
   if (bound === undefined) {
     yield* Effect.logWarning(
@@ -385,6 +415,7 @@ const dispatchSingleTrigger = Effect.fnUntraced(function* (options: {
           generation,
           runs,
           reservation: maybeReservation.value,
+          hooks,
         });
       }),
     (maybeReservation) =>
@@ -402,8 +433,10 @@ export const dispatchEvent = Effect.fn("DaemonDispatch.dispatchEvent")(
     readonly payload: Schema.Json;
     readonly generation: Generation;
     readonly runs: RunRegistry;
+    readonly hooks: DispatchHooks;
   }) {
-    const { serviceInstance, eventType, payload, generation, runs } = options;
+    const { serviceInstance, eventType, payload, generation, runs, hooks } =
+      options;
     const matched = selectTriggers(
       generation.triggers,
       serviceInstance,
@@ -425,6 +458,7 @@ export const dispatchEvent = Effect.fn("DaemonDispatch.dispatchEvent")(
           serviceInstance,
           generation,
           runs,
+          hooks,
         }).pipe(
           Effect.catchCauseIf(
             (cause) => !Cause.hasInterruptsOnly(cause),

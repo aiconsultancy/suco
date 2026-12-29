@@ -47,6 +47,11 @@ export const PingService = EventService("ping", {
 );
 `;
 
+const serviceWritingImportPath = (marker: string) => `
+import { writeFileSync } from "node:fs";
+writeFileSync(${JSON.stringify(marker)}, import.meta.dir);
+${pingServiceCode("snapshot")}`;
+
 const TestLayer = Layer.mergeAll(BunServices.layer, Digest.layerWebCrypto);
 
 const run = <A, E>(
@@ -246,5 +251,64 @@ test("loadService and serviceDigest verify digest, bust reload cache, and reject
       }).pipe(Effect.flip);
       expect(linked._tag).toBe("ServiceNotLoaded");
       expect(linked.reason).toContain("link");
+    }),
+  ));
+
+test("loading a changed service refreshes its imported helpers", () =>
+  run(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const servicesDir = join(root, "services");
+      const code = pingServiceCode("placeholder").replace(
+        'description: "placeholder"',
+        "description: label",
+      );
+      yield* write(servicesDir, {
+        "ping/service.ts": `import { label } from "./helper.ts";\n${code}`,
+        "ping/helper.ts": 'export const label = "first";',
+      });
+      const first = yield* loadService({
+        servicesDir,
+        name: "ping",
+        provided: makeProvided(),
+      });
+      yield* fs.writeFileString(
+        join(servicesDir, "ping/helper.ts"),
+        'export const label = "second";',
+      );
+      const second = yield* loadService({
+        servicesDir,
+        name: "ping",
+        provided: makeProvided(),
+      });
+      expect(first.service.contract.description).toBe("first");
+      expect(second.digest).not.toBe(first.digest);
+      expect(second.service.contract.description).toBe("second");
+    }),
+  ));
+
+test("service imports use an isolated snapshot that closes with its scope", () =>
+  run(
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const servicesDir = join(root, "services");
+      const marker = join(root, "service-path");
+      yield* write(servicesDir, {
+        "ping/service.ts": serviceWritingImportPath(marker),
+      });
+      const copied = yield* Effect.gen(function* () {
+        yield* loadService({
+          servicesDir,
+          name: "ping",
+          provided: makeProvided(),
+        });
+        const path = readFileSync(marker, "utf8");
+        expect(path).not.toBe(join(servicesDir, "ping"));
+        expect(existsSync(path)).toBe(true);
+        return path;
+      }).pipe(Effect.scoped);
+      expect(existsSync(copied)).toBe(false);
     }),
   ));

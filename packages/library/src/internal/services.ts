@@ -171,7 +171,7 @@ export const serviceDigest = Effect.fnUntraced(function* (options: {
 
 /**
  * Load one external event service strictly from `<servicesDir>/<name>/service.ts`.
- * Never falls back to any project folder. Uses `?v=<digest>` for reload safety.
+ * Never falls back to any project folder. Each scoped copy has a fresh module graph.
  */
 export const loadService = Effect.fnUntraced(function* (options: {
   readonly servicesDir: string;
@@ -195,8 +195,29 @@ export const loadService = Effect.fnUntraced(function* (options: {
     return yield* failed(`Service "${name}" resolves outside ${servicesDir}`);
   }
 
+  const snapshot = yield* fs
+    .makeTempDirectoryScoped({ prefix: "suco-service-" })
+    .pipe(Effect.mapError(({ message }) => failed(message)));
+  const copied = paths.join(snapshot, name);
+  yield* fs
+    .copy(folder, copied)
+    .pipe(Effect.mapError(({ message }) => failed(message)));
+  const entries = yield* checkedEntries(
+    copied,
+    failed(`${name} has a link, which Suco does not load`),
+  ).pipe(
+    Effect.mapError((error) =>
+      error._tag === "ServiceNotLoaded" ? error : failed(error.message),
+    ),
+  );
+  const copiedDigest = yield* digestOf(copied, entries).pipe(
+    Effect.mapError(({ message }) => failed(message)),
+  );
+  if (copiedDigest !== digest) {
+    return yield* failed(`Service "${name}" changed while loading`);
+  }
   yield* provideModules(provided);
-  const specifier = `${paths.join(folder, SERVICE_FILE)}?v=${digest}`;
+  const specifier = paths.join(copied, SERVICE_FILE);
   const exported = yield* importFile(specifier, failed).pipe(
     Effect.timeoutOrElse({
       duration: PATIENCE,

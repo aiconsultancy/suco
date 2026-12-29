@@ -10,6 +10,7 @@ import {
 import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
+import type { TrustedRevision } from "suco/library";
 import {
   localHistoryLayer,
   localStatesLayer,
@@ -162,8 +163,11 @@ export const appFor = (flags: StateFlags) => makeApp(flags);
 export const appLayer = makeApp();
 
 /** A daemon cannot use the shell's current project as an implicit grant. */
-export const daemonCatalogue = (project: string | undefined) =>
-  catalogueFor(project).pipe(
+export const daemonCatalogue = (
+  project: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) =>
+  catalogueFor(project, revisions).pipe(
     Layer.provide(
       Layer.unwrap(
         AppConfig.pipe(

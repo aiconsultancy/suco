@@ -1,4 +1,4 @@
-import { Duration, Effect, Exit, Fiber, Option, Ref } from "effect";
+import { Deferred, Effect, Exit, Fiber, Option, Ref } from "effect";
 import type { ActiveRunInfo, CancelResult, OverlapPolicy } from "../schemas.ts";
 
 /** Bound recent-finished IDs so `cancel` distinguishes finished vs unknown without unbounded growth. */
@@ -18,17 +18,21 @@ export interface RunReservation {
 }
 
 interface RegistryState {
+  readonly closed: boolean;
   readonly nextReservationId: number;
   readonly active: ReadonlyMap<string, ActiveRunEntry>;
   readonly reservations: ReadonlyMap<number, string>;
   readonly finished: ReadonlyArray<string>;
+  readonly drainWaiters: ReadonlyArray<Deferred.Deferred<void, never>>;
 }
 
 const makeEmptyState = (): RegistryState => ({
+  closed: false,
   nextReservationId: 1,
   active: new Map(),
   reservations: new Map(),
   finished: [],
+  drainWaiters: [],
 });
 
 const rememberFinished = (
@@ -67,18 +71,20 @@ export interface RunRegistry {
   readonly activate: (
     reservation: RunReservation,
     entry: ActiveRunEntry,
-  ) => Effect.Effect<void>;
+  ) => Effect.Effect<boolean>;
+  readonly closeAdmission: Effect.Effect<void>;
   readonly complete: (runId: string) => Effect.Effect<void>;
   readonly list: Effect.Effect<ReadonlyArray<ActiveRunInfo>>;
+  readonly activeCount: Effect.Effect<number>;
   readonly hasActiveForTrigger: (trigger: string) => Effect.Effect<boolean>;
   readonly activeCountForGeneration: (
     generationId: number,
   ) => Effect.Effect<number>;
   readonly cancel: (runId: string) => Effect.Effect<CancelResult>;
-  readonly interruptAll: (timeout: Duration.Input) => Effect.Effect<{
-    readonly remaining: number;
-    readonly timedOut: boolean;
-  }>;
+  /** Issue non-blocking detached interruption to every currently active run fiber. */
+  readonly interruptActiveDetached: Effect.Effect<void>;
+  /** Interruptibly await completion of all active runs (returns immediately if none). */
+  readonly awaitAllActive: Effect.Effect<void>;
 }
 
 /** Create a fresh `RunRegistry` owning active run fibers, atomic overlap reservations, and cancellation state. */
@@ -90,7 +96,10 @@ export const makeRunRegistry = Effect.gen(function* () {
     overlap: OverlapPolicy,
   ): Effect.Effect<Option.Option<RunReservation>> =>
     Ref.modify(state, (current) => {
-      if (overlap === "skip" && isTriggerBusy(current, trigger)) {
+      if (
+        current.closed ||
+        (overlap === "skip" && isTriggerBusy(current, trigger))
+      ) {
         return [Option.none<RunReservation>(), current] as const;
       }
       const id = current.nextReservationId;
@@ -117,32 +126,54 @@ export const makeRunRegistry = Effect.gen(function* () {
     });
 
   const activate = (reservation: RunReservation, entry: ActiveRunEntry) =>
-    Ref.update(state, (current) => {
+    Ref.modify(state, (current) => {
+      if (!current.reservations.has(reservation.id)) {
+        return [false, current] as const;
+      }
       const reservations = new Map(current.reservations);
       reservations.delete(reservation.id);
       const active = new Map(current.active);
       active.set(entry.info.runId, entry);
-      return { ...current, reservations, active };
+      return [true, { ...current, reservations, active }] as const;
     });
 
   const complete = (runId: string) =>
-    Ref.update(state, (current) => {
+    Ref.modify(state, (current) => {
+      const empty: ReadonlyArray<Deferred.Deferred<void, never>> = [];
       if (!current.active.has(runId)) {
-        return current;
+        return [empty, current] as const;
       }
       const active = new Map(current.active);
       active.delete(runId);
-      return {
-        ...current,
-        active,
-        finished: rememberFinished(current.finished, runId),
-      };
-    });
+      const drained = active.size === 0;
+      const waiters = drained ? current.drainWaiters : empty;
+      return [
+        waiters,
+        {
+          ...current,
+          active,
+          finished: rememberFinished(current.finished, runId),
+          drainWaiters: drained ? [] : current.drainWaiters,
+        },
+      ] as const;
+    }).pipe(
+      Effect.flatMap((waiters) =>
+        Effect.forEach(
+          waiters,
+          (waiter) => Deferred.succeed(waiter, undefined),
+          { discard: true },
+        ),
+      ),
+    );
 
   const list = Ref.get(state).pipe(
     Effect.map((current) =>
       Array.from(current.active.values(), (entry) => entry.info),
     ),
+  );
+
+  const activeCount = Ref.get(state).pipe(
+    Effect.map((current) => current.active.size),
   );
 
   const hasActiveForTrigger = (trigger: string) =>
@@ -182,35 +213,48 @@ export const makeRunRegistry = Effect.gen(function* () {
     };
   });
 
-  const interruptAll = Effect.fn("DaemonRuns.interruptAll")(function* (
-    timeout: Duration.Input,
-  ): Effect.fn.Return<{
-    readonly remaining: number;
-    readonly timedOut: boolean;
-  }> {
-    const entries = Array.from((yield* Ref.get(state)).active.values());
-    if (entries.length === 0) {
-      return { remaining: 0, timedOut: false };
+  const interruptActiveDetached = Ref.get(state).pipe(
+    Effect.flatMap((current) =>
+      Effect.forEach(
+        Array.from(current.active.values()),
+        (entry) => entry.fiber.pipe(Fiber.interrupt, Effect.forkDetach),
+        { discard: true },
+      ),
+    ),
+  );
+
+  const awaitAllActive = Effect.gen(function* () {
+    const waiter = yield* Deferred.make<void>();
+    const registered = yield* Ref.modify(state, (current) =>
+      current.active.size === 0
+        ? ([false, current] as const)
+        : ([
+            true,
+            { ...current, drainWaiters: [...current.drainWaiters, waiter] },
+          ] as const),
+    );
+    if (registered) {
+      yield* Deferred.await(waiter);
     }
-    const completed = yield* Effect.forEach(
-      entries,
-      (entry) => Fiber.interrupt(entry.fiber),
-      { concurrency: "unbounded", discard: true },
-    ).pipe(Effect.timeoutOption(timeout));
-    const remaining = (yield* Ref.get(state)).active.size;
-    return { remaining, timedOut: Option.isNone(completed) };
   });
 
   const registry: RunRegistry = {
+    closeAdmission: Ref.update(state, (current) => ({
+      ...current,
+      closed: true,
+      reservations: new Map(),
+    })),
     tryReserve,
     releaseReservation,
     activate,
     complete,
     list,
+    activeCount,
     hasActiveForTrigger,
     activeCountForGeneration,
     cancel,
-    interruptAll,
+    interruptActiveDetached,
+    awaitAllActive,
   };
   return registry;
 });

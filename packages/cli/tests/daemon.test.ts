@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -10,10 +11,39 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
-import { sendIpcRequest } from "suco/daemon";
+import { sendIpcRequest, startIpcServer } from "suco/daemon";
 import { here } from "../../../tests/fixtures/run.ts";
 
-test("a second daemon cannot start services before claiming its socket", async () => {
+test("daemon stop reports incomplete cleanup on every attempt", () =>
+  Effect.gen(function* () {
+    const folder = mkdtempSync(join(tmpdir(), "sg-stop-"));
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => rmSync(folder, { recursive: true, force: true })),
+    );
+    yield* startIpcServer({
+      socketPath: join(folder, "daemon.sock"),
+      handler: () =>
+        Effect.succeed({
+          type: "stop",
+          stopped: false,
+          timedOut: true,
+          reason: "One service still closing",
+        }),
+    });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = yield* Effect.promise(() =>
+        here(["daemon", "stop"], {
+          folder,
+          env: { SUCO_DATA: folder, XDG_CONFIG_HOME: folder },
+        }),
+      );
+      expect(response.exitCode).toBe(1);
+      expect(response.stderr).toContain("shutdown_incomplete");
+      expect(response.stderr).toContain("One service still closing");
+    }
+  }).pipe(Effect.scoped, Effect.runPromise));
+
+test("only the socket owner loads services and reloads changed helpers", async () => {
   const folder = mkdtempSync(join(tmpdir(), "sg-"));
   const config = join(folder, "suco");
   const socketPath = join(folder, "daemon.sock");
@@ -62,6 +92,25 @@ test("a second daemon cannot start services before claiming its socket", async (
     expect(second.exitCode).toBe(1);
     expect(second.stderr.toString()).toContain("IpcSocketInUse");
     expect(existsSync(marker)).toBe(false);
+    const helper = join(service, "helper.ts");
+    writeFileSync(
+      join(service, "service.ts"),
+      `import { Effect } from "effect";
+       import { EventService } from "suco/services";
+       import { appendFileSync } from "node:fs";
+       import { revision } from "./helper.ts";
+       export const service = EventService("duplicate", {
+         description: "Records each service start", config: {}, events: { tick: {} },
+       }).implement(() => Effect.sync(() => appendFileSync(${JSON.stringify(marker)}, revision)));`,
+    );
+    for (const revision of ["a", "a", "b"]) {
+      writeFileSync(helper, `export const revision = "${revision}";`);
+      const reload = await Effect.runPromise(
+        sendIpcRequest({ type: "reload" }, { socketPath }),
+      );
+      expect(reload).toMatchObject({ ok: true, result: { reloaded: true } });
+    }
+    expect(readFileSync(marker, "utf8")).toBe("ab");
     expect(await status()).toMatchObject({
       ok: true,
       result: { pid: first.pid },

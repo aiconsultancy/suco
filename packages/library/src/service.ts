@@ -25,6 +25,9 @@ export {
 export {
   type CheckTrust,
   type ProjectAbilities,
+  type TrustedRevision,
+  matchesTrustedRevision,
+  snapshotTrustedFolders,
   trustAbilities,
   trustedFolders,
 } from "./internal/trust.ts";

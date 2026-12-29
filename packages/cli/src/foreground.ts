@@ -1,4 +1,4 @@
-import { Context, Deferred, Effect, Layer } from "effect";
+import { Context, Data, Deferred, Effect, Layer, RcMap } from "effect";
 import { SecureRandom } from "effect/crypto";
 import { Catalogue } from "suco/catalogue";
 import {
@@ -15,7 +15,12 @@ import {
   makeIpcHandler,
   startIpcServer,
 } from "suco/daemon";
-import { loadService, trustedFolders } from "suco/library";
+import {
+  loadService,
+  matchesTrustedRevision,
+  serviceDigest,
+  type TrustedRevision,
+} from "suco/library";
 import {
   EventServiceFailed,
   type EventServiceImplementation,
@@ -29,8 +34,12 @@ const resolver = (host: Context.Context<Host>) =>
   DaemonTargetResolver.of({
     prepare: Effect.fnUntraced(function* (projects) {
       const catalogues = new Map<string | undefined, Catalogue["Service"]>();
+      const revisions = new Map<string, Map<string, TrustedRevision>>();
       for (const project of new Set([undefined, ...projects])) {
-        const context = yield* Layer.build(daemonCatalogue(project)).pipe(
+        const revision = new Map<string, TrustedRevision>();
+        const context = yield* Layer.build(
+          daemonCatalogue(project, revision),
+        ).pipe(
           Effect.provideContext(host),
           Effect.mapError(() =>
             DaemonTargetUnavailable.make({
@@ -41,6 +50,9 @@ const resolver = (host: Context.Context<Host>) =>
           ),
         );
         catalogues.set(project, Context.get(context, Catalogue));
+        if (project !== undefined) {
+          revisions.set(project, revision);
+        }
       }
       const verifyTrust: GenerationTargets["verifyTrust"] = (
         trigger,
@@ -54,13 +66,17 @@ const resolver = (host: Context.Context<Host>) =>
           reason: "Project ability is missing, changed or untrusted",
         });
         return projectAbilitiesAt(project).pipe(
-          Effect.flatMap((location) => trustedFolders(location, new Map())),
+          Effect.flatMap((location) =>
+            matchesTrustedRevision(
+              location,
+              target,
+              revisions.get(project)?.get(target),
+            ),
+          ),
           Effect.provideContext(host),
           Effect.mapError(() => denied),
-          Effect.flatMap((folders) =>
-            folders.some((f) => f.name === target)
-              ? Effect.void
-              : Effect.fail(denied),
+          Effect.flatMap((matches) =>
+            matches ? Effect.void : Effect.fail(denied),
           ),
         );
       };
@@ -114,18 +130,40 @@ const external = <E>(
     ),
 });
 
+class ServiceRevision extends Data.Class<{
+  readonly name: string;
+  readonly digest: string;
+}> {}
+
 export const foreground = Effect.fnUntraced(function* (
   paths: DaemonPaths,
   socketPath: string,
 ) {
   const host = yield* Effect.context<Host>();
+  // A replacement generation retains unchanged module trees before the old
+  // generation releases them. Rejected candidates release their copies too.
+  const snapshots = yield* RcMap.make({
+    lookup: Effect.fnUntraced(function* ({ name, digest }: ServiceRevision) {
+      const loaded = yield* loadService({
+        name,
+        servicesDir: paths.servicesDir,
+        provided,
+      });
+      if (loaded.digest !== digest) {
+        return yield* DaemonServiceLoadFailed.make({
+          service: name,
+          reason: "Service changed while loading",
+        });
+      }
+      return { implementation: external(loaded.service), digest };
+    }),
+  });
   const services = DaemonServiceLoader.layerWithExternal((name) =>
-    loadService({ name, servicesDir: paths.servicesDir, provided }).pipe(
+    serviceDigest({ servicesDir: paths.servicesDir, name }).pipe(
       Effect.provideContext(host),
-      Effect.map(({ service, digest }) => ({
-        implementation: external(service),
-        digest,
-      })),
+      Effect.flatMap((digest) =>
+        RcMap.get(snapshots, new ServiceRevision({ name, digest })),
+      ),
       Effect.mapError(() =>
         DaemonServiceLoadFailed.make({
           service: name,

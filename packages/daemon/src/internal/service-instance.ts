@@ -1,4 +1,13 @@
-import { Cause, type Duration, Effect, Exit, Option, Ref, Scope } from "effect";
+import {
+  Cause,
+  Deferred,
+  type Duration,
+  Effect,
+  Exit,
+  Option,
+  Ref,
+  Scope,
+} from "effect";
 import { type AnyEventRuntime, EventServiceFailed } from "suco/services";
 import type {
   DaemonConfig,
@@ -8,42 +17,94 @@ import type {
 import type { LoadedEventService } from "./dispatch.ts";
 import { causeReason, errorReason, serviceKeyOf } from "./generation.ts";
 
-/** Event intake gate for a running or staged service instance. */
-export type EmitGate = "staged" | "active" | "closed";
-
 /** Supervised runtime handle for one named service instance. */
 export interface LiveService {
+  readonly id: number;
   readonly name: string;
   readonly serviceType: string;
   readonly key: string;
   readonly scope: Scope.Closeable;
-  readonly gateRef: Ref.Ref<EmitGate>;
   readonly statusRef: Ref.Ref<ServiceStatusInfo>;
+  readonly closeWith: (exit: Exit.Exit<void, string>) => Effect.Effect<void>;
+  readonly onFailed: Effect.Effect<void>;
+  readonly onClosed: Effect.Effect<void>;
 }
 
-/** Close a service instance's intake gate and `Scope`, transitioning status to `stopped` unless already `failed`. */
-export const closeServiceInstance = Effect.fnUntraced(function* (
-  instance: LiveService,
-) {
-  yield* Ref.set(instance.gateRef, "closed");
-  const current = yield* Ref.get(instance.statusRef);
-  if (current.state !== "failed" && current.state !== "stopped") {
-    yield* Ref.set(instance.statusRef, {
-      name: instance.name,
-      service: instance.serviceType,
-      state: "stopping",
-    });
-  }
-  yield* Scope.close(instance.scope, Exit.void);
-  const after = yield* Ref.get(instance.statusRef);
-  if (after.state !== "failed") {
-    yield* Ref.set(instance.statusRef, {
-      name: instance.name,
-      service: instance.serviceType,
-      state: "stopped",
-    });
-  }
-});
+/** Close a service instance's `Scope` exactly once, awaiting completion on concurrent callers. */
+export const closeServiceInstance = (instance: LiveService) =>
+  instance.closeWith(Exit.void);
+
+const makeCloseOnce = (options: {
+  readonly onCleanupFailure: Effect.Effect<void>;
+  readonly name: string;
+  readonly serviceType: string;
+  readonly scope: Scope.Closeable;
+  readonly statusRef: Ref.Ref<ServiceStatusInfo>;
+  readonly onClosed: Effect.Effect<void>;
+}) =>
+  Effect.gen(function* () {
+    const { name, serviceType, scope, statusRef, onClosed } = options;
+    const closeRef = yield* Ref.make<
+      Option.Option<Deferred.Deferred<void, never>>
+    >(Option.none());
+
+    return (exit: Exit.Exit<void, string>): Effect.Effect<void> =>
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const fresh = yield* Deferred.make<void>();
+          const started = yield* Ref.modify(
+            closeRef,
+            (
+              current,
+            ): readonly [
+              {
+                readonly isOwner: boolean;
+                readonly deferred: Deferred.Deferred<void, never>;
+              },
+              Option.Option<Deferred.Deferred<void, never>>,
+            ] =>
+              Option.isSome(current)
+                ? [{ isOwner: false, deferred: current.value }, current]
+                : [{ isOwner: true, deferred: fresh }, Option.some(fresh)],
+          );
+
+          if (started.isOwner) {
+            yield* Effect.gen(function* () {
+              const current = yield* Ref.get(statusRef);
+              if (current.state !== "failed" && current.state !== "stopped") {
+                yield* Ref.set(statusRef, {
+                  name,
+                  service: serviceType,
+                  state: "stopping",
+                });
+              }
+              yield* Scope.close(scope, exit).pipe(
+                Effect.onError(() => options.onCleanupFailure),
+                Effect.ensuring(
+                  Ref.get(statusRef).pipe(
+                    Effect.flatMap((after) =>
+                      after.state === "failed"
+                        ? Effect.void
+                        : Ref.set(statusRef, {
+                            name,
+                            service: serviceType,
+                            state: "stopped",
+                          }),
+                    ),
+                    Effect.andThen(onClosed),
+                    Effect.andThen(
+                      Deferred.succeed(started.deferred, undefined),
+                    ),
+                  ),
+                ),
+              );
+            }).pipe(Effect.forkDetach);
+          }
+
+          yield* restore(Deferred.await(started.deferred));
+        }),
+      );
+  });
 
 const failInstance = (
   instance: LiveService,
@@ -53,7 +114,7 @@ const failInstance = (
   readonly instance: LiveService;
   readonly reason: string;
 }> =>
-  Ref.set(instance.gateRef, "closed").pipe(
+  instance.onFailed.pipe(
     Effect.andThen(
       Ref.set(instance.statusRef, {
         name: instance.name,
@@ -62,26 +123,30 @@ const failInstance = (
         error: reason,
       }),
     ),
-    Effect.andThen(Scope.close(instance.scope, Exit.fail(reason))),
+    Effect.andThen(instance.closeWith(Exit.fail(reason))),
     Effect.as({ ok: false, instance, reason }),
   );
 
 /**
  * Start one service instance inside its own `Scope`.
  * Calls `onCreated` immediately after `Scope` allocation (before `start()` yields)
- * so external rollback handlers can clean up even if interrupted mid-startup.
+ * so coordinator ownership and rollback handlers track the instance even under interruption.
  */
 export const startServiceInstance = Effect.fn(
   "DaemonSupervisor.startServiceInstance",
 )(function* (options: {
+  readonly id: number;
   readonly name: string;
   readonly entry: ServiceInstanceConfig;
   readonly loaded: LoadedEventService;
-  readonly initialGate: EmitGate;
   readonly startTimeout: Duration.Input;
-  readonly onCreated?: (instance: LiveService) => Effect.Effect<void>;
+  readonly onCreated: (instance: LiveService) => Effect.Effect<void>;
+  readonly onStartComplete?: (instance: LiveService) => Effect.Effect<void>;
+  readonly onFailed: (instance: LiveService) => Effect.Effect<void>;
+  readonly onClosed: (instance: LiveService) => Effect.Effect<void>;
+  readonly onCleanupFailure: Effect.Effect<void>;
   readonly onEvent: (
-    instanceName: string,
+    instance: LiveService,
     eventType: string,
     payload: Parameters<AnyEventRuntime["emit"]>[1],
   ) => Effect.Effect<void>;
@@ -90,50 +155,65 @@ export const startServiceInstance = Effect.fn(
   readonly instance: LiveService;
   readonly reason?: string;
 }> {
-  const { name, entry, loaded, initialGate, startTimeout, onCreated, onEvent } =
-    options;
+  const {
+    id,
+    name,
+    entry,
+    loaded,
+    startTimeout,
+    onCreated,
+    onStartComplete,
+    onFailed,
+    onClosed,
+    onEvent,
+  } = options;
   const scope = yield* Scope.make();
-  const gateRef = yield* Ref.make<EmitGate>(initialGate);
   const statusRef = yield* Ref.make<ServiceStatusInfo>({
     name,
     service: entry.service,
     state: "starting",
   });
+  const key = yield* serviceKeyOf(entry, loaded.digest);
+
+  const closeWith = yield* makeCloseOnce({
+    onCleanupFailure: options.onCleanupFailure,
+    name,
+    serviceType: entry.service,
+    scope,
+    statusRef,
+    onClosed: Effect.suspend(() => onClosed(instance)),
+  });
+
+  const instance: LiveService = {
+    id,
+    name,
+    serviceType: entry.service,
+    key,
+    scope,
+    statusRef,
+    closeWith,
+    onFailed: Effect.suspend(() => onFailed(instance)),
+    onClosed: Effect.suspend(() => onClosed(instance)),
+  };
 
   const markFailed = (reason: string) =>
     Effect.gen(function* () {
-      yield* Ref.set(gateRef, "closed");
+      yield* instance.onFailed;
       yield* Ref.set(statusRef, {
         name,
         service: entry.service,
         state: "failed",
         error: reason,
       });
-      yield* Effect.forkDetach(Scope.close(scope, Exit.fail(reason)));
+      yield* Effect.forkDetach(instance.closeWith(Exit.fail(reason)));
     });
 
   const runtime: AnyEventRuntime = {
-    emit: (eventType, payload) =>
-      Ref.get(gateRef).pipe(
-        Effect.flatMap((gate) =>
-          gate === "active" ? onEvent(name, eventType, payload) : Effect.void,
-        ),
-      ),
+    emit: (eventType, payload) => onEvent(instance, eventType, payload),
     fail: markFailed,
   };
 
-  const instance: LiveService = {
-    name,
-    serviceType: entry.service,
-    key: yield* serviceKeyOf(entry, loaded.digest),
-    scope,
-    gateRef,
-    statusRef,
-  };
-
-  if (onCreated !== undefined) {
-    yield* onCreated(instance);
-  }
+  yield* onCreated(instance);
 
   return yield* loaded.implementation.start(entry.config ?? {}, runtime).pipe(
     Effect.mapError((error) =>
@@ -160,7 +240,7 @@ export const startServiceInstance = Effect.fn(
           : Ref.get(statusRef).pipe(
               Effect.flatMap((current) =>
                 current.state === "failed"
-                  ? Scope.close(scope, Exit.void).pipe(
+                  ? instance.closeWith(Exit.void).pipe(
                       Effect.as({
                         ok: false,
                         instance,
@@ -172,7 +252,14 @@ export const startServiceInstance = Effect.fn(
                       name,
                       service: entry.service,
                       state: "ready",
-                    }).pipe(Effect.as({ ok: true, instance })),
+                    }).pipe(
+                      Effect.andThen(
+                        onStartComplete === undefined
+                          ? Effect.void
+                          : onStartComplete(instance),
+                      ),
+                      Effect.as({ ok: true, instance }),
+                    ),
               ),
             ),
     }),

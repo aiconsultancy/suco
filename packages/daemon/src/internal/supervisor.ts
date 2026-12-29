@@ -1,7 +1,11 @@
 import {
+  Cause,
   DateTime,
+  Deferred,
   type Duration,
   Effect,
+  Exit,
+  Fiber,
   Option,
   Ref,
   Semaphore,
@@ -15,10 +19,18 @@ import type {
   ServiceStatusInfo,
 } from "../schemas.ts";
 import {
+  type HandoverOutcome,
+  makeCoordinator,
+  type ReloadResult,
+  type StagedEntry,
+  type StopResult,
+} from "./coordinator.ts";
+import {
   DaemonConfigSource,
   DaemonServiceLoader,
   DaemonTargetResolver,
   dispatchEvent,
+  type DispatchHooks,
   type Generation,
 } from "./dispatch.ts";
 import {
@@ -33,6 +45,9 @@ import {
   partitionReloadServices,
   startServiceInstance,
 } from "./service-instance.ts";
+import { makeStopOperation } from "./shutdown.ts";
+
+export type { ReloadResult, StopResult } from "./coordinator.ts";
 
 const DEFAULT_SERVICE_START_TIMEOUT: Duration.Input = "10 seconds";
 const DEFAULT_SHUTDOWN_TIMEOUT: Duration.Input = "10 seconds";
@@ -50,21 +65,6 @@ export interface DaemonStatusSnapshot {
   readonly generation: number;
   readonly services: ReadonlyArray<ServiceStatusInfo>;
   readonly activeRuns: ReadonlyArray<ActiveRunInfo>;
-}
-
-/** Outcome of `suco daemon restart` hot configuration reload. */
-export interface ReloadResult {
-  readonly reloaded: true;
-  readonly generation: number;
-}
-
-/** Outcome of graceful bounded daemon shutdown. */
-export interface StopResult {
-  readonly stopped: boolean;
-  readonly timedOut: boolean;
-  readonly pendingRuns: number;
-  readonly pendingServices: number;
-  readonly reason?: string | undefined;
 }
 
 /** Live daemon supervisor handle exposed by `DaemonRuntime`. */
@@ -100,8 +100,6 @@ export const makeDaemonSupervisor = Effect.fn(
   const runs: RunRegistry = yield* makeRunRegistry;
 
   const startedAt = DateTime.formatIso(yield* DateTime.now);
-  const stoppingRef = yield* Ref.make(false);
-  const stoppedRef = yield* Ref.make(false);
   const reloadLock = yield* Semaphore.make(1);
 
   const initialConfig = yield* readCandidateConfig(configSource);
@@ -112,96 +110,155 @@ export const makeDaemonSupervisor = Effect.fn(
     resolver,
   }).pipe(Effect.mapError(toReloadFailed));
 
-  const activeGenerationRef = yield* Ref.make<Generation>(
-    initialCandidate.generation,
-  );
-  const servicesRef = yield* Ref.make<ReadonlyMap<string, LiveService>>(
-    new Map(),
-  );
+  const coordinator = yield* makeCoordinator(initialCandidate.generation);
 
-  // Atomically lease the currently active non-retired generation so reload cannot close it mid-dispatch.
-  const acquireCurrentGeneration: Effect.Effect<Option.Option<Generation>> =
-    Effect.gen(function* () {
-      while (true) {
-        if (yield* Ref.get(stoppingRef)) {
-          return Option.none();
-        }
-        const candidate = yield* Ref.get(activeGenerationRef);
-        if (yield* candidate.tryAcquire) {
-          return Option.some(candidate);
-        }
-      }
-    });
+  const hooksFor = (generationId: number): DispatchHooks => ({
+    canLaunch: coordinator.canLaunchRun,
+    acquireRunLease: coordinator.acquireRunLease(generationId),
+    releaseRunLease: coordinator.releaseRunLease(generationId),
+  });
 
-  const onEvent = (
+  const runAdmittedDispatch = (
+    generation: Generation,
     serviceInstance: string,
     eventType: string,
     payload: Parameters<AnyEventRuntime["emit"]>[1],
-  ) =>
-    Effect.acquireUseRelease(
-      acquireCurrentGeneration,
-      (maybeGen) =>
-        Option.isNone(maybeGen)
-          ? Effect.void
-          : dispatchEvent({
-              serviceInstance,
-              eventType,
-              payload,
-              generation: maybeGen.value,
-              runs,
-            }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
-      (maybeGen) =>
-        Option.isSome(maybeGen) ? maybeGen.value.releaseRun : Effect.void,
+  ): Effect.Effect<void> =>
+    dispatchEvent({
+      serviceInstance,
+      eventType,
+      payload,
+      generation,
+      runs,
+      hooks: hooksFor(generation.id),
+    }).pipe(
+      Effect.provideService(SecureRandom.SecureRandom, random),
+      Effect.ensuring(coordinator.finishDispatch(generation.id)),
     );
 
-  // Start configured services independently; clean up all partial allocations if startup is interrupted.
+  const flushStagedEvents = (
+    generation: Generation,
+    events: ReadonlyArray<StagedEntry>,
+  ): Effect.Effect<void> =>
+    Effect.forEach(
+      events,
+      (entry) =>
+        runAdmittedDispatch(
+          generation,
+          entry.instance.name,
+          entry.eventType,
+          entry.payload,
+        ).pipe(
+          Effect.ensuring(
+            Deferred.succeed(entry.done, undefined).pipe(Effect.asVoid),
+          ),
+        ),
+      { discard: true },
+    );
+
+  const onEvent = (
+    instance: LiveService,
+    eventType: string,
+    payload: Parameters<AnyEventRuntime["emit"]>[1],
+  ): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const done = yield* Deferred.make<void>();
+      // Admit and fork detached uninterruptibly so accepted dispatches survive service retirement.
+      const decision = yield* Effect.uninterruptible(
+        Effect.gen(function* () {
+          const admitted = yield* coordinator.admitEvent(
+            instance,
+            eventType,
+            payload,
+            done,
+          );
+          if (admitted.kind !== "admitted") {
+            return admitted;
+          }
+          const dispatchFiber = yield* Effect.forkDetach(
+            runAdmittedDispatch(
+              admitted.generation,
+              instance.name,
+              eventType,
+              payload,
+            ),
+          );
+          return { kind: "launched" as const, dispatchFiber };
+        }),
+      );
+      if (decision.kind === "closed") {
+        return;
+      }
+      if (decision.kind === "rejected") {
+        return yield* Effect.interrupt;
+      }
+      if (decision.kind === "launched") {
+        yield* Fiber.await(decision.dispatchFiber);
+        return;
+      }
+      const outcome = yield* Deferred.await(decision.handover);
+      if (outcome === "aborted") {
+        return yield* Effect.interrupt;
+      }
+      yield* Deferred.await(decision.done);
+    });
+
+  // Start initial services independently; clean up all partial allocations if startup is interrupted.
   const createdInitialRef = yield* Ref.make<ReadonlyArray<LiveService>>([]);
-  const startedInitial = yield* Effect.forEach(
+  yield* Effect.forEach(
     Object.entries(initialConfig.services ?? {}),
     ([name, entry]) => {
       const loaded = initialCandidate.loadedServices.get(entry.service);
-      return loaded === undefined
-        ? Effect.succeed(Option.none<LiveService>())
-        : startServiceInstance({
+      if (loaded === undefined) {
+        return Effect.void;
+      }
+      return coordinator.nextInstanceId.pipe(
+        Effect.flatMap((id) =>
+          startServiceInstance({
+            id,
             name,
             entry,
             loaded,
-            initialGate: "active",
             startTimeout,
             onCreated: (instance) =>
-              Ref.update(createdInitialRef, (list) => [...list, instance]),
+              coordinator
+                .registerInitialService(instance)
+                .pipe(
+                  Effect.andThen(
+                    Ref.update(createdInitialRef, (list) => [
+                      ...list,
+                      instance,
+                    ]),
+                  ),
+                ),
+            onFailed: (instance) => coordinator.markServiceFailed(instance.id),
+            onClosed: (instance) => coordinator.markServiceClosed(instance.id),
+            onCleanupFailure: coordinator.markCleanupFailed,
             onEvent,
-          }).pipe(Effect.map((result) => Option.some(result.instance)));
+          }),
+        ),
+      );
     },
-    { concurrency: "unbounded" },
+    { concurrency: "unbounded", discard: true },
   ).pipe(
     Effect.onError(() =>
       Ref.get(createdInitialRef).pipe(
         Effect.flatMap(closeAllInstances),
-        Effect.andThen(initialCandidate.generation.retire),
-      ),
-    ),
-  );
-  yield* Ref.set(
-    servicesRef,
-    new Map(
-      startedInitial.flatMap((maybe) =>
-        Option.isSome(maybe) ? [[maybe.value.name, maybe.value] as const] : [],
+        Effect.andThen(initialCandidate.generation.closeScope),
       ),
     ),
   );
 
   const status: Effect.Effect<DaemonStatusSnapshot> = Effect.gen(function* () {
-    const generation = yield* Ref.get(activeGenerationRef);
-    const currentServices = Array.from((yield* Ref.get(servicesRef)).values());
-    const serviceStatuses = yield* Effect.forEach(currentServices, (instance) =>
+    const meta = yield* coordinator.statusMeta;
+    const serviceStatuses = yield* Effect.forEach(meta.services, (instance) =>
       Ref.get(instance.statusRef),
     );
     const activeRuns = yield* runs.list;
     return {
       pid: process.pid,
       startedAt,
-      generation: generation.id,
+      generation: meta.generationId,
       services: serviceStatuses,
       activeRuns,
     };
@@ -210,11 +267,7 @@ export const makeDaemonSupervisor = Effect.fn(
   const reloadInner: Effect.Effect<ReloadResult, DaemonReloadFailed> =
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
-        if (yield* Ref.get(stoppingRef)) {
-          return yield* toReloadFailed(["Daemon is shutting down."]);
-        }
-        const previousGeneration = yield* Ref.get(activeGenerationRef);
-        const nextId = previousGeneration.id + 1;
+        const nextId = yield* coordinator.nextGenerationId;
         const nextConfig = yield* restore(readCandidateConfig(configSource));
         const candidate = yield* restore(
           prepareCandidate({
@@ -225,21 +278,30 @@ export const makeDaemonSupervisor = Effect.fn(
           }).pipe(Effect.mapError(toReloadFailed)),
         );
 
+        const handover = yield* Deferred.make<HandoverOutcome>();
         const stagedRef = yield* Ref.make<ReadonlyArray<LiveService>>([]);
         const committedRef = yield* Ref.make(false);
+
         const rollbackStaged = Ref.get(committedRef).pipe(
           Effect.flatMap((committed) =>
             committed
               ? Effect.void
               : Ref.get(stagedRef).pipe(
-                  Effect.flatMap(closeAllInstances),
-                  Effect.andThen(candidate.generation.retire),
+                  Effect.flatMap((instances) =>
+                    coordinator
+                      .abortStaged(new Set(instances.map((i) => i.id)))
+                      .pipe(
+                        Effect.andThen(Deferred.succeed(handover, "aborted")),
+                        Effect.andThen(closeAllInstances(instances)),
+                        Effect.andThen(candidate.generation.closeScope),
+                      ),
+                  ),
                 ),
           ),
         );
 
         const stagedPhase = Effect.gen(function* () {
-          const currentServices = yield* Ref.get(servicesRef);
+          const currentServices = yield* coordinator.currentServicesMap;
           const { unchanged, toStart, toRetire } =
             yield* partitionReloadServices(
               nextConfig,
@@ -249,16 +311,36 @@ export const makeDaemonSupervisor = Effect.fn(
           const stagedResults = yield* Effect.forEach(
             toStart,
             ({ name, entry, loaded }) =>
-              startServiceInstance({
-                name,
-                entry,
-                loaded,
-                initialGate: "staged",
-                startTimeout,
-                onCreated: (instance) =>
-                  Ref.update(stagedRef, (list) => [...list, instance]),
-                onEvent,
-              }),
+              coordinator.nextInstanceId.pipe(
+                Effect.flatMap((id) =>
+                  startServiceInstance({
+                    id,
+                    name,
+                    entry,
+                    loaded,
+                    startTimeout,
+                    onCreated: (instance) =>
+                      coordinator
+                        .registerStagedService(instance, handover)
+                        .pipe(
+                          Effect.andThen(
+                            Ref.update(stagedRef, (list) => [
+                              ...list,
+                              instance,
+                            ]),
+                          ),
+                        ),
+                    onStartComplete: (instance) =>
+                      coordinator.markStagedStartDone(instance.id),
+                    onFailed: (instance) =>
+                      coordinator.markServiceFailed(instance.id),
+                    onClosed: (instance) =>
+                      coordinator.markServiceClosed(instance.id),
+                    onCleanupFailure: coordinator.markCleanupFailed,
+                    onEvent,
+                  }),
+                ),
+              ),
             { concurrency: "unbounded" },
           );
           const failures = stagedResults.filter((result) => !result.ok);
@@ -270,90 +352,88 @@ export const makeDaemonSupervisor = Effect.fn(
               ),
             );
           }
-          return { unchanged, stagedResults, toRetire };
+          return {
+            unchanged,
+            stagedInstances: stagedResults.map((result) => result.instance),
+            toRetire,
+          };
         });
 
-        const { unchanged, stagedResults, toRetire } = yield* restore(
+        const { unchanged, stagedInstances, toRetire } = yield* restore(
           stagedPhase,
         ).pipe(Effect.onError(() => rollbackStaged));
 
-        // Atomic, uninterruptible handover: no mixed state or duplicate dispatch across switch.
-        const nextServices = new Map(unchanged);
-        for (const result of stagedResults) {
-          nextServices.set(result.instance.name, result.instance);
+        const commit = yield* coordinator.commitReload({
+          candidate: candidate.generation,
+          unchanged,
+          stagedInstances,
+        });
+        if (!commit.committed) {
+          yield* rollbackStaged;
+          return yield* toReloadFailed([commit.reason]);
         }
-        yield* Effect.forEach(
-          toRetire,
-          (instance) => Ref.set(instance.gateRef, "closed"),
-          { discard: true },
-        );
-        yield* Ref.set(activeGenerationRef, candidate.generation);
-        yield* Ref.set(servicesRef, nextServices);
-        yield* Effect.forEach(
-          stagedResults,
-          (result) => Ref.set(result.instance.gateRef, "active"),
-          { discard: true },
-        );
-        yield* Ref.set(committedRef, true);
 
-        yield* closeAllInstances(toRetire);
-        yield* previousGeneration.retire;
+        yield* Ref.set(committedRef, true);
+        yield* Deferred.succeed(handover, "committed");
+
+        const flushFiber = yield* Effect.forkDetach(
+          flushStagedEvents(candidate.generation, commit.eventsToFlush),
+        );
+        const retireCloseFibers = yield* Effect.forEach(toRetire, (instance) =>
+          Effect.forkDetach(closeServiceInstance(instance)),
+        );
+        if (Option.isSome(commit.oldGenToClose)) {
+          yield* Effect.forkDetach(commit.oldGenToClose.value.closeScope);
+        }
+
+        yield* restore(
+          Effect.all(
+            [
+              Fiber.await(flushFiber),
+              Effect.forEach(retireCloseFibers, Fiber.await, {
+                concurrency: "unbounded",
+                discard: true,
+              }),
+            ],
+            { concurrency: "unbounded", discard: true },
+          ),
+        );
         return { reloaded: true, generation: nextId };
       }),
     );
 
-  const reload = reloadLock.withPermit(reloadInner);
-
-  const stop: Effect.Effect<StopResult> = Effect.gen(function* () {
-    const alreadyStopped = yield* Ref.modify(stoppedRef, (done) => [
-      done,
-      true,
-    ]);
-    if (alreadyStopped) {
-      return {
-        stopped: true,
-        timedOut: false,
-        pendingRuns: 0,
-        pendingServices: 0,
-      };
-    }
-    yield* Ref.set(stoppingRef, true);
-    const currentServices = Array.from((yield* Ref.get(servicesRef)).values());
-    yield* Effect.forEach(
-      currentServices,
-      (instance) => Ref.set(instance.gateRef, "closed"),
-      { discard: true },
+  const reload: Effect.Effect<ReloadResult, DaemonReloadFailed> =
+    reloadLock.withPermit(
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const startGate = yield* Deferred.make<void>();
+          const fiber = yield* startGate.pipe(
+            Deferred.await,
+            Effect.andThen(reloadInner),
+            Effect.forkDetach,
+          );
+          const registered = yield* coordinator.beginReload(fiber);
+          if (!registered) {
+            yield* Fiber.interrupt(fiber);
+            return yield* toReloadFailed(["Daemon is shutting down."]);
+          }
+          yield* Deferred.succeed(startGate, undefined);
+          const exit = yield* restore(Fiber.await(fiber)).pipe(
+            Effect.onInterrupt(() => Fiber.interrupt(fiber)),
+            Effect.ensuring(coordinator.endReload(fiber)),
+          );
+          if (Exit.isSuccess(exit)) {
+            return exit.value;
+          }
+          if (Cause.hasInterruptsOnly(exit.cause)) {
+            return yield* toReloadFailed(["Reload was interrupted."]);
+          }
+          return yield* Effect.failCause(exit.cause);
+        }),
+      ),
     );
 
-    const runStop = yield* runs.interruptAll(shutdownTimeout);
-    const remainingServicesRef = yield* Ref.make(currentServices.length);
-    const serviceStop = yield* Effect.forEach(
-      currentServices,
-      (instance) =>
-        closeServiceInstance(instance).pipe(
-          Effect.andThen(Ref.update(remainingServicesRef, (n) => n - 1)),
-        ),
-      { concurrency: "unbounded", discard: true },
-    ).pipe(Effect.timeoutOption(shutdownTimeout));
-
-    const generation = yield* Ref.get(activeGenerationRef);
-    yield* generation.retire;
-
-    const pendingServices = yield* Ref.get(remainingServicesRef);
-    const timedOut = runStop.timedOut || Option.isNone(serviceStop);
-    const stopped = runStop.remaining === 0 && pendingServices === 0;
-    const reason = stopped
-      ? undefined
-      : `Shutdown timed out with ${String(runStop.remaining)} active run(s) and ${String(pendingServices)} service(s) remaining.`;
-
-    return {
-      stopped,
-      timedOut,
-      pendingRuns: runStop.remaining,
-      pendingServices,
-      ...(reason === undefined ? {} : { reason }),
-    };
-  });
+  const stop = makeStopOperation({ coordinator, runs, shutdownTimeout });
 
   const supervisor: DaemonSupervisor = {
     status,

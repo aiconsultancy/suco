@@ -14,7 +14,9 @@ import {
   type OfSuco,
   type ProjectAbilities,
   type Provided,
+  type TrustedRevision,
   shareAbilities,
+  snapshotTrustedFolders,
   trustAbilities,
   trustedFolders,
 } from "suco/library";
@@ -178,7 +180,10 @@ export const shareProjectAbilities = Effect.gen(function* () {
 });
 
 /** The abilities of the user, and then those of this project that they trust. */
-const loaded = Effect.fnUntraced(function* (from: string | undefined) {
+const loaded = Effect.fnUntraced(function* (
+  from: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) {
   const fs = yield* FileSystem.FileSystem;
   // Without a home directory, the user has no abilities of their own.
   const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
@@ -198,7 +203,17 @@ const loaded = Effect.fnUntraced(function* (from: string | undefined) {
       Effect.zipWith(fs.realPath(project.source), (a, b) => a === b),
       Effect.orElseSucceed(() => false),
     );
-    return isOwn ? [] : yield* trustedFolders(project, others);
+    if (isOwn) {
+      return [];
+    }
+    if (revisions === undefined) {
+      return yield* trustedFolders(project, others);
+    }
+    const snapshot = yield* snapshotTrustedFolders(project, others);
+    for (const [name, revision] of snapshot.revisions) {
+      revisions.set(name, revision);
+    }
+    return snapshot.folders;
   });
   return yield* loadAbilities(
     [
@@ -214,9 +229,12 @@ const loaded = Effect.fnUntraced(function* (from: string | undefined) {
  * The abilities that come with Suco, those of the user, and those of this project that the user
  * trusts.
  */
-export const catalogueFor = (from: string | undefined) =>
+export const catalogueFor = (
+  from: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) =>
   Layer.unwrap(
-    loaded(from).pipe(
+    loaded(from, revisions).pipe(
       Effect.map((others) => Catalogue.layer(ownAbilities, others)),
     ),
   );

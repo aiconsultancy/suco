@@ -1,4 +1,4 @@
-import { Cause, Effect, Exit, Option, Ref, Scope } from "effect";
+import { Cause, Effect, Exit, Option, Scope } from "effect";
 import type { BoundAbility } from "suco";
 import { DaemonReloadFailed } from "../errors.ts";
 import type { DaemonConfig, ServiceInstanceConfig } from "../schemas.ts";
@@ -86,69 +86,13 @@ const distinctProjects = (config: DaemonConfig): ReadonlyArray<string> => [
   ),
 ];
 
-const makeRefCountedGeneration = Effect.fnUntraced(function* (options: {
-  readonly id: number;
-  readonly config: DaemonConfig;
-  readonly triggers: Generation["triggers"];
-  readonly boundTargets: ReadonlyMap<string, BoundAbility>;
-  readonly targets: Generation["targets"];
-  readonly catalogueScope: Scope.Closeable;
-}): Effect.fn.Return<Generation> {
-  const { id, config, triggers, boundTargets, targets, catalogueScope } =
-    options;
-  const refState = yield* Ref.make({ active: 0, retired: false });
-
-  // Atomic event-entry lease: refuses once retired so `catalogueScope` can never close mid-dispatch.
-  const tryAcquire = Ref.modify(refState, (current) =>
-    current.retired
-      ? ([false, current] as const)
-      : ([true, { ...current, active: current.active + 1 }] as const),
-  );
-
-  // Called while an event lease is already held to keep `catalogueScope` alive for a forked run.
-  const acquireRun = Ref.update(refState, (current) => ({
-    ...current,
-    active: current.active + 1,
-  }));
-
-  const releaseRun = Ref.modify(refState, (current) => {
-    const nextActive = Math.max(0, current.active - 1);
-    const shouldClose = current.retired && nextActive === 0;
-    return [shouldClose, { ...current, active: nextActive }] as const;
-  }).pipe(
-    Effect.flatMap((shouldClose) =>
-      shouldClose ? Scope.close(catalogueScope, Exit.void) : Effect.void,
-    ),
-  );
-
-  const retire = Ref.modify(refState, (current) => {
-    const shouldClose = !current.retired && current.active === 0;
-    return [shouldClose, { ...current, retired: true }] as const;
-  }).pipe(
-    Effect.flatMap((shouldClose) =>
-      shouldClose ? Scope.close(catalogueScope, Exit.void) : Effect.void,
-    ),
-  );
-
-  return {
-    id,
-    config,
-    triggers,
-    boundTargets,
-    targets,
-    tryAcquire,
-    acquireRun,
-    releaseRun,
-    retire,
-  };
-});
-
 const loadConfiguredServices = Effect.fnUntraced(function* (
   config: DaemonConfig,
   loader: DaemonServiceLoader["Service"],
 ): Effect.fn.Return<
   ReadonlyMap<string, LoadedEventService>,
-  ReadonlyArray<string>
+  ReadonlyArray<string>,
+  Scope.Scope
 > {
   const uniqueTypes = [
     ...new Set(
@@ -206,10 +150,12 @@ export const prepareCandidate = Effect.fn("DaemonSupervisor.prepareCandidate")(
     readonly resolver: DaemonTargetResolver["Service"];
   }): Effect.fn.Return<PreparedCandidate, ReadonlyArray<string>> {
     const { config, generationId, loader, resolver } = options;
-    const loadedServices = yield* loadConfiguredServices(config, loader);
     const catalogueScope = yield* Scope.make();
 
     const build = Effect.gen(function* () {
+      const loadedServices = yield* loadConfiguredServices(config, loader).pipe(
+        Scope.provide(catalogueScope),
+      );
       const targets = yield* resolver.prepare(distinctProjects(config)).pipe(
         Scope.provide(catalogueScope),
         Effect.mapError((error) => [error.reason]),
@@ -239,14 +185,14 @@ export const prepareCandidate = Effect.fn("DaemonSupervisor.prepareCandidate")(
           ),
         ),
       );
-      const generation = yield* makeRefCountedGeneration({
+      const generation: Generation = {
         id: generationId,
         config,
         triggers,
         boundTargets,
         targets,
-        catalogueScope,
-      });
+        closeScope: Scope.close(catalogueScope, Exit.void),
+      };
       return { generation, loadedServices };
     });
 

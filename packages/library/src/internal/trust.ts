@@ -1,5 +1,6 @@
-import { Cache, Effect, type FileSystem, Option, Path, Schema } from "effect";
-import { type Check, copyAbilities } from "./add.ts";
+import { Cache, Effect, FileSystem, Option, Path, Schema } from "effect";
+import { AbilitiesNotAdded } from "../errors.ts";
+import { type Check, checkedEntries, copyAbilities } from "./add.ts";
 import { OF_SUCO } from "./git.ts";
 import type { Provided } from "./modules.ts";
 import { type AbilityFolder, offerOf } from "./offer.ts";
@@ -15,6 +16,11 @@ export interface ProjectAbilities {
   readonly project: string;
   readonly source: string;
   readonly directory: string;
+}
+
+export interface TrustedRevision {
+  readonly digest: string;
+  readonly imports: Readonly<Record<string, string>>;
 }
 
 /** Can refuse to trust `folders`. Of these, `added` are from other people, by `suco add`. */
@@ -154,5 +160,93 @@ export const trustedFolders = Effect.fnUntraced(function* (
       name: others.has(name) ? `${name} (of this project)` : name,
       folder: paths.join(directory, name),
     }),
+  );
+});
+
+/** Snapshot trusted project code in the caller's scope, with its complete revision. */
+export const snapshotTrustedFolders = Effect.fnUntraced(function* (
+  project: ProjectAbilities,
+  others: ReadonlyMap<string, string | undefined>,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
+  const offered = yield* trustedFolders(project, others);
+  const available = yield* offerOf(project.source);
+  const permitted = new Set([...available.names, ...available.helpers]);
+  const names = new Set<string>();
+  for (const { folder } of offered) {
+    const name = paths.basename(folder);
+    const origin = yield* readOrigin(folder);
+    names.add(name);
+    for (const dependency of Object.keys(origin.imports ?? {})) {
+      names.add(dependency);
+    }
+  }
+  const snapshot = yield* fs.makeTempDirectoryScoped({
+    prefix: "suco-project-",
+  });
+  for (const name of names) {
+    if (!permitted.has(name)) {
+      return yield* AbilitiesNotAdded.make({
+        repository: project.project,
+        reason: "Invalid trusted dependency",
+      });
+    }
+    const source = paths.join(project.directory, name);
+    yield* checkedEntries(
+      source,
+      AbilitiesNotAdded.make({
+        repository: project.project,
+        reason: "Trusted folder contains a link",
+      }),
+    );
+    const target = paths.join(snapshot, name);
+    yield* fs.copy(source, target);
+    yield* checkedEntries(
+      target,
+      AbilitiesNotAdded.make({
+        repository: project.project,
+        reason: "Snapshot contains a link",
+      }),
+    );
+  }
+  const folders = yield* trustedFolders(
+    { ...project, directory: snapshot },
+    others,
+  );
+  if (folders.length !== offered.length) {
+    return yield* AbilitiesNotAdded.make({
+      repository: project.project,
+      reason: "Trusted abilities changed while loading",
+    });
+  }
+  const revisions = new Map<string, TrustedRevision>();
+  for (const { name, folder } of folders) {
+    const { digest, imports } = yield* readOrigin(folder);
+    revisions.set(name, { digest, imports: imports ?? {} });
+  }
+  return { folders, revisions };
+});
+
+/** Compare the current trust record with the exact graph loaded by a generation. */
+export const matchesTrustedRevision = Effect.fnUntraced(function* (
+  project: ProjectAbilities,
+  name: string,
+  revision: TrustedRevision | undefined,
+) {
+  if (revision === undefined) {
+    return false;
+  }
+  const folders = yield* trustedFolders(project, new Map());
+  const folder = folders.find((item) => item.name === name)?.folder;
+  if (folder === undefined) {
+    return false;
+  }
+  const { digest, imports } = yield* readOrigin(folder);
+  const entries = Object.entries(imports ?? {});
+  return (
+    digest === revision.digest &&
+    entries.length === Object.keys(revision.imports).length &&
+    entries.every(([key, value]) => revision.imports[key] === value)
   );
 });

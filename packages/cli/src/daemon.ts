@@ -48,7 +48,14 @@ const request = Effect.fnUntraced(function* (command: IpcRequest) {
   if (!response.ok) {
     return yield* DaemonCommandFailed.make(response.error);
   }
-  return response.result;
+  const result = response.result;
+  if (result.type === "stop" && (!result.stopped || result.timedOut)) {
+    return yield* DaemonCommandFailed.make({
+      code: "shutdown_incomplete",
+      message: result.reason ?? "Daemon cleanup did not finish.",
+    });
+  }
+  return result;
 });
 
 export const cancel = (runId: string) => request({ type: "cancel", runId });

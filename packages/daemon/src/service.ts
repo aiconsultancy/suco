@@ -111,8 +111,8 @@ export const makeIpcHandler =
         );
       case "stop":
         return runtime.stop.pipe(
-          Effect.tap(() =>
-            options.onStop === undefined
+          Effect.tap((result) =>
+            !result.stopped || result.timedOut || options.onStop === undefined
               ? Effect.void
               : Effect.forkDetach(
                   Effect.yieldNow.pipe(Effect.andThen(options.onStop)),

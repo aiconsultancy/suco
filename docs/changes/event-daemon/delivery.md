@@ -101,8 +101,9 @@ existing primitives (`Cron`, `Yaml`/`Jsonc`, `RunLog`, `Catalogue`,
      folder. Load only services explicitly named in config; reserve `cron` for
      the built-in service.
    - Extend `packages/library` with `loadService` reusing `provideModules`
-     (adding `suco/services`), `importFile` with `?v=<digest>` cache-busting on
-     reload, and `digestOf` from `packages/library/src/internal/origin.ts`.
+     (adding `suco/services`), `importFile` and `digestOf`. Isolate each
+     revision's relative imports, including unchanged entry files whose
+     helpers changed.
 
 4. **Built-in `cron` service (`packages/daemon/src/internal/cron.ts`, `REQ-02`):**
    - Implements the exact `suco/services` contract.
@@ -141,8 +142,9 @@ existing primitives (`Cron`, `Yaml`/`Jsonc`, `RunLog`, `Catalogue`,
    - **Keep unchanged:** unchanged service instances continue listening with no
      restart or gap.
    - **Stage new/changed:** start each added or changed service instance in a
-     staging `Scope` with a gated `emit` callback (stashed/inactive until
-     commit) and wait for `ready` within a bounded timeout.
+     staging `Scope` and wait for `ready` within a bounded timeout.
+     Interrupt emissions during staged startup. After startup, wait for
+     commit before acknowledging an event. Interrupt it on rollback.
    - **Safe rollback:** if config validation, trust check, catalogue load, or
      any staged service startup fails (including port/resource conflicts with
      the active instance), close all staged service scopes and the candidate
@@ -192,9 +194,10 @@ existing primitives (`Cron`, `Yaml`/`Jsonc`, `RunLog`, `Catalogue`,
      symlink/ownership checks matching `abilities/launchd/_launchd/service.ts`),
      `plutil -lint`, `launchctl bootstrap`/`bootout`/`list` in `Aqua` GUI
      session; `remove` deletes only Suco's plist.
-   - Graceful `stop` ends intake, interrupts active runs, closes service scopes
-     within a bounded timeout (default 10s), and reports incomplete shutdown if
-     exceeded.
+   - Close intake before stopping. Coordinate with reload and account for
+     admitted events before interrupting runs and closing service scopes.
+     Use one deadline (default 10s) across all phases. Concurrent callers
+     share the result. After timeout, report success only when cleanup ends.
 
 ### Bounded files
 
