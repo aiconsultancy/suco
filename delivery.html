@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery plan · Suco</title>
+    <meta name="description" content="Implementation and checks." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Event daemon design</h2><ul><li><a href="intent.html">Intent</a></li><li><a href="spec.html">Specification</a></li><li><a href="delivery.html" aria-current="page">Delivery plan</a></li></ul>
+<h2>Cloud and containers</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="terraform.html">Terraform</a></li></ul>
+<h2>Servers and home</h2><ul><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linux.html">Linux</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Code and security</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li></ul>
+<h2>Work items and messages</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="notion.html">Notion</a></li><li><a href="slack.html">Slack</a></li></ul>
+<h2>Monitoring</h2><ul><li><a href="grafana.html">Grafana</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="sentry.html">Sentry</a></li></ul>
+<h2>Data, files and web</h2><ul><li><a href="browser.html">Browser</a></li><li><a href="databases.html">Databases</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="pdf.html">PDF</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><hr />
+<h2 id="from-specmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29work-items-">from: spec.md
+status: approved
+created: &quot;2026-12-29&quot;
+approval:
+by: Project owner
+date: &quot;2026-12-29&quot;
+work-items: []<a class="anchor" href="#from-specmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29work-items-" aria-label="Link to this part">#</a></h2>
+<h1 id="delivery-suco-event-daemon">Delivery: Suco event daemon</h1>
+<h2 id="outcome-and-scope">Outcome and scope<a class="anchor" href="#outcome-and-scope" aria-label="Link to this part">#</a></h2>
+<p>Ship a local event daemon for Linux and macOS that runs named services
+(including built-in <code>cron</code> and operator-installed external services), routes
+live events through operator triggers to existing abilities and workflows,
+records outcomes in <code>history.sqlite</code>, supports active run inspection and
+cancellation, and reloads configuration in place via <code>suco daemon restart</code>
+without dropping active work.</p>
+<ul>
+<li><strong>Included requirements:</strong> <code>REQ-01</code>, <code>REQ-02</code>, <code>REQ-03</code>, <code>REQ-04</code>, <code>REQ-05</code>,
+<code>REQ-06</code>, <code>REQ-07</code>, <code>REQ-08</code> (and all approved defaults in <code>spec.md</code>).</li>
+<li><strong>Exclusions:</strong> Windows support, separate worker abstraction, remote
+administration, durable event queue/replay, automatic retries, and built-in
+implementations of RabbitMQ, MQTT, HTTP, or system event services.</li>
+</ul>
+<h2 id="implementation-approach">Implementation approach<a class="anchor" href="#implementation-approach" aria-label="Link to this part">#</a></h2>
+<h3 id="core-boundaries-and-package-ownership">Core boundaries and package ownership<a class="anchor" href="#core-boundaries-and-package-ownership" aria-label="Link to this part">#</a></h3>
+<p>Core investment goes to the portable service contract (<code>packages/core/src/services</code>)
+and the daemon supervision/routing/hot-reload engine (<code>packages/daemon</code>).
+Supporting OS service wrappers and CLI wiring stay thin and reuse Suco's
+existing primitives (<code>Cron</code>, <code>Yaml</code>/<code>Jsonc</code>, <code>RunLog</code>, <code>Catalogue</code>,
+<code>packages/library</code> loader/trust, <code>suco/commands</code>, <code>localStatesLayer</code>).</p>
+<div class="code"><pre><code>┌──────────────────────────┐        ┌────────────────────────┐        ┌────────────────────────┐
+│ packages/cli (lazy load) │        │   OS Service Manager   │        │     XDG Config Dir     │
+│ daemon / service list    │        │ systemd user / launchd │        │ daemon.yaml / services │
+└──────────────────────────┘        └────────────────────────┘        └────────────────────────┘
+              │                                  │                                 │
+              │IPC socket                        │supervises                       │reads
+              ▼                                  ▼                                 ▼
+┌────────────────────────────────────────────────────────────┐        ┌────────────────────────┐
+│      packages/daemon (supervisor, router, cron, IPC)       │ loads  │    packages/library    │
+│   generation Ref, overlap skip, active runs, hot reload    │◀───────│  loadService / trust   │
+│                                                            │        │ single dynamic loader  │
+└────────────────────────────────────────────────────────────┘        └────────────────────────┘
+              │                                 │
+              │contract                         │dispatches
+              ▼                                 ▼
+┌──────────────────────────┐      ┌──────────────────────────┐        ┌────────────────────────┐
+│  packages/core/services  │      │    packages/core/runs    │ writes │     packages/local     │
+│  portable EventService   │      │ RunId / RunLog / Effect  │───────▶│ history / state SQLite │
+└──────────────────────────┘      └──────────────────────────┘        └────────────────────────┘
+</code></pre></div>
+<ul>
+<li><code>packages/core/src/services</code> stays portable (zero Bun/Node imports; covered by <code>tsconfig.portable.json</code>).</li>
+<li><code>packages/library/src/internal/modules.ts</code> remains the sole dynamic <code>import()</code> loader (<code>tests/architecture.test.ts</code>).</li>
+<li><code>packages/cli</code> remains the sole composition root and lazy-loads daemon code with <code>import()</code> to protect CLI start time.</li>
+</ul>
+<h3 id="key-technical-decisions-verified-against-current-source">Key technical decisions verified against current source<a class="anchor" href="#key-technical-decisions-verified-against-current-source" aria-label="Link to this part">#</a></h3>
+<ol>
+<li>
+<p><strong>Portable service contract (<code>packages/core/src/services</code>, export <code>suco/services</code>, <code>REQ-02</code>):</strong></p>
+<ul>
+<li>Mirror <code>Ability</code> in <code>packages/core/src/ability/service.ts</code>:
+<code>EventService(name, { description, config, events })</code> with <code>.implement(start)</code>.</li>
+<li><code>start(config, runtime)</code> runs inside a per-instance <code>Scope.Scope</code>:
+acquires resources via <code>Effect.acquireRelease</code>, forks long-lived loops
+with <code>Effect.forkScoped</code>, and returns once resources are active.</li>
+<li><code>runtime</code> exposes <code>{ emit(type, payload), fail(reason) }</code>.</li>
+<li>Returning from <code>start</code> transitions the instance <code>starting -&gt; ready</code>;
+any error/defect during <code>start</code> closes the instance <code>Scope</code> immediately
+(releasing partial resources) and sets <code>failed</code> without affecting other
+services. A service with zero triggers still starts, reports <code>ready</code>, and
+cleans up on stop.</li>
+</ul>
+</li>
+<li>
+<p><strong>Correlated run IDs without changing <code>history.sqlite</code> (<code>packages/core/src/runs</code>, <code>REQ-05</code>, <code>REQ-06</code>):</strong></p>
+<ul>
+<li><code>recordWith</code> in <code>packages/core/src/runs/service.ts</code> currently mints a
+private UUIDv7 inside <code>RunLog.record</code>.</li>
+<li>Add a <code>Context.Reference&lt;Option.Option&lt;RunId&gt;&gt;</code> (<code>withRunId</code>) used by
+<code>recordWith</code> only when <code>CurrentRun</code> is <code>None</code> (root runs).</li>
+<li>Daemon mints a UUIDv7 <code>RunId</code> before forking a run fiber and provides it
+via <code>withRunId(runId)</code>, so <code>suco daemon runs</code>, <code>suco daemon cancel &lt;runId&gt;</code>,
+and <code>inspect-runs</code> share one ID with zero SQLite schema change.</li>
+<li>Tag runs via <code>CurrentCaller</code> with <code>session: &quot;daemon:&lt;trigger&gt;&quot;</code> and
+<code>trace: &lt;eventId&gt;</code> (one UUIDv7 per emitted event). Fiber interruption
+already records <code>status: &quot;failed&quot;</code>, <code>reason: &quot;interrupted&quot;</code> in <code>RunLog</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>XDG config and external services (<code>REQ-02</code>, <code>REQ-04</code>, <code>REQ-08</code>):</strong></p>
+<ul>
+<li>Resolve config directory on <strong>both</strong> Linux and macOS as
+<code>$XDG_CONFIG_HOME/suco</code> when <code>XDG_CONFIG_HOME</code> is an absolute path, else
+<code>~/.config/suco</code> (keep <code>packages/cli/src/secrets.ts</code> unchanged so existing
+macOS <code>secrets.env</code> behavior does not regress).</li>
+<li>Default config file: <code>&lt;configDir&gt;/daemon.yaml</code>; accept YAML (<code>Yaml.parse</code>)
+or JSONC (<code>Jsonc.parse</code> with trailing commas, matching
+<code>packages/workflows/src/service.ts</code>) and a <code>--config &lt;path&gt;</code> override.</li>
+<li>Discover external services only under <code>&lt;configDir&gt;/services/&lt;name&gt;/service.ts</code>,
+regardless of <code>--config</code> override. Never load services from a project
+folder. Load only services explicitly named in config; reserve <code>cron</code> for
+the built-in service.</li>
+<li>Extend <code>packages/library</code> with <code>loadService</code> reusing <code>provideModules</code>
+(adding <code>suco/services</code>), <code>importFile</code> and <code>digestOf</code>. Isolate each
+revision's relative imports, including unchanged entry files whose
+helpers changed.</li>
+</ul>
+</li>
+<li>
+<p><strong>Built-in <code>cron</code> service (<code>packages/daemon/src/internal/cron.ts</code>, <code>REQ-02</code>):</strong></p>
+<ul>
+<li>Implements the exact <code>suco/services</code> contract.</li>
+<li>Uses <code>Cron.parse</code> / <code>Cron.next</code> from <code>effect</code> (verified in <code>effect@4.2.2</code>),
+<code>DateTime.now</code>, <code>DateTime.zoneMakeNamed</code> for optional IANA timezones, and
+<code>Effect.sleep</code> (deterministic under <code>TestClock</code>, compliant with Oxlint's
+<code>Date</code>/<code>setTimeout</code> bans).</li>
+<li>Owns named schedules and emits <code>tick</code> with <code>{ schedule, scheduledAt }</code>.
+Computes each next tick strictly after current <code>DateTime.now</code> — never
+replays missed ticks.</li>
+</ul>
+</li>
+<li>
+<p><strong>Static trigger validation, routing, and unattended guards (<code>REQ-03</code>, <code>REQ-04</code>, <code>REQ-05</code>):</strong></p>
+<ul>
+<li>Strict schema decoding (<code>onExcessProperty: &quot;error&quot;</code>, <code>errors: &quot;all&quot;</code>).</li>
+<li>Validate before dispatch: service exists, event type declared on service,
+target ability/workflow exists, <code>match</code> fields exist on event schema,
+<code>input</code> values use only constants or <code>&quot;$event.&lt;path&gt;&quot;</code> references
+(<code>&quot;$$event.&quot;</code> escapes literal <code>&quot;$event.&quot;</code>, no expressions or code).</li>
+<li>Enforce <code>allowDestroys: true</code> when resolved <code>target.contract.effect === &quot;destroys&quot;</code>.</li>
+<li>For triggers with explicit <code>project: &lt;absPath&gt;</code>, load trusted project
+abilities using <code>projectOf(projectPath)</code> + <code>trustedFolders</code> +
+<code>localStatesLayer(stateDir, projectPath)</code> (generalizing
+<code>packages/cli/src/abilities.ts</code> so <code>process.cwd()</code> is never mutated).
+Re-check project digest before each unattended dispatch; refuse modified
+or untrusted code without running it.</li>
+<li>At event dispatch: check <code>match</code> exact equality; apply default
+<code>overlap: &quot;skip&quot;</code> (or <code>&quot;allow&quot;</code>) against active runs for the same trigger
+name across all generations; map input; validate via <code>BoundAbility.invoke</code>;
+isolate malformed mappings or ability errors to that single trigger/run.</li>
+</ul>
+</li>
+<li>
+<p><strong>Hot reload (<code>suco daemon restart</code>) handover and rollback (<code>REQ-07</code>):</strong></p>
+<ul>
+<li>Serialize reloads with <code>Semaphore(1)</code>.</li>
+<li><strong>Validate &amp; stage:</strong> parse and validate the full candidate config, load
+candidate services and base/per-project catalogues into a candidate
+<code>catalogueScope</code>, and diff service instances by
+<code>(instanceName, serviceType, canonicalConfigJson, serviceDigest)</code>.</li>
+<li><strong>Keep unchanged:</strong> unchanged service instances continue listening with no
+restart or gap.</li>
+<li><strong>Stage new/changed:</strong> start each added or changed service instance in a
+staging <code>Scope</code> and wait for <code>ready</code> within a bounded timeout.
+Interrupt emissions during staged startup. After startup, wait for
+commit before acknowledging an event. Interrupt it on rollback.</li>
+<li><strong>Safe rollback:</strong> if config validation, trust check, catalogue load, or
+any staged service startup fails (including port/resource conflicts with
+the active instance), close all staged service scopes and the candidate
+<code>catalogueScope</code>, leave the active generation untouched, and return
+<code>DaemonReloadFailed</code>. Never stop the daemon.</li>
+<li><strong>Atomic commit:</strong> swap <code>activeGeneration</code> <code>Ref</code> from <code>G</code> to <code>G+1</code> in one
+step — opening staged service gates to <code>G+1</code> and closing replaced/removed
+service gates so every event routes through exactly one generation with no
+gap or duplicate dispatch.</li>
+<li><strong>Deferred resource release:</strong> close replaced/removed service scopes after
+commit. Ref-count generation <code>G</code>'s <code>catalogueScope</code> by its active runs:
+in-flight runs keep their <code>runId</code>, original target/input, cancellability,
+and trigger overlap accounting; <code>G</code>'s <code>catalogueScope</code> closes immediately
+if zero runs remain, or in the finalizer of <code>G</code>'s last run.</li>
+</ul>
+</li>
+<li>
+<p><strong>Active runs, cancellation, local IPC, and CLI (<code>REQ-01</code>, <code>REQ-06</code>, <code>REQ-07</code>):</strong></p>
+<ul>
+<li>Active run table in <code>Ref&lt;Map&lt;RunId, ActiveRun&gt;&gt;</code>. <code>cancel(runId)</code> calls
+<code>Fiber.interrupt(fiber)</code> and awaits fiber exit before returning so the
+recorded outcome is final; unknown or finished IDs return a clear non-error
+status (<code>not_found</code> / <code>already_finished</code>).</li>
+<li>Local IPC over user-only Unix socket (<code>&lt;stateDir&gt;/daemon.sock</code>, dir <code>0700</code>,
+socket <code>0600</code>) using <code>@effect/platform-bun/BunSocketServer</code> + <code>BunSocket</code>
+with Schema-validated NDJSON messages (<code>status</code>, <code>runs</code>, <code>cancel</code>,
+<code>reload</code>, <code>stop</code>). Probe before unlinking a stale socket so a live daemon
+is never clobbered.</li>
+<li><code>suco service add &lt;source&gt; &lt;name&gt;</code> reuses the library's local and
+Git source handling. Copy <code>services/&lt;name&gt;/</code> into the XDG services
+directory. Reject paths outside the source or destination, symlinks,
+reserved names and existing destinations. Do not import the module
+or change the daemon configuration.</li>
+<li><code>suco service list</code> (<code>REQ-08</code>) lists built-in <code>cron</code> and installed
+service types by name and origin using directory discovery only.</li>
+<li>Map <code>suco daemon restart</code> to the internal <code>reload</code> request.</li>
+<li>Add <code>suco daemon &lt;install|start|status|stop|remove|run|runs|cancel|restart&gt;</code>
+in <code>packages/cli/src/cli.ts</code>, lazy-loaded via
+<code>import(&quot;./daemon.ts&quot;)</code>.</li>
+</ul>
+</li>
+<li>
+<p><strong>OS service management (<code>packages/daemon/src/internal/os-service.ts</code>, <code>REQ-01</code>):</strong></p>
+<ul>
+<li>All OS commands run via <code>makeExecute</code> (<code>suco/commands</code>, testable with mock
+<code>ChildProcessSpawner</code>). Reject non-Linux/macOS explicitly.</li>
+<li><strong>Linux (<code>systemd --user</code>):</strong> manage <code>~/.config/systemd/user/suco-daemon.service</code>
+(respecting <code>XDG_CONFIG_HOME</code>), <code>daemon-reload</code>, <code>enable</code>/<code>start</code>/<code>stop</code>/<code>disable</code>,
+read-only <code>loginctl show-user &lt;user&gt; -p Linger --value</code> reported in <code>status</code>
+without modifying lingering; <code>remove</code> deletes only Suco's unit file.</li>
+<li><strong>macOS (<code>launchd</code>):</strong> manage <code>~/Library/LaunchAgents/suco.daemon.plist</code>
+(label <code>suco.daemon</code>, <code>RunAtLoad</code>, <code>KeepAlive.SuccessfulExit = false</code>,
+symlink/ownership checks matching <code>abilities/launchd/_launchd/service.ts</code>),
+<code>plutil -lint</code>, <code>launchctl bootstrap</code>/<code>bootout</code>/<code>list</code> in <code>Aqua</code> GUI
+session; <code>remove</code> deletes only Suco's plist.</li>
+<li>Close intake before stopping. Coordinate with reload and account for
+admitted events before interrupting runs and closing service scopes.
+Use one deadline (default 10s) across all phases. Concurrent callers
+share the result. After timeout, report success only when cleanup ends.</li>
+</ul>
+</li>
+</ol>
+<h3 id="bounded-files">Bounded files<a class="anchor" href="#bounded-files" aria-label="Link to this part">#</a></h3>
+<ul>
+<li><strong>Modify:</strong> <code>package.json</code> (<code>exports</code>), <code>tests/architecture.test.ts</code> (<code>SERVICES</code>, <code>DAEMON</code>),
+<code>packages/core/src/runs/{index,service}.ts</code> (<code>withRunId</code>),
+<code>packages/library/src/{index,service,errors}.ts</code> + <code>internal/modules.ts</code>,
+<code>packages/cli/src/{cli,abilities}.ts</code>,
+<code>docs/{README,commands,concepts,settings,schedule}.md</code>.</li>
+<li><strong>Create:</strong> <code>packages/core/src/services/{index,service,schemas,errors}.ts</code>,
+<code>packages/daemon/src/{index,service,schemas,errors}.ts</code>,
+<code>packages/daemon/src/internal/{paths,config,cron,router,supervisor,ipc,os-service}.ts</code>,
+<code>packages/cli/src/daemon.ts</code>,
+<code>docs/daemon.md</code>,
+tests under <code>packages/core/tests/</code>, <code>packages/library/tests/</code>,
+<code>packages/daemon/tests/</code>, <code>packages/cli/tests/</code>.</li>
+</ul>
+<h3 id="implementation-sequence-pr-sized-increments">Implementation sequence (PR-sized increments)<a class="anchor" href="#implementation-sequence-pr-sized-increments" aria-label="Link to this part">#</a></h3>
+<p>Each increment keeps <code>main</code> green and respects <code>AGENTS.md</code>'s 400–600 non-test
+LOC PR guideline (can ship as 3 stacked/sequential PRs or 1 branch verified at
+each step):</p>
+<ol>
+<li><strong>Step 1 — Contracts, loader &amp; <code>RunId</code> correlation (PR 1 target):</strong>
+<code>packages/core/src/services</code>, <code>packages/core/src/runs</code> (<code>withRunId</code>),
+<code>packages/library</code> (<code>loadService</code> + project-path helper), <code>package.json</code>,
+<code>tests/architecture.test.ts</code>, and unit tests.</li>
+<li><strong>Step 2 — Daemon engine, <code>cron</code>, routing, trust &amp; hot reload (PR 2 target):</strong>
+<code>packages/daemon/src/{schemas,errors,service,index}.ts</code> and
+<code>internal/{paths,config,cron,router,supervisor}.ts</code> with <code>TestClock</code> and
+temp-SQLite/temp-project tests covering Examples 2–7, 10–11.</li>
+<li><strong>Step 3 — Local IPC, OS service managers, CLI &amp; docs (PR 3 target):</strong>
+<code>internal/{ipc,os-service}.ts</code>, <code>packages/cli/src/{daemon,cli}.ts</code>,
+Linux/macOS mocked supervisor tests (Example 1), live foreground IPC tests,
+and documentation updates (<code>docs/daemon.md</code> + cross-links).</li>
+</ol>
+<h2 id="acceptance-criteria">Acceptance criteria<a class="anchor" href="#acceptance-criteria" aria-label="Link to this part">#</a></h2>
+<ul>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-01 (<code>REQ-01</code>, Ex 1):</strong> <code>suco daemon install</code>, <code>start</code>, <code>status</code>,
+<code>stop</code>, <code>remove</code> work idempotently on Linux (<code>systemd --user</code>) and macOS
+(<code>launchd</code> LaunchAgent) via mocked OS command harnesses; Windows fails
+explicitly; <code>status</code> reports Linux lingering read-only; <code>remove</code> deletes
+only Suco's unit/plist and preserves config, abilities, history, and
+lingering.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-02 (<code>REQ-02</code>, Ex 2, 7):</strong> Built-in <code>cron</code> and an external test
+service share <code>suco/services</code>; a zero-trigger service reaches <code>ready</code> and
+cleans up on stop; a failing service releases partial resources without
+stopping healthy services; missed ticks across downtime are not replayed.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-03 (<code>REQ-03</code>, Ex 3, 5):</strong> One <code>cron</code> tick matching two triggers
+starts two distinct runs while non-matching triggers stay idle; multiline
+<code>$event.*</code> payloads pass unchanged; malformed mapping fails only its own
+dispatch; payload cannot change the target ability.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-04 (<code>REQ-04</code>, Ex 6):</strong> Destructive targets without
+<code>allowDestroys: true</code> are rejected; untrusted or modified project
+abilities are refused before execution; project directories never load
+external services.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-05 (<code>REQ-05</code>, <code>REQ-06</code>, Ex 4):</strong> <code>suco daemon runs</code> lists active
+runs; <code>suco daemon cancel &lt;runId&gt;</code> waits for termination and records
+<code>failed</code>/<code>interrupted</code> in <code>history.sqlite</code> with <code>session: &quot;daemon:&lt;trigger&gt;&quot;</code>
+and per-event <code>trace</code>; next tick runs normally without restarting <code>cron</code>;
+unknown/finished IDs return a clear non-destructive result; inputs/outputs
+stay private by default.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-08 (<code>REQ-08</code>, Ex 12):</strong> With the daemon stopped, add and list a
+fixture from local and Git sources without executing it. Verify that
+<code>cron</code> and local edits cannot be overwritten.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-06 (<code>REQ-07</code>, Ex 10, 11):</strong> <code>suco daemon restart</code> reloads valid
+config in place, keeps unchanged services listening, preserves active
+runs (visibility, ID, cancellability, default <code>skip</code> overlap), switches
+events atomically without gap/duplication, releases old catalogue scopes
+only when active runs finish, and rolls back cleanly without stopping the
+daemon on invalid config or failing replacement services.</li>
+<li class="task-list-item"><input type="checkbox" class="task-list-item-checkbox" disabled><strong>AC-07 (Repo quality &amp; docs):</strong> <code>make check</code>, <code>make typecheck-tsc</code>,
+<code>tests/architecture.test.ts</code>, <code>tests/effect-fence.test.ts</code>, <code>check-docs</code>,
+and <code>docs/daemon.md</code> + <code>docs/{README,commands,concepts,settings,schedule}.md</code>
+all pass cleanly.</li>
+</ul>
+<h2 id="verification">Verification<a class="anchor" href="#verification" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Worktree setup:</strong> Run <code>make deps</code> in the repository root.</li>
+<li><strong>Automated suite &amp; gates:</strong>
+<ul>
+<li><code>make check</code> (<code>effect-tsgo tsrs --noEmit</code> across all <code>tsconfig*.json</code>
+including <code>tsconfig.portable.json</code>, <code>effect-tsgo oxlint</code>, <code>oxfmt --check</code>,
+<code>bun test</code> including <code>tests/architecture.test.ts</code> and
+<code>tests/effect-fence.test.ts</code>).</li>
+<li><code>make typecheck-tsc</code> (TypeScript 7 fallback check).</li>
+<li>Targeted tests: <code>bun test packages/core/tests/services.test.ts</code>,
+<code>packages/library/tests/services.test.ts</code>,
+<code>packages/daemon/tests/{cron,router,supervisor,reload,ipc,os-service}.test.ts</code>,
+<code>packages/cli/tests/daemon.test.ts</code>.</li>
+<li>Docs check: <code>bun packages/cli/src/main.ts run check-docs</code> (with <code>SUCO_DATA=memory</code>).</li>
+</ul>
+</li>
+<li><strong>Live foreground verification (isolated temp dir, no user config/services touched):</strong>
+<ul>
+<li>Run <code>SUCO_DATA=&lt;tmp&gt;/state XDG_CONFIG_HOME=&lt;tmp&gt;/config suco daemon run --config &lt;tmp&gt;/daemon.yaml</code>
+against a temp config and test ability; exercise <code>suco daemon status</code>,
+<code>suco daemon runs</code>, <code>suco daemon cancel &lt;id&gt;</code>, <code>suco daemon restart</code>
+(valid + invalid rollback), <code>suco run inspect-runs</code>, and <code>SIGTERM</code> shutdown.</li>
+</ul>
+</li>
+<li><strong>Host-dependent manual verification (not runnable in automated Linux CI):</strong>
+<ul>
+<li>Ex 8 (screen lock awake behavior on Linux/macOS), Ex 9 (real Linux
+<code>loginctl enable-linger</code> boot/logout test), and live macOS <code>launchd</code>
+LaunchAgent execution require manual verification on real user sessions
+(documented as explicit verification steps in <code>docs/daemon.md</code>; automated
+tests cover <code>systemd</code>/<code>launchctl</code>/<code>plutil</code>/<code>loginctl</code> command invocations
+and plist/unit generation via mocked <code>ChildProcessSpawner</code>).</li>
+</ul>
+</li>
+</ul>
+<h2 id="dependencies-risks-and-release-conditions">Dependencies, risks, and release conditions<a class="anchor" href="#dependencies-risks-and-release-conditions" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><strong>Prerequisites:</strong> Run <code>make deps</code> in worktree before implementation; zero
+new npm dependencies required (<code>effect</code>, <code>effect/encoding</code>, <code>Cron</code>,
+<code>@effect/platform-bun</code>, <code>bun:sqlite</code> are already pinned in <code>package.json</code>).</li>
+<li><strong>Risks &amp; mitigations:</strong>
+<ul>
+<li><em>Exclusive resource handover on <code>suco daemon restart</code>:</em> Staging a
+replacement service before switching ensures lossless rollback, so a
+replacement that binds the same exclusive port as the active instance will
+fail safely and keep the old service running rather than dropping both.
+Documented as the safe-handover contract (<code>REQ-07</code>).</li>
+<li><em>Unix socket path limit (<code>sun_path</code> ~104 bytes on macOS):</em> Validate length
+explicitly and fail with an actionable error pointing to <code>SUCO_DATA</code> /
+<code>--socket</code> override.</li>
+<li><em>macOS <code>launchd</code> parity on Linux dev host:</em> Mitigate by reusing Suco's
+existing <code>launchd</code> plist/command semantics (<code>abilities/launchd/_launchd/service.ts</code>)
+and comprehensive mocked <code>ChildProcessSpawner</code> tests; flag live Mac smoke
+test before release.</li>
+<li><em>CLI start-time regression:</em> Lazy-load <code>packages/cli/src/daemon.ts</code> via
+<code>import()</code> inside <code>daemon</code> and <code>service</code> subcommand handlers (<code>packages/cli/AGENTS.md</code>).</li>
+</ul>
+</li>
+<li><strong>Release conditions:</strong> Owner approves <code>delivery.md</code> and subsequent tasks;
+all checks green; Effect AF review and independent thermo-nuclear code
+quality review completed before merge (<code>AGENTS.md</code>).</li>
+</ul>
+<h2 id="tasks">Tasks<a class="anchor" href="#tasks" aria-label="Link to this part">#</a></h2>
+<p>Task files (<code>task-01-*.md</code>, etc.) will be refined and linked here once
+<code>delivery.md</code> is approved.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="spec.html"><span>Previous</span>Specification</a><a rel="next" href="aws.html"><span>Next</span>AWS</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/changes/event-daemon/delivery.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.7.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#from-specmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29work-items-">from: spec.md status: approved created: &quot;2026-12-29&quot; approval: by: Project owner date: &quot;2026-12-29&quot; work-items: []</a></li><li><a href="#outcome-and-scope">Outcome and scope</a></li><li><a href="#implementation-approach">Implementation approach</a></li><li><a class="deep" href="#core-boundaries-and-package-ownership">Core boundaries and package ownership</a></li><li><a class="deep" href="#key-technical-decisions-verified-against-current-source">Key technical decisions verified against current source</a></li><li><a class="deep" href="#bounded-files">Bounded files</a></li><li><a class="deep" href="#implementation-sequence-pr-sized-increments">Implementation sequence (PR-sized increments)</a></li><li><a href="#acceptance-criteria">Acceptance criteria</a></li><li><a href="#verification">Verification</a></li><li><a href="#dependencies-risks-and-release-conditions">Dependencies, risks, and release conditions</a></li><li><a href="#tasks">Tasks</a></li></ul></nav>
+    </div>
+  </body>
+</html>

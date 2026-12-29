@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Specification · Suco</title>
+    <meta name="description" content="Service and trigger behaviour." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Event daemon design</h2><ul><li><a href="intent.html">Intent</a></li><li><a href="spec.html" aria-current="page">Specification</a></li><li><a href="delivery.html">Delivery plan</a></li></ul>
+<h2>Cloud and containers</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="terraform.html">Terraform</a></li></ul>
+<h2>Servers and home</h2><ul><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linux.html">Linux</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Code and security</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li></ul>
+<h2>Work items and messages</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="notion.html">Notion</a></li><li><a href="slack.html">Slack</a></li></ul>
+<h2>Monitoring</h2><ul><li><a href="grafana.html">Grafana</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="sentry.html">Sentry</a></li></ul>
+<h2>Data, files and web</h2><ul><li><a href="browser.html">Browser</a></li><li><a href="databases.html">Databases</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="pdf.html">PDF</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><hr />
+<h2 id="from-intentmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29">from: intent.md
+status: approved
+created: &quot;2026-12-29&quot;
+approval:
+by: Project owner
+date: &quot;2026-12-29&quot;<a class="anchor" href="#from-intentmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29" aria-label="Link to this part">#</a></h2>
+<h1 id="specification-suco-event-daemon">Specification: Suco event daemon</h1>
+<h2 id="ownership">Ownership<a class="anchor" href="#ownership" aria-label="Link to this part">#</a></h2>
+<p>The OS starts the daemon. The daemon supervises named service instances,
+owns triggers and dispatches <a href="concepts.html">abilities and workflows</a>.</p>
+<ul>
+<li>A <strong>service</strong> owns resources, subscriptions and transport configuration.
+It can run without emitting events or knowing about any triggers.</li>
+<li>An <strong>event</strong> has a service instance, a declared type and a payload.
+The daemon identifies the source and checks the service's payload schema.</li>
+<li>A <strong>trigger</strong> is an operator rule. It selects a service and event type,
+optionally matches exact field values and maps fields or constants to
+the input of one fixed ability or workflow.</li>
+<li>An <strong>ability</strong> performs finite work. It handles custom formats, validation
+of business data and transformations. A composite can call other abilities.</li>
+</ul>
+<h2 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this part">#</a></h2>
+<h3 id="req-01-manage-the-daemon">REQ-01: Manage the daemon<a class="anchor" href="#req-01-manage-the-daemon" aria-label="Link to this part">#</a></h3>
+<p><code>suco daemon install</code>, <code>start</code>, <code>status</code>, <code>stop</code> and <code>remove</code> manage the
+current user's daemon. <code>run</code> starts it in the foreground. Repeated operations
+are idempotent. Status shows installation, running state, service readiness,
+failures and active runs. Stop ends intake, stops active work and releases
+resources within a bounded time. Report incomplete shutdown. Remove only
+Suco's managed OS definition. Preserve configuration, abilities and history.
+Reject unsupported platforms explicitly.</p>
+<h3 id="req-02-run-services-independently">REQ-02: Run services independently<a class="anchor" href="#req-02-run-services-independently" aria-label="Link to this part">#</a></h3>
+<p>Built-in <code>cron</code> and external services share a contract for configuration,
+typed events, readiness and cleanup. The daemon starts each configured
+service once, regardless of trigger count. Report <code>starting</code>, <code>ready</code>,
+<code>failed</code>, <code>stopping</code> and <code>stopped</code>. Report readiness only after resources
+are active. Release partial resources on failure. A failed service must
+not stop unrelated services.</p>
+<p><code>cron</code> owns named schedules and emits a <code>tick</code> with the schedule name
+and scheduled time. In v1 the daemon dispatches live events only. It does
+not persist an event queue, replay missed ticks or automatically retry
+a failed dispatch or run.</p>
+<h3 id="req-03-route-live-events">REQ-03: Route live events<a class="anchor" href="#req-03-route-live-events" aria-label="Link to this part">#</a></h3>
+<p>Reject unknown services, event types, targets and invalid static mappings
+before dispatch. For each matching trigger, validate mapped input against
+the target contract. Report invalid input without running that target.
+Other matching triggers proceed independently. Zero matches start zero runs.
+Do not evaluate expressions or run arbitrary code in mappings.</p>
+<p>For example, an external RabbitMQ service would configure its exchange,
+queue and routing key, then emit <code>message</code> events. A trigger could pass
+<code>$event.body</code> to <code>process-order-message</code> as <code>payload</code>. The ability would
+parse the lines, validate orders and call the import ability. The service
+owns broker acknowledgements. Emitting an event does not prove a successful
+import. Broker delivery guarantees are outside this release.</p>
+<h3 id="req-04-control-unattended-execution">REQ-04: Control unattended execution<a class="anchor" href="#req-04-control-unattended-execution" aria-label="Link to this part">#</a></h3>
+<p>Only the operator can configure services, targets, projects and permissions.
+Event data cannot change them. Preserve effect labels and enforce
+<a href="trust.html">project trust</a> before execution. Refuse changed or
+untrusted project code. Do not load external services from a project.</p>
+<h3 id="req-05-record-and-isolate-runs">REQ-05: Record and isolate runs<a class="anchor" href="#req-05-record-and-isolate-runs" aria-label="Link to this part">#</a></h3>
+<p>Each admitted trigger match starts a distinct run. Record outcomes and
+nested calls in <a href="history.html">run history</a>. Keep input and output
+private by default. An ability failure or cancellation does not restart
+the service, disable the trigger or cancel other runs.</p>
+<h3 id="req-06-inspect-and-cancel-work">REQ-06: Inspect and cancel work<a class="anchor" href="#req-06-inspect-and-cancel-work" aria-label="Link to this part">#</a></h3>
+<p><code>suco daemon runs</code> lists IDs, start times, services, triggers and targets.
+<code>suco daemon cancel &lt;runId&gt;</code> interrupts that run and its active steps.
+Report the outcome only after termination. Unknown or finished IDs return
+a clear result without affecting other work.</p>
+<h3 id="req-07-reload-configuration-without-dropping-work">REQ-07: Reload configuration without dropping work<a class="anchor" href="#req-07-reload-configuration-without-dropping-work" aria-label="Link to this part">#</a></h3>
+<p><code>suco daemon restart</code> reloads configuration in the running daemon without
+replacing the process or interrupting active runs.
+Validate the entire candidate before switching. If validation fails or a
+replacement service cannot take over safely, report the reason and keep
+the previous configuration active. Do not fall back to stopping the daemon.</p>
+<p>Keep unchanged services listening. Route each event through one configuration,
+with no gap or duplicate dispatch at the switch. Work already accepted keeps
+its original inputs and target, even if its trigger is removed. Active runs
+keep their IDs, remain cancellable and count towards overlap checks for the
+same trigger. Release old resources only when no work needs them.</p>
+<h3 id="req-08-add-and-list-services">REQ-08: Add and list services<a class="anchor" href="#req-08-add-and-list-services" aria-label="Link to this part">#</a></h3>
+<p><code>suco service add &lt;source&gt; &lt;name&gt;</code> installs one service from a local
+folder or Git repository, following <a href="add.html">Suco's source syntax</a>.
+It copies files without executing code, overwriting local changes or
+replacing built-in <code>cron</code>. Installation does not enable a service, edit
+the daemon configuration or start the daemon.</p>
+<p><code>suco service list</code> lists built-in and installed service types by name and
+origin, including those without configured instances. It works while the
+daemon is stopped and does not execute plugin code. <code>suco daemon status</code>
+reports the state of configured instances.</p>
+<h2 id="acceptance-examples">Acceptance examples<a class="anchor" href="#acceptance-examples" aria-label="Link to this part">#</a></h2>
+<ol>
+<li>
+<p>Install twice, start, inspect, stop twice and remove on each supported
+OS. The second install and stop change nothing. History remains readable.</p>
+</li>
+<li>
+<p>A service with no triggers starts, reports ready and cleans up on stop.
+A second service fails to start and releases its partial resources.</p>
+</li>
+<li>
+<p>Two triggers match the same cron tick. One schedule produces two runs
+with distinct IDs. A trigger for another schedule does not fire.</p>
+</li>
+<li>
+<p>Cancel a long run. The next tick starts another run without restarting
+cron. Repeat with a failed run. Verify that neither run retries and
+inspect both outcomes in <code>inspect-runs</code>.</p>
+</li>
+<li>
+<p>A test service emits a multiline body. The target receives it unchanged.
+A malformed mapping fails only its own dispatch. A payload naming a
+different ability cannot change the target.</p>
+</li>
+<li>
+<p>Refuse a modified project ability and a destructive target without
+explicit permission. Do not execute either.</p>
+</li>
+<li>
+<p>Restart after missed ticks. Only future ticks start runs.</p>
+</li>
+<li>
+<p>Lock the screen on either platform. While the machine stays awake,
+a scheduled tick still starts a run. Sleep can suspend execution.</p>
+</li>
+<li>
+<p>With Linux lingering enabled and Suco configured to start automatically,
+verify a tick before the first login and another after the last logout.
+Removing Suco leaves the account's lingering setting unchanged.</p>
+</li>
+<li>
+<p>Start a long run, change its trigger and run <code>suco daemon restart</code>. The same
+run remains visible and finishes once. A tick while it runs is skipped
+by default. The next eligible tick uses the new mapping exactly once.</p>
+</li>
+<li>
+<p>Reload invalid configuration or a replacement that cannot start safely.
+The command fails, the old service still handles events and the active
+run remains cancellable.</p>
+</li>
+<li>
+<p>With the daemon stopped, add a service from a fixture repository.
+List <code>cron</code> and the newly installed service. Neither command runs the
+module. A second add preserves local edits. An attempt to replace
+<code>cron</code> fails.</p>
+</li>
+</ol>
+<h2 id="approved-defaults">Approved defaults<a class="anchor" href="#approved-defaults" aria-label="Link to this part">#</a></h2>
+<ul>
+<li>macOS: use a <code>launchd</code> LaunchAgent. Start at login and stop at logout.</li>
+<li>Linux: use an enabled <code>systemd --user</code> unit. With lingering enabled,
+the user manager starts at boot and stays active after the last logout.
+Otherwise, expect it to start at login and stop after the last session
+ends. Report lingering in <code>status</code>. Leave this account-wide setting
+under operator control.</li>
+<li>On Linux and macOS, use <code>$XDG_CONFIG_HOME/suco</code> when <code>XDG_CONFIG_HOME</code>
+is an absolute path. Otherwise use <code>~/.config/suco</code>. Read <code>daemon.yaml</code>
+from this directory by default. Support YAML or JSONC and a file path
+override. Overriding the file does not change service discovery.</li>
+<li>Require <code>allowDestroys: true</code> per destructive trigger. Require an explicit
+project path and prior trust for project abilities.</li>
+<li>Discover external services under <code>services/&lt;name&gt;/</code> in the same XDG
+configuration directory, e.g. <code>~/.config/suco/services/rabbitmq/</code>.
+Load only services explicitly named in the daemon configuration.
+Reserve <code>cron</code> for the built-in service.</li>
+<li>Use <code>daemon:&lt;trigger&gt;</code> as the history session and one trace per event.
+Record interrupted runs as <code>failed</code> with reason <code>interrupted</code>.</li>
+<li>Skip overlapping runs by default, with <code>overlap: allow</code> per trigger.</li>
+<li>Use a user-only Unix socket in a private state directory for local control.</li>
+</ul>
+<h2 id="exclusions">Exclusions<a class="anchor" href="#exclusions" aria-label="Link to this part">#</a></h2>
+<p>Windows, a separate worker abstraction, remote administration, durable
+replay and implementations of RabbitMQ, MQTT, HTTP or system event services.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="intent.html"><span>Previous</span>Intent</a><a rel="next" href="delivery.html"><span>Next</span>Delivery plan</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/changes/event-daemon/spec.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.7.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#from-intentmdstatus-approvedcreated-2026-12-29approvalby-project-ownerdate-2026-12-29">from: intent.md status: approved created: &quot;2026-12-29&quot; approval: by: Project owner date: &quot;2026-12-29&quot;</a></li><li><a href="#ownership">Ownership</a></li><li><a href="#requirements">Requirements</a></li><li><a class="deep" href="#req-01-manage-the-daemon">REQ-01: Manage the daemon</a></li><li><a class="deep" href="#req-02-run-services-independently">REQ-02: Run services independently</a></li><li><a class="deep" href="#req-03-route-live-events">REQ-03: Route live events</a></li><li><a class="deep" href="#req-04-control-unattended-execution">REQ-04: Control unattended execution</a></li><li><a class="deep" href="#req-05-record-and-isolate-runs">REQ-05: Record and isolate runs</a></li><li><a class="deep" href="#req-06-inspect-and-cancel-work">REQ-06: Inspect and cancel work</a></li><li><a class="deep" href="#req-07-reload-configuration-without-dropping-work">REQ-07: Reload configuration without dropping work</a></li><li><a class="deep" href="#req-08-add-and-list-services">REQ-08: Add and list services</a></li><li><a href="#acceptance-examples">Acceptance examples</a></li><li><a href="#approved-defaults">Approved defaults</a></li><li><a href="#exclusions">Exclusions</a></li></ul></nav>
+    </div>
+  </body>
+</html>

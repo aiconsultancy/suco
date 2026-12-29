@@ -70,9 +70,10 @@
     </header>
     <div class="page">
       <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
-<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Event daemon design</h2><ul><li><a href="intent.html">Intent</a></li><li><a href="spec.html">Specification</a></li><li><a href="delivery.html">Delivery plan</a></li></ul>
 <h2>Cloud and containers</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="terraform.html">Terraform</a></li></ul>
 <h2>Servers and home</h2><ul><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linux.html">Linux</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
 <h2>Code and security</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li></ul>
@@ -100,6 +101,7 @@ install Suco first, and then read the concepts.</p>
 <li><a href="history.html">Run history</a>: See what an ability did, step by step.</li>
 <li><a href="traces.html">Traces and logs</a>: Send what Suco does to an OpenTelemetry tool.</li>
 <li><a href="schedule.html">Run at set times</a>: Start an ability with a systemd timer.</li>
+<li><a href="daemon.html">Run abilities on events</a>: Use cron or an installed service on Linux or macOS.</li>
 </ul>
 <h2 id="write-abilities">Write abilities<a class="anchor" href="#write-abilities" aria-label="Link to this part">#</a></h2>
 <ul>
@@ -115,6 +117,12 @@ install Suco first, and then read the concepts.</p>
 <li><a href="add.html">Add abilities</a>: Get first-party abilities, and those of other people.</li>
 <li><a href="share.html">Share your abilities</a>: Publish your abilities, so that others can find them.</li>
 <li><a href="subspace.html">Move to the Subspace collection</a>: For abilities that Suco had before 0.2.</li>
+</ul>
+<h2 id="event-daemon-design">Event daemon design<a class="anchor" href="#event-daemon-design" aria-label="Link to this part">#</a></h2>
+<ul>
+<li><a href="intent.html">Intent</a>: Why Suco runs abilities on events.</li>
+<li><a href="spec.html">Specification</a>: Service and trigger behaviour.</li>
+<li><a href="delivery.html">Delivery plan</a>: Implementation and checks.</li>
 </ul>
 <h2 id="first-party-abilities">First-party abilities<a class="anchor" href="#first-party-abilities" aria-label="Link to this part">#</a></h2>
 <p>These come from the makers of Suco, and are not built in. <a href="add.html">Add</a> only those that you need. The next sections have
@@ -205,7 +213,7 @@ all of them.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#start">Start</a></li><li><a href="#use-abilities">Use abilities</a></li><li><a href="#write-abilities">Write abilities</a></li><li><a href="#share-and-trust">Share and trust</a></li><li><a href="#first-party-abilities">First-party abilities</a></li><li><a href="#cloud-and-containers">Cloud and containers</a></li><li><a href="#servers-and-home">Servers and home</a></li><li><a href="#code-and-security">Code and security</a></li><li><a href="#work-items-and-messages">Work items and messages</a></li><li><a href="#monitoring">Monitoring</a></li><li><a href="#data-files-and-web">Data, files and web</a></li><li><a href="#reference">Reference</a></li><li><a href="#work-on-suco">Work on Suco</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#start">Start</a></li><li><a href="#use-abilities">Use abilities</a></li><li><a href="#write-abilities">Write abilities</a></li><li><a href="#share-and-trust">Share and trust</a></li><li><a href="#event-daemon-design">Event daemon design</a></li><li><a href="#first-party-abilities">First-party abilities</a></li><li><a href="#cloud-and-containers">Cloud and containers</a></li><li><a href="#servers-and-home">Servers and home</a></li><li><a href="#code-and-security">Code and security</a></li><li><a href="#work-items-and-messages">Work items and messages</a></li><li><a href="#monitoring">Monitoring</a></li><li><a href="#data-files-and-web">Data, files and web</a></li><li><a href="#reference">Reference</a></li><li><a href="#work-on-suco">Work on Suco</a></li></ul></nav>
     </div>
   </body>
 </html>

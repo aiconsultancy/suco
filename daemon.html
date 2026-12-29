@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Run abilities on events · Suco</title>
+    <meta name="description" content="Use cron or an installed service on Linux or macOS." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html" aria-current="page">Run abilities on events</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Event daemon design</h2><ul><li><a href="intent.html">Intent</a></li><li><a href="spec.html">Specification</a></li><li><a href="delivery.html">Delivery plan</a></li></ul>
+<h2>Cloud and containers</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="terraform.html">Terraform</a></li></ul>
+<h2>Servers and home</h2><ul><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linux.html">Linux</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Code and security</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li></ul>
+<h2>Work items and messages</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="notion.html">Notion</a></li><li><a href="slack.html">Slack</a></li></ul>
+<h2>Monitoring</h2><ul><li><a href="grafana.html">Grafana</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="sentry.html">Sentry</a></li></ul>
+<h2>Data, files and web</h2><ul><li><a href="browser.html">Browser</a></li><li><a href="databases.html">Databases</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="pdf.html">PDF</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="run-abilities-on-events">Run abilities on events</h1>
+<p>Save this file as <code>~/.config/suco/daemon.yaml</code>. If <code>XDG_CONFIG_HOME</code> is
+an absolute path, use <code>$XDG_CONFIG_HOME/suco/daemon.yaml</code> instead.</p>
+<div class="code"><pre><code><span class="word">services</span>:
+  <span class="word">clock</span>:
+    <span class="word">service</span>: cron
+    <span class="word">config</span>:
+      <span class="word">schedules</span>:
+        <span class="word">local</span>:
+          <span class="word">cron</span>: <span class="text">&quot;*/5 * * * *&quot;</span>
+          <span class="word">timezone</span>: UTC
+<span class="word">triggers</span>:
+  <span class="word">check-local</span>:
+    <span class="word">service</span>: clock
+    <span class="word">event</span>: tick
+    <span class="word">match</span>:
+      <span class="word">schedule</span>: local
+    <span class="word">target</span>: ping-host
+    <span class="word">input</span>:
+      <span class="word">host</span>: <span class="text">&quot;127.0.0.1&quot;</span>
+</code></pre></div>
+<p>Run <code>suco daemon run</code> in a terminal. Every five minutes, <code>clock</code> emits
+a <code>tick</code>. The trigger selects the <code>local</code> schedule and calls <code>ping-host</code>.
+Use <code>suco daemon run --config &lt;path&gt;</code> for another YAML or JSONC file.</p>
+<p>In another terminal, use <code>suco daemon status</code> to check readiness and
+<code>suco daemon runs</code> to see active runs. <code>suco daemon cancel &lt;run-id&gt;</code> stops
+one run. The service continues listening. See <a href="history.html">run history</a>
+for completed runs.</p>
+<h2 id="run-in-the-background">Run in the background<a class="anchor" href="#run-in-the-background" aria-label="Link to this part">#</a></h2>
+<p>Stop the foreground process first. Run <code>suco daemon install</code>, then
+<code>suco daemon start</code>. On macOS the LaunchAgent runs in your login session.
+On Linux, the systemd user manager can run before login if your account
+has lingering enabled. Suco does not change that setting.</p>
+<p>After editing the configuration, run <code>suco daemon restart</code>. This reloads
+configuration in the same process. Active runs keep their original input
+and target. If the new configuration cannot take over safely, the previous
+configuration stays active. Use <code>suco daemon stop</code> to shut down and
+<code>suco daemon remove</code> to remove the OS service definition.</p>
+<p>If foreground shutdown exceeds its deadline, <code>suco daemon stop</code> exits
+with an error. Cleanup continues. Run the command again after cleanup
+finishes to stop the foreground process.</p>
+<h2 id="connect-a-service">Connect a service<a class="anchor" href="#connect-a-service" aria-label="Link to this part">#</a></h2>
+<p><code>suco service list</code> shows installed types, including <code>cron</code>, even when
+the daemon is stopped. <code>suco service add ./tools sample</code> copies
+<code>services/sample/</code> from a local source into the <code>services/</code> directory
+under the Suco configuration directory. You can also use a
+<a href="add.html">Git source</a>. Adding a service does not start it.</p>
+<p>Review the code before configuring it. A service runs as your user.
+Each instance names a service type and supplies its <code>config</code>. You can
+run an instance without triggers or connect several triggers to one event.</p>
+<p>When writing a service, finish startup before emitting events. During
+reload, Suco interrupts emissions from a replacement that is still
+starting. After startup, emissions wait for the switch and are interrupted
+if the reload fails.</p>
+<p>Use <code>match</code> for exact field values and <code>input</code> for constants or field
+references such as <code>$event.scheduledAt</code>. For a custom message format,
+pass the body to an ability that parses it. The event cannot choose the
+target. For a project ability, set <code>project</code> to its absolute directory
+and <a href="trust.html">trust it first</a>. A target with the <code>destroys</code> effect
+requires <code>allowDestroys: true</code> on that trigger.</p>
+<p>After changing a project ability or its helpers, review and trust the
+updated files, then run <code>suco daemon restart</code>. Until the reload succeeds,
+the daemon refuses new runs of the changed ability.</p>
+<p>By default a trigger skips a new event while its previous run is active.
+Set <code>overlap: allow</code> to permit concurrent runs. Suco does not queue
+events, retry failed runs or replay missed schedules.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="schedule.html"><span>Previous</span>Run at set times</a><a rel="next" href="write.html"><span>Next</span>Write an ability</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/daemon.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.7.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#run-in-the-background">Run in the background</a></li><li><a href="#connect-a-service">Connect a service</a></li></ul></nav>
+    </div>
+  </body>
+</html>
