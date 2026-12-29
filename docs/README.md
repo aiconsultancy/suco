@@ -18,6 +18,7 @@ install Suco first, and then read the concepts.
 - [Run history](history.md): See what an ability did, step by step.
 - [Traces and logs](traces.md): Send what Suco does to an OpenTelemetry tool.
 - [Run at set times](schedule.md): Start an ability with a systemd timer.
+- [Run abilities on events](daemon.md): Use cron or an installed service on Linux or macOS.
 
 ## Write abilities
 
@@ -33,6 +34,12 @@ install Suco first, and then read the concepts.
 - [Add abilities](add.md): Get first-party abilities, and those of other people.
 - [Share your abilities](share.md): Publish your abilities, so that others can find them.
 - [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
+
+## Event daemon design
+
+- [Intent](changes/event-daemon/intent.md): Why Suco runs abilities on events.
+- [Specification](changes/event-daemon/spec.md): Service and trigger behaviour.
+- [Delivery plan](changes/event-daemon/delivery.md): Implementation and checks.
 
 ## First-party abilities
 

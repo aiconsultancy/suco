@@ -38,6 +38,19 @@ const CurrentRun = Context.Reference<Option.Option<RunPosition>>(
   { defaultValue: Option.none },
 );
 
+/** The run ID reserved for a root run started by the current fiber. */
+const NextRunId = Context.Reference<Option.Option<RunId>>(
+  "suco/runs/NextRunId",
+  { defaultValue: Option.none },
+);
+
+/**
+ * Use `runId` for a root run recorded by the wrapped effect. Nested runs always mint their own ID
+ * and link to the surrounding run.
+ */
+export const withRunId = (runId: RunId) =>
+  Effect.provideService(NextRunId, Option.some(runId));
+
 /**
  * Who called what runs now. The code that starts abilities sets it. An ability does not need it.
  */
@@ -87,6 +100,28 @@ const reasonOf = (cause: Cause.Cause<unknown>): string => {
 export const warnNotRecorded = (ability: string, reason: unknown) =>
   Effect.logWarning(`A run of ${ability} is not recorded`, Cause.fail(reason));
 
+const resolveRunIds = (
+  random: SecureRandom.SecureRandom["Service"],
+  parent: Option.Option<RunPosition>,
+) =>
+  Effect.gen(function* () {
+    const provided = yield* NextRunId;
+    if (Option.isNone(parent) && Option.isSome(provided)) {
+      return {
+        runId: provided.value,
+        rootId: RootRunId.make(provided.value),
+      };
+    }
+    const id = yield* random.uuidV7().pipe(Effect.orDie);
+    return {
+      runId: RunId.make(id),
+      rootId: Option.match(parent, {
+        onNone: () => RootRunId.make(id),
+        onSome: (position) => position.rootId,
+      }),
+    };
+  });
+
 /**
  * Give `save` a run when it starts, and again when it ends in any way. A run starts once and ends
  * once, so the store must refuse each other change.
@@ -99,12 +134,7 @@ export const recordWith =
   <A, E>(ability: string, run: Effect.Effect<A, E>) =>
     Effect.gen(function* () {
       const parent = yield* CurrentRun;
-      const id = yield* random.uuidV7().pipe(Effect.orDie);
-      const runId = RunId.make(id);
-      const rootId = Option.match(parent, {
-        onNone: () => RootRunId.make(id),
-        onSome: (position) => position.rootId,
-      });
+      const { runId, rootId } = yield* resolveRunIds(random, parent);
       const started: StoredRun = {
         ...(yield* CurrentCaller),
         runId,
@@ -128,6 +158,7 @@ export const recordWith =
         () =>
           run.pipe(
             Effect.provideService(CurrentRun, Option.some({ runId, rootId })),
+            Effect.provideService(NextRunId, Option.none()),
           ),
         (_, exit) => save(ended(exit)),
       );

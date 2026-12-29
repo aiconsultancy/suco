@@ -298,6 +298,58 @@ const mcp = Command.make("mcp", location, () =>
   Command.provide((args) => appFor(args)),
 );
 
+const control = Effect.promise(() => import("./daemon.ts"));
+const config = Flag.String("config").pipe(Flag.optional);
+
+const daemon = Command.make("daemon").pipe(
+  Command.withDescription("Manage the background daemon and active runs"),
+  Command.withSubcommands([
+    ...(["install", "run"] as const).map((action) =>
+      Command.make(action, { config }, (args) =>
+        respond(
+          control.pipe(
+            Effect.flatMap((m) =>
+              m.manage(action, Option.getOrUndefined(args.config)),
+            ),
+          ),
+        ),
+      ),
+    ),
+    ...(["start", "stop", "status", "remove", "runs", "restart"] as const).map(
+      (action) =>
+        Command.make(action, {}, () =>
+          respond(control.pipe(Effect.flatMap((m) => m.manage(action)))),
+        ).pipe(
+          Command.withDescription(
+            action === "restart"
+              ? "Reload configuration without interrupting active runs"
+              : `${action} the daemon`,
+          ),
+        ),
+    ),
+    Command.make("cancel", { id: Argument.String("run-id") }, ({ id }) =>
+      respond(control.pipe(Effect.flatMap((m) => m.cancel(id)))),
+    ),
+  ]),
+);
+
+const service = Command.make("service").pipe(
+  Command.withDescription("List or install event services"),
+  Command.withSubcommands([
+    Command.make("list", {}, () =>
+      respond(control.pipe(Effect.flatMap((m) => m.listServices))),
+    ),
+    Command.make(
+      "add",
+      { source: Argument.String("source"), name: Argument.String("name") },
+      ({ source, name }) =>
+        respond(
+          control.pipe(Effect.flatMap((m) => m.addService(source, name))),
+        ),
+    ),
+  ]),
+);
+
 export const cli = Command.make("suco").pipe(
   Command.withDescription("Find, run and create abilities"),
   Command.withSubcommands([
@@ -310,6 +362,8 @@ export const cli = Command.make("suco").pipe(
     trust,
     share,
     remindCommand,
+    daemon,
+    service,
     mcp,
   ]),
   Command.run({ version }),

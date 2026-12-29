@@ -14,7 +14,9 @@ import {
   type OfSuco,
   type ProjectAbilities,
   type Provided,
+  type TrustedRevision,
   shareAbilities,
+  snapshotTrustedFolders,
   trustAbilities,
   trustedFolders,
 } from "suco/library";
@@ -30,7 +32,7 @@ const { abilities: ownAbilities } = Provider("builtins", {
 });
 
 /** What the abilities in folders get from Suco. */
-const provided: Provided = {
+export const provided: Provided = {
   // A workflow cannot use a secret reader.
   abilities: ownAbilities.filter(({ contract }) =>
     Option.isNone(contract.scheme),
@@ -48,6 +50,7 @@ const provided: Provided = {
     "suco/commands": Effect.promise(() => import("suco/commands")),
     "suco/http": Effect.promise(() => import("suco/http")),
     "suco/hide": Effect.promise(() => import("suco/hide")),
+    "suco/services": Effect.promise(() => import("suco/services")),
     ...Record.map(modulesOfProviders, (exports) => Effect.succeed(exports)),
   },
 };
@@ -61,10 +64,10 @@ const ownDirectory = Effect.gen(function* () {
 });
 
 /** The abilities of the project that Suco runs in. */
-export const projectAbilities = Effect.gen(function* () {
+export const projectAbilitiesAt = Effect.fnUntraced(function* (from: string) {
   const paths = yield* Path.Path;
   const { digestHex } = yield* Digest.Digest;
-  const { root, id } = yield* projectOf(paths.resolve("."));
+  const { root, id } = yield* projectOf(paths.resolve(from));
   // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
   const state = yield* UserDirectories.make().state("suco");
   const name = yield* digestHex(Digest.sha256, new TextEncoder().encode(id));
@@ -75,6 +78,7 @@ export const projectAbilities = Effect.gen(function* () {
   };
   return { ...abilities, root };
 });
+export const projectAbilities = projectAbilitiesAt(".");
 
 /**
  * First-party abilities are in the folder of Suco itself. A binary has them beside it only if it is
@@ -176,7 +180,10 @@ export const shareProjectAbilities = Effect.gen(function* () {
 });
 
 /** The abilities of the user, and then those of this project that they trust. */
-const loaded = Effect.gen(function* () {
+const loaded = Effect.fnUntraced(function* (
+  from: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) {
   const fs = yield* FileSystem.FileSystem;
   // Without a home directory, the user has no abilities of their own.
   const own = yield* ownDirectory.pipe(Effect.orElseSucceed(() => ""));
@@ -187,13 +194,26 @@ const loaded = Effect.gen(function* () {
     ...[...provided.names].map((name) => [name, undefined] as const),
   ]);
   const trusted = Effect.gen(function* () {
-    const project = yield* projectAbilities;
+    if (from === undefined) {
+      return [];
+    }
+    const project = yield* projectAbilitiesAt(from);
     // The home directory can be a project too.
     const isOwn = yield* fs.realPath(own).pipe(
       Effect.zipWith(fs.realPath(project.source), (a, b) => a === b),
       Effect.orElseSucceed(() => false),
     );
-    return isOwn ? [] : yield* trustedFolders(project, others);
+    if (isOwn) {
+      return [];
+    }
+    if (revisions === undefined) {
+      return yield* trustedFolders(project, others);
+    }
+    const snapshot = yield* snapshotTrustedFolders(project, others);
+    for (const [name, revision] of snapshot.revisions) {
+      revisions.set(name, revision);
+    }
+    return snapshot.folders;
   });
   return yield* loadAbilities(
     [
@@ -209,6 +229,13 @@ const loaded = Effect.gen(function* () {
  * The abilities that come with Suco, those of the user, and those of this project that the user
  * trusts.
  */
-export const catalogueLayer = Layer.unwrap(
-  loaded.pipe(Effect.map((others) => Catalogue.layer(ownAbilities, others))),
-);
+export const catalogueFor = (
+  from: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) =>
+  Layer.unwrap(
+    loaded(from, revisions).pipe(
+      Effect.map((others) => Catalogue.layer(ownAbilities, others)),
+    ),
+  );
+export const catalogueLayer = catalogueFor(".");

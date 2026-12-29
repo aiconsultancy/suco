@@ -16,6 +16,8 @@
   "exports": {
     ".": "./packages/core/src/ability/index.ts",
     "./runs": "./packages/core/src/runs/index.ts",
+    "./services": "./packages/core/src/services/index.ts",
+    "./daemon": "./packages/daemon/src/index.ts",
     "./state": "./packages/core/src/state/index.ts",
     "./catalogue": "./packages/core/src/catalogue/index.ts",
     "./sharing": "./packages/core/src/sharing/index.ts",

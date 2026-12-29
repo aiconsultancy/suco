@@ -31,3 +31,23 @@ export class AbilitiesNotShared extends Schema.TaggedError<AbilitiesNotShared>()
   "AbilitiesNotShared",
   { problems: Schema.Array(Schema.String) },
 ) {}
+
+/** A folder does not have an event service that Suco can use. */
+export class ServiceNotLoaded extends Schema.TaggedError<ServiceNotLoaded>()(
+  "ServiceNotLoaded",
+  { folder: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return this.reason;
+  }
+}
+
+/** No event service was added from this source. */
+export class ServiceNotAdded extends Schema.TaggedError<ServiceNotAdded>()(
+  "ServiceNotAdded",
+  { source: Schema.String, reason: Schema.String },
+) {
+  override get message() {
+    return this.reason;
+  }
+}

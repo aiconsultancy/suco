@@ -11,6 +11,8 @@
 | `suco trust <names>`        | [Trusts abilities](trust.md), or approves [state settings](state.md#choose-remote-storage-for-a-project) without names |
 | `suco share`                | Checks the abilities of this repository, and [writes the index](share.md) for others                                   |
 | `suco remind`               | [Reminds agents](agents.md#remind-agents-that-do-not-have-the-plugin) of Suco in `AGENTS.md`                           |
+| `suco daemon`               | Manages the [daemon](daemon.md) and its active runs                                                                    |
+| `suco service`              | Lists or adds [event services](daemon.md#connect-a-service)                                                            |
 | `suco mcp`                  | Starts the [MCP server](agents.md#use-another-agent), over stdio                                                       |
 
 ## Flags of a command

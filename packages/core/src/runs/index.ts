@@ -13,6 +13,7 @@ export {
   RunLog,
   type RunLogContract,
   type RunQuery,
+  withRunId,
 } from "./service.ts";
 // For a package that keeps the history somewhere, as `packages/local` does.
 export {

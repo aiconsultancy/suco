@@ -18,6 +18,8 @@ const [RUNS, STATE, ABILITY, CATALOGUE, SHARING, COMMANDS, HTTP, HIDE] = [
   "packages/core/src/hide",
 ] as const;
 const LOCAL = "packages/local/src";
+const SERVICES = "packages/core/src/services";
+const DAEMON = "packages/daemon/src";
 const LIBRARY = "packages/library/src";
 const WORKFLOWS = "packages/workflows/src";
 const PROVIDERS = "providers";
@@ -33,10 +35,14 @@ const CAN_USE: Readonly<Record<string, ReadonlyArray<string>>> = {
   [HTTP]: [],
   [HIDE]: [],
   [LOCAL]: [RUNS, STATE],
-  [LIBRARY]: [ABILITY, SHARING, WORKFLOWS],
+  [SERVICES]: [],
+  [DAEMON]: [SERVICES, COMMANDS, ABILITY, RUNS, CATALOGUE, LIBRARY],
+  [LIBRARY]: [ABILITY, SHARING, WORKFLOWS, SERVICES],
   "packages/alchemy/src": [ABILITY, RUNS, STATE],
   [WORKFLOWS]: [ABILITY],
   "packages/cli/src": [
+    DAEMON,
+    SERVICES,
     ABILITY,
     CATALOGUE,
     COMMANDS,
@@ -59,7 +65,7 @@ const NAME = "[a-z][a-z0-9-]*";
 const SLICE = `(?:index|service|errors|schemas|internal/${NAME})`;
 const PLACES = [
   `packages/core/src/${NAME}/${SLICE}`,
-  `packages/(?:alchemy|library|local|workflows)/src/${SLICE}`,
+  `packages/(?:alchemy|daemon|library|local|workflows)/src/${SLICE}`,
   `packages/cli/src/${NAME}`,
   `providers/${NAME}/(?:index|client/${SLICE}|src/${NAME}/${NAME})`,
 ].map((place) => new RegExp(`^${place}\\.ts$`, "u"));

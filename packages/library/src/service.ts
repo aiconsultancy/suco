@@ -14,8 +14,20 @@ import {
 
 export { addAbilities, type OfSuco } from "./internal/add.ts";
 export {
+  type AddedService,
+  addService,
+  type DiscoveredService,
+  listServices,
+  type LoadedService,
+  loadService,
+  serviceDigest,
+} from "./internal/services.ts";
+export {
   type CheckTrust,
   type ProjectAbilities,
+  type TrustedRevision,
+  matchesTrustedRevision,
+  snapshotTrustedFolders,
   trustAbilities,
   trustedFolders,
 } from "./internal/trust.ts";

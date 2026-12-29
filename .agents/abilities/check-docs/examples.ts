@@ -29,6 +29,8 @@ const COMMANDS: Readonly<Record<string, number>> = {
   add: 0,
   share: 0,
   remind: 0,
+  daemon: 0,
+  service: 0,
   mcp: 0,
 };
 

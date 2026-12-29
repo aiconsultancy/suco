@@ -10,6 +10,7 @@ import {
 import { Digest, Mac, SecureRandom } from "effect/crypto";
 import { FetchHttpClient } from "effect/http";
 import { UserDirectories } from "effect/persistence";
+import type { TrustedRevision } from "suco/library";
 import {
   localHistoryLayer,
   localStatesLayer,
@@ -22,7 +23,7 @@ import {
   bucketStatesLayer,
   memoryStatesLayer,
 } from "suco/state";
-import { catalogueLayer } from "./abilities.ts";
+import { catalogueFor, catalogueLayer } from "./abilities.ts";
 import { AppConfig } from "./config.ts";
 import { d1StatesLayer } from "./d1.ts";
 import { postgresStatesLayer } from "./postgres.ts";
@@ -46,7 +47,7 @@ const historyIn = (directory: string) =>
 const historyInMemory = memoryHistoryLayer(HISTORY_BYTES);
 
 // oxlint-disable-next-line effecttsgo/unstable-api-usage -- it knows the state directory of each OS, and the Effect version is pinned
-const defaultDirectory = UserDirectories.make().state("suco");
+export const defaultDirectory = UserDirectories.make().state("suco");
 
 /**
  * Where Suco keeps the runs. If it cannot use a directory that the user chose, it stops. If it
@@ -127,6 +128,12 @@ export const hostLayer = Digest.layerWebCrypto.pipe(
   Layer.provideMerge(loggingLayer),
 );
 
+// oxlint-disable-next-line effecttsgo/unstable-api-usage -- pinned Effect HTTP adapter
+const providers = FetchHttpClient.layer.pipe(
+  Layer.provideMerge(Mac.layerWebCrypto),
+  Layer.provideMerge(SecureRandom.layerWebCrypto),
+);
+
 /** The abilities. To build this runs the code of those that the user added. */
 const makeApp = (flags?: StateFlags) =>
   catalogueLayer.pipe(
@@ -149,11 +156,33 @@ const makeApp = (flags?: StateFlags) =>
       ).pipe(Layer.provide(AppConfig.layer)),
     ),
     Layer.provideMerge(historyLayer),
-    // oxlint-disable-next-line effecttsgo/unstable-api-usage -- AGENTS.md asks for effect/http, and the Effect version is pinned
-    Layer.provide(FetchHttpClient.layer),
-    Layer.provide(Mac.layerWebCrypto),
-    Layer.provide(SecureRandom.layerWebCrypto),
+    Layer.provide(providers),
   );
 
 export const appFor = (flags: StateFlags) => makeApp(flags);
 export const appLayer = makeApp();
+
+/** A daemon cannot use the shell's current project as an implicit grant. */
+export const daemonCatalogue = (
+  project: string | undefined,
+  revisions?: Map<string, TrustedRevision>,
+) =>
+  catalogueFor(project, revisions).pipe(
+    Layer.provide(
+      Layer.unwrap(
+        AppConfig.pipe(
+          Effect.map(({ data }) =>
+            Option.match(data, {
+              onNone: () => localStatesLayer(defaultDirectory, project),
+              onSome: (dir) =>
+                dir === "memory"
+                  ? memoryStatesLayer
+                  : localStatesLayer(Effect.succeed(dir), project),
+            }),
+          ),
+        ),
+      ).pipe(Layer.provide(AppConfig.layer)),
+    ),
+    Layer.provideMerge(historyLayer),
+    Layer.provide(providers),
+  );
