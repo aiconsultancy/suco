@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="418" viewBox="0 0 720 418" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Where shared state lives</title>
+<desc id="desc">AbilityStates: Choose one remote backend for the project. Database adapters: Store values in rows; Bucket adapter: Store values as objects. PostgreSQL or D1: Postgres server or Cloudflare; S3 or Azure Blob: Bucket or container.</desc>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
+<rect x="1" y="1" width="718" height="416" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
+<circle cx="45" cy="39" r="18" fill="#b8480b"/>
+<text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">09</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">Where shared state lives</text>
+<text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
+<g transform="translate(0 76)">
+  <g transform="translate(26 0)">
+    <desc>These alternatives store state and kept results. They do not replicate data to each other.</desc>
+    <rect width="668" height="80" rx="13" fill="#202a35"/>
+    <path transform="translate(16 28)" d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">AbilityStates</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Choose one remote backend for the project</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M189 99v13"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M531 99v13"/>
+</g>
+<g transform="translate(0 194)">
+  <g transform="translate(26 0)">
+    <desc>The database adapters manage a table for Suco state.</desc>
+    <rect width="326" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Database adapters</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Store values in rows</text>
+  </g>
+  <g transform="translate(368 0)">
+    <desc>Use a private bucket or container and configure the prefix for the project.</desc>
+    <rect width="326" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Bucket adapter</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Store values as objects</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M189 80v19M531 80v19"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M189 99v13"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M531 99v13"/>
+</g>
+<g transform="translate(0 312)">
+  <g transform="translate(26 0)">
+    <desc>PostgreSQL uses a dedicated database. D1 uses the Cloudflare API.</desc>
+    <rect width="326" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">PostgreSQL or D1</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Postgres server or Cloudflare</text>
+  </g>
+  <g transform="translate(368 0)">
+    <desc>S3 and Azure Blob use different credentials and share the bucket interface.</desc>
+    <rect width="326" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">S3 or Azure Blob</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Bucket or container</text>
+  </g>
+  <!-- End of flow -->
+</g>
+</svg>

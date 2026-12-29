@@ -8,6 +8,7 @@ install Suco first, and then read the concepts.
 - [Install Suco](../README.md): Install the command, and run your first ability.
 - [Use Suco from an agent](agents.md): Add the plugin or the MCP server, and remind other agents.
 - [Concepts](concepts.md): The words that Suco uses, and how the parts fit together.
+- [Architecture](architecture.md): Follow an ability from its contract to a run and its stored results.
 
 ## Use abilities
 

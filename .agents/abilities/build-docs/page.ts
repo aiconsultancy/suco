@@ -3,6 +3,7 @@ import { CONTENTS, headingsOf, type Page, targetOf } from "../_docs/pages.ts";
 import { highlight } from "./code.ts";
 
 const REPOSITORY = "https://github.com/aiconsultancy/suco/blob/main/";
+const THEME = "docs/theme/";
 
 /** The address of a page of the website. All pages are in one folder. */
 export const addressOf = (file: string) => {
@@ -57,6 +58,13 @@ export const contentOf = (
     const address = pages.has(target) ? addressOf(target) : REPOSITORY + target;
     return id === undefined ? address : `${address}#${id}`;
   };
+  const imageOf = (src: string) => {
+    if (/^(?:#|[a-z]+:)/u.test(src)) {
+      return src;
+    }
+    const target = targetOf(file, src);
+    return target.startsWith(THEME) ? target.slice(THEME.length) : src;
+  };
   const html = Bun.markdown
     .html(markdown, { autolinks: { url: true }, tagFilter: true })
     .replaceAll(
@@ -76,12 +84,41 @@ export const contentOf = (
         link.setAttribute("href", linkOf(link.getAttribute("href") ?? ""));
       },
     })
+    .on("img[src]", {
+      element: (image) => {
+        image.setAttribute("src", imageOf(image.getAttribute("src") ?? ""));
+      },
+    })
     .transform(html);
 };
 
-/** A table that is too wide scrolls by itself, and each part has a link to it. */
-export const withHelp = (html: string) =>
-  new HTMLRewriter()
+/** A table that is too wide scrolls by itself, each image opens full size, and each part has a link to it. */
+export const withHelp = (html: string) => {
+  let inLink = 0;
+  return new HTMLRewriter()
+    .on("a", {
+      element: (link) => {
+        inLink += 1;
+        link.onEndTag(() => {
+          inLink -= 1;
+        });
+      },
+    })
+    .on("img[src]", {
+      element: (image) => {
+        if (inLink > 0) {
+          return;
+        }
+        const src = image.getAttribute("src") ?? "";
+        if (!/^diagrams\/[\w-]+\.svg$/u.test(src)) {
+          return;
+        }
+        image.before(`<a class="diagram" href="${escape(src)}">`, {
+          html: true,
+        });
+        image.after("</a>", { html: true });
+      },
+    })
     .on("table", {
       element: (table) => {
         table.before('<div class="table">', { html: true });
@@ -102,6 +139,7 @@ export const withHelp = (html: string) =>
       },
     })
     .transform(html);
+};
 
 export interface Part {
   readonly page: string;
