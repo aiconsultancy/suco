@@ -1,7 +1,63 @@
 # Suco architecture
 
-Follow a host check from the command line to a saved result. On the website,
-select a block to see what it does. Each diagram also opens as a full-size SVG.
+**The shop API keeps restarting. What should the on-call team see?**
+
+Prometheus knows which alert fired. Kubernetes knows which Pod is failing.
+The team wants one message with both facts, even if you check every minute.
+
+The [send-new-alerts workflow](../examples/.agents/abilities/send-new-alerts/workflow.yaml)
+takes two inputs. The agent chooses a cluster and a notification topic:
+
+```json
+{ "context": "prod", "topic": "shop-alerts-x7Kq" }
+```
+
+Here is the message for a single new alert:
+
+```text
+KubePodCrashLooping: API keeps restarting
+Pod api-7d9f: CrashLoopBackOff
+Deployment api: MinimumReplicasUnavailable
+```
+
+On the next check, the Pod is still failing. The workflow returns
+`new: []` and sends nothing. If the alert clears and later fires again,
+the team gets a new message.
+
+## What passes between steps
+
+In Bash you could pipe `curl` through `jq` to select firing alerts,
+then parse `kubectl` output for each affected namespace. You would
+also need to save the previous label sets and handle failed queries.
+With Suco, you define those rules once. The agent calls `send-new-alerts`
+by name on each run.
+
+Suco follows the Unix idea of composing small tools. The connection between
+two abilities is a checked field. For example, this is how the workflow
+passes an alert to a second workflow:
+
+```yaml
+id: cluster
+run: check-namespace
+with:
+  context: { $from: input.context }
+  namespace: { $from: alert.labels.namespace }
+```
+
+| Step                     | Takes                             | Gives the next step                          |
+| ------------------------ | --------------------------------- | -------------------------------------------- |
+| `read-prometheus-status` | Configured Prometheus server      | Alert state, labels and summary              |
+| `check-namespace`        | Cluster context and namespace     | `problems`, a summary of unhealthy workloads |
+| `send-ntfy-message`      | Topic, title and combined message | `messageId`                                  |
+
+The agent supplies `context` and `topic`. Suco processes intermediate
+responses locally. The agent gets the workflow result, including new
+messages and the labels still firing. It can inspect individual calls
+in the [run history](history.md) or export [OpenTelemetry traces](traces.md).
+
+**Sending a notification cannot be undone.** Follow the
+[setup and read-only preview](../examples/README.md#prometheus-alerts-with-kubernetes-details)
+before you send anything. On the website, select a block for details.
 
 ## Entry points
 
@@ -12,8 +68,9 @@ catalogue. Each builds a catalogue for the context in which it runs.
 
 ## Inside an ability
 
-When you [write an ability](write.md), put the contract in `contract.ts`
-and the handler in `run.ts`. Callers need only the contract.
+When you [write an ability](write.md) in TypeScript, put the contract in
+`contract.ts` and the handler in `run.ts`. A workflow can call it by
+name without knowing how it talks to the service.
 
 ![A contract and an implementation form a callable ability with typed results and errors.](theme/diagrams/ability.svg)
 
@@ -26,33 +83,37 @@ It checks the files they import too.
 
 ## Execution
 
-`ping-host` distinguishes a host that did not answer from a command that
-could not run. Only the second case is an error.
+`check-namespace` can return an empty `problems` string. That means it
+found no problems in the workloads it inspected. If the Kubernetes call
+fails with `KubernetesFailed`, the parent workflow adds `Cluster unavailable`
+to the alert instead.
 
-![One ping can answer, time out or fail to run.](theme/diagrams/execution.svg)
+![A namespace check can report a problem, find none or fail to reach the cluster.](theme/diagrams/execution.svg)
 
 ## Composition
 
-`check-hosts` declares the abilities it calls in `uses`. It can run up
-to 16 pings at once. The [run history](history.md) connects the child
-calls to the report.
+The workflow processes up to four alerts at once. It skips alerts that
+are pending or already known. An alert without a namespace goes straight
+into the message with its summary.
 
-![Validate a host list, ping the hosts, group the results and write a report.](theme/diagrams/composition.svg)
+![Select new firing alerts, add Kubernetes details where available and send one message.](theme/diagrams/composition.svg)
 
 ## Safety
 
-The report makes `check-hosts` a `writes` ability. The caller can see
-that before it runs any of the steps.
+`check-namespace` only reads. `send-new-alerts` inherits `destroys`
+from the notification step. You can run the same namespace check
+independently to investigate a problem without notifying anyone.
 
 ![The most severe safety label applies to the whole call. The agent or daemon applies its policy.](theme/diagrams/safety.svg)
 
 ## State across calls
 
-`watch-hosts` compares the latest observations with a saved map. The map
-answers “what changed?” while [kept results](state.md#kept-results)
-answer “what did the last calls return?”
+The workflow keeps 20 [results](state.md#kept-results). It compares
+each firing alert’s full label set with `last.output.firing` from the
+previous successful call. If Prometheus returns an incomplete alert or
+rule list, the workflow stops before it can mistake missing data for a recovery.
 
-![Compare current and previous host observations, return changes and keep 20 results.](theme/diagrams/state.svg)
+![A new alert sends a message. A repeat stays quiet. A recurrence after recovery sends again.](theme/diagrams/state.svg)
 
 ## Storage
 
@@ -78,14 +139,16 @@ can use it. A `fail` step stops the workflow with an error.
 ## Event services
 
 A [trigger](daemon.md#connect-a-service) chooses a fixed target. The event
-can supply the host name, but it cannot choose which ability runs.
+can supply a schedule tick, but it cannot choose which ability runs.
+To schedule this workflow, the trigger must set `allowDestroys: true`.
 
 ![Cron and installed services emit events. Triggers match them and map input for a cancellable run.](theme/diagrams/events.svg)
 
 ## Providers
 
-A provider groups related abilities. For example, the hosts provider
-includes `ping-host`, `check-hosts` and `watch-hosts`.
+A provider groups built-in abilities. The alert workflow uses
+[first-party abilities](add.md) that you install separately. Both kinds
+expose the same contract to the caller.
 
 ![Providers register handlers and can supply a shared client for their own abilities.](theme/diagrams/provider.svg)
 

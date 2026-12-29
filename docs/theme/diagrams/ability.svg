@@ -39,14 +39,14 @@
 </g>
 <g transform="translate(0 312)">
   <g transform="translate(26 0)">
-    <desc>For ping-host, a host that does not answer is a valid result with reachable set to false.</desc>
+    <desc>The Kubernetes inspection returns structured workload lists. A Pod that keeps restarting is a valid observation.</desc>
     <rect width="326" height="80" rx="13" fill="#def3e7"/>
     <path transform="translate(16 28)" d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Success</text>
     <text x="54" y="58" fill="#285441" font-size="16">An output that fits the schema</text>
   </g>
   <g transform="translate(368 0)">
-    <desc>If the host process cannot start ping, the handler returns PingUnavailable.</desc>
+    <desc>The alert workflow handles KubernetesFailed by reporting that the cluster is unavailable.</desc>
     <rect width="326" height="80" rx="13" fill="#ffead6"/>
     <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#9b3909" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">Expected failure</text>

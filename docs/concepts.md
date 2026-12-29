@@ -1,11 +1,12 @@
 # Concepts
 
-An **ability** is a capability with a name, such as `ping-host`. Its **contract** says what it
+An **ability** is a capability with a name, such as `read-prometheus-status`. Its **contract** says what it
 takes, what it returns and how it can fail. Suco checks each input and each output against the
 contract, so the caller of an ability gets the declared output or a declared error.
 
-An ability can use others. `check-hosts` calls `validate-config`, `ping-host` and `replace-file`,
-and lists them in its contract. An ability can call only the abilities that it lists.
+The [alert workflow](architecture.md) takes a namespace from a Prometheus
+alert and passes it to `check-namespace`. That workflow works just as well
+on its own when you want to investigate a cluster without sending a message.
 
 ## Words
 

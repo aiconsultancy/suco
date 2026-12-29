@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="418" viewBox="0 0 720 418" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
 <title id="title">Who decides what may run?</title>
-<desc id="desc">reads: Inspect data; writes: Make changes; destroys: Remove data. Effective safety label: Use the most severe label across declared dependencies. Agent: The agent applies its policy; Daemon: Check the trigger settings.</desc>
+<desc id="desc">reads: Inspect data; writes: Make changes; destroys: Irreversible. Effective safety label: Use the most severe label across declared dependencies. Agent: The agent applies its policy; Daemon: Check the trigger settings.</desc>
 <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
 <rect x="1" y="1" width="718" height="416" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
 <circle cx="45" cy="39" r="18" fill="#b8480b"/>
@@ -16,18 +16,18 @@
     <text x="54" y="58" fill="#285441" font-size="16">Inspect data</text>
   </g>
   <g transform="translate(254 0)">
-    <desc>For example, check-hosts replaces a report file.</desc>
+    <desc>For example, write-file creates a new file.</desc>
     <rect width="212" height="80" rx="13" fill="#e8efff"/>
     <path transform="translate(16 28)" d="M5 2h9l5 5v15H5z M14 2v6h5M9 12h6M9 16h4" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">writes</text>
     <text x="54" y="58" fill="#354e80" font-size="16">Make changes</text>
   </g>
   <g transform="translate(482 0)">
-    <desc>The daemon requires explicit permission for this label.</desc>
+    <desc>Sending a notification cannot be undone. Scheduling send-new-alerts requires allowDestroys: true.</desc>
     <rect width="212" height="80" rx="13" fill="#ffead6"/>
     <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#9b3909" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">destroys</text>
-    <text x="54" y="58" fill="#773c20" font-size="16">Remove data</text>
+    <text x="54" y="58" fill="#773c20" font-size="16">Irreversible</text>
   </g>
   <path stroke="#637384" stroke-width="2" d="M132 80v19M360 80v19M588 80v19M132 99H588"/>
   <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>

@@ -39,7 +39,7 @@
 </g>
 <g transform="translate(0 312)">
   <g transform="translate(26 0)">
-    <desc>For example, ping-host uses the process spawner directly. It does not require a network API client.</desc>
+    <desc>A provider can use a runtime service directly, or share a client when several handlers use the same API.</desc>
     <rect width="668" height="80" rx="13" fill="#e8efff"/>
     <path transform="translate(16 28)" d="M3 5l7 7-7 7M13 19h8" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Runtime services</text>

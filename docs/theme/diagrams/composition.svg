@@ -1,68 +1,60 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="536" viewBox="0 0 720 536" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
-<title id="title">How check-hosts builds a report</title>
-<desc id="desc">validate-config: Read and validate the host list. ping-host: Host A; ping-host: Host B; ping-host: Host C. check-hosts: Group the results by reachability. replace-file: Write the JSON report.</desc>
+<title id="title">How send-new-alerts builds one message</title>
+<desc id="desc">read-prometheus-status: Read alerts and rules, then check that the lists are complete. Select new firing alerts: Compare labels with the previous result. No new alerts? Skip delivery.. With a namespace: Call check-namespace; Without a namespace: Use the alert summary. send-ntfy-message: Combine new alerts and send one notification to a private topic.</desc>
 <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
 <rect x="1" y="1" width="718" height="534" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
 <circle cx="45" cy="39" r="18" fill="#b8480b"/>
 <text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">05</text>
-<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">How check-hosts builds a report</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">How send-new-alerts builds one message</text>
 <text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
 <g transform="translate(0 76)">
   <g transform="translate(26 0)">
-    <desc>The input file can be YAML or JSON. The ability checks the list before starting any pings.</desc>
+    <desc>Stop if either list is incomplete or an alerting rule has unknown health during startup.</desc>
     <rect width="668" height="80" rx="13" fill="#e8efff"/>
-    <path transform="translate(16 28)" d="M5 2h9l5 5v15H5z M14 2v6h5M9 12h6M9 16h4" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">validate-config</text>
-    <text x="54" y="58" fill="#354e80" font-size="16">Read and validate the host list</text>
-  </g>
-  <path stroke="#637384" stroke-width="2" d="M360 80v19M132 99H588"/>
-  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M132 99v13"/>
-  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
-  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M588 99v13"/>
-</g>
-<g transform="translate(0 194)">
-  <g transform="translate(26 0)">
-    <desc>Each host gets a separate call. Up to 16 calls run at once.</desc>
-    <rect width="212" height="80" rx="13" fill="#def3e7"/>
-    <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">ping-host</text>
-    <text x="54" y="58" fill="#285441" font-size="16">Host A</text>
-  </g>
-  <g transform="translate(254 0)">
-    <desc>The same ping-host contract applies to every item in the list.</desc>
-    <rect width="212" height="80" rx="13" fill="#def3e7"/>
-    <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">ping-host</text>
-    <text x="54" y="58" fill="#285441" font-size="16">Host B</text>
-  </g>
-  <g transform="translate(482 0)">
-    <desc>An unanswered ping contributes to the unreachable list. A process error can fail the run.</desc>
-    <rect width="212" height="80" rx="13" fill="#def3e7"/>
-    <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">ping-host</text>
-    <text x="54" y="58" fill="#285441" font-size="16">Host C</text>
-  </g>
-  <path stroke="#637384" stroke-width="2" d="M132 80v19M360 80v19M588 80v19M132 99H588"/>
-  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
-</g>
-<g transform="translate(0 312)">
-  <g transform="translate(26 0)">
-    <desc>The composite uses the results to build two arrays, reachable and unreachable.</desc>
-    <rect width="668" height="80" rx="13" fill="#202a35"/>
-    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">check-hosts</text>
-    <text x="54" y="58" fill="#d0dce6" font-size="16">Group the results by reachability</text>
+    <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">read-prometheus-status</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Read alerts and rules, then check that the lists are complete</text>
   </g>
   <path stroke="#637384" stroke-width="2" d="M360 80v19"/>
   <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
 </g>
+<g transform="translate(0 194)">
+  <g transform="translate(26 0)">
+    <desc>The workflow processes up to four alerts at once. It skips pending alerts and labels already firing on the previous run.</desc>
+    <rect width="668" height="80" rx="13" fill="#202a35"/>
+    <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Select new firing alerts</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Compare labels with the previous result. No new alerts? Skip delivery.</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M189 99v13"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M531 99v13"/>
+</g>
+<g transform="translate(0 312)">
+  <g transform="translate(26 0)">
+    <desc>Pass alert.labels.namespace and input.context. Add the returned problems to the alert summary.</desc>
+    <rect width="326" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">With a namespace</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Call check-namespace</text>
+  </g>
+  <g transform="translate(368 0)">
+    <desc>For a host alert with no namespace, the name and summary are enough. No cluster query is needed.</desc>
+    <rect width="326" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M5 2h9l5 5v15H5z M14 2v6h5M9 12h6M9 16h4" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Without a namespace</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Use the alert summary</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M189 80v19M531 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
 <g transform="translate(0 430)">
   <g transform="translate(26 0)">
-    <desc>Replacing the report makes the composite a writes ability, even though ping-host only reads.</desc>
+    <desc>The workflow returns the message ID, new alert text and labels still firing. The caller does not need the raw workload lists.</desc>
     <rect width="668" height="80" rx="13" fill="#ffead6"/>
     <path transform="translate(16 28)" d="M5 2h9l5 5v15H5z M14 2v6h5M9 12h6M9 16h4" stroke="#9b3909" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">replace-file</text>
-    <text x="54" y="58" fill="#773c20" font-size="16">Write the JSON report</text>
+    <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">send-ntfy-message</text>
+    <text x="54" y="58" fill="#773c20" font-size="16">Combine new alerts and send one notification to a private topic</text>
   </g>
   <!-- End of flow -->
 </g>

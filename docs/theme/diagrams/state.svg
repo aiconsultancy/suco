@@ -1,37 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="418" viewBox="0 0 720 418" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
-<title id="title">How watch-hosts detects changes</title>
-<desc id="desc">Current observations: Ping each host; Previous observations: Read project state. Compare and update: Use state.modify to compute changes and save the next state. Return changes: New hosts and status changes; Keep results: Retain the last 20 calls.</desc>
+<title id="title">When should the team hear about it?</title>
+<desc id="desc">Current alert: Firing in the shop namespace; Last successful result: last.output.firing. Were these labels firing last time?: Compare the full label set, then keep the current firing list. No · New or back: Include it in the message; Yes · Still firing: Skip this alert.</desc>
 <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
 <rect x="1" y="1" width="718" height="416" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
 <circle cx="45" cy="39" r="18" fill="#b8480b"/>
 <text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">07</text>
-<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">How watch-hosts detects changes</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">When should the team hear about it?</text>
 <text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
 <g transform="translate(0 76)">
   <g transform="translate(26 0)">
-    <desc>The handler obtains current results before modifying state.</desc>
+    <desc>An alert is identified by its full set of labels. A change to the summary alone does not make it new.</desc>
     <rect width="326" height="80" rx="13" fill="#e8efff"/>
     <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Current observations</text>
-    <text x="54" y="58" fill="#354e80" font-size="16">Ping each host</text>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Current alert</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Firing in the shop namespace</text>
   </g>
   <g transform="translate(368 0)">
-    <desc>The first check starts with an empty map. Each host name maps to a boolean.</desc>
+    <desc>The workflow keeps 20 results. It uses only the previous result to decide which labels are new.</desc>
     <rect width="326" height="80" rx="13" fill="#e8efff"/>
     <path transform="translate(16 28)" d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Previous observations</text>
-    <text x="54" y="58" fill="#354e80" font-size="16">Read project state</text>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Last successful result</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">last.output.firing</text>
   </g>
   <path stroke="#637384" stroke-width="2" d="M189 80v19M531 80v19M189 99H531"/>
   <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
 </g>
 <g transform="translate(0 194)">
   <g transform="translate(26 0)">
-    <desc>The handler returns the differences and the updated state together. A new host has no previous value.</desc>
+    <desc>After a successful check sees the alert clear, its labels drop out of the firing list. A recurrence counts as new.</desc>
     <rect width="668" height="80" rx="13" fill="#202a35"/>
     <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Compare and update</text>
-    <text x="54" y="58" fill="#d0dce6" font-size="16">Use state.modify to compute changes and save the next state</text>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Were these labels firing last time?</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Compare the full label set, then keep the current firing list</text>
   </g>
   <path stroke="#637384" stroke-width="2" d="M360 80v19M189 99H531"/>
   <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M189 99v13"/>
@@ -39,18 +39,18 @@
 </g>
 <g transform="translate(0 312)">
   <g transform="translate(26 0)">
-    <desc>Unchanged hosts are omitted from the output.</desc>
+    <desc>On the first run all firing alerts count as new. Later runs can report a recurrence after a recovery.</desc>
     <rect width="326" height="80" rx="13" fill="#def3e7"/>
     <path transform="translate(16 28)" d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Return changes</text>
-    <text x="54" y="58" fill="#285441" font-size="16">New hosts and status changes</text>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">No · New or back</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Include it in the message</text>
   </g>
   <g transform="translate(368 0)">
-    <desc>The contract sets keepResults to 20. Kept inputs and outputs are separate from the reachability map.</desc>
+    <desc>If all firing alerts are already known, the workflow returns an empty new list and sends no notification.</desc>
     <rect width="326" height="80" rx="13" fill="#def3e7"/>
-    <path transform="translate(16 28)" d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Keep results</text>
-    <text x="54" y="58" fill="#285441" font-size="16">Retain the last 20 calls</text>
+    <path transform="translate(16 28)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Yes · Still firing</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Skip this alert</text>
   </g>
   <!-- End of flow -->
 </g>
