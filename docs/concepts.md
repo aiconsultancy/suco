@@ -21,6 +21,10 @@ and lists them in its contract. An ability can call only the abilities that it l
 | Provider  | The abilities of one area in Suco, such as `suco/hosts`, and the client they share |
 | Catalogue | The [list](catalogue.md) of all built-in and first-party abilities                 |
 | Run       | One call of an ability. Suco links it to the run that called it                    |
+| Daemon    | The background process that manages services and dispatches runs                   |
+| Service   | A running component that owns resources and can emit events                        |
+| Event     | A typed occurrence from one service instance                                       |
+| Trigger   | A rule that matches an event and maps its fields to one ability or workflow        |
 | Namespace | The owner of an ability that you added, such as `laranja` in `laranja/say-hello`   |
 
 Suco is written with [Effect](https://effect.website). The effect of an ability is a label for

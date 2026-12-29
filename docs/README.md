@@ -18,6 +18,7 @@ install Suco first, and then read the concepts.
 - [Run history](history.md): See what an ability did, step by step.
 - [Traces and logs](traces.md): Send what Suco does to an OpenTelemetry tool.
 - [Run at set times](schedule.md): Start an ability with a systemd timer.
+- [Run abilities on events](daemon.md): Use cron or an installed service on Linux or macOS.
 
 ## Write abilities
 

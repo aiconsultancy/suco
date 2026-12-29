@@ -155,6 +155,7 @@ export const checkOut = Effect.fnUntraced(
     ref: string,
     directory: string,
     places: ReadonlyArray<string>,
+    select: typeof collectionPaths = collectionPaths,
   ) {
     const paths = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -224,7 +225,7 @@ export const checkOut = Effect.fnUntraced(
         blobs.set(match[2], match[1]);
       }
     }
-    const { prefix, folders } = collectionPaths(new Set(blobs.keys()), places);
+    const { prefix, folders } = select(new Set(blobs.keys()), places);
     if (folders.size === 0) {
       return commit;
     }

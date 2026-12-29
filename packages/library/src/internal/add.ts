@@ -15,20 +15,20 @@ import {
 import { digestOf, readOrigin, writeOrigin } from "./origin.ts";
 
 /** Check every link before opening any file, including in the staged copy. */
-const checkedEntries = Effect.fnUntraced(function* (
+export const checkedEntries = Effect.fnUntraced(function* <E extends object>(
   folder: string,
-  linked: AbilitiesNotAdded,
+  linked: E,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const paths = yield* Path.Path;
   const isLink = (path: string) => fs.readLink(path).pipe(Effect.isSuccess);
   if (yield* isLink(folder)) {
-    return yield* linked;
+    return yield* Effect.fail(linked);
   }
   const entries = yield* fs.readDirectory(folder, { recursive: true });
   for (const entry of entries) {
     if (yield* isLink(paths.join(folder, entry))) {
-      return yield* linked;
+      return yield* Effect.fail(linked);
     }
   }
   return entries;
