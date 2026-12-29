@@ -34,6 +34,12 @@ install Suco first, and then read the concepts.
 - [Share your abilities](share.md): Publish your abilities, so that others can find them.
 - [Move to the Subspace collection](../SUBSPACE.md): For abilities that Suco had before 0.2.
 
+## Event daemon design
+
+- [Intent](changes/event-daemon/intent.md): Why Suco runs abilities on events.
+- [Specification](changes/event-daemon/spec.md): Service and trigger behaviour.
+- [Delivery plan](changes/event-daemon/delivery.md): Implementation and checks.
+
 ## First-party abilities
 
 These come from the makers of Suco, and are not built in. [Add](add.md) only those that you need. The next sections have
