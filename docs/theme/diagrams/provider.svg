@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="418" viewBox="0 0 720 418" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Inside a provider</title>
+<desc id="desc">Provider registration: Export contracts and register their implementations. Ability handlers: Implement individual contracts; Optional client: Share access to one system. Runtime services: Use Effect services for files, processes or HTTP.</desc>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
+<rect x="1" y="1" width="718" height="416" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
+<circle cx="45" cy="39" r="18" fill="#b8480b"/>
+<text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">12</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">Inside a provider</text>
+<text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
+<g transform="translate(0 76)">
+  <g transform="translate(26 0)">
+    <desc>The CLI collects provider exports when building the catalogue. Each provider groups abilities for one area.</desc>
+    <rect width="668" height="80" rx="13" fill="#202a35"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Provider registration</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Export contracts and register their implementations</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M189 99v13"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M531 99v13"/>
+</g>
+<g transform="translate(0 194)">
+  <g transform="translate(26 0)">
+    <desc>Each ability has its own folder. A composite imports the contracts of its dependencies.</desc>
+    <rect width="326" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 3l-4 18" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Ability handlers</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Implement individual contracts</text>
+  </g>
+  <g transform="translate(368 0)">
+    <desc>The provider can supply a client to its own abilities. The client reads its settings and manages access to the service.</desc>
+    <rect width="326" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Optional client</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Share access to one system</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M189 80v19M531 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 312)">
+  <g transform="translate(26 0)">
+    <desc>A provider can use a runtime service directly, or share a client when several handlers use the same API.</desc>
+    <rect width="668" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M3 5l7 7-7 7M13 19h8" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Runtime services</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Use Effect services for files, processes or HTTP</text>
+  </g>
+  <!-- End of flow -->
+</g>
+</svg>

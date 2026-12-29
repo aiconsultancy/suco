@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="418" viewBox="0 0 720 418" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">Where abilities come from</title>
+<desc id="desc">Built in: Providers; Installed: User folders; Project: Trusted copies. Resolve dependencies: Use each contract’s declared dependencies to determine order. Catalogue: Find a contract, inspect it or run the bound ability.</desc>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
+<rect x="1" y="1" width="718" height="416" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
+<circle cx="45" cy="39" r="18" fill="#b8480b"/>
+<text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">03</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">Where abilities come from</text>
+<text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
+<g transform="translate(0 76)">
+  <g transform="translate(26 0)">
+    <desc>Providers register the abilities distributed with Suco.</desc>
+    <rect width="212" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Built in</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Providers</text>
+  </g>
+  <g transform="translate(254 0)">
+    <desc>First-party and third-party abilities can be added to the user’s library.</desc>
+    <rect width="212" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M5 2h9l5 5v15H5z M14 2v6h5M9 12h6M9 16h4" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Installed</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">User folders</text>
+  </g>
+  <g transform="translate(482 0)">
+    <desc>Suco checks the project files and their imports against the revision the user trusted.</desc>
+    <rect width="212" height="80" rx="13" fill="#ffead6"/>
+    <path transform="translate(16 28)" d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6" stroke="#9b3909" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">Project</text>
+    <text x="54" y="58" fill="#773c20" font-size="16">Trusted copies</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M132 80v19M360 80v19M588 80v19M132 99H588"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 194)">
+  <g transform="translate(26 0)">
+    <desc>A composite names the contracts it uses. The catalogue resolves their implementations before the composite.</desc>
+    <rect width="668" height="80" rx="13" fill="#202a35"/>
+    <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Resolve dependencies</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Use each contract’s declared dependencies to determine order</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 312)">
+  <g transform="translate(26 0)">
+    <desc>The catalogue can also include workflows. Untrusted project abilities are left out.</desc>
+    <rect width="668" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Catalogue</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Find a contract, inspect it or run the bound ability</text>
+  </g>
+  <!-- End of flow -->
+</g>
+</svg>

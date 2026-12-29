@@ -1,11 +1,17 @@
 # Suco
 
-Suco is a library of abilities for AI agents. An ability is a capability with a checked input,
-output and errors. It can be small, such as `ping-host`, or a workflow that joins other
-abilities.
+Suco gives AI agents reusable tools called **abilities**. Like Unix
+commands, they do one job and work together. Each ability declares its
+input, output and errors. Suco checks the values that pass between them.
 
-Your agent gets the abilities as tools. You can run the same abilities in a terminal, and write
-your own.
+**“Tell me when a new alert fires, include what’s wrong in Kubernetes,
+and don’t page me again for the same problem.”**
+
+The [alert workflow](docs/architecture.md) reads Prometheus, compares
+alert labels with the last run and checks the affected namespaces. It
+sends one private notification through ntfy if anything is new.
+The agent makes one call. The raw API responses stay out of its context.
+You can inspect each step in the [run history](docs/history.md).
 
 **[Read the documentation](https://aiconsultancy.github.io/suco/)**, or look in the
 **[abilities catalogue](https://aiconsultancy.github.io/suco/catalogue.html)**.
@@ -53,7 +59,7 @@ There are two other ways:
 
 Then [add the plugin to your agent](docs/agents.md).
 
-## Run your first ability
+## Check the installation
 
 ```sh
 suco list ping           # find abilities by words in their names and descriptions

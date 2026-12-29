@@ -12,6 +12,7 @@ import {
   unescape,
   withHelp,
 } from "../.agents/abilities/build-docs/page.ts";
+import { diagrams } from "../.agents/abilities/draw-architecture/diagrams.ts";
 import {
   envAt,
   withAbilities,
@@ -21,6 +22,15 @@ import { here } from "./fixtures/run.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const ABILITIES = ["_docs", "build-docs", "check-site"];
+
+test("architecture diagrams match their sources and appear in the guide", async () => {
+  const guide = await Bun.file(join(ROOT, "docs/architecture.md")).text();
+  for (const [name, svg] of Object.entries(diagrams)) {
+    const path = `theme/diagrams/${name}.svg`;
+    expect(guide).toContain(`](${path})`);
+    expect(await Bun.file(join(ROOT, "docs", path)).text()).toBe(svg);
+  }
+});
 const Listed = Schema.Struct({ name: Schema.String }).pipe(
   Schema.Array,
   Schema.fromJsonString,
@@ -234,6 +244,8 @@ test("a page of Markdown becomes HTML with links that work on the website", () =
 [b](design/b.md#two) [home](README.md) [install](../README.md) [here](#c)
 [code](../packages/cli/src/main.ts) [web](https://example.com/a.md)
 
+![ability](theme/diagrams/ability.svg)
+
 ## \`c <d>\` & e
 
 \`\`\`ts
@@ -252,6 +264,7 @@ const a = "<b>"; // done
   ]) {
     expect(html).toContain(`href="${link}"`);
   }
+  expect(html).toContain('src="diagrams/ability.svg"');
   expect(html).toContain('<span class="text">&quot;&lt;b&gt;&quot;</span>');
   const page = { file: "docs/a.md", title: "A", about: "", section: "" };
   expect(partsOf(page, html)).toMatchObject([
@@ -263,8 +276,12 @@ const a = "<b>"; // done
       text: 'const a = "<b>"; // done',
     },
   ]);
-  expect(withHelp('<h2 id="c">C</h2><table></table>')).toBe(
-    '<h2 id="c">C<a class="anchor" href="#c" aria-label="Link to this part">#</a></h2><div class="table"><table></table></div>',
+  expect(
+    withHelp(
+      '<h2 id="c">C</h2><table></table><img src="diagrams/ability.svg" alt="Ability"><a href="x.html"><img src="diagrams/other.svg" alt="Other"></a>',
+    ),
+  ).toBe(
+    '<h2 id="c">C<a class="anchor" href="#c" aria-label="Link to this part">#</a></h2><div class="table"><table></table></div><a class="diagram" href="diagrams/ability.svg"><img src="diagrams/ability.svg" alt="Ability"></a><a href="x.html"><img src="diagrams/other.svg" alt="Other"></a>',
   );
   expect(addressOf("examples/README.md")).toBe("examples.html");
 });
