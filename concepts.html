@@ -69,7 +69,7 @@
       </button>
     </header>
     <div class="page">
-      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html" aria-current="page">Concepts</a></li></ul>
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html" aria-current="page">Concepts</a></li><li><a href="architecture.html">Architecture</a></li></ul>
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
@@ -84,11 +84,12 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="concepts">Concepts</h1>
-<p>An <strong>ability</strong> is a capability with a name, such as <code>ping-host</code>. Its <strong>contract</strong> says what it
+<p>An <strong>ability</strong> is a capability with a name, such as <code>read-prometheus-status</code>. Its <strong>contract</strong> says what it
 takes, what it returns and how it can fail. Suco checks each input and each output against the
 contract, so the caller of an ability gets the declared output or a declared error.</p>
-<p>An ability can use others. <code>check-hosts</code> calls <code>validate-config</code>, <code>ping-host</code> and <code>replace-file</code>,
-and lists them in its contract. An ability can call only the abilities that it lists.</p>
+<p>The <a href="architecture.html">alert workflow</a> takes a namespace from a Prometheus
+alert and passes it to <code>check-namespace</code>. That workflow works just as well
+on its own when you want to investigate a cluster without sending a message.</p>
 <h2 id="words">Words<a class="anchor" href="#words" aria-label="Link to this part">#</a></h2>
 <div class="table"><table>
 <thead>
@@ -149,7 +150,7 @@ steps itself each time. An ability is a program that does the steps, with a chec
 the same way each time. A skill can tell the agent which abilities to call.</p>
 </article>
         <footer>
-          <nav aria-label="Next and previous page"><a rel="prev" href="agents.html"><span>Previous</span>Use Suco from an agent</a><a rel="next" href="catalogue.html"><span>Next</span>Abilities catalogue</a></nav>
+          <nav aria-label="Next and previous page"><a rel="prev" href="agents.html"><span>Previous</span>Use Suco from an agent</a><a rel="next" href="architecture.html"><span>Next</span>Architecture</a></nav>
           <p>
             <a href="https://github.com/aiconsultancy/suco/edit/main/docs/concepts.md">Change this page on GitHub</a>. These pages
             describe the branch <code>main</code>, which can be newer than

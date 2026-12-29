@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="536" viewBox="0 0 720 536" role="img" aria-labelledby="title desc" font-family="Arial, sans-serif">
+<title id="title">From event to run</title>
+<desc id="desc">Built-in cron: Emit a scheduled tick; Installed service: Emit a typed event. Match triggers: Check the service, event type and configured field values. Check and map: Apply overlap and trust rules, then construct the input. Start a cancellable run: Invoke the configured ability or workflow.</desc>
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="4" refY="3" orient="auto"><path d="M0 0L5 3 0 6Z" fill="#637384"/></marker></defs>
+<rect x="1" y="1" width="718" height="534" rx="20" fill="#fffdf9" stroke="#e4dccb" stroke-width="2"/>
+<circle cx="45" cy="39" r="18" fill="#b8480b"/>
+<text x="45" y="45" text-anchor="middle" fill="white" font-size="16" font-weight="700">11</text>
+<text x="78" y="47" font-size="24" font-weight="700" fill="#202a35">From event to run</text>
+<text x="691" y="45" text-anchor="end" fill="#9b3909" font-size="15" letter-spacing="3" font-weight="700">SUCO</text>
+<g transform="translate(0 76)">
+  <g transform="translate(26 0)">
+    <desc>Cron emits a tick with its schedule name. Missed ticks are not replayed.</desc>
+    <rect width="326" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Built-in cron</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Emit a scheduled tick</text>
+  </g>
+  <g transform="translate(368 0)">
+    <desc>A service owns its connection or listener and can run without a trigger.</desc>
+    <rect width="326" height="80" rx="13" fill="#e8efff"/>
+    <path transform="translate(16 28)" d="M1 12h5l4-9 4 18 4-9h5" stroke="#193b99" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#193b99" font-size="19" font-weight="700">Installed service</text>
+    <text x="54" y="58" fill="#354e80" font-size="16">Emit a typed event</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M189 80v19M531 80v19M189 99H531"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 194)">
+  <g transform="translate(26 0)">
+    <desc>An event can match several triggers. A trigger fixes the target, so the payload cannot select an ability.</desc>
+    <rect width="668" height="80" rx="13" fill="#202a35"/>
+    <path transform="translate(16 28)" d="M4 3v13q0 4 4 4h11M4 7h15M15 3l4 4-4 4M15 16l4 4-4 4" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#ffffff" font-size="19" font-weight="700">Match triggers</text>
+    <text x="54" y="58" fill="#d0dce6" font-size="16">Check the service, event type and configured field values</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 312)">
+  <g transform="translate(26 0)">
+    <desc>By default a trigger skips an overlapping run. A changed project requires trust and a successful reload.</desc>
+    <rect width="668" height="80" rx="13" fill="#ffead6"/>
+    <path transform="translate(16 28)" d="M12 2l9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6" stroke="#9b3909" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#9b3909" font-size="19" font-weight="700">Check and map</text>
+    <text x="54" y="58" fill="#773c20" font-size="16">Apply overlap and trust rules, then construct the input</text>
+  </g>
+  <path stroke="#637384" stroke-width="2" d="M360 80v19"/>
+  <path stroke="#637384" stroke-width="2" marker-end="url(#arrow)" d="M360 99v13"/>
+</g>
+<g transform="translate(0 430)">
+  <g transform="translate(26 0)">
+    <desc>Cancelling a run leaves the event service listening. The daemon does not automatically retry failed runs.</desc>
+    <rect width="668" height="80" rx="13" fill="#def3e7"/>
+    <path transform="translate(16 28)" d="M5 3l15 9-15 9z" stroke="#105e3c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="54" y="35" fill="#105e3c" font-size="19" font-weight="700">Start a cancellable run</text>
+    <text x="54" y="58" fill="#285441" font-size="16">Invoke the configured ability or workflow</text>
+  </g>
+  <!-- End of flow -->
+</g>
+</svg>

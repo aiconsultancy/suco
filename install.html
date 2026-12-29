@@ -69,7 +69,7 @@
       </button>
     </header>
     <div class="page">
-      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html" aria-current="page">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li></ul>
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html" aria-current="page">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="architecture.html">Architecture</a></li></ul>
 <h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
 <h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
 <h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
@@ -84,11 +84,16 @@
 <h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
       <main id="content">
         <article><h1 id="suco">Suco</h1>
-<p>Suco is a library of abilities for AI agents. An ability is a capability with a checked input,
-output and errors. It can be small, such as <code>ping-host</code>, or a workflow that joins other
-abilities.</p>
-<p>Your agent gets the abilities as tools. You can run the same abilities in a terminal, and write
-your own.</p>
+<p>Suco gives AI agents reusable tools called <strong>abilities</strong>. Like Unix
+commands, they do one job and work together. Each ability declares its
+input, output and errors. Suco checks the values that pass between them.</p>
+<p><strong>“Tell me when a new alert fires, include what’s wrong in Kubernetes,
+and don’t page me again for the same problem.”</strong></p>
+<p>The <a href="architecture.html">alert workflow</a> reads Prometheus, compares
+alert labels with the last run and checks the affected namespaces. It
+sends one private notification through ntfy if anything is new.
+The agent makes one call. The raw API responses stay out of its context.
+You can inspect each step in the <a href="history.html">run history</a>.</p>
 <p><strong><a href="https://aiconsultancy.github.io/suco/">Read the documentation</a></strong>, or look in the
 <strong><a href="https://aiconsultancy.github.io/suco/catalogue.html">abilities catalogue</a></strong>.</p>
 <h2 id="let-your-agent-install-it">Let your agent install it<a class="anchor" href="#let-your-agent-install-it" aria-label="Link to this part">#</a></h2>
@@ -124,7 +129,7 @@ macOS, and on Linux with glibc.</li>
 <li><code>npm install -g @aiconsultancy/suco</code> installs Suco from npm. It needs Bun.</li>
 </ul>
 <p>Then <a href="agents.html">add the plugin to your agent</a>.</p>
-<h2 id="run-your-first-ability">Run your first ability<a class="anchor" href="#run-your-first-ability" aria-label="Link to this part">#</a></h2>
+<h2 id="check-the-installation">Check the installation<a class="anchor" href="#check-the-installation" aria-label="Link to this part">#</a></h2>
 <div class="code"><pre><code><span class="word">suco</span> list ping           <span class="remark"># find abilities by words in their names and descriptions</span>
 <span class="word">suco</span> show ping-host      <span class="remark"># read the input, the output and the errors</span>
 <span class="word">suco</span> run ping-host --input <span class="text">'{&quot;host&quot;:&quot;127.0.0.1&quot;}'</span>
@@ -168,7 +173,7 @@ so you notice a misspelt name.</p>
           </p>
         </footer>
       </main>
-      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#let-your-agent-install-it">Let your agent install it</a></li><li><a href="#install-it-yourself">Install it yourself</a></li><li><a href="#run-your-first-ability">Run your first ability</a></li><li><a href="#where-to-go-next">Where to go next</a></li><li><a href="#licence">Licence</a></li></ul></nav>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#let-your-agent-install-it">Let your agent install it</a></li><li><a href="#install-it-yourself">Install it yourself</a></li><li><a href="#check-the-installation">Check the installation</a></li><li><a href="#where-to-go-next">Where to go next</a></li><li><a href="#licence">Licence</a></li></ul></nav>
     </div>
   </body>
 </html>

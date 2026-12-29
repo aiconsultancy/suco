@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Architecture · Suco</title>
+    <meta name="description" content="See how Suco turns new Prometheus alerts into one message with Kubernetes details." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/montserrat.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="theme.js"></script>
+    <script type="module" src="page.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <header>
+      <button
+        class="icon menu"
+        type="button"
+        popovertarget="pages"
+        aria-label="All pages"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h16" />
+        </svg>
+      </button>
+      <a class="brand" href="index.html">
+        <img src="favicon.svg" width="28" height="28" alt="" />
+        Suco <span>docs</span>
+      </a>
+      <search>
+        <label for="search">Search the documentation</label>
+        <input
+          id="search"
+          type="search"
+          placeholder="Search"
+          autocomplete="off"
+        />
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" hidden>
+          <p role="status"></p>
+          <ul></ul>
+        </div>
+      </search>
+      <nav aria-label="Suco">
+        <a href="catalogue.html">Catalogue</a>
+        <a href="https://aicd.io/suco">Product</a>
+        <a href="https://github.com/aiconsultancy/suco">GitHub</a>
+      </nav>
+      <button
+        class="icon theme"
+        type="button"
+        aria-label="Change between light and dark"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8" />
+          <path class="half" d="M12 4a8 8 0 0 1 0 16Z" />
+        </svg>
+      </button>
+    </header>
+    <div class="page">
+      <nav id="pages" popover aria-label="Documentation"><h2>Start</h2><ul><li><a href="install.html">Install Suco</a></li><li><a href="agents.html">Use Suco from an agent</a></li><li><a href="concepts.html">Concepts</a></li><li><a href="architecture.html" aria-current="page">Architecture</a></li></ul>
+<h2>Use abilities</h2><ul><li><a href="catalogue.html">Abilities catalogue</a></li><li><a href="code.html">Combine abilities in code</a></li><li><a href="evidence.html">Show what a change does</a></li><li><a href="secrets.html">Secrets</a></li><li><a href="history.html">Run history</a></li><li><a href="traces.html">Traces and logs</a></li><li><a href="schedule.html">Run at set times</a></li><li><a href="daemon.html">Run abilities on events</a></li></ul>
+<h2>Write abilities</h2><ul><li><a href="write.html">Write an ability</a></li><li><a href="workflows.html">Workflows</a></li><li><a href="state.html">State and kept results</a></li><li><a href="repeated-work.html">Find work that agents repeat</a></li><li><a href="examples.html">Examples</a></li></ul>
+<h2>Share and trust</h2><ul><li><a href="trust.html">Trust the abilities of a project</a></li><li><a href="add.html">Add abilities</a></li><li><a href="share.html">Share your abilities</a></li><li><a href="subspace.html">Move to the Subspace collection</a></li></ul>
+<h2>Event daemon design</h2><ul><li><a href="intent.html">Intent</a></li><li><a href="spec.html">Specification</a></li><li><a href="delivery.html">Delivery plan</a></li></ul>
+<h2>Cloud and containers</h2><ul><li><a href="aws.html">AWS</a></li><li><a href="azure.html">Azure</a></li><li><a href="cloudflare.html">Cloudflare</a></li><li><a href="digitalocean.html">DigitalOcean</a></li><li><a href="docker.html">Docker</a></li><li><a href="hetzner.html">Hetzner Cloud</a></li><li><a href="kubernetes.html">Kubernetes</a></li><li><a href="supabase.html">Supabase</a></li><li><a href="terraform.html">Terraform</a></li></ul>
+<h2>Servers and home</h2><ul><li><a href="home-assistant.html">Home Assistant</a></li><li><a href="launchd.html">launchd</a></li><li><a href="letsencrypt.html">Let's Encrypt</a></li><li><a href="linux.html">Linux</a></li><li><a href="network.html">Network</a></li><li><a href="nix.html">Nix</a></li><li><a href="proxmox.html">Proxmox</a></li><li><a href="restic.html">Restic</a></li><li><a href="ssh.html">SSH</a></li><li><a href="system.html">System</a></li><li><a href="tailscale.html">Tailscale</a></li></ul>
+<h2>Code and security</h2><ul><li><a href="coding-agents.html">Coding agents</a></li><li><a href="git.html">Git</a></li><li><a href="github.html">GitHub</a></li><li><a href="github-pages.html">GitHub Pages</a></li><li><a href="gitlab.html">GitLab</a></li><li><a href="leaked-secrets.html">Leaked secrets</a></li><li><a href="vulnerabilities.html">Vulnerabilities</a></li></ul>
+<h2>Work items and messages</h2><ul><li><a href="atlassian.html">Atlassian</a></li><li><a href="azure-devops.html">Azure DevOps</a></li><li><a href="linear.html">Linear</a></li><li><a href="messages.html">Messages</a></li><li><a href="notion.html">Notion</a></li><li><a href="slack.html">Slack</a></li></ul>
+<h2>Monitoring</h2><ul><li><a href="grafana.html">Grafana</a></li><li><a href="prometheus.html">Prometheus</a></li><li><a href="sentry.html">Sentry</a></li></ul>
+<h2>Data, files and web</h2><ul><li><a href="browser.html">Browser</a></li><li><a href="databases.html">Databases</a></li><li><a href="mongodb.html">MongoDB</a></li><li><a href="pdf.html">PDF</a></li><li><a href="spreadsheets.html">Spreadsheets</a></li><li><a href="web-pages.html">Web pages</a></li></ul>
+<h2>Reference</h2><ul><li><a href="commands.html">Commands</a></li><li><a href="settings.html">Settings and files</a></li><li><a href="alchemy.html">Use abilities in Alchemy</a></li></ul>
+<h2>Work on Suco</h2><ul><li><a href="develop.html">Develop Suco</a></li><li><a href="release.html">Release Suco</a></li><li><a href="composition.html">The design of composition</a></li></ul></nav>
+      <main id="content">
+        <article><h1 id="suco-architecture">Suco architecture</h1>
+<p><strong>The shop API keeps restarting. What should the on-call team see?</strong></p>
+<p>Prometheus knows which alert fired. Kubernetes knows which Pod is failing.
+The team wants one message with both facts, even if you check every minute.</p>
+<p>The <a href="https://github.com/aiconsultancy/suco/blob/main/examples/.agents/abilities/send-new-alerts/workflow.yaml">send-new-alerts workflow</a>
+takes two inputs. The agent chooses a cluster and a notification topic:</p>
+<div class="code"><pre><code>{ <span class="word">&quot;context&quot;</span>: <span class="text">&quot;prod&quot;</span>, <span class="word">&quot;topic&quot;</span>: <span class="text">&quot;shop-alerts-x7Kq&quot;</span> }
+</code></pre></div>
+<p>Here is the message for a single new alert:</p>
+<div class="code"><pre><code>KubePodCrashLooping: API keeps restarting
+Pod api-7d9f: CrashLoopBackOff
+Deployment api: MinimumReplicasUnavailable
+</code></pre></div>
+<p>On the next check, the Pod is still failing. The workflow returns
+<code>new: []</code> and sends nothing. If the alert clears and later fires again,
+the team gets a new message.</p>
+<h2 id="what-passes-between-steps">What passes between steps<a class="anchor" href="#what-passes-between-steps" aria-label="Link to this part">#</a></h2>
+<p>In Bash you could pipe <code>curl</code> through <code>jq</code> to select firing alerts,
+then parse <code>kubectl</code> output for each affected namespace. You would
+also need to save the previous label sets and handle failed queries.
+With Suco, you define those rules once. The agent calls <code>send-new-alerts</code>
+by name on each run.</p>
+<p>Suco follows the Unix idea of composing small tools. The connection between
+two abilities is a checked field. For example, this is how the workflow
+passes an alert to a second workflow:</p>
+<div class="code"><pre><code><span class="word">id</span>: cluster
+<span class="word">run</span>: check-namespace
+<span class="word">with</span>:
+  <span class="word">context</span>: { $from: input.context }
+  <span class="word">namespace</span>: { $from: alert.labels.namespace }
+</code></pre></div>
+<div class="table"><table>
+<thead>
+<tr><th>Step</th><th>Takes</th><th>Gives the next step</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read-prometheus-status</code></td><td>Configured Prometheus server</td><td>Alert state, labels and summary</td></tr>
+<tr><td><code>check-namespace</code></td><td>Cluster context and namespace</td><td><code>problems</code>, a summary of unhealthy workloads</td></tr>
+<tr><td><code>send-ntfy-message</code></td><td>Topic, title and combined message</td><td><code>messageId</code></td></tr>
+</tbody>
+</table></div>
+<p>The agent supplies <code>context</code> and <code>topic</code>. Suco processes intermediate
+responses locally. The agent gets the workflow result, including new
+messages and the labels still firing. It can inspect individual calls
+in the <a href="history.html">run history</a> or export <a href="traces.html">OpenTelemetry traces</a>.</p>
+<p><strong>Sending a notification cannot be undone.</strong> Follow the
+<a href="examples.html#prometheus-alerts-with-kubernetes-details">setup and read-only preview</a>
+before you send anything. On the website, select a block for details.</p>
+<h2 id="entry-points">Entry points<a class="anchor" href="#entry-points" aria-label="Link to this part">#</a></h2>
+<p>The CLI, MCP server and <a href="daemon.html">daemon</a> all run abilities through a
+catalogue. Each builds a catalogue for the context in which it runs.</p>
+<p><a class="diagram" href="diagrams/overview.svg"><img src="diagrams/overview.svg" alt="CLI, MCP and daemon calls use a catalogue to run an ability." /></a></p>
+<h2 id="inside-an-ability">Inside an ability<a class="anchor" href="#inside-an-ability" aria-label="Link to this part">#</a></h2>
+<p>When you <a href="write.html">write an ability</a> in TypeScript, put the contract in
+<code>contract.ts</code> and the handler in <code>run.ts</code>. A workflow can call it by
+name without knowing how it talks to the service.</p>
+<p><a class="diagram" href="diagrams/ability.svg"><img src="diagrams/ability.svg" alt="A contract and an implementation form a callable ability with typed results and errors." /></a></p>
+<h2 id="discovery">Discovery<a class="anchor" href="#discovery" aria-label="Link to this part">#</a></h2>
+<p>Suco loads <a href="trust.html">project abilities</a> from copies that the user trusts.
+It checks the files they import too.</p>
+<p><a class="diagram" href="diagrams/discovery.svg"><img src="diagrams/discovery.svg" alt="Built-in, installed and trusted project abilities enter the catalogue after dependency resolution." /></a></p>
+<h2 id="execution">Execution<a class="anchor" href="#execution" aria-label="Link to this part">#</a></h2>
+<p><code>check-namespace</code> can return an empty <code>problems</code> string. That means it
+found no problems in the workloads it inspected. If the Kubernetes call
+fails with <code>KubernetesFailed</code>, the parent workflow adds <code>Cluster unavailable</code>
+to the alert instead.</p>
+<p><a class="diagram" href="diagrams/execution.svg"><img src="diagrams/execution.svg" alt="A namespace check can report a problem, find none or fail to reach the cluster." /></a></p>
+<h2 id="composition">Composition<a class="anchor" href="#composition" aria-label="Link to this part">#</a></h2>
+<p>The workflow processes up to four alerts at once. It skips alerts that
+are pending or already known. An alert without a namespace goes straight
+into the message with its summary.</p>
+<p><a class="diagram" href="diagrams/composition.svg"><img src="diagrams/composition.svg" alt="Select new firing alerts, add Kubernetes details where available and send one message." /></a></p>
+<h2 id="safety">Safety<a class="anchor" href="#safety" aria-label="Link to this part">#</a></h2>
+<p><code>check-namespace</code> only reads. <code>send-new-alerts</code> inherits <code>destroys</code>
+from the notification step. You can run the same namespace check
+independently to investigate a problem without notifying anyone.</p>
+<p><a class="diagram" href="diagrams/safety.svg"><img src="diagrams/safety.svg" alt="The most severe safety label applies to the whole call. The agent or daemon applies its policy." /></a></p>
+<h2 id="state-across-calls">State across calls<a class="anchor" href="#state-across-calls" aria-label="Link to this part">#</a></h2>
+<p>The workflow keeps 20 <a href="state.html#kept-results">results</a>. It compares
+each firing alert’s full label set with <code>last.output.firing</code> from the
+previous successful call. If Prometheus returns an incomplete alert or
+rule list, the workflow stops before it can mistake missing data for a recovery.</p>
+<p><a class="diagram" href="diagrams/state.svg"><img src="diagrams/state.svg" alt="A new alert sends a message. A repeat stays quiet. A recurrence after recovery sends again." /></a></p>
+<h2 id="storage">Storage<a class="anchor" href="#storage" aria-label="Link to this part">#</a></h2>
+<p><code>AbilityStates</code> stores values that abilities use. <code>RunLog</code> records what
+ran. Sharing state does not move run history to a remote database.</p>
+<p><a class="diagram" href="diagrams/storage.svg"><img src="diagrams/storage.svg" alt="Ability state can use local or remote storage. Run history uses SQLite or memory." /></a></p>
+<h2 id="remote-state">Remote state<a class="anchor" href="#remote-state" aria-label="Link to this part">#</a></h2>
+<p>The CLI can <a href="state.html#choose-remote-storage-for-a-project">share state</a>
+between computers. The daemon currently uses local storage or memory.</p>
+<p><a class="diagram" href="diagrams/remote.svg"><img src="diagrams/remote.svg" alt="Choose PostgreSQL, Cloudflare D1, S3 or Azure Blob for shared state." /></a></p>
+<h2 id="workflows">Workflows<a class="anchor" href="#workflows" aria-label="Link to this part">#</a></h2>
+<p>A <a href="workflows.html">workflow</a> names the result of each step so later steps
+can use it. A <code>fail</code> step stops the workflow with an error.</p>
+<p><a class="diagram" href="diagrams/workflows.svg"><img src="diagrams/workflows.svg" alt="A workflow calls abilities, processes lists or selects a case before returning an output." /></a></p>
+<h2 id="event-services">Event services<a class="anchor" href="#event-services" aria-label="Link to this part">#</a></h2>
+<p>A <a href="daemon.html#connect-a-service">trigger</a> chooses a fixed target. The event
+can supply a schedule tick, but it cannot choose which ability runs.
+To schedule this workflow, the trigger must set <code>allowDestroys: true</code>.</p>
+<p><a class="diagram" href="diagrams/events.svg"><img src="diagrams/events.svg" alt="Cron and installed services emit events. Triggers match them and map input for a cancellable run." /></a></p>
+<h2 id="providers">Providers<a class="anchor" href="#providers" aria-label="Link to this part">#</a></h2>
+<p>A provider groups built-in abilities. The alert workflow uses
+<a href="add.html">first-party abilities</a> that you install separately. Both kinds
+expose the same contract to the caller.</p>
+<p><a class="diagram" href="diagrams/provider.svg"><img src="diagrams/provider.svg" alt="Providers register handlers and can supply a shared client for their own abilities." /></a></p>
+<h2 id="package-dependencies">Package dependencies<a class="anchor" href="#package-dependencies" aria-label="Link to this part">#</a></h2>
+<p>The arrows here show which packages use others. Core defines the interfaces.
+The CLI connects them to implementations for the host.</p>
+<p><a class="diagram" href="diagrams/boundaries.svg"><img src="diagrams/boundaries.svg" alt="The CLI connects the library, daemon and local storage to portable core interfaces." /></a></p>
+<h2 id="regenerate-the-diagrams">Regenerate the diagrams<a class="anchor" href="#regenerate-the-diagrams" aria-label="Link to this part">#</a></h2>
+<p>Edit the <a href="https://github.com/aiconsultancy/suco/blob/main/.agents/abilities/draw-architecture/diagrams.ts">diagram definitions</a>
+or the <a href="https://github.com/aiconsultancy/suco/blob/main/.agents/abilities/draw-architecture/draw.ts">shared drawing code</a>.
+Review and <a href="trust.html">trust</a> <code>draw-architecture</code> after each change.
+From the repository root, run <code>suco run draw-architecture</code>.</p>
+</article>
+        <footer>
+          <nav aria-label="Next and previous page"><a rel="prev" href="concepts.html"><span>Previous</span>Concepts</a><a rel="next" href="catalogue.html"><span>Next</span>Abilities catalogue</a></nav>
+          <p>
+            <a href="https://github.com/aiconsultancy/suco/edit/main/docs/architecture.md">Change this page on GitHub</a>. These pages
+            describe the branch <code>main</code>, which can be newer than
+            version 0.7.0.
+          </p>
+          <p>
+            © 2026 <a href="https://aicd.io">AICD Limited</a>, UK. Apache 2.0
+            licence.
+          </p>
+        </footer>
+      </main>
+      <nav class="parts" aria-label="On this page"><h2>On this page</h2><ul><li><a href="#what-passes-between-steps">What passes between steps</a></li><li><a href="#entry-points">Entry points</a></li><li><a href="#inside-an-ability">Inside an ability</a></li><li><a href="#discovery">Discovery</a></li><li><a href="#execution">Execution</a></li><li><a href="#composition">Composition</a></li><li><a href="#safety">Safety</a></li><li><a href="#state-across-calls">State across calls</a></li><li><a href="#storage">Storage</a></li><li><a href="#remote-state">Remote state</a></li><li><a href="#workflows">Workflows</a></li><li><a href="#event-services">Event services</a></li><li><a href="#providers">Providers</a></li><li><a href="#package-dependencies">Package dependencies</a></li><li><a href="#regenerate-the-diagrams">Regenerate the diagrams</a></li></ul></nav>
+    </div>
+  </body>
+</html>

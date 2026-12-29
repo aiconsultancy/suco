@@ -1,4 +1,7 @@
 const root = document.documentElement;
+if (document.querySelector("a.diagram")) {
+  import("./diagrams.js");
+}
 const targetOf = (hash) =>
   document.getElementById(decodeURIComponent(hash.slice(1)));
 
