@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.8.0](https://github.com/aiconsultancy/suco/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **workflows:** `$text` rejects nullable values. Check for null before joining text.
+
+### Features
+
+* a workflow can keep its last results ([#170](https://github.com/aiconsultancy/suco/issues/170)) ([c23a21a](https://github.com/aiconsultancy/suco/commit/c23a21a52d4d8d61a9318b512f117bc8c01949fb))
+* amounts with a currency in a CSV file are numbers ([#157](https://github.com/aiconsultancy/suco/issues/157)) ([3df009e](https://github.com/aiconsultancy/suco/commit/3df009e46c11bce6185e579110d395f7502f0938))
+* configure shared state in suco.yaml, suco.json or command flags ([#178](https://github.com/aiconsultancy/suco/issues/178)) ([d5bf6dd](https://github.com/aiconsultancy/suco/commit/d5bf6dd53067f14207f7e8a4fc426e402e42804b))
+* **examples:** write a local status page from saved website checks ([#184](https://github.com/aiconsultancy/suco/issues/184)) ([6018fdd](https://github.com/aiconsultancy/suco/commit/6018fdd064319906a32e081ef59c0c4b4bd81652))
+* let workflows compare results with the last run for the same input ([#175](https://github.com/aiconsultancy/suco/issues/175)) ([7b24779](https://github.com/aiconsultancy/suco/commit/7b24779bad4fb7128d8ed70943a901d0721ac522))
+* report new Prometheus alerts to ntfy and Sentry errors to GitHub ([#179](https://github.com/aiconsultancy/suco/issues/179)) ([4faa0eb](https://github.com/aiconsultancy/suco/commit/4faa0eb79ad6bdc44ce06c371ddaed3b3b004529))
+* run abilities on schedules and service events on Linux and macOS ([#195](https://github.com/aiconsultancy/suco/issues/195)) ([b732c18](https://github.com/aiconsultancy/suco/commit/b732c18216036a6e3b5677d2fdf7c022e48561a5))
+* share ability state and kept results in an S3 bucket ([#174](https://github.com/aiconsultancy/suco/issues/174)) ([74895af](https://github.com/aiconsultancy/suco/commit/74895af1fdeb6a923cc3407d521531fcdcfe5233))
+* share ability state and kept results in Azure Blob Storage ([#181](https://github.com/aiconsultancy/suco/issues/181)) ([935f329](https://github.com/aiconsultancy/suco/commit/935f3299433849edf3cf9d9052e40193e9b83d03))
+* share ability state and kept results through Cloudflare D1 ([#180](https://github.com/aiconsultancy/suco/issues/180)) ([543ee08](https://github.com/aiconsultancy/suco/commit/543ee089edb5a8be2bc78599b0dc19ab9977206a))
+* share ability state and kept results through PostgreSQL ([#183](https://github.com/aiconsultancy/suco/issues/183)) ([b8259ca](https://github.com/aiconsultancy/suco/commit/b8259caf8a4d39f7e5435adb381197721e1140e4))
+* Suco sees currencies in Excel files too, and keeps them apart (alpha) ([#167](https://github.com/aiconsultancy/suco/issues/167)) ([8fff2a1](https://github.com/aiconsultancy/suco/commit/8fff2a19eefe5db70874a4f7917215719b5d7387))
+* **workflows:** stop with a reason and turn lists into text ([#176](https://github.com/aiconsultancy/suco/issues/176)) ([ea1578b](https://github.com/aiconsultancy/suco/commit/ea1578b755952fb455fe78591f951ff1b3a19417))
+
+
+### Bug Fixes
+
+* a mistake in a workflow shows up when you trust it, and good conditions work ([#169](https://github.com/aiconsultancy/suco/issues/169)) ([bf1f199](https://github.com/aiconsultancy/suco/commit/bf1f199bb0ecf7c9bb9415fac47aac9ad2e9d5b5))
+* an ability that changes its state no longer locks that of all others ([#173](https://github.com/aiconsultancy/suco/issues/173)) ([0f17693](https://github.com/aiconsultancy/suco/commit/0f17693523e537c7adaaf423ea74a9ac2b83f027))
+* in a Git hook, Suco works with the right repository ([#165](https://github.com/aiconsultancy/suco/issues/165)) ([02b9b2b](https://github.com/aiconsultancy/suco/commit/02b9b2b90c3077ed95a42210d4fbf406d019b5e5))
+* the abilities of a project work, also if you have one with the same name ([#171](https://github.com/aiconsultancy/suco/issues/171)) ([ee4d947](https://github.com/aiconsultancy/suco/commit/ee4d94723d4cd259a597bd361800964dc1f3139f))
+
 ## [0.7.0](https://github.com/aiconsultancy/suco/compare/v0.6.0...v0.7.0) (2026-12-27)
 
 
