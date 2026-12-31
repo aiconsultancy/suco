@@ -46,15 +46,15 @@
     "check": "bun tools/check/main.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.2.2",
-    "effect": "4.2.2",
+    "@effect/platform-bun": "4.2.3",
+    "effect": "4.2.3",
     "psychoscript": "0.21.0"
   },
   "devDependencies": {
     "@alchemy.run/ai": "2.0.0-beta.88",
     "@anomaly/tear": "0.4.0",
-    "@effect/sql-sqlite-bun": "4.2.2",
-    "@effect/tsgo": "0.80.0",
+    "@effect/sql-sqlite-bun": "4.2.3",
+    "@effect/tsgo": "0.81.1",
     "@emulators/core": "0.15.0",
     "@emulators/linear": "0.15.0",
     "@oxlint/plugins": "1.99.0",
@@ -63,7 +63,7 @@
     "graphql": "17.1.0",
     "oxfmt": "0.84.0",
     "oxlint": "1.99.0",
-    "tsrs": "7.1.0",
+    "tsrs": "7.1.1",
     "typescript": "7.1.2"
   },
   "peerDependencies": {
